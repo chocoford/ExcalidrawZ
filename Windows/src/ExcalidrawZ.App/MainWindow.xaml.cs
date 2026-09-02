@@ -32,6 +32,8 @@ public sealed partial class MainWindow : Window, IDisposable
     private string? startupDocumentPath;
     private bool isCreatingDocument;
     private bool isDisposed;
+    private MainPage currentPage = MainPage.Home;
+    private MainPage settingsReturnPage = MainPage.Home;
     private string activeToolbarTool = "selection";
     private string selectedTheme = "system";
 

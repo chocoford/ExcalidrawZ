@@ -15,19 +15,44 @@
     <Grid
       x:Name="AppTitleBar"
       Grid.Row="0"
-      Padding="12,0,148,0"
+      Padding="0,0,148,0"
       Background="Transparent"
       ColumnDefinitions="Auto,8,*">
-      <FontIcon VerticalAlignment="Center" FontSize="15" Glyph="&#xE70F;" />
-      <TextBlock
-        x:Name="AppTitleText"
-        Grid.Column="2"
+      <StackPanel
+        x:Name="AppIdentityPanel"
+        Margin="12,0,0,0"
+        Orientation="Horizontal"
+        Spacing="8"
+        VerticalAlignment="Center">
+        <FontIcon FontSize="15" Glyph="&#xE70F;" />
+        <TextBlock
+          x:Name="AppTitleText"
+          MaxWidth="180"
+          VerticalAlignment="Center"
+          Style="{StaticResource CaptionTextBlockStyle}"
+          Text="ExcalidrawZ"
+          TextTrimming="CharacterEllipsis" />
+      </StackPanel>
+
+      <Button
+        x:Name="TitleBarBackButton"
+        Width="40"
+        Height="36"
+        MinWidth="40"
         HorizontalAlignment="Left"
-        MaxWidth="180"
         VerticalAlignment="Center"
-        Style="{StaticResource CaptionTextBlockStyle}"
-        Text="ExcalidrawZ"
-        TextTrimming="CharacterEllipsis" />
+        AutomationProperties.Name="Back"
+        Background="Transparent"
+        BorderThickness="0"
+        Click="TitleBarBackButton_Click"
+        Padding="0"
+        ToolTipService.ToolTip="Back (Alt+Left)"
+        Visibility="Collapsed">
+        <Button.KeyboardAccelerators>
+          <KeyboardAccelerator Key="Left" Modifiers="Menu" />
+        </Button.KeyboardAccelerators>
+        <FontIcon FontSize="16" Glyph="&#xE72B;" />
+      </Button>
 
       <StackPanel
         x:Name="CanvasToolbar"

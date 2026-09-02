@@ -12,6 +12,10 @@ public sealed partial class MainWindow
     {
         if (args.IsSettingsInvoked)
         {
+            if (currentPage != MainPage.Settings)
+            {
+                settingsReturnPage = currentPage;
+            }
             ViewModel.StatusText = "Settings";
             ShowPage(MainPage.Settings);
             return;
@@ -105,8 +109,19 @@ public sealed partial class MainWindow
         ViewModel.StatusText = "Files are sorted by most recently opened.";
     }
 
+    private void TitleBarBackButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (currentPage != MainPage.Settings)
+        {
+            return;
+        }
+
+        ShowPage(settingsReturnPage);
+    }
+
     private void ShowPage(MainPage page)
     {
+        currentPage = page;
         HomePage.Visibility = page == MainPage.Home ? Visibility.Visible : Visibility.Collapsed;
         FileHomePage.Visibility = page == MainPage.FileHome ? Visibility.Visible : Visibility.Collapsed;
         CollaborationPage.Visibility = page == MainPage.Collaboration
@@ -117,6 +132,12 @@ public sealed partial class MainWindow
             : Visibility.Collapsed;
         CanvasPage.Visibility = page == MainPage.Canvas ? Visibility.Visible : Visibility.Collapsed;
         CanvasToolbar.Visibility = page == MainPage.Canvas ? Visibility.Visible : Visibility.Collapsed;
+        AppIdentityPanel.Visibility = page == MainPage.Settings
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+        TitleBarBackButton.Visibility = page == MainPage.Settings
+            ? Visibility.Visible
+            : Visibility.Collapsed;
         CollaborationEntranceStoryboard.Stop();
         if (page == MainPage.Collaboration)
         {
