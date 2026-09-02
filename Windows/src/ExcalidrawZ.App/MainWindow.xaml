@@ -966,7 +966,7 @@
         </ScrollViewer>
 
         <views:SettingsView
-          x:Name="SettingsPage"
+          x:Name="SettingsViewControl"
           ThemeChanged="SettingsPage_ThemeChanged"
           Visibility="Collapsed" />
 

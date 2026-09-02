@@ -112,7 +112,7 @@ public sealed partial class MainWindow
         CollaborationPage.Visibility = page == MainPage.Collaboration
             ? Visibility.Visible
             : Visibility.Collapsed;
-        SettingsPage.Visibility = page == MainPage.Settings
+        SettingsViewControl.Visibility = page == MainPage.Settings
             ? Visibility.Visible
             : Visibility.Collapsed;
         CanvasPage.Visibility = page == MainPage.Canvas ? Visibility.Visible : Visibility.Collapsed;
