@@ -1,20 +1,15 @@
 using ExcalidrawZ.Canvas.Bridge;
+using ExcalidrawZ.App.Views;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
 
 namespace ExcalidrawZ.App;
 
 public sealed partial class MainWindow
 {
-    private void ThemeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void SettingsPage_ThemeChanged(object? sender, ThemeChangedEventArgs e)
     {
-        if (sender is not ComboBox { SelectedItem: ComboBoxItem { Tag: string theme } })
-        {
-            return;
-        }
-
-        selectedTheme = theme;
-        RootGrid.RequestedTheme = theme switch
+        selectedTheme = e.Theme;
+        RootGrid.RequestedTheme = e.Theme switch
         {
             "light" => ElementTheme.Light,
             "dark" => ElementTheme.Dark,

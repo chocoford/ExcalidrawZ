@@ -12,4 +12,10 @@
   <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
     <PackageReference Include="Microsoft.WindowsAppSDK" />
   </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource
+      Include="Hosting\canvas-bridge.js"
+      LogicalName="ExcalidrawZ.Canvas.Hosting.canvas-bridge.js" />
+  </ItemGroup>
 </Project>

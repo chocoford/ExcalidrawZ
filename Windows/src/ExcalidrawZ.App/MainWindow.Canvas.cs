@@ -178,7 +178,11 @@ public sealed partial class MainWindow
         {
             DenseToolPickerButton.Label = activeButton.Label;
             ToolTipService.SetToolTip(DenseToolPickerButton, activeButton.Label);
-            SetDenseToolPickerIcon(tool);
+            if (activeButton.Icon is FontIcon activeIcon)
+            {
+                DenseToolPickerIcon.Glyph = activeIcon.Glyph;
+                DenseToolPickerIcon.FontFamily = activeIcon.FontFamily;
+            }
             DenseToolPickerIcon.Foreground = ToolbarBrush("CanvasToolbarActiveForegroundBrush");
         }
 
@@ -271,7 +275,7 @@ public sealed partial class MainWindow
         ConfigureToolMenu(ToolbarOverflowButton, overflowTools);
     }
 
-    private void ApplyToolbarToggleVisual(AppBarToggleButton button, bool isActive)
+    private static void ApplyToolbarToggleVisual(AppBarToggleButton button, bool isActive)
     {
         button.Background = ToolbarBrush(
             isActive
@@ -288,9 +292,9 @@ public sealed partial class MainWindow
         }
     }
 
-    private Brush ToolbarBrush(string resourceKey)
+    private static Brush ToolbarBrush(string resourceKey)
     {
-        return (Brush)RootGrid.Resources[resourceKey];
+        return (Brush)Application.Current.Resources[resourceKey];
     }
 
     private void ConfigureToolMenu(
@@ -319,28 +323,4 @@ public sealed partial class MainWindow
         owner.Flyout = flyout;
     }
 
-    private void SetDenseToolPickerIcon(string tool)
-    {
-        (string glyph, string fontFamily) = tool switch
-        {
-            "rectangle" => ("\u25A1", "Segoe UI Symbol"),
-            "diamond" => ("\u25C7", "Segoe UI Symbol"),
-            "ellipse" => ("\u25CB", "Segoe UI Symbol"),
-            "arrow" => ("\u2197", "Segoe UI Symbol"),
-            "line" => ("\u2571", "Segoe UI Symbol"),
-            "freedraw" => ("\uE76D", "Segoe Fluent Icons"),
-            "text" => ("\uE8D2", "Segoe Fluent Icons"),
-            "image" => ("\uE91B", "Segoe Fluent Icons"),
-            "eraser" => ("\uE75C", "Segoe Fluent Icons"),
-            "laser" => ("\uE7E6", "Segoe Fluent Icons"),
-            "hand" => ("\uE765", "Segoe Fluent Icons"),
-            "frame" => ("\uE7FB", "Segoe Fluent Icons"),
-            "lasso" => ("\uEA3A", "Segoe Fluent Icons"),
-            "embeddable" => ("\uE774", "Segoe Fluent Icons"),
-            "magicframe" => ("\uE945", "Segoe Fluent Icons"),
-            _ => ("\uE7C9", "Segoe Fluent Icons"),
-        };
-        DenseToolPickerIcon.Glyph = glyph;
-        DenseToolPickerIcon.FontFamily = new FontFamily(fontFamily);
-    }
 }

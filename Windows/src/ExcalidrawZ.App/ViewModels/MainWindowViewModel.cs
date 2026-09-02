@@ -63,7 +63,7 @@ public sealed class MainWindowViewModel : ObservableObject
             RecentDocuments.Remove(existing);
         }
 
-        RecentDocuments.Insert(0, new SidebarDocumentItem(Path.GetFileNameWithoutExtension(path), path));
+        RecentDocuments.Insert(0, SidebarDocumentItem.FromPath(path));
         FilterDocuments();
     }
 
@@ -85,20 +85,24 @@ public sealed class MainWindowViewModel : ObservableObject
     }
 }
 
-public sealed record SidebarDocumentItem(string DisplayName, string Path)
+public sealed record SidebarDocumentItem(
+    string DisplayName,
+    string Path,
+    string FolderName,
+    string ModifiedText)
 {
-    public override string ToString() => DisplayName;
-
-    public string FolderName => System.IO.Path.GetDirectoryName(Path) ?? Path;
-
-    public string ModifiedText
+    public static SidebarDocumentItem FromPath(string path)
     {
-        get
-        {
-            DateTime modified = File.GetLastWriteTime(Path);
-            return modified == default
-                ? "Local drawing"
-                : $"Modified {modified:g}";
-        }
+        DateTime modified = File.GetLastWriteTime(path);
+        string modifiedText = modified == default
+            ? "Local drawing"
+            : $"Modified {modified:g}";
+        return new SidebarDocumentItem(
+            System.IO.Path.GetFileNameWithoutExtension(path),
+            path,
+            System.IO.Path.GetDirectoryName(path) ?? path,
+            modifiedText);
     }
+
+    public override string ToString() => DisplayName;
 }
