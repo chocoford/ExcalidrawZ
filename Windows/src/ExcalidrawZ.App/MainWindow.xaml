@@ -4,39 +4,752 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:controls="using:Microsoft.UI.Xaml.Controls">
 
-  <Grid x:Name="RootGrid" RowDefinitions="Auto,*">
+  <Grid x:Name="RootGrid" Background="Transparent" RowDefinitions="40,*">
     <Grid
+      x:Name="AppTitleBar"
       Grid.Row="0"
-      Padding="12,8"
-      Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-      ColumnDefinitions="Auto,Auto,16,*,Auto">
-      <Button
-        x:Name="OpenButton"
-        Grid.Column="0"
-        Click="OpenButton_Click"
-        IsEnabled="False">
-        Open…
-      </Button>
-      <Button
-        x:Name="SaveButton"
-        Grid.Column="1"
-        Margin="8,0,0,0"
-        Click="SaveButton_Click"
-        IsEnabled="False">
-        Save
-      </Button>
+      Padding="12,0,148,0"
+      Background="Transparent"
+      ColumnDefinitions="Auto,8,*">
+      <FontIcon VerticalAlignment="Center" FontSize="15" Glyph="&#xE70F;" />
       <TextBlock
-        Grid.Column="3"
+        Grid.Column="2"
         VerticalAlignment="Center"
-        Text="{x:Bind ViewModel.DocumentName, Mode=OneWay}"
-        TextTrimming="CharacterEllipsis" />
-      <TextBlock
-        Grid.Column="4"
-        VerticalAlignment="Center"
-        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-        Text="{x:Bind ViewModel.StatusText, Mode=OneWay}" />
+        Style="{StaticResource CaptionTextBlockStyle}"
+        Text="ExcalidrawZ" />
     </Grid>
 
-    <controls:WebView2 x:Name="CanvasWebView" Grid.Row="1" />
+    <controls:NavigationView
+      x:Name="ShellNavigationView"
+      Grid.Row="1"
+      AlwaysShowHeader="False"
+      Background="Transparent"
+      IsBackButtonVisible="Collapsed"
+      IsPaneOpen="True"
+      IsPaneToggleButtonVisible="True"
+      IsSettingsVisible="True"
+      ItemInvoked="ShellNavigationView_ItemInvoked"
+      OpenPaneLength="286"
+      PaneDisplayMode="Left">
+
+      <controls:NavigationView.MenuItems>
+        <controls:NavigationViewItem
+          x:Name="HomeNavigationItem"
+          Content="Home"
+          IsSelected="True"
+          Tag="Home">
+          <controls:NavigationViewItem.Icon>
+            <SymbolIcon Symbol="Home" />
+          </controls:NavigationViewItem.Icon>
+        </controls:NavigationViewItem>
+        <controls:NavigationViewItem
+          x:Name="CollaborationNavigationItem"
+          Content="Collaboration"
+          Tag="Collaboration">
+          <controls:NavigationViewItem.Icon>
+            <FontIcon Glyph="&#xE716;" />
+          </controls:NavigationViewItem.Icon>
+        </controls:NavigationViewItem>
+        <controls:NavigationViewItemSeparator />
+
+        <controls:NavigationViewItem
+          x:Name="MyFilesHeader"
+          IsExpanded="True"
+          IsTabStop="False"
+          SelectsOnInvoked="False">
+          <controls:NavigationViewItem.Icon>
+            <FontIcon
+              Foreground="{ThemeResource AccentFillColorDefaultBrush}"
+              Glyph="&#xE8F1;" />
+          </controls:NavigationViewItem.Icon>
+          <controls:NavigationViewItem.Content>
+            <Grid Width="176" ColumnDefinitions="*,Auto">
+              <TextBlock
+                VerticalAlignment="Center"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                FontWeight="SemiBold"
+                Text="My files" />
+              <Button
+                Grid.Column="1"
+                Width="28"
+                Height="28"
+                Padding="0"
+                Click="NewGroupButton_Click"
+                Style="{StaticResource SubtleButtonStyle}"
+                ToolTipService.ToolTip="New group">
+                <FontIcon FontSize="12" Glyph="&#xE710;" />
+              </Button>
+            </Grid>
+          </controls:NavigationViewItem.Content>
+          <controls:NavigationViewItem.MenuItems>
+            <controls:NavigationViewItem
+              x:Name="DefaultFilesNavigationItem"
+              Content="default"
+              IsExpanded="True"
+              Tag="FileHome">
+              <controls:NavigationViewItem.Icon>
+                <FontIcon Glyph="&#xE8B7;" />
+              </controls:NavigationViewItem.Icon>
+            </controls:NavigationViewItem>
+          </controls:NavigationViewItem.MenuItems>
+        </controls:NavigationViewItem>
+
+        <controls:NavigationViewItemSeparator />
+
+        <controls:NavigationViewItem
+          x:Name="LinkedStorageHeader"
+          IsTabStop="False"
+          SelectsOnInvoked="False">
+          <controls:NavigationViewItem.Icon>
+            <FontIcon
+              Foreground="{ThemeResource AccentFillColorDefaultBrush}"
+              Glyph="&#xE753;" />
+          </controls:NavigationViewItem.Icon>
+          <controls:NavigationViewItem.Content>
+            <Grid Width="176" ColumnDefinitions="*,Auto">
+              <TextBlock
+                VerticalAlignment="Center"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                FontWeight="SemiBold"
+                Text="Linked Storage" />
+              <Button
+                Grid.Column="1"
+                Width="28"
+                Height="28"
+                Padding="0"
+                Style="{StaticResource SubtleButtonStyle}"
+                ToolTipService.ToolTip="Add storage">
+                <FontIcon FontSize="12" Glyph="&#xE710;" />
+                <Button.Flyout>
+                  <MenuFlyout Placement="BottomEdgeAlignedRight">
+                    <MenuFlyoutItem
+                      Click="LinkLocalFolderMenuItem_Click"
+                      Text="Link local folder">
+                      <MenuFlyoutItem.Icon>
+                        <FontIcon Glyph="&#xE8B7;" />
+                      </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutSeparator />
+                    <MenuFlyoutSubItem Text="Cloud storage">
+                      <MenuFlyoutSubItem.Icon>
+                        <FontIcon Glyph="&#xE753;" />
+                      </MenuFlyoutSubItem.Icon>
+                      <MenuFlyoutItem IsEnabled="False" Text="OneDrive">
+                        <MenuFlyoutItem.Icon>
+                          <ImageIcon Source="ms-appx:///Assets/CloudStorage/OneDrive.png" />
+                        </MenuFlyoutItem.Icon>
+                      </MenuFlyoutItem>
+                      <MenuFlyoutItem IsEnabled="False" Text="Dropbox">
+                        <MenuFlyoutItem.Icon>
+                          <ImageIcon Source="ms-appx:///Assets/CloudStorage/Dropbox.png" />
+                        </MenuFlyoutItem.Icon>
+                      </MenuFlyoutItem>
+                      <MenuFlyoutItem IsEnabled="False" Text="WebDAV (Beta)">
+                        <MenuFlyoutItem.Icon>
+                          <ImageIcon Source="ms-appx:///Assets/CloudStorage/WebDAV.png" />
+                        </MenuFlyoutItem.Icon>
+                      </MenuFlyoutItem>
+                    </MenuFlyoutSubItem>
+                  </MenuFlyout>
+                </Button.Flyout>
+              </Button>
+            </Grid>
+          </controls:NavigationViewItem.Content>
+        </controls:NavigationViewItem>
+      </controls:NavigationView.MenuItems>
+
+      <controls:NavigationView.PaneFooter>
+        <Button
+          HorizontalAlignment="Right"
+          Click="SortButton_Click"
+          Style="{StaticResource SubtleButtonStyle}"
+          ToolTipService.ToolTip="Sort files">
+          <FontIcon FontSize="16" Glyph="&#xE8CB;" />
+        </Button>
+      </controls:NavigationView.PaneFooter>
+
+      <Grid Background="Transparent">
+        <ScrollViewer
+          x:Name="HomePage"
+          HorizontalScrollBarVisibility="Disabled"
+          VerticalScrollBarVisibility="Auto">
+          <StackPanel
+            MaxWidth="1320"
+            Padding="48,44,48,56"
+            HorizontalAlignment="Stretch"
+            Spacing="32">
+            <TextBlock
+              Margin="0,26,0,0"
+              HorizontalAlignment="Center"
+              Style="{StaticResource TitleTextBlockStyle}"
+              Text="Welcome to ExcalidrawZ" />
+
+            <AutoSuggestBox
+              x:Name="HomeSearchBox"
+              Width="560"
+              HorizontalAlignment="Center"
+              PlaceholderText="Search"
+              QueryIcon="Find"
+              TextChanged="HomeSearchBox_TextChanged" />
+
+            <StackPanel Spacing="12">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <FontIcon FontSize="16" Glyph="&#xE823;" />
+                <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Recently visited" />
+              </StackPanel>
+
+              <Grid MinHeight="172">
+                <ListView
+                  x:Name="HomeRecentDocumentsList"
+                  IsItemClickEnabled="True"
+                  ItemClick="RecentDocumentsList_ItemClick"
+                  ItemsSource="{x:Bind ViewModel.FilteredDocuments, Mode=OneWay}"
+                  SelectionMode="None"
+                  ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                  ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                  <ListView.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <ItemsStackPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                  </ListView.ItemsPanel>
+                  <ListView.ItemTemplate>
+                    <DataTemplate>
+                      <Border
+                        Width="224"
+                        Height="156"
+                        Margin="0,0,10,0"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8">
+                        <Grid RowDefinitions="106,*">
+                          <Grid Background="{ThemeResource ControlFillColorSecondaryBrush}">
+                            <FontIcon
+                              FontSize="34"
+                              Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                              Glyph="&#xE8A5;" />
+                          </Grid>
+                          <Grid
+                            Grid.Row="1"
+                            Padding="10,6"
+                            Background="{ThemeResource LayerFillColorAltBrush}"
+                            RowDefinitions="Auto,Auto">
+                            <TextBlock
+                              Style="{StaticResource BodyStrongTextBlockStyle}"
+                              Text="{Binding DisplayName}"
+                              TextTrimming="CharacterEllipsis" />
+                            <TextBlock
+                              Grid.Row="1"
+                              Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                              Style="{StaticResource CaptionTextBlockStyle}"
+                              Text="{Binding FolderName}"
+                              TextTrimming="CharacterEllipsis" />
+                          </Grid>
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ListView.ItemTemplate>
+                </ListView>
+
+                <Border
+                  x:Name="HomeRecentEmptyText"
+                  Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                  BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                  BorderThickness="1"
+                  CornerRadius="8"
+                  IsHitTestVisible="False">
+                  <TextBlock
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{StaticResource BodyTextBlockStyle}"
+                    Text="No recent files yet…" />
+                </Border>
+              </Grid>
+            </StackPanel>
+
+            <StackPanel Spacing="12">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <FontIcon FontSize="16" Glyph="&#xE82F;" />
+                <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Tips" />
+              </StackPanel>
+
+              <ScrollViewer
+                HorizontalScrollBarVisibility="Auto"
+                HorizontalScrollMode="Enabled"
+                VerticalScrollBarVisibility="Disabled"
+                VerticalScrollMode="Disabled">
+                <StackPanel Orientation="Horizontal" Spacing="14">
+                  <Border
+                    Width="250"
+                    Padding="0,0,0,12"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8">
+                    <StackPanel Spacing="10">
+                      <Grid Height="116" Background="{ThemeResource ControlFillColorSecondaryBrush}">
+                        <FontIcon FontSize="42" Foreground="{ThemeResource AccentFillColorDefaultBrush}" Glyph="&#xE946;" />
+                      </Grid>
+                      <TextBlock Margin="12,0" Style="{StaticResource BodyStrongTextBlockStyle}" Text="What's new" />
+                      <TextBlock Margin="12,0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="The latest ExcalidrawZ features." />
+                    </StackPanel>
+                  </Border>
+                  <Border
+                    Width="250"
+                    Padding="0,0,0,12"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8">
+                    <StackPanel Spacing="10">
+                      <Grid Height="116" Background="{ThemeResource ControlFillColorSecondaryBrush}">
+                        <FontIcon FontSize="42" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Glyph="&#xE945;" />
+                      </Grid>
+                      <TextBlock Margin="12,0" Style="{StaticResource BodyStrongTextBlockStyle}" Text="AI chat" />
+                      <TextBlock Margin="12,0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="Read, explain, and edit your canvas." />
+                    </StackPanel>
+                  </Border>
+                  <Border
+                    Width="250"
+                    Padding="0,0,0,12"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8">
+                    <StackPanel Spacing="10">
+                      <Grid Height="116" Background="{ThemeResource ControlFillColorSecondaryBrush}">
+                        <FontIcon FontSize="42" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Glyph="&#xE8FD;" />
+                      </Grid>
+                      <TextBlock Margin="12,0" Style="{StaticResource BodyStrongTextBlockStyle}" Text="Organize files" />
+                      <TextBlock Margin="12,0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="Keep drawings together in folders." />
+                    </StackPanel>
+                  </Border>
+                  <Border
+                    Width="250"
+                    Padding="0,0,0,12"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8">
+                    <StackPanel Spacing="10">
+                      <Grid Height="116" Background="{ThemeResource ControlFillColorSecondaryBrush}">
+                        <FontIcon FontSize="42" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Glyph="&#xE81C;" />
+                      </Grid>
+                      <TextBlock Margin="12,0" Style="{StaticResource BodyStrongTextBlockStyle}" Text="File history" />
+                      <TextBlock Margin="12,0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="Recover earlier drawing versions." />
+                    </StackPanel>
+                  </Border>
+                  <Border
+                    Width="250"
+                    Padding="0,0,0,12"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8">
+                    <StackPanel Spacing="10">
+                      <Grid Height="116" Background="{ThemeResource ControlFillColorSecondaryBrush}">
+                        <FontIcon FontSize="42" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Glyph="&#xE72D;" />
+                      </Grid>
+                      <TextBlock Margin="12,0" Style="{StaticResource BodyStrongTextBlockStyle}" Text="Share" />
+                      <TextBlock Margin="12,0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="Share drawings with other people." />
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+              </ScrollViewer>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+
+        <ScrollViewer
+          x:Name="FileHomePage"
+          HorizontalScrollBarVisibility="Disabled"
+          VerticalScrollBarVisibility="Auto"
+          Visibility="Collapsed">
+          <StackPanel Padding="48,42,48,56" Spacing="24">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="default" />
+              <Button Grid.Column="1" Style="{StaticResource SubtleButtonStyle}" ToolTipService.ToolTip="More options">
+                <FontIcon Glyph="&#xE712;" />
+              </Button>
+            </Grid>
+
+            <CommandBar Background="Transparent" DefaultLabelPosition="Right">
+              <AppBarButton
+                Click="NewDrawingButton_Click"
+                Icon="Add"
+                IsEnabled="{x:Bind ViewModel.IsCanvasReady, Mode=OneWay}"
+                Label="New drawing" />
+              <AppBarButton
+                Click="OpenButton_Click"
+                Icon="OpenFile"
+                IsEnabled="{x:Bind ViewModel.IsCanvasReady, Mode=OneWay}"
+                Label="Import file" />
+              <AppBarButton Click="NewFolderButton_Click" Icon="NewFolder" Label="New folder" />
+            </CommandBar>
+
+            <Grid MinHeight="420">
+              <GridView
+                x:Name="FileHomeDocumentsGrid"
+                IsItemClickEnabled="True"
+                ItemClick="RecentDocumentsList_ItemClick"
+                ItemsSource="{x:Bind ViewModel.FilteredDocuments, Mode=OneWay}"
+                SelectionMode="None">
+                <GridView.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <ItemsWrapGrid ItemHeight="190" ItemWidth="240" Orientation="Horizontal" />
+                  </ItemsPanelTemplate>
+                </GridView.ItemsPanel>
+                <GridView.ItemTemplate>
+                  <DataTemplate>
+                    <Border
+                      Width="228"
+                      Height="178"
+                      Margin="0,0,12,12"
+                      Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                      BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                      BorderThickness="1"
+                      CornerRadius="8">
+                      <Grid RowDefinitions="120,*">
+                        <Grid Background="{ThemeResource ControlFillColorSecondaryBrush}">
+                          <FontIcon FontSize="38" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Glyph="&#xE8A5;" />
+                        </Grid>
+                        <StackPanel Grid.Row="1" Padding="10,7" Spacing="2">
+                          <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="{Binding ModifiedText}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </GridView.ItemTemplate>
+              </GridView>
+
+              <StackPanel
+                x:Name="FileHomeEmptyState"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                IsHitTestVisible="False"
+                Spacing="12">
+                <FontIcon HorizontalAlignment="Center" FontSize="44" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="&#xE8B7;" />
+                <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource BodyTextBlockStyle}" Text="No files in this folder yet." />
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </ScrollViewer>
+
+        <ScrollViewer
+          x:Name="CollaborationPage"
+          HorizontalContentAlignment="Stretch"
+          HorizontalScrollBarVisibility="Disabled"
+          VerticalScrollBarVisibility="Auto"
+          Visibility="Collapsed">
+          <ScrollViewer.Resources>
+            <Storyboard x:Name="CollaborationEntranceStoryboard">
+              <DoubleAnimation
+                BeginTime="0:0:0.2"
+                Duration="0:0:1.2"
+                Storyboard.TargetName="CollaborationHeroBackground"
+                Storyboard.TargetProperty="Opacity"
+                To="0.7">
+                <DoubleAnimation.EasingFunction>
+                  <CubicEase EasingMode="EaseInOut" />
+                </DoubleAnimation.EasingFunction>
+              </DoubleAnimation>
+              <DoubleAnimation
+                BeginTime="0:0:0.2"
+                Duration="0:0:1.2"
+                EnableDependentAnimation="True"
+                Storyboard.TargetName="BlueCollaboratorTransform"
+                Storyboard.TargetProperty="X"
+                To="-240">
+                <DoubleAnimation.EasingFunction>
+                  <CubicEase EasingMode="EaseInOut" />
+                </DoubleAnimation.EasingFunction>
+              </DoubleAnimation>
+              <DoubleAnimation
+                BeginTime="0:0:0.2"
+                Duration="0:0:1.2"
+                EnableDependentAnimation="True"
+                Storyboard.TargetName="BlueCollaboratorTransform"
+                Storyboard.TargetProperty="Y"
+                To="36">
+                <DoubleAnimation.EasingFunction>
+                  <CubicEase EasingMode="EaseInOut" />
+                </DoubleAnimation.EasingFunction>
+              </DoubleAnimation>
+              <DoubleAnimation
+                BeginTime="0:0:0.2"
+                Duration="0:0:1.2"
+                EnableDependentAnimation="True"
+                Storyboard.TargetName="GreenCollaboratorTransform"
+                Storyboard.TargetProperty="X"
+                To="170">
+                <DoubleAnimation.EasingFunction>
+                  <CubicEase EasingMode="EaseInOut" />
+                </DoubleAnimation.EasingFunction>
+              </DoubleAnimation>
+              <DoubleAnimation
+                BeginTime="0:0:0.2"
+                Duration="0:0:1.2"
+                EnableDependentAnimation="True"
+                Storyboard.TargetName="GreenCollaboratorTransform"
+                Storyboard.TargetProperty="Y"
+                To="-70">
+                <DoubleAnimation.EasingFunction>
+                  <CubicEase EasingMode="EaseInOut" />
+                </DoubleAnimation.EasingFunction>
+              </DoubleAnimation>
+              <DoubleAnimation
+                BeginTime="0:0:0.2"
+                Duration="0:0:1.2"
+                EnableDependentAnimation="True"
+                Storyboard.TargetName="RedCollaboratorTransform"
+                Storyboard.TargetProperty="X"
+                To="-150">
+                <DoubleAnimation.EasingFunction>
+                  <CubicEase EasingMode="EaseInOut" />
+                </DoubleAnimation.EasingFunction>
+              </DoubleAnimation>
+              <DoubleAnimation
+                BeginTime="0:0:0.2"
+                Duration="0:0:1.2"
+                EnableDependentAnimation="True"
+                Storyboard.TargetName="RedCollaboratorTransform"
+                Storyboard.TargetProperty="Y"
+                To="-86">
+                <DoubleAnimation.EasingFunction>
+                  <CubicEase EasingMode="EaseInOut" />
+                </DoubleAnimation.EasingFunction>
+              </DoubleAnimation>
+              <DoubleAnimation
+                BeginTime="0:0:0.2"
+                Duration="0:0:1.2"
+                EnableDependentAnimation="True"
+                Storyboard.TargetName="YellowCollaboratorTransform"
+                Storyboard.TargetProperty="X"
+                To="200">
+                <DoubleAnimation.EasingFunction>
+                  <CubicEase EasingMode="EaseInOut" />
+                </DoubleAnimation.EasingFunction>
+              </DoubleAnimation>
+              <DoubleAnimation
+                BeginTime="0:0:0.2"
+                Duration="0:0:1.2"
+                EnableDependentAnimation="True"
+                Storyboard.TargetName="YellowCollaboratorTransform"
+                Storyboard.TargetProperty="Y"
+                To="90">
+                <DoubleAnimation.EasingFunction>
+                  <CubicEase EasingMode="EaseInOut" />
+                </DoubleAnimation.EasingFunction>
+              </DoubleAnimation>
+            </Storyboard>
+          </ScrollViewer.Resources>
+          <Grid Padding="40,0,40,56">
+            <Grid
+              Height="540"
+              MaxWidth="1200"
+              Margin="0,56,0,0"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Top">
+              <Grid Height="398" VerticalAlignment="Top">
+                  <Image
+                    x:Name="CollaborationHeroBackground"
+                    IsHitTestVisible="False"
+                    Opacity="0"
+                    RenderTransformOrigin="0.5,0.5"
+                    Source="ms-appx:///Assets/Collaboration/hero-background.png"
+                    Stretch="UniformToFill">
+                    <Image.RenderTransform>
+                      <ScaleTransform ScaleX="1.2" ScaleY="1.2" />
+                    </Image.RenderTransform>
+                  </Image>
+                  <Image
+                    Width="77"
+                    Height="46"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Source="ms-appx:///Assets/Collaboration/collaborator-blue.png">
+                    <Image.RenderTransform>
+                      <TranslateTransform x:Name="BlueCollaboratorTransform" X="-800" Y="400" />
+                    </Image.RenderTransform>
+                  </Image>
+                  <Image
+                    Width="90"
+                    Height="45"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Source="ms-appx:///Assets/Collaboration/collaborator-green.png">
+                    <Image.RenderTransform>
+                      <TranslateTransform x:Name="GreenCollaboratorTransform" X="1000" Y="-1000" />
+                    </Image.RenderTransform>
+                  </Image>
+                  <Image
+                    Width="81"
+                    Height="45"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Source="ms-appx:///Assets/Collaboration/collaborator-red.png">
+                    <Image.RenderTransform>
+                      <TranslateTransform x:Name="RedCollaboratorTransform" X="-1000" Y="-1000" />
+                    </Image.RenderTransform>
+                  </Image>
+                  <Image
+                    Width="64"
+                    Height="44"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Source="ms-appx:///Assets/Collaboration/collaborator-yellow.png">
+                    <Image.RenderTransform>
+                      <TranslateTransform x:Name="YellowCollaboratorTransform" X="1000" Y="1000" />
+                    </Image.RenderTransform>
+                  </Image>
+                  <StackPanel
+                    MaxWidth="500"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Top"
+                    Margin="0,112,0,0"
+                    Spacing="20">
+                    <TextBlock
+                      HorizontalAlignment="Center"
+                      Style="{StaticResource TitleTextBlockStyle}"
+                      Text="Live Collaboration" />
+                    <TextBlock
+                      HorizontalAlignment="Center"
+                      Style="{StaticResource BodyStrongTextBlockStyle}"
+                      Text="Invite people to collaborate on your drawing."
+                      TextAlignment="Center" />
+                    <TextBlock
+                      Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                      Style="{StaticResource BodyTextBlockStyle}"
+                      Text="Sessions are end-to-end encrypted and fully private. Not even our server can see what you draw."
+                      TextAlignment="Center"
+                      TextWrapping="Wrap" />
+                  </StackPanel>
+              </Grid>
+
+              <StackPanel
+                Width="510"
+                Margin="0,350,0,0"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                Spacing="10">
+                <TextBox
+                  x:Name="CollaborationNameTextBox"
+                  PlaceholderText="Your name"
+                  TextChanged="CollaborationNameTextBox_TextChanged" />
+                <Border
+                  Height="1"
+                  Margin="0,2"
+                  Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                <StackPanel HorizontalAlignment="Center" Orientation="Horizontal" Spacing="10">
+                  <Button
+                    x:Name="CreateRoomButton"
+                    Width="170"
+                    Click="CreateRoomButton_Click"
+                    Content="Create a new room"
+                    IsEnabled="False"
+                    Style="{StaticResource AccentButtonStyle}" />
+                  <Button
+                    x:Name="JoinRoomButton"
+                    Width="170"
+                    Click="JoinRoomButton_Click"
+                    Content="Join a room"
+                    IsEnabled="False"
+                    Style="{StaticResource AccentButtonStyle}" />
+                </StackPanel>
+                <InfoBar
+                  x:Name="CollaborationStatusBar"
+                  IsClosable="True"
+                  IsOpen="False"
+                  Severity="Informational" />
+              </StackPanel>
+            </Grid>
+          </Grid>
+        </ScrollViewer>
+
+        <ScrollViewer
+          x:Name="SettingsPage"
+          HorizontalContentAlignment="Stretch"
+          HorizontalScrollBarVisibility="Disabled"
+          VerticalScrollBarVisibility="Auto"
+          Visibility="Collapsed">
+          <StackPanel
+            MaxWidth="920"
+            Margin="32,32,32,56"
+            HorizontalAlignment="Left"
+            Spacing="24">
+            <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="Settings" />
+            <StackPanel Spacing="8">
+              <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Appearance" />
+              <Border
+                Padding="18,14"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Spacing="3">
+                    <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="App theme" />
+                    <TextBlock
+                      Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                      Style="{StaticResource CaptionTextBlockStyle}"
+                      Text="ExcalidrawZ follows your Windows light, dark, and contrast settings." />
+                  </StackPanel>
+                  <TextBlock
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="Use system setting" />
+                </Grid>
+              </Border>
+            </StackPanel>
+            <StackPanel Spacing="8">
+              <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Canvas" />
+              <Border
+                Padding="18,14"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Spacing="3">
+                    <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="Local canvas host" />
+                    <TextBlock
+                      Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                      Style="{StaticResource CaptionTextBlockStyle}"
+                      Text="The bundled ExcalidrawZ core is served only on this device." />
+                  </StackPanel>
+                  <TextBlock
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="127.0.0.1:8486" />
+                </Grid>
+              </Border>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+
+        <Grid x:Name="CanvasPage" RowDefinitions="Auto,*" Visibility="Collapsed">
+          <CommandBar
+            Grid.Row="0"
+            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+            DefaultLabelPosition="Collapsed">
+            <AppBarButton x:Name="OpenButton" Click="OpenButton_Click" Icon="OpenFile" IsEnabled="False" Label="Open" />
+            <AppBarButton x:Name="SaveButton" Click="SaveButton_Click" Icon="Save" IsEnabled="False" Label="Save" />
+            <CommandBar.Content>
+              <TextBlock
+                Margin="12,0"
+                VerticalAlignment="Center"
+                Style="{StaticResource BodyStrongTextBlockStyle}"
+                Text="{x:Bind ViewModel.DocumentName, Mode=OneWay}"
+                TextTrimming="CharacterEllipsis" />
+            </CommandBar.Content>
+          </CommandBar>
+          <controls:WebView2 x:Name="CanvasWebView" Grid.Row="1" />
+        </Grid>
+      </Grid>
+    </controls:NavigationView>
   </Grid>
 </Window>

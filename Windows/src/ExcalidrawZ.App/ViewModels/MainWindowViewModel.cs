@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace ExcalidrawZ.App.ViewModels;
@@ -48,4 +49,56 @@ public sealed class MainWindowViewModel : ObservableObject
     public string WindowTitle => IsDirty
         ? $"{DocumentName} * — ExcalidrawZ"
         : $"{DocumentName} — ExcalidrawZ";
+
+    public ObservableCollection<SidebarDocumentItem> RecentDocuments { get; } = [];
+
+    public ObservableCollection<SidebarDocumentItem> FilteredDocuments { get; } = [];
+
+    public void AddOrPromoteRecentDocument(string path)
+    {
+        SidebarDocumentItem? existing = RecentDocuments.FirstOrDefault(
+            item => string.Equals(item.Path, path, StringComparison.OrdinalIgnoreCase));
+        if (existing is not null)
+        {
+            RecentDocuments.Remove(existing);
+        }
+
+        RecentDocuments.Insert(0, new SidebarDocumentItem(Path.GetFileName(path), path));
+        FilterDocuments();
+    }
+
+    public void FilterDocuments(string? query = null)
+    {
+        IEnumerable<SidebarDocumentItem> documents = RecentDocuments;
+        if (!string.IsNullOrWhiteSpace(query))
+        {
+            documents = documents.Where(item =>
+                item.DisplayName.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
+                item.Path.Contains(query, StringComparison.CurrentCultureIgnoreCase));
+        }
+
+        FilteredDocuments.Clear();
+        foreach (SidebarDocumentItem document in documents)
+        {
+            FilteredDocuments.Add(document);
+        }
+    }
+}
+
+public sealed record SidebarDocumentItem(string DisplayName, string Path)
+{
+    public override string ToString() => DisplayName;
+
+    public string FolderName => System.IO.Path.GetDirectoryName(Path) ?? Path;
+
+    public string ModifiedText
+    {
+        get
+        {
+            DateTime modified = File.GetLastWriteTime(Path);
+            return modified == default
+                ? "Local drawing"
+                : $"Modified {modified:g}";
+        }
+    }
 }

@@ -8,7 +8,7 @@ namespace ExcalidrawZ.Storage.Tests;
 public sealed class AtomicFileDocumentStoreTests
 {
     [TestMethod]
-    public async Task WriteAsync_CreatesNewDocument()
+    public async Task WriteAsyncCreatesNewDocument()
     {
         using TemporaryDirectory directory = new();
         string destinationPath = Path.Combine(directory.Path, "drawing.excalidraw");
@@ -21,7 +21,7 @@ public sealed class AtomicFileDocumentStoreTests
     }
 
     [TestMethod]
-    public async Task WriteAsync_ReplacesExistingDocument()
+    public async Task WriteAsyncReplacesExistingDocument()
     {
         using TemporaryDirectory directory = new();
         string destinationPath = Path.Combine(directory.Path, "drawing.excalidraw");

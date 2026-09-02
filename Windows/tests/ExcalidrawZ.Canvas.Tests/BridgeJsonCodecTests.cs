@@ -7,7 +7,7 @@ namespace ExcalidrawZ.Canvas.Tests;
 public sealed class BridgeJsonCodecTests
 {
     [TestMethod]
-    public async Task Deserialize_AcceptsVersionedFixture()
+    public async Task DeserializeAcceptsVersionedFixture()
     {
         string fixturePath = Path.Combine(
             AppContext.BaseDirectory,
@@ -26,7 +26,7 @@ public sealed class BridgeJsonCodecTests
     }
 
     [TestMethod]
-    public void Deserialize_RejectsUnsupportedProtocolVersion()
+    public void DeserializeRejectsUnsupportedProtocolVersion()
     {
         const string Json = """
             {
@@ -46,7 +46,7 @@ public sealed class BridgeJsonCodecTests
     }
 
     [TestMethod]
-    public void Deserialize_RejectsEventInWrongDirection()
+    public void DeserializeRejectsEventInWrongDirection()
     {
         const string Json = """
             {
@@ -66,7 +66,7 @@ public sealed class BridgeJsonCodecTests
     }
 
     [TestMethod]
-    public void Deserialize_RejectsUnknownEnvelopeProperty()
+    public void DeserializeRejectsUnknownEnvelopeProperty()
     {
         const string Json = """
             {
@@ -86,7 +86,7 @@ public sealed class BridgeJsonCodecTests
     }
 
     [TestMethod]
-    public void Deserialize_RejectsInvalidEventPayload()
+    public void DeserializeRejectsInvalidEventPayload()
     {
         const string Json = """
             {
@@ -106,7 +106,7 @@ public sealed class BridgeJsonCodecTests
     }
 
     [TestMethod]
-    public void Serialize_ProducesNativeToJavaScriptMessage()
+    public void SerializeProducesNativeToJavaScriptMessage()
     {
         BridgeMessage message = BridgeMessage.Create(
             BridgeEvents.RequestSnapshot,

@@ -4,6 +4,12 @@
 *.user
 *.suo
 TestResults/
+node_modules/
+.vite/
+.cache/
+src/ExcalidrawZ.App/Content/Canvas/
+!scripts/
+!scripts/Build-Canvas.ps1
 *.appx
 *.appxbundle
 *.msix

@@ -30,4 +30,47 @@
       <TargetPath>CanvasContent\%(RecursiveDir)%(Filename)%(Extension)</TargetPath>
     </Content>
   </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\Collaboration\hero-background.imageset\Collaboration Hero Background 2x.png">
+      <Link>Assets\Collaboration\hero-background.png</Link>
+      <TargetPath>Assets\Collaboration\hero-background.png</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\Collaboration\collaborator-blue.imageset\collaborator-blue 2x.png">
+      <Link>Assets\Collaboration\collaborator-blue.png</Link>
+      <TargetPath>Assets\Collaboration\collaborator-blue.png</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\Collaboration\collaborator-green.imageset\collaborator-green 2x.png">
+      <Link>Assets\Collaboration\collaborator-green.png</Link>
+      <TargetPath>Assets\Collaboration\collaborator-green.png</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\Collaboration\collaborator-red.imageset\collaborator-red 2x.png">
+      <Link>Assets\Collaboration\collaborator-red.png</Link>
+      <TargetPath>Assets\Collaboration\collaborator-red.png</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\Collaboration\collaborator-yellow.imageset\collaborator-yellow 2x.png">
+      <Link>Assets\Collaboration\collaborator-yellow.png</Link>
+      <TargetPath>Assets\Collaboration\collaborator-yellow.png</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\CloudStorage\OneDrive.imageset\OneDrive@3x.png">
+      <Link>Assets\CloudStorage\OneDrive.png</Link>
+      <TargetPath>Assets\CloudStorage\OneDrive.png</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\CloudStorage\Dropbox.imageset\Dropbox@3x.png">
+      <Link>Assets\CloudStorage\Dropbox.png</Link>
+      <TargetPath>Assets\CloudStorage\Dropbox.png</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\CloudStorage\WebDAV.imageset\WebDAV@3x.png">
+      <Link>Assets\CloudStorage\WebDAV.png</Link>
+      <TargetPath>Assets\CloudStorage\WebDAV.png</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
 </Project>

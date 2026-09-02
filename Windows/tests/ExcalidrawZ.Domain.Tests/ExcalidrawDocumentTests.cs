@@ -8,7 +8,7 @@ namespace ExcalidrawZ.Domain.Tests;
 public sealed class ExcalidrawDocumentTests
 {
     [TestMethod]
-    public void Parse_PreservesUnknownProperties()
+    public void ParsePreservesUnknownProperties()
     {
         const string Json = """
             {
@@ -27,13 +27,13 @@ public sealed class ExcalidrawDocumentTests
     }
 
     [TestMethod]
-    public void Parse_RejectsArrayRoot()
+    public void ParseRejectsArrayRoot()
     {
         Assert.ThrowsExactly<JsonException>(() => ExcalidrawDocument.Parse("[]"));
     }
 
     [TestMethod]
-    public void Parse_RejectsInvalidKnownPropertyKind()
+    public void ParseRejectsInvalidKnownPropertyKind()
     {
         const string Json = """{ "type": "excalidraw", "elements": {} }""";
 

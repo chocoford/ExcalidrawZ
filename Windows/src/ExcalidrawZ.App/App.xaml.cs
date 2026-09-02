@@ -13,7 +13,11 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        mainWindow = new MainWindow();
+        string? startupDocumentPath = Environment.GetCommandLineArgs()
+            .Skip(1)
+            .FirstOrDefault(File.Exists);
+
+        mainWindow = new MainWindow(startupDocumentPath);
         mainWindow.Activate();
     }
 }

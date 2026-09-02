@@ -9,10 +9,13 @@ independently in C#.
 
 ## Status
 
-Technical prototype scaffolding is in progress. The solution now contains the
-initial App, Domain, Storage, and Canvas boundaries, a versioned bridge contract,
-an atomic file writer, and contract tests. The current WebView content is a
-temporary bridge harness rather than the Excalidraw runtime.
+The first native shell is running. It now contains a Fluent WinUI shell using
+NavigationView, Mica, a Windows title bar, and native Home and FileHome
+surfaces modeled on the Apple app. It also contains the
+App/Domain/Storage/Canvas boundaries, a versioned bridge, an atomic file
+writer, and contract tests. A document opens the canvas only after the user
+selects or creates it. The canvas uses the project's `ExcalidrawZ-core` bundle
+and is served by the app from loopback rather than loaded from excalidraw.com.
 
 The App project is temporarily configured for unpackaged launch so its source
 can be prepared without generating binary MSIX assets on macOS. Moving it onto
@@ -22,18 +25,23 @@ is tracked in `WINDOWS-VALIDATION.md`.
 ## Prototype Build
 
 On Windows, install the .NET 10 SDK and the Visual Studio Windows application
-development workload, then run:
+development workload. Build the shared canvas first, then run the app:
 
 ```powershell
 cd Windows
+.\scripts\Build-Canvas.ps1
 dotnet restore ExcalidrawZ.Windows.sln
 dotnet test ExcalidrawZ.Windows.sln
 dotnet run --project src/ExcalidrawZ.App/ExcalidrawZ.App.csproj -p:Platform=x64
 ```
 
-Use `-p:Platform=ARM64` for the ARM64 target. Until the Excalidraw bundle is
-connected, the app displays a local JSON editor used to exercise the trusted
-WebView2 origin, versioned bridge, file picker, and atomic save path.
+`Build-Canvas.ps1` synchronizes the same prebuilt bundle used by macOS from
+`ExcalidrawZ/Resources/excalidraw-latest`. The copied bundle is packaged with
+the Windows app and hosted at `127.0.0.1:8486` in Debug (`8487` in Release),
+matching the Apple client's local-host architecture. Windows does not keep a
+second checkout of `excalidraw-core`.
+
+Use `-p:Platform=ARM64` for the ARM64 target.
 
 ## Product Direction
 

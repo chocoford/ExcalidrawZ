@@ -10,11 +10,15 @@ namespace ExcalidrawZ.Canvas.Hosting;
 /// </summary>
 public sealed class WebViewCanvasHost : IDisposable
 {
-    public const string AssetHostName = "appassets.excalidrawz.local";
-
-    private static readonly Uri EntryPointUri = new($"https://{AssetHostName}/index.html");
+#if DEBUG
+    public const int CanvasServerPort = 8486;
+#else
+    public const int CanvasServerPort = 8487;
+#endif
 
     private readonly WebView2 webView;
+    private LocalCanvasServer? localServer;
+    private Uri? trustedOrigin;
     private bool isInitialized;
 
     public WebViewCanvasHost(WebView2 webView)
@@ -36,11 +40,11 @@ public sealed class WebViewCanvasHost : IDisposable
         }
 
         string fullContentRoot = Path.GetFullPath(contentRoot);
-        if (!Directory.Exists(fullContentRoot))
-        {
-            throw new DirectoryNotFoundException(
-                $"The canvas content directory does not exist: {fullContentRoot}");
-        }
+        localServer = new LocalCanvasServer(fullContentRoot, CanvasServerPort);
+        localServer.Start();
+        Uri serverBaseUri = localServer.BaseUri ??
+            throw new InvalidOperationException("The local canvas server did not provide an origin.");
+        trustedOrigin = serverBaseUri;
 
         await webView.EnsureCoreWebView2Async();
 
@@ -48,21 +52,17 @@ public sealed class WebViewCanvasHost : IDisposable
         coreWebView.Settings.IsWebMessageEnabled = true;
         coreWebView.Settings.AreHostObjectsAllowed = false;
         coreWebView.Settings.IsScriptEnabled = true;
+        await coreWebView.AddScriptToExecuteOnDocumentCreatedAsync(CanvasBridgeBootstrap.Script);
 #if !DEBUG
         coreWebView.Settings.AreDevToolsEnabled = false;
 #endif
-
-        coreWebView.SetVirtualHostNameToFolderMapping(
-            AssetHostName,
-            fullContentRoot,
-            CoreWebView2HostResourceAccessKind.DenyCors);
 
         coreWebView.WebMessageReceived += OnWebMessageReceived;
         coreWebView.NavigationStarting += OnNavigationStarting;
         coreWebView.NewWindowRequested += OnNewWindowRequested;
 
         isInitialized = true;
-        webView.Source = EntryPointUri;
+        webView.Source = new Uri(serverBaseUri, "index.html");
     }
 
     public void Send(BridgeMessage message)
@@ -87,6 +87,9 @@ public sealed class WebViewCanvasHost : IDisposable
         coreWebView.WebMessageReceived -= OnWebMessageReceived;
         coreWebView.NavigationStarting -= OnNavigationStarting;
         coreWebView.NewWindowRequested -= OnNewWindowRequested;
+        localServer?.Dispose();
+        localServer = null;
+        trustedOrigin = null;
         isInitialized = false;
     }
 
@@ -140,12 +143,13 @@ public sealed class WebViewCanvasHost : IDisposable
         }
     }
 
-    private static bool IsTrustedOrigin(string source)
+    private bool IsTrustedOrigin(string source)
     {
-        return Uri.TryCreate(source, UriKind.Absolute, out Uri? uri) &&
-            string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal) &&
-            string.Equals(uri.Host, AssetHostName, StringComparison.Ordinal) &&
-            uri.IsDefaultPort;
+        return trustedOrigin is not null &&
+            Uri.TryCreate(source, UriKind.Absolute, out Uri? uri) &&
+            string.Equals(uri.Scheme, trustedOrigin.Scheme, StringComparison.Ordinal) &&
+            string.Equals(uri.Host, trustedOrigin.Host, StringComparison.Ordinal) &&
+            uri.Port == trustedOrigin.Port;
     }
 }
 #endif
