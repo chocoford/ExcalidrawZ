@@ -5,6 +5,233 @@
   xmlns:controls="using:Microsoft.UI.Xaml.Controls">
 
   <Grid x:Name="RootGrid" Background="Transparent" RowDefinitions="40,*">
+  <Grid.Resources>
+    <SolidColorBrush
+      x:Key="CanvasToolbarActiveFillBrush"
+      Color="{ThemeResource SystemAccentColor}" />
+    <SolidColorBrush
+      x:Key="CanvasToolbarActiveForegroundBrush"
+      Color="{ThemeResource SystemAccentColor}" />
+    <SolidColorBrush
+      x:Key="CanvasToolbarInactiveForegroundBrush"
+      Color="{ThemeResource TextFillColorPrimary}" />
+    <SolidColorBrush x:Key="CanvasToolbarTransparentBrush" Color="Transparent" />
+
+    <Style x:Key="CanvasToolbarSurfaceStyle" TargetType="Border">
+      <Setter Property="Background" Value="{ThemeResource ControlFillColorDefaultBrush}" />
+      <Setter Property="BorderBrush" Value="{ThemeResource ControlStrokeColorDefaultBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="9" />
+    </Style>
+
+    <Style x:Key="SettingsCardStyle" TargetType="Border">
+      <Setter Property="MinHeight" Value="68" />
+      <Setter Property="Padding" Value="16,10" />
+      <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+      <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="4" />
+    </Style>
+
+    <Style x:Key="SettingsCardIconStyle" TargetType="FontIcon">
+      <Setter Property="Width" Value="32" />
+      <Setter Property="Margin" Value="0,0,12,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="FontSize" Value="18" />
+      <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+    </Style>
+
+    <Style x:Key="SettingsSectionHeaderStyle" TargetType="TextBlock">
+      <Setter Property="Margin" Value="0,0,0,2" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+    </Style>
+
+    <Style x:Key="SettingsCardTitleStyle" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+    </Style>
+
+    <Style x:Key="SettingsCardDescriptionStyle" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <Style x:Key="SettingsCardValueStyle" TargetType="TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+    </Style>
+
+    <Style x:Key="CanvasToolbarToggleStyle" TargetType="AppBarToggleButton">
+      <Setter Property="Width" Value="34" />
+      <Setter Property="Height" Value="30" />
+      <Setter Property="MinWidth" Value="34" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{ThemeResource DividerStrokeColorDefaultBrush}" />
+      <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+      <Setter Property="UseSystemFocusVisuals" Value="True" />
+      <Setter Property="FocusVisualMargin" Value="-2" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="AppBarToggleButton">
+            <Border
+              x:Name="Root"
+              Background="Transparent"
+              BorderBrush="{TemplateBinding BorderBrush}"
+              BorderThickness="{TemplateBinding BorderThickness}"
+              Control.IsTemplateFocusTarget="True">
+              <Grid>
+                <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup x:Name="CommonStates">
+                  <VisualState x:Name="Normal" />
+                  <VisualState x:Name="PointerOver">
+                    <VisualState.Setters>
+                      <Setter Target="InteractionFill.Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                    </VisualState.Setters>
+                  </VisualState>
+                  <VisualState x:Name="Pressed">
+                    <VisualState.Setters>
+                      <Setter Target="InteractionFill.Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}" />
+                      <Setter Target="ToolContent.Opacity" Value="0.72" />
+                    </VisualState.Setters>
+                  </VisualState>
+                  <VisualState x:Name="Disabled">
+                    <VisualState.Setters>
+                      <Setter Target="Root.Opacity" Value="0.36" />
+                    </VisualState.Setters>
+                  </VisualState>
+                  <VisualState x:Name="Checked">
+                    <VisualState.Setters>
+                      <Setter Target="SelectionFill.Opacity" Value="0.18" />
+                      <Setter Target="IconPresenter.Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                      <Setter Target="ShortcutLabel.Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                    </VisualState.Setters>
+                  </VisualState>
+                  <VisualState x:Name="CheckedPointerOver">
+                    <VisualState.Setters>
+                      <Setter Target="SelectionFill.Opacity" Value="0.24" />
+                      <Setter Target="IconPresenter.Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                      <Setter Target="ShortcutLabel.Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                    </VisualState.Setters>
+                  </VisualState>
+                  <VisualState x:Name="CheckedPressed">
+                    <VisualState.Setters>
+                      <Setter Target="SelectionFill.Opacity" Value="0.3" />
+                      <Setter Target="IconPresenter.Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                      <Setter Target="ShortcutLabel.Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                      <Setter Target="ToolContent.Opacity" Value="0.72" />
+                    </VisualState.Setters>
+                  </VisualState>
+                  <VisualState x:Name="CheckedDisabled">
+                    <VisualState.Setters>
+                      <Setter Target="SelectionFill.Opacity" Value="0.1" />
+                      <Setter Target="Root.Opacity" Value="0.36" />
+                    </VisualState.Setters>
+                  </VisualState>
+                </VisualStateGroup>
+                </VisualStateManager.VisualStateGroups>
+
+              <Border
+                x:Name="InteractionFill"
+                Margin="1"
+                Background="Transparent"
+                CornerRadius="6" />
+              <Border
+                x:Name="SelectionFill"
+                Margin="2"
+                Background="{TemplateBinding Background}"
+                CornerRadius="6"
+                Opacity="0.24" />
+              <Grid x:Name="ToolContent">
+                <ContentPresenter
+                  x:Name="IconPresenter"
+                  Width="18"
+                  Height="18"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  Content="{TemplateBinding Icon}"
+                  Foreground="{TemplateBinding Foreground}" />
+                <TextBlock
+                  x:Name="ShortcutLabel"
+                  Margin="0,0,3,1"
+                  HorizontalAlignment="Right"
+                  VerticalAlignment="Bottom"
+                  FontSize="9"
+                  Foreground="{TemplateBinding Foreground}"
+                  IsHitTestVisible="False"
+                  Text="{TemplateBinding KeyboardAcceleratorTextOverride}" />
+              </Grid>
+              </Grid>
+            </Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="CanvasToolbarButtonStyle" TargetType="AppBarButton">
+      <Setter Property="Width" Value="34" />
+      <Setter Property="Height" Value="30" />
+      <Setter Property="MinWidth" Value="34" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+      <Setter Property="UseSystemFocusVisuals" Value="True" />
+      <Setter Property="FocusVisualMargin" Value="-2" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="AppBarButton">
+            <Grid x:Name="Root" Background="Transparent" Control.IsTemplateFocusTarget="True">
+              <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup x:Name="CommonStates">
+                  <VisualState x:Name="Normal" />
+                  <VisualState x:Name="PointerOver">
+                    <VisualState.Setters>
+                      <Setter Target="InteractionFill.Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                    </VisualState.Setters>
+                  </VisualState>
+                  <VisualState x:Name="Pressed">
+                    <VisualState.Setters>
+                      <Setter Target="InteractionFill.Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}" />
+                      <Setter Target="IconPresenter.Opacity" Value="0.72" />
+                    </VisualState.Setters>
+                  </VisualState>
+                  <VisualState x:Name="Disabled">
+                    <VisualState.Setters>
+                      <Setter Target="Root.Opacity" Value="0.36" />
+                    </VisualState.Setters>
+                  </VisualState>
+                </VisualStateGroup>
+              </VisualStateManager.VisualStateGroups>
+              <Border
+                x:Name="InteractionFill"
+                Margin="1"
+                Background="Transparent"
+                CornerRadius="6" />
+              <ContentPresenter
+                x:Name="IconPresenter"
+                Width="18"
+                Height="18"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Content="{TemplateBinding Icon}"
+                Foreground="{TemplateBinding Foreground}" />
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Grid.Resources>
+    <Grid.KeyboardAccelerators>
+      <KeyboardAccelerator
+        Invoked="NewFileKeyboardAccelerator_Invoked"
+        Key="N"
+        Modifiers="Control" />
+    </Grid.KeyboardAccelerators>
     <Grid
       x:Name="AppTitleBar"
       Grid.Row="0"
@@ -13,10 +240,251 @@
       ColumnDefinitions="Auto,8,*">
       <FontIcon VerticalAlignment="Center" FontSize="15" Glyph="&#xE70F;" />
       <TextBlock
+        x:Name="AppTitleText"
         Grid.Column="2"
+        HorizontalAlignment="Left"
+        MaxWidth="180"
         VerticalAlignment="Center"
         Style="{StaticResource CaptionTextBlockStyle}"
-        Text="ExcalidrawZ" />
+        Text="ExcalidrawZ"
+        TextTrimming="CharacterEllipsis" />
+
+      <StackPanel
+        x:Name="CanvasToolbar"
+        Grid.Column="2"
+        Height="34"
+        HorizontalAlignment="Center"
+        IsHitTestVisible="False"
+        Opacity="0.36"
+        Orientation="Horizontal"
+        Spacing="7"
+        VerticalAlignment="Center"
+        Visibility="Collapsed">
+        <StackPanel.Resources>
+          <Style
+            BasedOn="{StaticResource CanvasToolbarToggleStyle}"
+            TargetType="AppBarToggleButton" />
+          <Style
+            BasedOn="{StaticResource CanvasToolbarButtonStyle}"
+            TargetType="AppBarButton" />
+        </StackPanel.Resources>
+
+        <Border Padding="1" Style="{StaticResource CanvasToolbarSurfaceStyle}">
+          <AppBarToggleButton
+            x:Name="ToolLockButton"
+            BorderThickness="0"
+            Click="ToolLockButton_Click"
+            Label="Keep active tool"
+            ToolTipService.ToolTip="Keep active tool (Q)">
+            <AppBarToggleButton.Icon>
+              <FontIcon x:Name="ToolLockIcon" Glyph="&#xE785;" />
+            </AppBarToggleButton.Icon>
+          </AppBarToggleButton>
+        </Border>
+
+        <Border
+          x:Name="CanvasToolGroupSurface"
+          Padding="2,1"
+          Style="{StaticResource CanvasToolbarSurfaceStyle}">
+          <StackPanel Orientation="Horizontal">
+            <AppBarButton
+              x:Name="DenseToolPickerButton"
+              Label="Selection"
+              ToolTipService.ToolTip="Active drawing tool"
+              Visibility="Collapsed">
+              <AppBarButton.Icon>
+                <FontIcon x:Name="DenseToolPickerIcon" Glyph="&#xE7C9;" />
+              </AppBarButton.Icon>
+            </AppBarButton>
+        <AppBarToggleButton
+          x:Name="SelectionToolButton"
+          Click="CanvasToolButton_Click"
+          IsChecked="True"
+          KeyboardAcceleratorTextOverride="1"
+          Label="Selection"
+          Tag="selection"
+          ToolTipService.ToolTip="Selection (V)">
+          <AppBarToggleButton.Icon>
+            <FontIcon Glyph="&#xE7C9;" />
+          </AppBarToggleButton.Icon>
+        </AppBarToggleButton>
+        <AppBarToggleButton
+          x:Name="RectangleToolButton"
+          Click="CanvasToolButton_Click"
+          KeyboardAcceleratorTextOverride="2"
+          Label="Rectangle"
+          Tag="rectangle"
+          ToolTipService.ToolTip="Rectangle (R)">
+          <AppBarToggleButton.Icon>
+            <FontIcon FontFamily="Segoe UI Symbol" Glyph="&#x25A1;" />
+          </AppBarToggleButton.Icon>
+        </AppBarToggleButton>
+        <AppBarToggleButton
+          x:Name="DiamondToolButton"
+          Click="CanvasToolButton_Click"
+          KeyboardAcceleratorTextOverride="3"
+          Label="Diamond"
+          Tag="diamond"
+          ToolTipService.ToolTip="Diamond (D)">
+          <AppBarToggleButton.Icon>
+            <FontIcon FontFamily="Segoe UI Symbol" Glyph="&#x25C7;" />
+          </AppBarToggleButton.Icon>
+        </AppBarToggleButton>
+        <AppBarToggleButton
+          x:Name="EllipseToolButton"
+          Click="CanvasToolButton_Click"
+          KeyboardAcceleratorTextOverride="4"
+          Label="Ellipse"
+          Tag="ellipse"
+          ToolTipService.ToolTip="Ellipse (O)">
+          <AppBarToggleButton.Icon>
+            <FontIcon FontFamily="Segoe UI Symbol" Glyph="&#x25CB;" />
+          </AppBarToggleButton.Icon>
+        </AppBarToggleButton>
+        <AppBarToggleButton
+          x:Name="ArrowToolButton"
+          Click="CanvasToolButton_Click"
+          KeyboardAcceleratorTextOverride="5"
+          Label="Arrow"
+          Tag="arrow"
+          ToolTipService.ToolTip="Arrow (A)">
+          <AppBarToggleButton.Icon>
+            <FontIcon FontFamily="Segoe UI Symbol" Glyph="&#x2197;" />
+          </AppBarToggleButton.Icon>
+        </AppBarToggleButton>
+        <AppBarToggleButton
+          x:Name="LineToolButton"
+          Click="CanvasToolButton_Click"
+          KeyboardAcceleratorTextOverride="6"
+          Label="Line"
+          Tag="line"
+          ToolTipService.ToolTip="Line (L)">
+          <AppBarToggleButton.Icon>
+            <FontIcon FontFamily="Segoe UI Symbol" Glyph="&#x2571;" />
+          </AppBarToggleButton.Icon>
+        </AppBarToggleButton>
+        <AppBarToggleButton
+          x:Name="DrawToolButton"
+          Click="CanvasToolButton_Click"
+          KeyboardAcceleratorTextOverride="7"
+          Label="Draw"
+          Tag="freedraw"
+          ToolTipService.ToolTip="Draw (P)">
+          <AppBarToggleButton.Icon>
+            <FontIcon Glyph="&#xE76D;" />
+          </AppBarToggleButton.Icon>
+        </AppBarToggleButton>
+        <AppBarToggleButton
+          x:Name="TextToolButton"
+          Click="CanvasToolButton_Click"
+          KeyboardAcceleratorTextOverride="8"
+          Label="Text"
+          Tag="text"
+          ToolTipService.ToolTip="Text (T)">
+          <AppBarToggleButton.Icon>
+            <FontIcon Glyph="&#xE8D2;" />
+          </AppBarToggleButton.Icon>
+        </AppBarToggleButton>
+        <AppBarToggleButton
+          x:Name="ImageToolButton"
+          Click="CanvasToolButton_Click"
+          KeyboardAcceleratorTextOverride="9"
+          Label="Image"
+          Tag="image"
+          ToolTipService.ToolTip="Insert image (9)">
+          <AppBarToggleButton.Icon>
+            <FontIcon Glyph="&#xE91B;" />
+          </AppBarToggleButton.Icon>
+        </AppBarToggleButton>
+        <AppBarToggleButton
+          x:Name="EraserToolButton"
+          Click="CanvasToolButton_Click"
+          KeyboardAcceleratorTextOverride="0"
+          Label="Eraser"
+          Tag="eraser"
+          ToolTipService.ToolTip="Eraser (E)">
+          <AppBarToggleButton.Icon>
+            <FontIcon Glyph="&#xE75C;" />
+          </AppBarToggleButton.Icon>
+        </AppBarToggleButton>
+        <AppBarToggleButton
+          x:Name="LaserToolButton"
+          Click="CanvasToolButton_Click"
+          Label="Laser pointer"
+          Tag="laser"
+          ToolTipService.ToolTip="Laser pointer (K)">
+          <AppBarToggleButton.Icon>
+            <FontIcon Glyph="&#xE7E6;" />
+          </AppBarToggleButton.Icon>
+        </AppBarToggleButton>
+        <AppBarToggleButton
+          x:Name="HandToolButton"
+          Click="CanvasToolButton_Click"
+          Label="Hand"
+          Tag="hand"
+          ToolTipService.ToolTip="Hand (H)">
+          <AppBarToggleButton.Icon>
+            <FontIcon Glyph="&#xE765;" />
+          </AppBarToggleButton.Icon>
+        </AppBarToggleButton>
+        <AppBarToggleButton
+          x:Name="FrameToolButton"
+          Click="CanvasToolButton_Click"
+          Label="Frame"
+          Tag="frame"
+          ToolTipService.ToolTip="Frame (F)">
+          <AppBarToggleButton.Icon>
+            <FontIcon Glyph="&#xE7FB;" />
+          </AppBarToggleButton.Icon>
+        </AppBarToggleButton>
+        <AppBarToggleButton
+          x:Name="LassoToolButton"
+          Click="CanvasToolButton_Click"
+          Label="Lasso selection"
+          Tag="lasso"
+          ToolTipService.ToolTip="Lasso selection">
+          <AppBarToggleButton.Icon>
+            <FontIcon Glyph="&#xEA3A;" />
+          </AppBarToggleButton.Icon>
+        </AppBarToggleButton>
+        <AppBarToggleButton
+          x:Name="WebEmbedToolButton"
+          Click="CanvasToolButton_Click"
+          Label="Web embed"
+          Tag="embeddable"
+          ToolTipService.ToolTip="Web embed">
+          <AppBarToggleButton.Icon>
+            <FontIcon Glyph="&#xE774;" />
+          </AppBarToggleButton.Icon>
+        </AppBarToggleButton>
+        <AppBarToggleButton
+          x:Name="MagicFrameToolButton"
+          Click="CanvasToolButton_Click"
+          Label="Magic frame"
+          Tag="magicframe"
+          ToolTipService.ToolTip="Magic frame">
+          <AppBarToggleButton.Icon>
+            <FontIcon Glyph="&#xE945;" />
+          </AppBarToggleButton.Icon>
+        </AppBarToggleButton>
+          </StackPanel>
+        </Border>
+
+        <Border
+          x:Name="ToolbarOverflowSurface"
+          Padding="1"
+          Style="{StaticResource CanvasToolbarSurfaceStyle}"
+          Visibility="Collapsed">
+          <AppBarButton
+            x:Name="ToolbarOverflowButton"
+            Label="More drawing tools"
+            ToolTipService.ToolTip="More drawing tools">
+            <AppBarButton.Icon>
+              <FontIcon x:Name="ToolbarOverflowIcon" Glyph="&#xE712;" />
+            </AppBarButton.Icon>
+          </AppBarButton>
+        </Border>
+      </StackPanel>
     </Grid>
 
     <controls:NavigationView
@@ -31,6 +499,34 @@
       ItemInvoked="ShellNavigationView_ItemInvoked"
       OpenPaneLength="286"
       PaneDisplayMode="Left">
+
+      <controls:NavigationView.PaneHeader>
+        <Grid Height="40" Padding="0,0,8,0">
+          <SplitButton
+            Height="32"
+            HorizontalAlignment="Right"
+            Click="NewFileSplitButton_Click"
+            ToolTipService.ToolTip="New file">
+            <SplitButton.Content>
+              <FontIcon FontSize="14" Glyph="&#xE70F;" />
+            </SplitButton.Content>
+            <SplitButton.Flyout>
+              <MenuFlyout>
+                <MenuFlyoutItem Click="NewFileButton_Click" Text="New file">
+                  <MenuFlyoutItem.Icon>
+                    <FontIcon Glyph="&#xE70F;" />
+                  </MenuFlyoutItem.Icon>
+                </MenuFlyoutItem>
+                <MenuFlyoutItem IsEnabled="False" Text="New file from clipboard">
+                  <MenuFlyoutItem.Icon>
+                    <FontIcon Glyph="&#xE77F;" />
+                  </MenuFlyoutItem.Icon>
+                </MenuFlyoutItem>
+              </MenuFlyout>
+            </SplitButton.Flyout>
+          </SplitButton>
+        </Grid>
+      </controls:NavigationView.PaneHeader>
 
       <controls:NavigationView.MenuItems>
         <controls:NavigationViewItem
@@ -205,8 +701,29 @@
                   ItemClick="RecentDocumentsList_ItemClick"
                   ItemsSource="{x:Bind ViewModel.FilteredDocuments, Mode=OneWay}"
                   SelectionMode="None"
+                  ScrollViewer.CanContentRenderOutsideBounds="True"
                   ScrollViewer.HorizontalScrollBarVisibility="Auto"
                   ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                  <ListView.Resources>
+                    <SolidColorBrush x:Key="ListViewItemBackground" Color="Transparent" />
+                    <SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="Transparent" />
+                    <SolidColorBrush x:Key="ListViewItemBackgroundPressed" Color="Transparent" />
+                    <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="Transparent" />
+                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="Transparent" />
+                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="Transparent" />
+                  </ListView.Resources>
+                  <ListView.ItemContainerStyle>
+                    <Style
+                      BasedOn="{StaticResource DefaultListViewItemStyle}"
+                      TargetType="ListViewItem">
+                      <Setter Property="Margin" Value="0" />
+                      <Setter Property="Padding" Value="0" />
+                      <Setter Property="MinHeight" Value="0" />
+                      <Setter Property="MinWidth" Value="0" />
+                      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                      <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                    </Style>
+                  </ListView.ItemContainerStyle>
                   <ListView.ItemsPanel>
                     <ItemsPanelTemplate>
                       <ItemsStackPanel Orientation="Horizontal" />
@@ -275,6 +792,7 @@
               </StackPanel>
 
               <ScrollViewer
+                CanContentRenderOutsideBounds="True"
                 HorizontalScrollBarVisibility="Auto"
                 HorizontalScrollMode="Enabled"
                 VerticalScrollBarVisibility="Disabled"
@@ -376,10 +894,9 @@
 
             <CommandBar Background="Transparent" DefaultLabelPosition="Right">
               <AppBarButton
-                Click="NewDrawingButton_Click"
-                Icon="Add"
-                IsEnabled="{x:Bind ViewModel.IsCanvasReady, Mode=OneWay}"
-                Label="New drawing" />
+                Click="NewFileButton_Click"
+                Icon="Edit"
+                Label="New file" />
               <AppBarButton
                 Click="OpenButton_Click"
                 Icon="OpenFile"
@@ -676,78 +1193,139 @@
           Visibility="Collapsed">
           <StackPanel
             MaxWidth="920"
-            Margin="32,32,32,56"
-            HorizontalAlignment="Left"
+            Margin="32,24,32,48"
+            HorizontalAlignment="Stretch"
             Spacing="24">
-            <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="Settings" />
-            <StackPanel Spacing="8">
-              <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Appearance" />
-              <Border
-                Padding="18,14"
-                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1"
-                CornerRadius="8">
-                <Grid ColumnDefinitions="*,Auto">
-                  <StackPanel Spacing="3">
-                    <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="App theme" />
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <FontIcon
+                VerticalAlignment="Center"
+                FontSize="22"
+                Glyph="&#xE713;" />
+              <TextBlock
+                VerticalAlignment="Center"
+                FontSize="24"
+                FontWeight="SemiBold"
+                Text="Settings" />
+            </StackPanel>
+
+            <StackPanel Spacing="6">
+              <TextBlock
+                Style="{StaticResource SettingsSectionHeaderStyle}"
+                Text="Personalization" />
+              <Border Style="{StaticResource SettingsCardStyle}">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <FontIcon
+                    Glyph="&#xE790;"
+                    Style="{StaticResource SettingsCardIconStyle}" />
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                     <TextBlock
-                      Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                      Style="{StaticResource CaptionTextBlockStyle}"
-                      Text="ExcalidrawZ follows your Windows light, dark, and contrast settings." />
+                      Style="{StaticResource SettingsCardTitleStyle}"
+                      Text="App theme" />
+                    <TextBlock
+                      Style="{StaticResource SettingsCardDescriptionStyle}"
+                      Text="Choose how ExcalidrawZ and the canvas appear." />
                   </StackPanel>
-                  <TextBlock
-                    Grid.Column="1"
+                  <ComboBox
+                    x:Name="ThemeComboBox"
+                    Grid.Column="2"
+                    MinWidth="148"
                     VerticalAlignment="Center"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Text="Use system setting" />
+                    SelectedIndex="0"
+                    SelectionChanged="ThemeComboBox_SelectionChanged">
+                    <ComboBoxItem Content="Use system setting" Tag="system" />
+                    <ComboBoxItem Content="Light" Tag="light" />
+                    <ComboBoxItem Content="Dark" Tag="dark" />
+                  </ComboBox>
                 </Grid>
               </Border>
             </StackPanel>
-            <StackPanel Spacing="8">
-              <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Canvas" />
-              <Border
-                Padding="18,14"
-                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1"
-                CornerRadius="8">
-                <Grid ColumnDefinitions="*,Auto">
-                  <StackPanel Spacing="3">
-                    <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="Local canvas host" />
+
+            <StackPanel Spacing="6">
+              <TextBlock
+                Style="{StaticResource SettingsSectionHeaderStyle}"
+                Text="Canvas" />
+              <StackPanel Spacing="2">
+                <Border Style="{StaticResource SettingsCardStyle}">
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <FontIcon
+                      Glyph="&#xE968;"
+                      Style="{StaticResource SettingsCardIconStyle}" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                      <TextBlock
+                        Style="{StaticResource SettingsCardTitleStyle}"
+                        Text="Local canvas runtime" />
+                      <TextBlock
+                        Style="{StaticResource SettingsCardDescriptionStyle}"
+                        Text="The bundled ExcalidrawZ core runs only on this device." />
+                    </StackPanel>
+                    <StackPanel
+                      Grid.Column="2"
+                      VerticalAlignment="Center"
+                      Orientation="Horizontal"
+                      Spacing="6">
+                      <FontIcon
+                        FontSize="12"
+                        Foreground="{ThemeResource SystemFillColorSuccessBrush}"
+                        Glyph="&#xE73E;" />
+                      <TextBlock
+                        VerticalAlignment="Center"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="On-device" />
+                    </StackPanel>
+                  </Grid>
+                </Border>
+
+                <Border Style="{StaticResource SettingsCardStyle}">
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <FontIcon
+                      Glyph="&#xE765;"
+                      Style="{StaticResource SettingsCardIconStyle}" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                      <TextBlock
+                        Style="{StaticResource SettingsCardTitleStyle}"
+                        Text="Keyboard shortcuts" />
+                      <TextBlock
+                        Style="{StaticResource SettingsCardDescriptionStyle}"
+                        Text="Use number or letter keys to switch tools while the canvas is active." />
+                    </StackPanel>
                     <TextBlock
-                      Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                      Style="{StaticResource CaptionTextBlockStyle}"
-                      Text="The bundled ExcalidrawZ core is served only on this device." />
+                      Grid.Column="2"
+                      Style="{StaticResource SettingsCardValueStyle}"
+                      Text="1–0 and tool keys" />
+                  </Grid>
+                </Border>
+              </StackPanel>
+            </StackPanel>
+
+            <StackPanel Spacing="6">
+              <TextBlock
+                Style="{StaticResource SettingsSectionHeaderStyle}"
+                Text="About" />
+              <Border Style="{StaticResource SettingsCardStyle}">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <FontIcon
+                    Glyph="&#xE946;"
+                    Style="{StaticResource SettingsCardIconStyle}" />
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                    <TextBlock
+                      Style="{StaticResource SettingsCardTitleStyle}"
+                      Text="ExcalidrawZ for Windows" />
+                    <TextBlock
+                      Style="{StaticResource SettingsCardDescriptionStyle}"
+                      Text="Built with WinUI 3 and Microsoft Edge WebView2." />
                   </StackPanel>
                   <TextBlock
-                    Grid.Column="1"
-                    VerticalAlignment="Center"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Text="127.0.0.1:8486" />
+                    Grid.Column="2"
+                    Style="{StaticResource SettingsCardValueStyle}"
+                    Text="Windows client" />
                 </Grid>
               </Border>
             </StackPanel>
           </StackPanel>
         </ScrollViewer>
 
-        <Grid x:Name="CanvasPage" RowDefinitions="Auto,*" Visibility="Collapsed">
-          <CommandBar
-            Grid.Row="0"
-            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-            DefaultLabelPosition="Collapsed">
-            <AppBarButton x:Name="OpenButton" Click="OpenButton_Click" Icon="OpenFile" IsEnabled="False" Label="Open" />
-            <AppBarButton x:Name="SaveButton" Click="SaveButton_Click" Icon="Save" IsEnabled="False" Label="Save" />
-            <CommandBar.Content>
-              <TextBlock
-                Margin="12,0"
-                VerticalAlignment="Center"
-                Style="{StaticResource BodyStrongTextBlockStyle}"
-                Text="{x:Bind ViewModel.DocumentName, Mode=OneWay}"
-                TextTrimming="CharacterEllipsis" />
-            </CommandBar.Content>
-          </CommandBar>
-          <controls:WebView2 x:Name="CanvasWebView" Grid.Row="1" />
+        <Grid x:Name="CanvasPage" Visibility="Collapsed">
+          <controls:WebView2 x:Name="CanvasWebView" />
         </Grid>
       </Grid>
     </controls:NavigationView>

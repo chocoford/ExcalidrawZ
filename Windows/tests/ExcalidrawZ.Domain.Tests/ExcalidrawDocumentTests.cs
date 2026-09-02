@@ -8,6 +8,20 @@ namespace ExcalidrawZ.Domain.Tests;
 public sealed class ExcalidrawDocumentTests
 {
     [TestMethod]
+    public void CreateEmptyMatchesTheSharedTemplateShape()
+    {
+        ExcalidrawDocument document = ExcalidrawDocument.CreateEmpty();
+
+        Assert.AreEqual("excalidraw", document.Root.GetProperty("type").GetString());
+        Assert.AreEqual(2, document.Root.GetProperty("version").GetInt32());
+        Assert.AreEqual(0, document.Root.GetProperty("elements").GetArrayLength());
+        Assert.AreEqual(
+            "#ffffff",
+            document.Root.GetProperty("appState").GetProperty("viewBackgroundColor").GetString());
+        Assert.AreEqual(0, document.Root.GetProperty("files").EnumerateObject().Count());
+    }
+
+    [TestMethod]
     public void ParsePreservesUnknownProperties()
     {
         const string Json = """

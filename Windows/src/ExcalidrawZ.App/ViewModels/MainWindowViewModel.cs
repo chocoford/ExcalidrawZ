@@ -63,7 +63,7 @@ public sealed class MainWindowViewModel : ObservableObject
             RecentDocuments.Remove(existing);
         }
 
-        RecentDocuments.Insert(0, new SidebarDocumentItem(Path.GetFileName(path), path));
+        RecentDocuments.Insert(0, new SidebarDocumentItem(Path.GetFileNameWithoutExtension(path), path));
         FilterDocuments();
     }
 

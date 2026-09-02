@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using ExcalidrawZ.Canvas.Input;
 
 namespace ExcalidrawZ.Canvas.Bridge;
 
@@ -102,6 +103,9 @@ public static class BridgeJsonCodec
         {
             BridgeEvents.CanvasReady => ValidateArrayProperty(message.Payload, "capabilities"),
             BridgeEvents.DocumentChanged => ValidateBooleanProperty(message.Payload, "isDirty"),
+            BridgeEvents.ToolChanged => ValidateTool(message.Payload),
+            BridgeEvents.ToolLockChanged => ValidateBooleanProperty(message.Payload, "isLocked"),
+            BridgeEvents.KeyboardAction => ValidateKeyboardAction(message.Payload),
             BridgeEvents.DocumentSnapshot =>
                 message.CorrelationId is null
                     ? "A document snapshot must include correlationId."
@@ -112,6 +116,9 @@ public static class BridgeJsonCodec
                 ValidateStringProperty(message.Payload, "fileName"),
             BridgeEvents.RequestSnapshot => null,
             BridgeEvents.SetTheme => ValidateTheme(message.Payload),
+            BridgeEvents.SetTool => ValidateTool(message.Payload),
+            BridgeEvents.ToggleToolLock => null,
+            BridgeEvents.PerformKeyboardAction => ValidateForwardedKeyboardAction(message.Payload),
             _ => $"No payload schema is registered for '{message.EventName}'.",
         };
     }
@@ -161,5 +168,63 @@ public static class BridgeJsonCodec
         return theme is "light" or "dark" or "system"
             ? null
             : "The canvas theme must be 'light', 'dark', or 'system'.";
+    }
+
+    private static string? ValidateTool(JsonElement payload)
+    {
+        string? propertyError = ValidateStringProperty(payload, "tool");
+        if (propertyError is not null)
+        {
+            return propertyError;
+        }
+
+        string? tool = payload.GetProperty("tool").GetString();
+        return tool is
+            "selection" or
+            "rectangle" or
+            "diamond" or
+            "ellipse" or
+            "arrow" or
+            "line" or
+            "freedraw" or
+            "text" or
+            "image" or
+            "eraser" or
+            "laser" or
+            "hand" or
+            "frame" or
+            "embeddable" or
+            "magicframe" or
+            "lasso"
+            ? null
+            : $"The canvas tool '{tool}' is not supported.";
+    }
+
+    private static string? ValidateKeyboardAction(JsonElement payload)
+    {
+        string? propertyError = ValidateStringProperty(payload, "key");
+        if (propertyError is not null)
+        {
+            return propertyError;
+        }
+
+        string key = payload.GetProperty("key").GetString()!;
+        return CanvasKeyboardShortcuts.IsSupported(key)
+            ? null
+            : $"The canvas keyboard action '{key}' is not supported.";
+    }
+
+    private static string? ValidateForwardedKeyboardAction(JsonElement payload)
+    {
+        string? propertyError = ValidateStringProperty(payload, "key");
+        if (propertyError is not null)
+        {
+            return propertyError;
+        }
+
+        string key = payload.GetProperty("key").GetString()!;
+        return CanvasKeyboardShortcuts.IsForwardedAction(key)
+            ? null
+            : $"The forwarded canvas keyboard action '{key}' is not supported.";
     }
 }

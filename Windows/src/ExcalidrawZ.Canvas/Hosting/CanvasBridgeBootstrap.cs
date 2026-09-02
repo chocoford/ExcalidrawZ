@@ -9,7 +9,28 @@ internal static class CanvasBridgeBootstrap
           let coreReady = false;
           let hasDocument = false;
           let isApplyingDocument = false;
+          let shouldHandleKeyboard = true;
           let documentMetadata = {};
+          const systemThemeQuery = window.matchMedia("(prefers-color-scheme: dark)");
+          let followsSystemTheme = false;
+          const toolbarActions = {
+            selection: "V",
+            rectangle: "R",
+            diamond: "D",
+            ellipse: "O",
+            arrow: "A",
+            line: "L",
+            freedraw: "P",
+            text: "T",
+            image: "9",
+            eraser: "E",
+            laser: "K",
+            hand: "H",
+            frame: "F",
+            embeddable: "webEmbed",
+            magicframe: "wireframe",
+            lasso: "lasso",
+          };
 
           const post = (event, payload = {}, correlationId) => {
             const message = {
@@ -24,6 +45,18 @@ internal static class CanvasBridgeBootstrap
             window.chrome?.webview?.postMessage(message);
           };
 
+          const applySystemTheme = () => {
+            if (!followsSystemTheme) {
+              return;
+            }
+            const helper = window.ExcalidrawZHelper;
+            if (helper) {
+              helper.toggleColorTheme(systemThemeQuery.matches ? "dark" : "light");
+            }
+          };
+
+          systemThemeQuery.addEventListener("change", applySystemTheme);
+
           const handleCoreMessage = (message) => {
             if (!message || typeof message !== "object") {
               return;
@@ -37,9 +70,22 @@ internal static class CanvasBridgeBootstrap
                   "document.open",
                   "document.requestSnapshot",
                   "canvas.setTheme",
+                  "canvas.setTool",
+                  "canvas.toggleToolLock",
+                  "canvas.keyboardAction",
                   "images",
                 ],
               });
+              return;
+            }
+
+            if (message.event === "onFocus") {
+              shouldHandleKeyboard = false;
+              return;
+            }
+
+            if (message.event === "onBlur") {
+              shouldHandleKeyboard = true;
               return;
             }
 
@@ -48,6 +94,19 @@ internal static class CanvasBridgeBootstrap
               if (state?.dirty || state?.contentDirty || state?.appStateDirty) {
                 post("document.changed", { isDirty: true });
               }
+              return;
+            }
+
+            if (message.event === "didSetActiveTool") {
+              const tool = message.data?.type;
+              if (typeof tool === "string" && toolbarActions[tool]) {
+                post("canvas.toolChanged", { tool });
+              }
+              return;
+            }
+
+            if (message.event === "didToggleToolLock" && typeof message.data === "boolean") {
+              post("canvas.toolLockChanged", { isLocked: message.data });
             }
           };
 
@@ -60,6 +119,61 @@ internal static class CanvasBridgeBootstrap
               excalidrawZ: { postMessage: handleCoreMessage },
             },
           };
+
+          const fixedToolKeys = new Set([
+            "e", "v", "r", "d", "o", "a", "l", "p", "t", "k", "f", "h", "q",
+          ]);
+
+          const isTextEntryTarget = (target) => {
+            if (!(target instanceof Element)) {
+              return false;
+            }
+            return Boolean(target.closest(
+              'input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="textbox"]',
+            ));
+          };
+
+          const keyboardActionKey = (event) => {
+            if (/^[0-9]$/.test(event.key)) {
+              return event.key;
+            }
+            if (fixedToolKeys.has(event.key)) {
+              return event.key;
+            }
+            if (event.key === " ") {
+              return "space";
+            }
+            if (event.key === "Escape") {
+              return "escape";
+            }
+            return null;
+          };
+
+          window.addEventListener("keydown", (event) => {
+            if (
+              !coreReady ||
+              !hasDocument ||
+              !shouldHandleKeyboard ||
+              event.defaultPrevented ||
+              event.repeat ||
+              event.isComposing ||
+              event.ctrlKey ||
+              event.altKey ||
+              event.metaKey ||
+              isTextEntryTarget(event.target)
+            ) {
+              return;
+            }
+
+            const key = keyboardActionKey(event);
+            if (!key) {
+              return;
+            }
+
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            post("canvas.keyboardAction", { key });
+          }, true);
 
           const isBridgeMessage = (message) =>
             message &&
@@ -128,15 +242,38 @@ internal static class CanvasBridgeBootstrap
 
                 case "canvas.setTheme": {
                   const requested = message.payload.theme;
-                  const theme = requested === "system"
-                    ? window.matchMedia("(prefers-color-scheme: dark)").matches
-                      ? "dark"
-                      : "light"
+                  followsSystemTheme = requested === "system";
+                  const theme = followsSystemTheme
+                    ? systemThemeQuery.matches ? "dark" : "light"
                     : requested;
                   if (theme !== "light" && theme !== "dark") {
                     throw new Error("The requested canvas theme is invalid.");
                   }
                   helper.toggleColorTheme(theme);
+                  break;
+                }
+
+                case "canvas.setTool": {
+                  const tool = message.payload.tool;
+                  const action = toolbarActions[tool];
+                  if (!action) {
+                    throw new Error(`The canvas tool '${tool}' is not supported.`);
+                  }
+                  helper.toggleToolbarAction(action);
+                  break;
+                }
+
+                case "canvas.toggleToolLock": {
+                  helper.toggleToolbarAction("Q");
+                  break;
+                }
+
+                case "canvas.performKeyboardAction": {
+                  const key = message.payload.key;
+                  if (key !== "space" && key !== "escape") {
+                    throw new Error(`The canvas keyboard action '${key}' is not supported.`);
+                  }
+                  helper.toggleToolbarAction(key === "space" ? "Space" : "Escape");
                   break;
                 }
               }

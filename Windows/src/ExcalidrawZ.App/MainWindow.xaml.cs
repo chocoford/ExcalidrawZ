@@ -2,10 +2,12 @@ using System.Text.Json;
 using ExcalidrawZ.App.ViewModels;
 using ExcalidrawZ.Canvas.Bridge;
 using ExcalidrawZ.Canvas.Hosting;
+using ExcalidrawZ.Canvas.Input;
 using ExcalidrawZ.Domain.Documents;
 using ExcalidrawZ.Storage.Documents;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Windows.Graphics;
 using Windows.Storage;
@@ -24,18 +26,46 @@ public sealed partial class MainWindow : Window, IDisposable
         Canvas,
     }
 
+    private enum CanvasToolbarSizeClass
+    {
+        Dense,
+        Compact,
+        Regular,
+        Expanded,
+    }
+
     private readonly AtomicFileDocumentStore documentStore = new();
+    private readonly DefaultLibraryDocumentService defaultLibraryDocuments;
+    private readonly string defaultGroupPath;
     private readonly Dictionary<string, TaskCompletionSource<BridgeMessage>> pendingResponses = [];
+    private readonly Dictionary<string, NavigationViewItem> documentNavigationItems =
+        new(StringComparer.OrdinalIgnoreCase);
     private WebViewCanvasHost? canvasHost;
     private string? currentDocumentPath;
     private string? startupDocumentPath;
+    private bool isCreatingDocument;
+    private MainPage currentPage = MainPage.Home;
+    private string activeToolbarTool = "selection";
+    private string selectedTheme = "system";
 
     public MainWindowViewModel ViewModel { get; } = new();
 
     public MainWindow(string? startupDocumentPath = null)
     {
         this.startupDocumentPath = startupDocumentPath;
+        defaultGroupPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "ExcalidrawZ",
+            "documents",
+            "default");
+        defaultLibraryDocuments = new DefaultLibraryDocumentService(documentStore, defaultGroupPath);
         InitializeComponent();
+        LoadDefaultLibraryDocuments();
+        RootGrid.SizeChanged += RootGrid_SizeChanged;
+        RootGrid.ActualThemeChanged += RootGrid_ActualThemeChanged;
+        ShellNavigationView.RegisterPropertyChangedCallback(
+            NavigationView.IsPaneOpenProperty,
+            (_, _) => UpdateCanvasToolbarLayout());
         SystemBackdrop = new MicaBackdrop();
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
@@ -55,6 +85,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
     public void Dispose()
     {
+        RootGrid.ActualThemeChanged -= RootGrid_ActualThemeChanged;
         canvasHost?.Dispose();
         canvasHost = null;
         GC.SuppressFinalize(this);
@@ -63,9 +94,16 @@ public sealed partial class MainWindow : Window, IDisposable
     private async void RootGrid_Loaded(object sender, RoutedEventArgs e)
     {
         RootGrid.Loaded -= RootGrid_Loaded;
+        SetActiveToolbarTool(activeToolbarTool);
+        UpdateCanvasToolbarLayout();
 
         try
         {
+            if (startupDocumentPath is not null)
+            {
+                ShowPage(MainPage.Canvas);
+            }
+
             canvasHost = new WebViewCanvasHost(CanvasWebView);
             canvasHost.MessageReceived += CanvasHost_MessageReceived;
             canvasHost.MessageRejected += (_, reason) => ViewModel.StatusText = reason;
@@ -147,7 +185,7 @@ public sealed partial class MainWindow : Window, IDisposable
             await documentStore.WriteTextAsync(destinationPath, document.ToJson());
 
             currentDocumentPath = destinationPath;
-            ViewModel.DocumentName = Path.GetFileName(destinationPath);
+            ViewModel.DocumentName = Path.GetFileNameWithoutExtension(destinationPath);
             ViewModel.AddOrPromoteRecentDocument(destinationPath);
             RefreshRecentDocumentNavigationItems();
             ViewModel.IsDirty = false;
@@ -171,7 +209,9 @@ public sealed partial class MainWindow : Window, IDisposable
             case BridgeEvents.CanvasReady:
                 ViewModel.IsCanvasReady = true;
                 ViewModel.StatusText = "Canvas bridge ready";
-                OpenButton.IsEnabled = true;
+                CanvasToolbar.IsHitTestVisible = true;
+                CanvasToolbar.Opacity = 1;
+                SyncCanvasTheme();
 
                 if (startupDocumentPath is not null)
                 {
@@ -194,6 +234,32 @@ public sealed partial class MainWindow : Window, IDisposable
                     isDirty.ValueKind is JsonValueKind.True or JsonValueKind.False)
                 {
                     ViewModel.IsDirty = currentDocumentPath is null || isDirty.GetBoolean();
+                }
+                break;
+
+            case BridgeEvents.ToolChanged:
+                if (message.Payload.TryGetProperty("tool", out JsonElement activeTool))
+                {
+                    SetActiveToolbarTool(activeTool.GetString());
+                }
+                break;
+
+            case BridgeEvents.ToolLockChanged:
+                if (message.Payload.TryGetProperty("isLocked", out JsonElement isLocked) &&
+                    isLocked.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                {
+                    bool toolIsLocked = isLocked.GetBoolean();
+                    ToolLockButton.IsChecked = toolIsLocked;
+                    ToolLockIcon.Glyph = toolIsLocked ? "\uE72E" : "\uE785";
+                    ApplyToolbarToggleVisual(ToolLockButton, toolIsLocked);
+                }
+                break;
+
+            case BridgeEvents.KeyboardAction:
+                if (message.Payload.TryGetProperty("key", out JsonElement keyboardKey) &&
+                    keyboardKey.GetString() is string key)
+                {
+                    HandleCanvasKeyboardAction(key);
                 }
                 break;
 
@@ -260,7 +326,6 @@ public sealed partial class MainWindow : Window, IDisposable
             try
             {
                 await OpenDocumentAsync(document.Path);
-                ShellNavigationView.SelectedItem = args.InvokedItemContainer;
             }
             catch (Exception exception)
             {
@@ -301,44 +366,371 @@ public sealed partial class MainWindow : Window, IDisposable
         UpdateEmptyStates();
     }
 
-    private void NewDrawingButton_Click(object sender, RoutedEventArgs e)
+    private async void NewFileButton_Click(object sender, RoutedEventArgs e)
+    {
+        await CreateNewFileAsync();
+    }
+
+    private async void NewFileSplitButton_Click(SplitButton sender, SplitButtonClickEventArgs args)
+    {
+        await CreateNewFileAsync();
+    }
+
+    private async void NewFileKeyboardAccelerator_Invoked(
+        KeyboardAccelerator sender,
+        KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        await CreateNewFileAsync();
+    }
+
+    private async Task CreateNewFileAsync()
+    {
+        if (isCreatingDocument)
+        {
+            return;
+        }
+
+        isCreatingDocument = true;
+        try
+        {
+            ViewModel.StatusText = "Creating new file…";
+            CreatedLibraryDocument created = await defaultLibraryDocuments.CreateAsync();
+
+            if (canvasHost is not null && ViewModel.IsCanvasReady)
+            {
+                await OpenDocumentAsync(created.Path);
+                ViewModel.StatusText = "New file";
+            }
+            else
+            {
+                startupDocumentPath = created.Path;
+                currentDocumentPath = created.Path;
+                ViewModel.DocumentName = created.DisplayName;
+                ViewModel.AddOrPromoteRecentDocument(created.Path);
+                RefreshRecentDocumentNavigationItems();
+                ViewModel.IsDirty = false;
+                ViewModel.StatusText = "Preparing canvas…";
+                UpdateEmptyStates();
+                ShowPage(MainPage.Canvas);
+            }
+        }
+        catch (Exception exception)
+        {
+            ViewModel.StatusText = $"New file failed: {exception.Message}";
+        }
+        finally
+        {
+            isCreatingDocument = false;
+        }
+    }
+
+    private void CanvasToolButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not AppBarToggleButton button ||
+            button.Tag is not string tool)
+        {
+            return;
+        }
+
+        ActivateCanvasTool(tool);
+    }
+
+    private void CanvasToolMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is ToggleMenuFlyoutItem { Tag: string tool })
+        {
+            ActivateCanvasTool(tool);
+        }
+    }
+
+    private void ActivateCanvasTool(string tool)
     {
         if (canvasHost is null || !ViewModel.IsCanvasReady)
         {
             return;
         }
 
-        canvasHost.Send(BridgeMessage.Create(
-            BridgeEvents.OpenDocument,
-            new
-            {
-                document = new
-                {
-                    type = "excalidraw",
-                    version = 2,
-                    source = "https://excalidrawz.com",
-                    elements = Array.Empty<object>(),
-                    appState = new
-                    {
-                        viewBackgroundColor = "#ffffff",
-                    },
-                    files = new Dictionary<string, object>(),
-                },
-                fileName = "Untitled.excalidraw",
-            }));
+        SetActiveToolbarTool(tool);
+        canvasHost.Send(BridgeMessage.Create(BridgeEvents.SetTool, new { tool }));
+    }
 
-        currentDocumentPath = null;
-        ViewModel.DocumentName = "Untitled.excalidraw";
-        ViewModel.IsDirty = true;
-        ViewModel.StatusText = "New drawing";
-        SaveButton.IsEnabled = true;
-        ShowPage(MainPage.Canvas);
+    private void HandleCanvasKeyboardAction(string key)
+    {
+        if (canvasHost is null || !ViewModel.IsCanvasReady)
+        {
+            return;
+        }
+
+        if (CanvasKeyboardShortcuts.TryGetTool(key, out string? tool) && tool is not null)
+        {
+            ActivateCanvasTool(tool);
+            return;
+        }
+
+        if (CanvasKeyboardShortcuts.IsToolLockKey(key))
+        {
+            canvasHost.Send(BridgeMessage.Create(BridgeEvents.ToggleToolLock, new { }));
+            return;
+        }
+
+        if (CanvasKeyboardShortcuts.IsForwardedAction(key))
+        {
+            canvasHost.Send(BridgeMessage.Create(
+                BridgeEvents.PerformKeyboardAction,
+                new { key }));
+        }
+    }
+
+    private void ToolLockButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (canvasHost is null || !ViewModel.IsCanvasReady)
+        {
+            return;
+        }
+
+        canvasHost.Send(BridgeMessage.Create(BridgeEvents.ToggleToolLock, new { }));
+    }
+
+    private void SetActiveToolbarTool(string? tool)
+    {
+        if (string.IsNullOrWhiteSpace(tool))
+        {
+            return;
+        }
+
+        activeToolbarTool = tool;
+        foreach (AppBarToggleButton button in GetCanvasToolButtons())
+        {
+            bool isActive = string.Equals(
+                button.Tag?.ToString(),
+                tool,
+                StringComparison.Ordinal);
+            button.IsChecked = isActive;
+            ApplyToolbarToggleVisual(button, isActive);
+        }
+
+        AppBarToggleButton? activeButton = GetCanvasToolButtons().FirstOrDefault(
+            button => string.Equals(button.Tag?.ToString(), tool, StringComparison.Ordinal));
+        if (activeButton is not null)
+        {
+            DenseToolPickerButton.Label = activeButton.Label;
+            ToolTipService.SetToolTip(DenseToolPickerButton, activeButton.Label);
+            SetDenseToolPickerIcon(tool);
+            DenseToolPickerIcon.Foreground = ToolbarBrush("CanvasToolbarActiveForegroundBrush");
+        }
+
+        UpdateCanvasToolbarLayout();
+    }
+
+    private IEnumerable<AppBarToggleButton> GetCanvasToolButtons()
+    {
+        yield return SelectionToolButton;
+        yield return RectangleToolButton;
+        yield return DiamondToolButton;
+        yield return EllipseToolButton;
+        yield return ArrowToolButton;
+        yield return LineToolButton;
+        yield return DrawToolButton;
+        yield return TextToolButton;
+        yield return ImageToolButton;
+        yield return EraserToolButton;
+        yield return LaserToolButton;
+        yield return HandToolButton;
+        yield return FrameToolButton;
+        yield return LassoToolButton;
+        yield return WebEmbedToolButton;
+        yield return MagicFrameToolButton;
+    }
+
+    private void RootGrid_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        UpdateCanvasToolbarLayout();
+    }
+
+    private void UpdateCanvasToolbarLayout()
+    {
+        double width = RootGrid.ActualWidth;
+        bool hasSidebar = ShellNavigationView.IsPaneOpen;
+        CanvasToolbarSizeClass sizeClass = hasSidebar
+            ? width switch
+            {
+                < 1330 => CanvasToolbarSizeClass.Dense,
+                < 1480 => CanvasToolbarSizeClass.Compact,
+                < 1680 => CanvasToolbarSizeClass.Regular,
+                _ => CanvasToolbarSizeClass.Expanded,
+            }
+            : width switch
+            {
+                < 1170 => CanvasToolbarSizeClass.Dense,
+                < 1330 => CanvasToolbarSizeClass.Compact,
+                < 1510 => CanvasToolbarSizeClass.Regular,
+                _ => CanvasToolbarSizeClass.Expanded,
+            };
+
+        List<AppBarToggleButton> tools = GetCanvasToolButtons().ToList();
+        int primaryCount = sizeClass switch
+        {
+            CanvasToolbarSizeClass.Dense => 0,
+            CanvasToolbarSizeClass.Compact => 6,
+            CanvasToolbarSizeClass.Regular => 9,
+            _ => tools.Count,
+        };
+
+        DenseToolPickerButton.Visibility = sizeClass == CanvasToolbarSizeClass.Dense
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+        for (int index = 0; index < tools.Count; index++)
+        {
+            bool isVisible = index < primaryCount;
+            tools[index].Visibility = isVisible ? Visibility.Visible : Visibility.Collapsed;
+            tools[index].BorderThickness = isVisible && index < primaryCount - 1
+                ? new Thickness(0, 0, 1, 0)
+                : new Thickness(0);
+        }
+
+        ConfigureToolMenu(DenseToolPickerButton, tools);
+        List<AppBarToggleButton> overflowTools = tools.Skip(primaryCount).ToList();
+        bool activeToolIsInOverflow = overflowTools.Any(
+            button => string.Equals(
+                button.Tag?.ToString(),
+                activeToolbarTool,
+                StringComparison.Ordinal));
+        ToolbarOverflowIcon.Foreground = ToolbarBrush(
+            activeToolIsInOverflow
+                ? "CanvasToolbarActiveForegroundBrush"
+                : "CanvasToolbarInactiveForegroundBrush");
+        bool showsOverflow = sizeClass is
+            CanvasToolbarSizeClass.Compact or CanvasToolbarSizeClass.Regular;
+        ToolbarOverflowSurface.Visibility = showsOverflow
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        ConfigureToolMenu(ToolbarOverflowButton, overflowTools);
+    }
+
+    private void ApplyToolbarToggleVisual(AppBarToggleButton button, bool isActive)
+    {
+        button.Background = ToolbarBrush(
+            isActive
+                ? "CanvasToolbarActiveFillBrush"
+                : "CanvasToolbarTransparentBrush");
+        Brush foreground = ToolbarBrush(
+            isActive
+                ? "CanvasToolbarActiveForegroundBrush"
+                : "CanvasToolbarInactiveForegroundBrush");
+        button.Foreground = foreground;
+        if (button.Icon is FontIcon icon)
+        {
+            icon.Foreground = foreground;
+        }
+    }
+
+    private Brush ToolbarBrush(string resourceKey)
+    {
+        return (Brush)RootGrid.Resources[resourceKey];
+    }
+
+    private void ConfigureToolMenu(
+        AppBarButton owner,
+        IEnumerable<AppBarToggleButton> toolButtons)
+    {
+        MenuFlyout flyout = new();
+        foreach (AppBarToggleButton button in toolButtons)
+        {
+            string? tool = button.Tag?.ToString();
+            if (tool is null)
+            {
+                continue;
+            }
+
+            ToggleMenuFlyoutItem item = new()
+            {
+                IsChecked = string.Equals(tool, activeToolbarTool, StringComparison.Ordinal),
+                Tag = tool,
+                Text = button.Label,
+            };
+            item.Click += CanvasToolMenuItem_Click;
+            flyout.Items.Add(item);
+        }
+
+        owner.Flyout = flyout;
+    }
+
+    private void SetDenseToolPickerIcon(string tool)
+    {
+        (string glyph, string fontFamily) = tool switch
+        {
+            "rectangle" => ("\u25A1", "Segoe UI Symbol"),
+            "diamond" => ("\u25C7", "Segoe UI Symbol"),
+            "ellipse" => ("\u25CB", "Segoe UI Symbol"),
+            "arrow" => ("\u2197", "Segoe UI Symbol"),
+            "line" => ("\u2571", "Segoe UI Symbol"),
+            "freedraw" => ("\uE76D", "Segoe Fluent Icons"),
+            "text" => ("\uE8D2", "Segoe Fluent Icons"),
+            "image" => ("\uE91B", "Segoe Fluent Icons"),
+            "eraser" => ("\uE75C", "Segoe Fluent Icons"),
+            "laser" => ("\uE7E6", "Segoe Fluent Icons"),
+            "hand" => ("\uE765", "Segoe Fluent Icons"),
+            "frame" => ("\uE7FB", "Segoe Fluent Icons"),
+            "lasso" => ("\uEA3A", "Segoe Fluent Icons"),
+            "embeddable" => ("\uE774", "Segoe Fluent Icons"),
+            "magicframe" => ("\uE945", "Segoe Fluent Icons"),
+            _ => ("\uE7C9", "Segoe Fluent Icons"),
+        };
+        DenseToolPickerIcon.Glyph = glyph;
+        DenseToolPickerIcon.FontFamily = new FontFamily(fontFamily);
     }
 
     private void NewFolderButton_Click(object sender, RoutedEventArgs e)
     {
         ViewModel.StatusText = "Folder creation will be connected with the Windows file library next.";
         ShowPage(MainPage.FileHome);
+    }
+
+    private void ThemeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (sender is not ComboBox { SelectedItem: ComboBoxItem { Tag: string theme } })
+        {
+            return;
+        }
+
+        selectedTheme = theme;
+        RootGrid.RequestedTheme = theme switch
+        {
+            "light" => ElementTheme.Light,
+            "dark" => ElementTheme.Dark,
+            _ => ElementTheme.Default,
+        };
+
+        SyncCanvasTheme();
+    }
+
+    private void RootGrid_ActualThemeChanged(FrameworkElement sender, object args)
+    {
+        if (selectedTheme == "system")
+        {
+            SyncCanvasTheme();
+        }
+    }
+
+    private void SyncCanvasTheme()
+    {
+        if (canvasHost is null || !ViewModel.IsCanvasReady)
+        {
+            return;
+        }
+
+        string effectiveTheme = selectedTheme switch
+        {
+            "light" => "light",
+            "dark" => "dark",
+            _ => RootGrid.ActualTheme == ElementTheme.Dark ? "dark" : "light",
+        };
+
+        canvasHost.Send(BridgeMessage.Create(
+            BridgeEvents.SetTheme,
+            new { theme = effectiveTheme }));
     }
 
     private void NewGroupButton_Click(object sender, RoutedEventArgs e)
@@ -427,12 +819,11 @@ public sealed partial class MainWindow : Window, IDisposable
             }));
 
         currentDocumentPath = path;
-        ViewModel.DocumentName = fileName;
+        ViewModel.DocumentName = Path.GetFileNameWithoutExtension(path);
         ViewModel.AddOrPromoteRecentDocument(path);
         RefreshRecentDocumentNavigationItems();
         ViewModel.IsDirty = false;
         ViewModel.StatusText = "Document opened";
-        SaveButton.IsEnabled = true;
         UpdateEmptyStates();
         ShowPage(MainPage.Canvas);
     }
@@ -461,9 +852,33 @@ public sealed partial class MainWindow : Window, IDisposable
         FileHomeEmptyState.Visibility = emptyVisibility;
     }
 
+    private void LoadDefaultLibraryDocuments()
+    {
+        try
+        {
+            if (Directory.Exists(defaultGroupPath))
+            {
+                foreach (string path in Directory
+                    .EnumerateFiles(defaultGroupPath, "*.excalidraw", SearchOption.TopDirectoryOnly)
+                    .OrderBy(File.GetLastWriteTimeUtc))
+                {
+                    ViewModel.AddOrPromoteRecentDocument(path);
+                }
+            }
+
+            RefreshRecentDocumentNavigationItems();
+            UpdateEmptyStates();
+        }
+        catch (Exception exception)
+        {
+            ViewModel.StatusText = $"Library load failed: {exception.Message}";
+        }
+    }
+
     private void RefreshRecentDocumentNavigationItems()
     {
         DefaultFilesNavigationItem.MenuItems.Clear();
+        documentNavigationItems.Clear();
         foreach (SidebarDocumentItem document in ViewModel.RecentDocuments)
         {
             NavigationViewItem item = new()
@@ -478,9 +893,20 @@ public sealed partial class MainWindow : Window, IDisposable
             };
             ToolTipService.SetToolTip(item, document.Path);
             DefaultFilesNavigationItem.MenuItems.Add(item);
+            documentNavigationItems[document.Path] = item;
         }
 
         DefaultFilesNavigationItem.IsExpanded = ViewModel.RecentDocuments.Count > 0;
+        SelectActiveDocumentNavigationItem();
+    }
+
+    private void SelectActiveDocumentNavigationItem()
+    {
+        if (currentDocumentPath is not null &&
+            documentNavigationItems.TryGetValue(currentDocumentPath, out NavigationViewItem? item))
+        {
+            ShellNavigationView.SelectedItem = item;
+        }
     }
 
     private void AddLinkedFolderNavigationItem(string displayName, string path)
@@ -514,6 +940,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private void ShowPage(MainPage page)
     {
+        currentPage = page;
         HomePage.Visibility = page == MainPage.Home ? Visibility.Visible : Visibility.Collapsed;
         FileHomePage.Visibility = page == MainPage.FileHome ? Visibility.Visible : Visibility.Collapsed;
         CollaborationPage.Visibility = page == MainPage.Collaboration
@@ -523,7 +950,7 @@ public sealed partial class MainWindow : Window, IDisposable
             ? Visibility.Visible
             : Visibility.Collapsed;
         CanvasPage.Visibility = page == MainPage.Canvas ? Visibility.Visible : Visibility.Collapsed;
-
+        CanvasToolbar.Visibility = page == MainPage.Canvas ? Visibility.Visible : Visibility.Collapsed;
         CollaborationEntranceStoryboard.Stop();
         if (page == MainPage.Collaboration)
         {
@@ -533,7 +960,12 @@ public sealed partial class MainWindow : Window, IDisposable
         ShellNavigationView.SelectedItem = page switch
         {
             MainPage.Home => HomeNavigationItem,
-            MainPage.FileHome or MainPage.Canvas => DefaultFilesNavigationItem,
+            MainPage.FileHome => DefaultFilesNavigationItem,
+            MainPage.Canvas when currentDocumentPath is not null &&
+                documentNavigationItems.TryGetValue(
+                    currentDocumentPath,
+                    out NavigationViewItem? documentItem) => documentItem,
+            MainPage.Canvas => DefaultFilesNavigationItem,
             MainPage.Collaboration => CollaborationNavigationItem,
             _ => ShellNavigationView.SelectedItem,
         };

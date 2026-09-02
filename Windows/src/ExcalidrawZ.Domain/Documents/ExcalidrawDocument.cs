@@ -8,6 +8,20 @@ namespace ExcalidrawZ.Domain.Documents;
 /// </summary>
 public sealed class ExcalidrawDocument
 {
+    private const string EmptyDocumentJson = """
+        {
+          "type": "excalidraw",
+          "version": 2,
+          "source": "https://excalidraw.com",
+          "elements": [],
+          "appState": {
+            "gridSize": null,
+            "viewBackgroundColor": "#ffffff"
+          },
+          "files": {}
+        }
+        """;
+
     private static readonly JsonDocumentOptions DocumentOptions = new()
     {
         AllowTrailingCommas = false,
@@ -26,6 +40,8 @@ public sealed class ExcalidrawDocument
     }
 
     public JsonElement Root { get; }
+
+    public static ExcalidrawDocument CreateEmpty() => Parse(EmptyDocumentJson);
 
     public static ExcalidrawDocument Parse(string json)
     {

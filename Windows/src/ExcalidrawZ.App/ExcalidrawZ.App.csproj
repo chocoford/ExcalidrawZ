@@ -24,14 +24,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="Content\Canvas\**\*">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <Link>CanvasContent\%(RecursiveDir)%(Filename)%(Extension)</Link>
-      <TargetPath>CanvasContent\%(RecursiveDir)%(Filename)%(Extension)</TargetPath>
-    </Content>
-  </ItemGroup>
-
-  <ItemGroup>
     <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\Collaboration\hero-background.imageset\Collaboration Hero Background 2x.png">
       <Link>Assets\Collaboration\hero-background.png</Link>
       <TargetPath>Assets\Collaboration\hero-background.png</TargetPath>
@@ -73,4 +65,48 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>
+
+  <Target Name="MirrorCanvasContentToOutput" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <CanvasSourceRoot>$(MSBuildProjectDirectory)\Content\Canvas</CanvasSourceRoot>
+      <CanvasOutputRoot>$(OutDir)CanvasContent</CanvasOutputRoot>
+      <CanvasValidationScript>$(MSBuildProjectDirectory)\..\..\scripts\Test-CanvasBundle.ps1</CanvasValidationScript>
+    </PropertyGroup>
+    <Error
+      Condition="!Exists('$(CanvasSourceRoot)\index.html')"
+      Text="The Windows canvas bundle is missing. Run Windows\scripts\Build-Canvas.ps1 first." />
+    <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(CanvasValidationScript)&quot; -RootPath &quot;$(CanvasSourceRoot)&quot;" />
+    <ItemGroup>
+      <CanvasOutputFile Include="$(CanvasSourceRoot)\**\*" />
+    </ItemGroup>
+    <RemoveDir Directories="$(CanvasOutputRoot)" />
+    <MakeDir Directories="$(CanvasOutputRoot)" />
+    <Copy
+      SourceFiles="@(CanvasOutputFile)"
+      DestinationFiles="@(CanvasOutputFile->'$(CanvasOutputRoot)\%(RecursiveDir)%(Filename)%(Extension)')"
+      SkipUnchangedFiles="false" />
+    <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(CanvasValidationScript)&quot; -RootPath &quot;$(CanvasOutputRoot)&quot;" />
+  </Target>
+
+  <Target Name="MirrorCanvasContentToPublish" AfterTargets="Publish" Condition="'$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <CanvasPublishSourceRoot>$(MSBuildProjectDirectory)\Content\Canvas</CanvasPublishSourceRoot>
+      <CanvasPublishRoot>$(PublishDir)CanvasContent</CanvasPublishRoot>
+      <CanvasPublishValidationScript>$(MSBuildProjectDirectory)\..\..\scripts\Test-CanvasBundle.ps1</CanvasPublishValidationScript>
+    </PropertyGroup>
+    <Error
+      Condition="!Exists('$(CanvasPublishSourceRoot)\index.html')"
+      Text="The Windows canvas bundle is missing. Run Windows\scripts\Build-Canvas.ps1 first." />
+    <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(CanvasPublishValidationScript)&quot; -RootPath &quot;$(CanvasPublishSourceRoot)&quot;" />
+    <ItemGroup>
+      <CanvasPublishFile Include="$(CanvasPublishSourceRoot)\**\*" />
+    </ItemGroup>
+    <RemoveDir Directories="$(CanvasPublishRoot)" />
+    <MakeDir Directories="$(CanvasPublishRoot)" />
+    <Copy
+      SourceFiles="@(CanvasPublishFile)"
+      DestinationFiles="@(CanvasPublishFile->'$(CanvasPublishRoot)\%(RecursiveDir)%(Filename)%(Extension)')"
+      SkipUnchangedFiles="false" />
+    <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(CanvasPublishValidationScript)&quot; -RootPath &quot;$(CanvasPublishRoot)&quot;" />
+  </Target>
 </Project>

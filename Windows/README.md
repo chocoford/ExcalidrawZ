@@ -39,7 +39,9 @@ dotnet run --project src/ExcalidrawZ.App/ExcalidrawZ.App.csproj -p:Platform=x64
 `ExcalidrawZ/Resources/excalidraw-latest`. The copied bundle is packaged with
 the Windows app and hosted at `127.0.0.1:8486` in Debug (`8487` in Release),
 matching the Apple client's local-host architecture. Windows does not keep a
-second checkout of `excalidraw-core`.
+second checkout of `excalidraw-core`. Each build mirrors the complete bundle
+into `CanvasContent` and validates the JavaScript and CSS entry assets, so
+incremental builds cannot mix files from different Excalidraw versions.
 
 Use `-p:Platform=ARM64` for the ARM64 target.
 

@@ -117,4 +117,67 @@ public sealed class BridgeJsonCodecTests
         StringAssert.Contains(json, "\"protocolVersion\":1");
         StringAssert.Contains(json, "\"event\":\"document.requestSnapshot\"");
     }
+
+    [TestMethod]
+    public void SerializeAcceptsSupportedCanvasTool()
+    {
+        BridgeMessage message = BridgeMessage.Create(
+            BridgeEvents.SetTool,
+            new { tool = "rectangle" });
+
+        string json = BridgeJsonCodec.Serialize(message, BridgeDirection.NativeToJavaScript);
+
+        StringAssert.Contains(json, "\"event\":\"canvas.setTool\"");
+        StringAssert.Contains(json, "\"tool\":\"rectangle\"");
+    }
+
+    [TestMethod]
+    public void DeserializeRejectsUnsupportedCanvasTool()
+    {
+        const string Json = """
+            {
+              "protocolVersion": 1,
+              "messageId": "8dd00a0e-a525-4b97-8176-a1c3e1ab003c",
+              "event": "canvas.toolChanged",
+              "payload": { "tool": "not-a-tool" }
+            }
+            """;
+
+        BridgeParseResult result = BridgeJsonCodec.Deserialize(
+            Json,
+            BridgeDirection.JavaScriptToNative);
+
+        Assert.IsFalse(result.IsSuccess);
+        StringAssert.Contains(result.Error ?? string.Empty, "not supported");
+    }
+
+    [TestMethod]
+    public void DeserializeAcceptsSupportedKeyboardAction()
+    {
+        const string Json = """
+            {
+              "protocolVersion": 1,
+              "messageId": "8dd00a0e-a525-4b97-8176-a1c3e1ab003c",
+              "event": "canvas.keyboardAction",
+              "payload": { "key": "7" }
+            }
+            """;
+
+        BridgeParseResult result = BridgeJsonCodec.Deserialize(
+            Json,
+            BridgeDirection.JavaScriptToNative);
+
+        Assert.IsTrue(result.IsSuccess, result.Error);
+    }
+
+    [TestMethod]
+    public void SerializeRejectsUnsupportedForwardedKeyboardAction()
+    {
+        BridgeMessage message = BridgeMessage.Create(
+            BridgeEvents.PerformKeyboardAction,
+            new { key = "q" });
+
+        Assert.Throws<ArgumentException>(() =>
+            BridgeJsonCodec.Serialize(message, BridgeDirection.NativeToJavaScript));
+    }
 }

@@ -1,0 +1,65 @@
+namespace ExcalidrawZ.Canvas.Input;
+
+public static class CanvasKeyboardShortcuts
+{
+    private static readonly string[] OrderedTools =
+    [
+        "selection",
+        "rectangle",
+        "diamond",
+        "ellipse",
+        "arrow",
+        "line",
+        "freedraw",
+        "text",
+        "image",
+        "eraser",
+        "laser",
+        "lasso",
+        "hand",
+        "frame",
+        "embeddable",
+        "magicframe",
+    ];
+
+    private static readonly Dictionary<string, string> FixedToolKeys =
+        new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["e"] = "eraser",
+            ["v"] = "selection",
+            ["r"] = "rectangle",
+            ["d"] = "diamond",
+            ["o"] = "ellipse",
+            ["a"] = "arrow",
+            ["l"] = "line",
+            ["p"] = "freedraw",
+            ["t"] = "text",
+            ["k"] = "laser",
+            ["f"] = "frame",
+            ["h"] = "hand",
+        };
+
+    public static bool TryGetTool(string key, out string? tool)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+
+        if (key.Length == 1 && char.IsAsciiDigit(key[0]))
+        {
+            int number = key[0] - '0';
+            int index = number == 0 ? 9 : number - 1;
+            tool = OrderedTools[index];
+            return true;
+        }
+
+        return FixedToolKeys.TryGetValue(key, out tool);
+    }
+
+    public static bool IsToolLockKey(string key) => key == "q";
+
+    public static bool IsForwardedAction(string key) => key is "space" or "escape";
+
+    public static bool IsSupported(string key)
+    {
+        return TryGetTool(key, out _) || IsToolLockKey(key) || IsForwardedAction(key);
+    }
+}

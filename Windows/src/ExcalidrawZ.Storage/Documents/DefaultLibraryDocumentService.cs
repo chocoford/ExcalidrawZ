@@ -1,0 +1,48 @@
+using System.Text;
+using ExcalidrawZ.Domain.Documents;
+
+namespace ExcalidrawZ.Storage.Documents;
+
+public sealed record CreatedLibraryDocument(string DisplayName, string Path);
+
+/// <summary>
+/// Creates persisted drawings in the built-in default group before they are
+/// activated in the canvas, matching the library-first lifecycle used by the
+/// Apple client.
+/// </summary>
+public sealed class DefaultLibraryDocumentService(
+    IAtomicDocumentStore documentStore,
+    string defaultGroupPath)
+{
+    public async Task<CreatedLibraryDocument> CreateAsync(
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(documentStore);
+        ArgumentException.ThrowIfNullOrWhiteSpace(defaultGroupPath);
+
+        Directory.CreateDirectory(defaultGroupPath);
+        string destinationPath = FindAvailablePath(defaultGroupPath);
+        ExcalidrawDocument document = ExcalidrawDocument.CreateEmpty();
+        await documentStore.WriteAsync(
+            destinationPath,
+            Encoding.UTF8.GetBytes(document.ToJson(writeIndented: true)),
+            cancellationToken);
+
+        return new CreatedLibraryDocument(
+            Path.GetFileNameWithoutExtension(destinationPath),
+            destinationPath);
+    }
+
+    private static string FindAvailablePath(string directoryPath)
+    {
+        for (int suffix = 0; ; suffix++)
+        {
+            string displayName = suffix == 0 ? "Untitled" : $"Untitled-{suffix}";
+            string path = Path.Combine(directoryPath, $"{displayName}.excalidraw");
+            if (!File.Exists(path))
+            {
+                return path;
+            }
+        }
+    }
+}
