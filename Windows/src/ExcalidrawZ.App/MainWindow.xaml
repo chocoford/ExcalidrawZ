@@ -24,48 +24,6 @@
       <Setter Property="CornerRadius" Value="9" />
     </Style>
 
-    <Style x:Key="SettingsCardStyle" TargetType="Border">
-      <Setter Property="MinHeight" Value="68" />
-      <Setter Property="Padding" Value="16,10" />
-      <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
-      <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="4" />
-    </Style>
-
-    <Style x:Key="SettingsCardIconStyle" TargetType="FontIcon">
-      <Setter Property="Width" Value="32" />
-      <Setter Property="Margin" Value="0,0,12,0" />
-      <Setter Property="VerticalAlignment" Value="Center" />
-      <Setter Property="FontSize" Value="18" />
-      <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
-    </Style>
-
-    <Style x:Key="SettingsSectionHeaderStyle" TargetType="TextBlock">
-      <Setter Property="Margin" Value="0,0,0,2" />
-      <Setter Property="FontSize" Value="14" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
-    </Style>
-
-    <Style x:Key="SettingsCardTitleStyle" TargetType="TextBlock">
-      <Setter Property="FontSize" Value="14" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
-    </Style>
-
-    <Style x:Key="SettingsCardDescriptionStyle" TargetType="TextBlock">
-      <Setter Property="FontSize" Value="12" />
-      <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
-      <Setter Property="TextWrapping" Value="Wrap" />
-    </Style>
-
-    <Style x:Key="SettingsCardValueStyle" TargetType="TextBlock">
-      <Setter Property="VerticalAlignment" Value="Center" />
-      <Setter Property="FontSize" Value="14" />
-      <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
-    </Style>
-
     <Style x:Key="CanvasToolbarToggleStyle" TargetType="AppBarToggleButton">
       <Setter Property="Width" Value="34" />
       <Setter Property="Height" Value="30" />
