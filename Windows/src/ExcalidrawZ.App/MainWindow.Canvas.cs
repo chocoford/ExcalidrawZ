@@ -24,6 +24,10 @@ public sealed partial class MainWindow
             case BridgeEvents.CanvasReady:
                 ViewModel.IsCanvasReady = true;
                 ViewModel.StatusText = "Canvas bridge ready";
+                if (startupDocumentPath is null)
+                {
+                    CanvasWebView.Opacity = 1;
+                }
                 CanvasToolbar.IsHitTestVisible = true;
                 CanvasToolbar.Opacity = 1;
                 SyncCanvasTheme();
@@ -42,14 +46,40 @@ public sealed partial class MainWindow
                         ViewModel.StatusText = $"Open failed: {exception.Message}";
                     }
                 }
+
+                QueueMissingFileCovers();
+                break;
+
+            case BridgeEvents.DocumentPreview:
+                await HandleFileCoverAsync(message);
+                break;
+
+            case BridgeEvents.DocumentLoaded:
+                HandleDocumentLoaded(message);
                 break;
 
             case BridgeEvents.DocumentChanged:
-                if (message.Payload.TryGetProperty("isDirty", out JsonElement isDirty) &&
-                    isDirty.ValueKind is JsonValueKind.True or JsonValueKind.False)
-                {
-                    ViewModel.IsDirty = currentDocumentPath is null || isDirty.GetBoolean();
-                }
+                HandleDocumentChanged(message);
+                break;
+
+            case BridgeEvents.DocumentSnapshot:
+                HandleDirectDocumentSnapshot(message);
+                break;
+
+            case BridgeEvents.DocumentSnapshotStreamStarted:
+                HandleDocumentSnapshotStreamStarted(message);
+                break;
+
+            case BridgeEvents.DocumentSnapshotStreamChunk:
+                HandleDocumentSnapshotStreamChunk(message);
+                break;
+
+            case BridgeEvents.DocumentSnapshotStreamFinished:
+                HandleDocumentSnapshotStreamFinished(message);
+                break;
+
+            case BridgeEvents.DocumentSnapshotStreamFailed:
+                HandleDocumentSnapshotStreamFailed(message);
                 break;
 
             case BridgeEvents.ToolChanged:
@@ -79,6 +109,16 @@ public sealed partial class MainWindow
                 break;
 
             case BridgeEvents.BridgeError:
+                if (HandleFileCoverError(message.CorrelationId))
+                {
+                    break;
+                }
+
+                if (HandleDocumentSyncError(message))
+                {
+                    break;
+                }
+
                 string error = message.Payload.TryGetProperty("message", out JsonElement errorMessage)
                     ? errorMessage.GetString() ?? "Canvas reported an error"
                     : "Canvas reported an error";

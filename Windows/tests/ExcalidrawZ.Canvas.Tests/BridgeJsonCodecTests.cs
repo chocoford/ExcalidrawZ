@@ -110,12 +110,61 @@ public sealed class BridgeJsonCodecTests
     {
         BridgeMessage message = BridgeMessage.Create(
             BridgeEvents.RequestSnapshot,
-            new { reason = "user-save" });
+            new
+            {
+                fileId = "document-1",
+                streamId = "stream-1",
+                chunkSize = 65_536,
+                includeFiles = true,
+            });
 
         string json = BridgeJsonCodec.Serialize(message, BridgeDirection.NativeToJavaScript);
 
         StringAssert.Contains(json, "\"protocolVersion\":1");
         StringAssert.Contains(json, "\"event\":\"document.requestSnapshot\"");
+    }
+
+    [TestMethod]
+    public void DeserializeAcceptsDocumentLoadAcknowledgement()
+    {
+        const string Json = """
+            {
+              "protocolVersion": 1,
+              "messageId": "8dd00a0e-a525-4b97-8176-a1c3e1ab003c",
+              "correlationId": "45d222b0-a289-42eb-bbf1-abecdce57029",
+              "event": "document.loaded",
+              "payload": { "fileId": "document-1" }
+            }
+            """;
+
+        BridgeParseResult result = BridgeJsonCodec.Deserialize(
+            Json,
+            BridgeDirection.JavaScriptToNative);
+
+        Assert.IsTrue(result.IsSuccess, result.Error);
+    }
+
+    [TestMethod]
+    public void DeserializeAcceptsSnapshotStreamChunk()
+    {
+        const string Json = """
+            {
+              "protocolVersion": 1,
+              "messageId": "8dd00a0e-a525-4b97-8176-a1c3e1ab003c",
+              "event": "document.snapshotStreamChunk",
+              "payload": {
+                "streamId": "stream-1",
+                "index": 0,
+                "base64": "e30="
+              }
+            }
+            """;
+
+        BridgeParseResult result = BridgeJsonCodec.Deserialize(
+            Json,
+            BridgeDirection.JavaScriptToNative);
+
+        Assert.IsTrue(result.IsSuccess, result.Error);
     }
 
     [TestMethod]
@@ -129,6 +178,47 @@ public sealed class BridgeJsonCodecTests
 
         StringAssert.Contains(json, "\"event\":\"canvas.setTool\"");
         StringAssert.Contains(json, "\"tool\":\"rectangle\"");
+    }
+
+    [TestMethod]
+    public void SerializeAcceptsDocumentPreviewRequest()
+    {
+        BridgeMessage message = BridgeMessage.Create(
+            BridgeEvents.RequestPreview,
+            new
+            {
+                document = new
+                {
+                    elements = Array.Empty<object>(),
+                    appState = new { },
+                    files = new { },
+                },
+                theme = "dark",
+            });
+
+        string json = BridgeJsonCodec.Serialize(message, BridgeDirection.NativeToJavaScript);
+
+        StringAssert.Contains(json, "\"event\":\"document.requestPreview\"");
+    }
+
+    [TestMethod]
+    public void DeserializeAcceptsDocumentPreviewResponse()
+    {
+        const string Json = """
+            {
+              "protocolVersion": 1,
+              "messageId": "8dd00a0e-a525-4b97-8176-a1c3e1ab003c",
+              "correlationId": "45d222b0-a289-42eb-bbf1-abecdce57029",
+              "event": "document.preview",
+              "payload": { "blobData": "iVBORw0KGgo=" }
+            }
+            """;
+
+        BridgeParseResult result = BridgeJsonCodec.Deserialize(
+            Json,
+            BridgeDirection.JavaScriptToNative);
+
+        Assert.IsTrue(result.IsSuccess, result.Error);
     }
 
     [TestMethod]

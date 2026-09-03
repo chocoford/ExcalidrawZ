@@ -15,13 +15,17 @@ public sealed class DefaultLibraryDocumentService(
     string defaultGroupPath)
 {
     public async Task<CreatedLibraryDocument> CreateAsync(
+        string? groupPath = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(documentStore);
         ArgumentException.ThrowIfNullOrWhiteSpace(defaultGroupPath);
 
-        Directory.CreateDirectory(defaultGroupPath);
-        string destinationPath = FindAvailablePath(defaultGroupPath);
+        string destinationGroupPath = groupPath is null
+            ? defaultGroupPath
+            : Path.GetFullPath(groupPath);
+        Directory.CreateDirectory(destinationGroupPath);
+        string destinationPath = FindAvailablePath(destinationGroupPath);
         ExcalidrawDocument document = ExcalidrawDocument.CreateEmpty();
         await documentStore.WriteAsync(
             destinationPath,

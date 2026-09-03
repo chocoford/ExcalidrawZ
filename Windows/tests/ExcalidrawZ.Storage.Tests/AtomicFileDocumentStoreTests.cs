@@ -34,6 +34,19 @@ public sealed class AtomicFileDocumentStoreTests
         Assert.AreEqual(0, Directory.GetFiles(directory.Path, "*.tmp").Length);
     }
 
+    [TestMethod]
+    public async Task DocumentFileAccessDetectsExternalChanges()
+    {
+        using TemporaryDirectory directory = new();
+        string destinationPath = Path.Combine(directory.Path, "drawing.excalidraw");
+        await File.WriteAllTextAsync(destinationPath, "first");
+        DocumentFileContent original = await DocumentFileAccess.ReadAsync(destinationPath);
+        await File.WriteAllTextAsync(destinationPath, "second");
+
+        await Assert.ThrowsAsync<DocumentFileConflictException>(() =>
+            DocumentFileAccess.EnsureUnchangedAsync(destinationPath, original.Version));
+    }
+
     private sealed class TemporaryDirectory : IDisposable
     {
         public TemporaryDirectory()

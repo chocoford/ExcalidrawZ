@@ -1,0 +1,99 @@
+<UserControl
+  x:Class="ExcalidrawZ.App.Views.FileHomeItemView"
+  x:Name="Root"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Button
+    Width="228"
+    Height="178"
+    Padding="0"
+    HorizontalContentAlignment="Stretch"
+    VerticalContentAlignment="Stretch"
+    Background="Transparent"
+    BorderThickness="0"
+    Click="CardButton_Click"
+    ContextRequested="CardButton_ContextRequested"
+    PointerCanceled="Root_PointerCanceled"
+    PointerCaptureLost="Root_PointerCaptureLost"
+    PointerEntered="Root_PointerEntered"
+    PointerExited="Root_PointerExited"
+    PointerPressed="Root_PointerPressed"
+    PointerReleased="Root_PointerReleased">
+    <Button.Template>
+      <ControlTemplate TargetType="Button">
+        <ContentPresenter
+          Content="{TemplateBinding Content}"
+          ContentTemplate="{TemplateBinding ContentTemplate}"
+          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+      </ControlTemplate>
+    </Button.Template>
+    <Border
+      x:Name="CardSurface"
+      Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+      BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+      BorderThickness="1"
+      CornerRadius="8">
+      <Border.RenderTransform>
+        <ScaleTransform
+          x:Name="CardScale"
+          CenterX="114"
+          CenterY="89" />
+      </Border.RenderTransform>
+      <Grid RowDefinitions="106,*">
+        <Grid
+          x:Name="CoverSurface"
+          Background="{ThemeResource ControlFillColorSecondaryBrush}">
+          <FontIcon
+            FontSize="34"
+            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+            Glyph="&#xE8A5;" />
+          <Image
+            IsHitTestVisible="False"
+            Source="{Binding Document.CoverImage, ElementName=Root}"
+            Stretch="UniformToFill" />
+        </Grid>
+
+        <Grid
+          Grid.Row="1"
+          Padding="10,7"
+          Background="{ThemeResource LayerFillColorAltBrush}"
+          RowDefinitions="Auto,Auto">
+          <TextBlock
+            Style="{StaticResource BodyStrongTextBlockStyle}"
+            Text="{Binding Document.DisplayName, ElementName=Root}"
+            TextTrimming="CharacterEllipsis" />
+          <TextBlock
+            Grid.Row="1"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            Style="{StaticResource CaptionTextBlockStyle}"
+            Text="{Binding Subtitle, ElementName=Root}"
+            TextTrimming="CharacterEllipsis" />
+        </Grid>
+
+        <Border
+          x:Name="HoverOverlay"
+          Grid.RowSpan="2"
+          Background="{ThemeResource TextFillColorPrimaryBrush}"
+          CornerRadius="7"
+          IsHitTestVisible="False"
+          Opacity="0">
+          <Border.OpacityTransition>
+            <ScalarTransition Duration="0:0:0.08" />
+          </Border.OpacityTransition>
+        </Border>
+        <Border
+          x:Name="PressedOverlay"
+          Grid.RowSpan="2"
+          Background="{ThemeResource TextFillColorPrimaryBrush}"
+          CornerRadius="7"
+          IsHitTestVisible="False"
+          Opacity="0">
+          <Border.OpacityTransition>
+            <ScalarTransition Duration="0:0:0.05" />
+          </Border.OpacityTransition>
+        </Border>
+      </Grid>
+    </Border>
+  </Button>
+</UserControl>

@@ -12,6 +12,13 @@ public sealed partial class MainWindow
     {
         if (args.IsSettingsInvoked)
         {
+            if (currentPage == MainPage.Canvas &&
+                !await FlushCurrentDocumentAsync("openSettings"))
+            {
+                SelectActiveDocumentNavigationItem();
+                return;
+            }
+
             if (currentPage != MainPage.Settings)
             {
                 settingsReturnPage = currentPage;
@@ -22,7 +29,9 @@ public sealed partial class MainWindow
         }
 
         FrameworkElement? invokedContainer = args.InvokedItemContainer as FrameworkElement;
-        SidebarDocumentItem? document = args.InvokedItem as SidebarDocumentItem ??
+        SidebarDocumentItem? document =
+            (args.InvokedItemContainer as NavigationViewItem)?.Tag as SidebarDocumentItem ??
+            args.InvokedItem as SidebarDocumentItem ??
             invokedContainer?.DataContext as SidebarDocumentItem;
         if (document is not null)
         {
@@ -37,6 +46,29 @@ public sealed partial class MainWindow
             return;
         }
 
+        SidebarGroupItem? group =
+            (args.InvokedItemContainer as NavigationViewItem)?.Tag as SidebarGroupItem ??
+            args.InvokedItem as SidebarGroupItem ??
+            invokedContainer?.DataContext as SidebarGroupItem;
+        if (group is not null)
+        {
+            if (currentPage == MainPage.Canvas &&
+                !await FlushCurrentDocumentAsync("openGroup"))
+            {
+                SelectActiveDocumentNavigationItem();
+                return;
+            }
+            if (currentPage == MainPage.Canvas)
+            {
+                InvalidateCurrentDocumentCoverIfNeeded();
+            }
+
+            SetActiveGroup(group.Path);
+            ViewModel.StatusText = group.DisplayName;
+            ShowPage(MainPage.FileHome);
+            return;
+        }
+
         SidebarLinkedFolderItem? linkedFolder = args.InvokedItem as SidebarLinkedFolderItem ??
             invokedContainer?.DataContext as SidebarLinkedFolderItem;
         if (linkedFolder is not null)
@@ -46,6 +78,19 @@ public sealed partial class MainWindow
         }
 
         string? tag = (args.InvokedItemContainer as NavigationViewItem)?.Tag?.ToString();
+        if (currentPage == MainPage.Canvas &&
+            tag is "Home" or "Collaboration" or "FileHome" &&
+            !await FlushCurrentDocumentAsync("sidebarNavigation"))
+        {
+            SelectActiveDocumentNavigationItem();
+            return;
+        }
+        if (currentPage == MainPage.Canvas &&
+            tag is "Home" or "Collaboration" or "FileHome")
+        {
+            InvalidateCurrentDocumentCoverIfNeeded();
+        }
+
         switch (tag)
         {
             case "Home":
@@ -69,10 +114,9 @@ public sealed partial class MainWindow
         UpdateEmptyStates();
     }
 
-    private void NewGroupButton_Click(object sender, RoutedEventArgs e)
+    private async void NewGroupButton_Click(object sender, RoutedEventArgs e)
     {
-        ViewModel.StatusText = "Group creation will be connected next.";
-        ShowPage(MainPage.FileHome);
+        await ShowCreateGroupDialogAsync(libraryRootPath);
     }
 
     private void CollaborationNameTextBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -84,24 +128,7 @@ public sealed partial class MainWindow
         {
             CollaborationStatusBar.IsOpen = false;
         }
-    }
-
-    private void CreateRoomButton_Click(object sender, RoutedEventArgs e)
-    {
-        ShowCollaborationPreviewStatus("Room creation");
-    }
-
-    private void JoinRoomButton_Click(object sender, RoutedEventArgs e)
-    {
-        ShowCollaborationPreviewStatus("Joining rooms");
-    }
-
-    private void ShowCollaborationPreviewStatus(string action)
-    {
-        CollaborationStatusBar.Title = $"{action} is not connected yet";
-        CollaborationStatusBar.Message =
-            "The Windows collaboration Home is ready; encrypted room transport is the next implementation step.";
-        CollaborationStatusBar.IsOpen = true;
+        SaveCollaborationProfile();
     }
 
     private void SortButton_Click(object sender, RoutedEventArgs e)
@@ -109,14 +136,41 @@ public sealed partial class MainWindow
         ViewModel.StatusText = "Files are sorted by most recently opened.";
     }
 
-    private void TitleBarBackButton_Click(object sender, RoutedEventArgs e)
+    private async void TitleBarBackButton_Click(object sender, RoutedEventArgs e)
     {
-        if (currentPage != MainPage.Settings)
+        switch (currentPage)
         {
-            return;
+            case MainPage.Canvas:
+                TitleBarBackButton.IsEnabled = false;
+                if (!await FlushCurrentDocumentAsync("canvasBack"))
+                {
+                    TitleBarBackButton.IsEnabled = true;
+                    return;
+                }
+                InvalidateCurrentDocumentCoverIfNeeded();
+                if (currentCollaborationRoom is not null)
+                {
+                    ResetCurrentDocumentState();
+                    currentCollaborationRoom = null;
+                    ViewModel.StatusText = "Collaboration";
+                    ShowPage(MainPage.Collaboration);
+                    break;
+                }
+                if (currentDocumentPath is not null && libraryWorkspace.IsInLibrary(currentDocumentPath))
+                {
+                    SetActiveGroup(Path.GetDirectoryName(currentDocumentPath) ?? defaultGroupPath);
+                }
+                ViewModel.StatusText = Path.GetFileName(activeGroupPath);
+                ShowPage(MainPage.FileHome);
+                break;
+            case MainPage.FileHome:
+                ViewModel.StatusText = "Home";
+                ShowPage(MainPage.Home);
+                break;
+            case MainPage.Settings:
+                ShowPage(settingsReturnPage);
+                break;
         }
-
-        ShowPage(settingsReturnPage);
     }
 
     private void ShowPage(MainPage page)
@@ -130,14 +184,12 @@ public sealed partial class MainWindow
         SettingsViewControl.Visibility = page == MainPage.Settings
             ? Visibility.Visible
             : Visibility.Collapsed;
-        CanvasPage.Visibility = page == MainPage.Canvas ? Visibility.Visible : Visibility.Collapsed;
+        bool isCanvasPage = page == MainPage.Canvas;
+        CanvasPage.Opacity = isCanvasPage ? 1 : 0;
+        CanvasPage.IsHitTestVisible = isCanvasPage;
         CanvasToolbar.Visibility = page == MainPage.Canvas ? Visibility.Visible : Visibility.Collapsed;
-        AppIdentityPanel.Visibility = page == MainPage.Settings
-            ? Visibility.Collapsed
-            : Visibility.Visible;
-        TitleBarBackButton.Visibility = page == MainPage.Settings
-            ? Visibility.Visible
-            : Visibility.Collapsed;
+        bool canNavigateBack = page is MainPage.FileHome or MainPage.Canvas or MainPage.Settings;
+        TitleBarBackButton.IsEnabled = canNavigateBack;
         CollaborationEntranceStoryboard.Stop();
         if (page == MainPage.Collaboration)
         {
@@ -147,14 +199,26 @@ public sealed partial class MainWindow
         ShellNavigationView.SelectedItem = page switch
         {
             MainPage.Home => HomeNavigationItem,
-            MainPage.FileHome => DefaultFilesNavigationItem,
+            MainPage.FileHome when groupNavigationItems.TryGetValue(
+                activeGroupPath,
+                out NavigationViewItem? groupItem) => groupItem,
+            MainPage.FileHome => MyFilesHeader,
             MainPage.Canvas when currentDocumentPath is not null &&
                 documentNavigationItems.TryGetValue(
                     currentDocumentPath,
-                    out NavigationViewItem? documentItem) => documentItem,
-            MainPage.Canvas => DefaultFilesNavigationItem,
+                out NavigationViewItem? documentItem) => documentItem,
+            MainPage.Canvas when currentCollaborationRoom is not null => CollaborationNavigationItem,
+            MainPage.Canvas when groupNavigationItems.TryGetValue(
+                activeGroupPath,
+                out NavigationViewItem? activeGroupItem) => activeGroupItem,
+            MainPage.Canvas => MyFilesHeader,
             MainPage.Collaboration => CollaborationNavigationItem,
             _ => ShellNavigationView.SelectedItem,
         };
+
+        if (page is MainPage.Home or MainPage.FileHome)
+        {
+            QueueMissingFileCovers();
+        }
     }
 }

@@ -76,6 +76,21 @@ public sealed class WebViewCanvasHost : IDisposable
         webView.CoreWebView2.PostWebMessageAsJson(json);
     }
 
+    public async Task NavigateToRoomAsync(string roomId, string username)
+    {
+        if (!isInitialized || trustedOrigin is null)
+        {
+            throw new InvalidOperationException("The canvas host has not been initialized.");
+        }
+
+        string serializedUsername = System.Text.Json.JsonSerializer.Serialize(username);
+        await webView.CoreWebView2.ExecuteScriptAsync(
+            $"localStorage.setItem('excalidraw-collab', JSON.stringify({{ username: {serializedUsername} }}));");
+        webView.Source = new Uri(
+            trustedOrigin,
+            $"index.html#room={Uri.EscapeDataString(roomId).Replace("%2C", ",", StringComparison.OrdinalIgnoreCase)}");
+    }
+
     public void Dispose()
     {
         if (!isInitialized)

@@ -1,0 +1,635 @@
+using System.Diagnostics;
+using ExcalidrawZ.App.ViewModels;
+using ExcalidrawZ.App.Views;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Windows.Storage;
+using Windows.Storage.Pickers;
+using FileSystem = Microsoft.VisualBasic.FileIO.FileSystem;
+using RecycleOption = Microsoft.VisualBasic.FileIO.RecycleOption;
+using UIOption = Microsoft.VisualBasic.FileIO.UIOption;
+
+namespace ExcalidrawZ.App;
+
+public sealed partial class MainWindow
+{
+    private void FileHomeItemView_ContextMenuRequested(object? sender, EventArgs e)
+    {
+        if (sender is FileHomeItemView
+            {
+                Document: SidebarDocumentItem document,
+            } item)
+        {
+            CreateDocumentContextFlyout(document).ShowAt(item);
+        }
+    }
+
+    private MenuFlyout CreateDocumentContextFlyout(SidebarDocumentItem document)
+    {
+        MenuFlyout flyout = new();
+        flyout.Items.Add(MenuItem("Open", "\uE8A7", async () =>
+            await OpenDocumentFromItemAsync(document)));
+        flyout.Items.Add(MenuItem("Rename", "\uE70F", async () =>
+            await RenameDocumentAsync(document)));
+        flyout.Items.Add(MenuItem("Duplicate", "\uE8C8", async () =>
+            await DuplicateDocumentAsync(document)));
+
+        MenuFlyoutSubItem moveMenu = new()
+        {
+            Text = "Move to",
+            Icon = new FontIcon { Glyph = "\uE8DE" },
+        };
+        AddGroupDestinations(moveMenu.Items, libraryRootPath, document);
+        moveMenu.IsEnabled = moveMenu.Items.Count > 0;
+        flyout.Items.Add(moveMenu);
+
+        flyout.Items.Add(new MenuFlyoutSeparator());
+        flyout.Items.Add(MenuItem("Show in File Explorer", "\uE8B7", () =>
+            RevealInFileExplorer(document.Path)));
+        flyout.Items.Add(new MenuFlyoutSeparator());
+        flyout.Items.Add(MenuItem("Move to Recycle Bin", "\uE74D", async () =>
+            await DeleteDocumentAsync(document)));
+        return flyout;
+    }
+
+    private MenuFlyout CreateGroupContextFlyout(SidebarGroupItem group)
+    {
+        MenuFlyout flyout = new();
+        flyout.Items.Add(MenuItem("Open", "\uE8A7", () => OpenGroup(group.Path)));
+        flyout.Items.Add(MenuItem("New file", "\uE70F", async () =>
+        {
+            SetActiveGroup(group.Path);
+            await CreateNewFileAsync();
+        }));
+        flyout.Items.Add(MenuItem("Create subgroup", "\uE8F4", async () =>
+            await ShowCreateGroupDialogAsync(group.Path)));
+        flyout.Items.Add(MenuItem("Import files", "\uE8B5", async () =>
+            await ImportFilesAsync(group.Path)));
+        flyout.Items.Add(MenuItem("Import folder", "\uE8B7", async () =>
+            await ImportFolderAsync(group.Path)));
+        flyout.Items.Add(new MenuFlyoutSeparator());
+
+        MenuFlyoutItem rename = MenuItem("Rename", "\uE70F", async () =>
+            await RenameGroupAsync(group));
+        rename.IsEnabled = !group.IsDefault;
+        flyout.Items.Add(rename);
+        flyout.Items.Add(MenuItem("Show in File Explorer", "\uE8B7", () =>
+            RevealInFileExplorer(group.Path)));
+        flyout.Items.Add(new MenuFlyoutSeparator());
+        MenuFlyoutItem delete = MenuItem("Move to Recycle Bin", "\uE74D", async () =>
+            await DeleteGroupAsync(group));
+        delete.IsEnabled = !group.IsDefault;
+        flyout.Items.Add(delete);
+        return flyout;
+    }
+
+    private MenuFlyout CreateLibraryHeaderContextFlyout()
+    {
+        MenuFlyout flyout = new();
+        flyout.Items.Add(MenuItem("Create group", "\uE8F4", async () =>
+            await ShowCreateGroupDialogAsync(libraryRootPath)));
+        flyout.Items.Add(MenuItem("Import files to default", "\uE8B5", async () =>
+            await ImportFilesAsync(defaultGroupPath)));
+        flyout.Items.Add(MenuItem("Import folder", "\uE8B7", async () =>
+            await ImportFolderAsync(libraryRootPath)));
+        flyout.Items.Add(MenuItem("Show library in File Explorer", "\uE8B7", () =>
+            RevealInFileExplorer(libraryRootPath)));
+        return flyout;
+    }
+
+    private MenuFlyout CreateLinkedStorageHeaderContextFlyout()
+    {
+        MenuFlyout flyout = new();
+        flyout.Items.Add(MenuItem("Link local folder", "\uE8B7", async () =>
+            await LinkLocalFolderAsync()));
+        return flyout;
+    }
+
+    private MenuFlyout CreateLinkedFolderContextFlyout(SidebarLinkedFolderItem folder)
+    {
+        MenuFlyout flyout = new();
+        flyout.Items.Add(MenuItem("Open in File Explorer", "\uE8A7", () =>
+            RevealInFileExplorer(folder.Path)));
+        flyout.Items.Add(new MenuFlyoutSeparator());
+        flyout.Items.Add(MenuItem("Remove linked folder", "\uE74D", () =>
+        {
+            NavigationViewItem? item = LinkedStorageHeader.MenuItems
+                .OfType<NavigationViewItem>()
+                .FirstOrDefault(candidate => candidate.DataContext is SidebarLinkedFolderItem linked &&
+                    string.Equals(linked.Path, folder.Path, StringComparison.OrdinalIgnoreCase));
+            if (item is not null)
+            {
+                LinkedStorageHeader.MenuItems.Remove(item);
+                RefreshDocumentDisplayLocations();
+                ViewModel.StatusText = $"Removed linked folder {folder.DisplayName}";
+            }
+        }));
+        return flyout;
+    }
+
+    private static MenuFlyoutItem MenuItem(string text, string glyph, Action action)
+    {
+        MenuFlyoutItem item = new()
+        {
+            Text = text,
+            Icon = new FontIcon { Glyph = glyph },
+        };
+        item.Click += (_, _) => action();
+        return item;
+    }
+
+    private async Task ShowCreateGroupDialogAsync(string parentPath)
+    {
+        string suggestedName = GetAvailableGroupName(parentPath);
+        string? name = await ShowNameDialogAsync(
+            "Create group",
+            "Group name",
+            suggestedName,
+            "Create");
+        if (name is null)
+        {
+            return;
+        }
+
+        try
+        {
+            string groupPath = libraryWorkspace.CreateGroup(parentPath, name);
+            SetActiveGroup(groupPath);
+            RefreshRecentDocumentNavigationItems();
+            ShowPage(MainPage.FileHome);
+            ViewModel.StatusText = $"Created {Path.GetFileName(groupPath)}";
+        }
+        catch (Exception exception)
+        {
+            await ShowErrorDialogAsync("Couldn’t create the group", exception.Message);
+        }
+    }
+
+    private async void ImportFilesButton_Click(object sender, RoutedEventArgs e)
+    {
+        await ImportFilesAsync(activeGroupPath);
+    }
+
+    private async void ImportFolderButton_Click(object sender, RoutedEventArgs e)
+    {
+        await ImportFolderAsync(activeGroupPath);
+    }
+
+    private async Task ImportFilesAsync(string destinationGroupPath)
+    {
+        try
+        {
+            FileOpenPicker picker = new()
+            {
+                SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
+                ViewMode = PickerViewMode.List,
+            };
+            picker.FileTypeFilter.Add(".excalidraw");
+            picker.FileTypeFilter.Add(".json");
+            nint windowHandle = WinRT.Interop.WindowNative.GetWindowHandle(this);
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, windowHandle);
+
+            IReadOnlyList<StorageFile> selection = await picker.PickMultipleFilesAsync();
+            if (selection.Count == 0)
+            {
+                return;
+            }
+
+            IReadOnlyList<string> imported = await libraryWorkspace.ImportAsync(
+                selection.Select(file => file.Path),
+                destinationGroupPath);
+            foreach (string path in imported)
+            {
+                AddOrPromoteRecentDocument(path);
+            }
+            SetActiveGroup(destinationGroupPath);
+            RefreshRecentDocumentNavigationItems();
+            QueueMissingFileCovers();
+            ShowPage(MainPage.FileHome);
+            ViewModel.StatusText = imported.Count == 1
+                ? "Imported 1 file"
+                : $"Imported {imported.Count} files";
+        }
+        catch (Exception exception)
+        {
+            await ShowErrorDialogAsync("Couldn’t import the files", exception.Message);
+        }
+    }
+
+    private async Task ImportFolderAsync(string destinationParentPath)
+    {
+        try
+        {
+            FolderPicker picker = new()
+            {
+                SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
+            };
+            picker.FileTypeFilter.Add("*");
+            nint windowHandle = WinRT.Interop.WindowNative.GetWindowHandle(this);
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, windowHandle);
+            StorageFolder? folder = await picker.PickSingleFolderAsync();
+            if (folder is null)
+            {
+                return;
+            }
+
+            IReadOnlyList<string> imported = await libraryWorkspace.ImportFolderAsync(
+                folder.Path,
+                destinationParentPath);
+            foreach (string path in imported)
+            {
+                AddOrPromoteRecentDocument(path);
+            }
+            SetActiveGroup(destinationParentPath);
+            RefreshRecentDocumentNavigationItems();
+            QueueMissingFileCovers();
+            ShowPage(MainPage.FileHome);
+            ViewModel.StatusText = $"Imported {folder.Name}";
+        }
+        catch (Exception exception)
+        {
+            await ShowErrorDialogAsync("Couldn’t import the folder", exception.Message);
+        }
+    }
+
+    private async Task RenameDocumentAsync(SidebarDocumentItem document)
+    {
+        string? name = await ShowNameDialogAsync(
+            "Rename file",
+            "File name",
+            document.DisplayName,
+            "Rename");
+        if (name is null)
+        {
+            return;
+        }
+
+        try
+        {
+            bool wasActive = string.Equals(
+                currentDocumentPath,
+                document.Path,
+                StringComparison.OrdinalIgnoreCase);
+            if (wasActive && !await FlushCurrentDocumentAsync("renameFile"))
+            {
+                return;
+            }
+
+            string destination = libraryWorkspace.IsInLibrary(document.Path)
+                ? libraryWorkspace.RenameFile(document.Path, name)
+                : RenameExternalFile(document.Path, name);
+            ViewModel.RemoveRecentDocument(document.Path);
+            AddOrPromoteRecentDocument(destination);
+            RefreshRecentDocumentNavigationItems();
+            if (wasActive)
+            {
+                ResetCurrentDocumentState();
+                await OpenDocumentAsync(destination);
+            }
+            ViewModel.StatusText = $"Renamed to {Path.GetFileNameWithoutExtension(destination)}";
+        }
+        catch (Exception exception)
+        {
+            await ShowErrorDialogAsync("Couldn’t rename the file", exception.Message);
+        }
+    }
+
+    private async Task DuplicateDocumentAsync(SidebarDocumentItem document)
+    {
+        try
+        {
+            string destination = libraryWorkspace.IsInLibrary(document.Path)
+                ? libraryWorkspace.DuplicateFile(document.Path)
+                : DuplicateExternalFile(document.Path);
+            AddOrPromoteRecentDocument(destination);
+            SetActiveGroup(Path.GetDirectoryName(destination) ?? activeGroupPath);
+            RefreshRecentDocumentNavigationItems();
+            QueueMissingFileCovers();
+            ViewModel.StatusText = $"Duplicated {document.DisplayName}";
+        }
+        catch (Exception exception)
+        {
+            await ShowErrorDialogAsync("Couldn’t duplicate the file", exception.Message);
+        }
+    }
+
+    private async Task MoveDocumentAsync(SidebarDocumentItem document, string destinationGroupPath)
+    {
+        try
+        {
+            bool wasActive = string.Equals(
+                currentDocumentPath,
+                document.Path,
+                StringComparison.OrdinalIgnoreCase);
+            if (wasActive && !await FlushCurrentDocumentAsync("moveFile"))
+            {
+                return;
+            }
+            string destination = FindAvailableDestination(
+                destinationGroupPath,
+                Path.GetFileName(document.Path));
+            File.Move(document.Path, destination);
+            ViewModel.RemoveRecentDocument(document.Path);
+            AddOrPromoteRecentDocument(destination);
+            SetActiveGroup(destinationGroupPath);
+            RefreshRecentDocumentNavigationItems();
+            if (wasActive)
+            {
+                ResetCurrentDocumentState();
+                await OpenDocumentAsync(destination);
+            }
+            ViewModel.StatusText = $"Moved {document.DisplayName}";
+        }
+        catch (Exception exception)
+        {
+            await ShowErrorDialogAsync("Couldn’t move the file", exception.Message);
+        }
+    }
+
+    private async Task DeleteDocumentAsync(SidebarDocumentItem document)
+    {
+        if (!await ConfirmDestructiveActionAsync(
+            "Move file to Recycle Bin?",
+            $"{document.DisplayName} can be restored from the Windows Recycle Bin."))
+        {
+            return;
+        }
+
+        try
+        {
+            bool wasActive = string.Equals(
+                currentDocumentPath,
+                document.Path,
+                StringComparison.OrdinalIgnoreCase);
+            if (wasActive && !await FlushCurrentDocumentAsync("deleteFile"))
+            {
+                return;
+            }
+            FileSystem.DeleteFile(
+                document.Path,
+                UIOption.OnlyErrorDialogs,
+                RecycleOption.SendToRecycleBin);
+            ViewModel.RemoveRecentDocument(document.Path);
+            RefreshRecentDocumentNavigationItems();
+            if (wasActive)
+            {
+                ResetCurrentDocumentState();
+                ShowPage(MainPage.FileHome);
+            }
+            ViewModel.StatusText = $"Moved {document.DisplayName} to Recycle Bin";
+        }
+        catch (Exception exception)
+        {
+            await ShowErrorDialogAsync("Couldn’t delete the file", exception.Message);
+        }
+    }
+
+    private async Task RenameGroupAsync(SidebarGroupItem group)
+    {
+        string? name = await ShowNameDialogAsync(
+            "Rename group",
+            "Group name",
+            group.DisplayName,
+            "Rename");
+        if (name is null)
+        {
+            return;
+        }
+
+        try
+        {
+            string? activeRelativePath = CurrentDocumentRelativeTo(group.Path);
+            if (activeRelativePath is not null && !await FlushCurrentDocumentAsync("renameGroup"))
+            {
+                return;
+            }
+            string destination = libraryWorkspace.RenameGroup(group.Path, name);
+            ViewModel.RemoveRecentDocumentsUnder(group.Path);
+            AddDocumentsUnder(destination);
+            activeGroupPath = IsPathInside(activeGroupPath, group.Path)
+                ? Path.Combine(destination, Path.GetRelativePath(group.Path, activeGroupPath))
+                : activeGroupPath;
+            RefreshRecentDocumentNavigationItems();
+            if (activeRelativePath is not null)
+            {
+                string documentDestination = Path.Combine(destination, activeRelativePath);
+                ResetCurrentDocumentState();
+                await OpenDocumentAsync(documentDestination);
+            }
+            ViewModel.StatusText = $"Renamed group to {Path.GetFileName(destination)}";
+        }
+        catch (Exception exception)
+        {
+            await ShowErrorDialogAsync("Couldn’t rename the group", exception.Message);
+        }
+    }
+
+    private async Task DeleteGroupAsync(SidebarGroupItem group)
+    {
+        if (!await ConfirmDestructiveActionAsync(
+            "Move group to Recycle Bin?",
+            $"{group.DisplayName} and everything inside it can be restored from the Windows Recycle Bin."))
+        {
+            return;
+        }
+
+        try
+        {
+            bool containsActiveDocument = CurrentDocumentRelativeTo(group.Path) is not null;
+            if (containsActiveDocument && !await FlushCurrentDocumentAsync("deleteGroup"))
+            {
+                return;
+            }
+            FileSystem.DeleteDirectory(
+                group.Path,
+                UIOption.OnlyErrorDialogs,
+                RecycleOption.SendToRecycleBin);
+            ViewModel.RemoveRecentDocumentsUnder(group.Path);
+            if (containsActiveDocument)
+            {
+                ResetCurrentDocumentState();
+            }
+            activeGroupPath = defaultGroupPath;
+            RefreshRecentDocumentNavigationItems();
+            ShowPage(MainPage.FileHome);
+            ViewModel.StatusText = $"Moved {group.DisplayName} to Recycle Bin";
+        }
+        catch (Exception exception)
+        {
+            await ShowErrorDialogAsync("Couldn’t delete the group", exception.Message);
+        }
+    }
+
+    private void OpenGroup(string groupPath)
+    {
+        SetActiveGroup(groupPath);
+        ShowPage(MainPage.FileHome);
+    }
+
+    private void AddGroupDestinations(
+        IList<MenuFlyoutItemBase> items,
+        string parentPath,
+        SidebarDocumentItem document)
+    {
+        foreach (string groupPath in Directory
+            .EnumerateDirectories(parentPath, "*", SearchOption.TopDirectoryOnly)
+            .OrderBy(Path.GetFileName, StringComparer.CurrentCultureIgnoreCase))
+        {
+            if (!string.Equals(
+                Path.GetDirectoryName(document.Path),
+                groupPath,
+                StringComparison.OrdinalIgnoreCase))
+            {
+                MenuFlyoutItem item = MenuItem(Path.GetFileName(groupPath), "\uE8B7", async () =>
+                    await MoveDocumentAsync(document, groupPath));
+                items.Add(item);
+            }
+            AddGroupDestinations(items, groupPath, document);
+        }
+    }
+
+    private async Task<string?> ShowNameDialogAsync(
+        string title,
+        string label,
+        string initialValue,
+        string primaryButtonText)
+    {
+        TextBox textBox = new()
+        {
+            Header = label,
+            Text = initialValue,
+            SelectionStart = 0,
+            SelectionLength = initialValue.Length,
+        };
+        ContentDialog dialog = new()
+        {
+            XamlRoot = RootGrid.XamlRoot,
+            Title = title,
+            Content = textBox,
+            PrimaryButtonText = primaryButtonText,
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Primary,
+            IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(initialValue),
+        };
+        textBox.TextChanged += (_, _) =>
+            dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(textBox.Text);
+        ContentDialogResult result = await dialog.ShowAsync();
+        return result == ContentDialogResult.Primary ? textBox.Text.Trim() : null;
+    }
+
+    private async Task<bool> ConfirmDestructiveActionAsync(string title, string message)
+    {
+        ContentDialog dialog = new()
+        {
+            XamlRoot = RootGrid.XamlRoot,
+            Title = title,
+            Content = message,
+            PrimaryButtonText = "Move to Recycle Bin",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+        };
+        return await dialog.ShowAsync() == ContentDialogResult.Primary;
+    }
+
+    private async Task ShowErrorDialogAsync(string title, string message)
+    {
+        ContentDialog dialog = new()
+        {
+            XamlRoot = RootGrid.XamlRoot,
+            Title = title,
+            Content = message,
+            CloseButtonText = "OK",
+        };
+        await dialog.ShowAsync();
+    }
+
+    private static string GetAvailableGroupName(string parentPath)
+    {
+        const string baseName = "New Group";
+        for (int index = 0; ; index++)
+        {
+            string name = index == 0 ? baseName : $"{baseName} {index}";
+            if (!Directory.Exists(Path.Combine(parentPath, name)))
+            {
+                return name;
+            }
+        }
+    }
+
+    private void AddDocumentsUnder(string groupPath)
+    {
+        foreach (string path in Directory.EnumerateFiles(
+            groupPath,
+            "*.excalidraw",
+            SearchOption.AllDirectories))
+        {
+            AddOrPromoteRecentDocument(path);
+        }
+    }
+
+    private string? CurrentDocumentRelativeTo(string groupPath)
+    {
+        return currentDocumentPath is not null &&
+            IsPathInside(Path.GetDirectoryName(currentDocumentPath) ?? currentDocumentPath, groupPath)
+            ? Path.GetRelativePath(groupPath, currentDocumentPath)
+            : null;
+    }
+
+    private void ResetCurrentDocumentState()
+    {
+        CancelScheduledAutosave();
+        CancelScheduledAppStateAutosave();
+        pendingDocumentLoad?.Completion.TrySetCanceled();
+        pendingDocumentLoad = null;
+        pendingDocumentSnapshot?.Completion.TrySetCanceled();
+        pendingDocumentSnapshot = null;
+        documentSyncSession.Reset();
+        currentDocumentPath = null;
+        currentDocumentBase = null;
+        currentDocumentDiskVersion = null;
+        ViewModel.DocumentName = "No document";
+        ViewModel.IsDirty = false;
+    }
+
+    private static string RenameExternalFile(string path, string name)
+    {
+        string destination = Path.Combine(
+            Path.GetDirectoryName(path) ?? string.Empty,
+            $"{name}{Path.GetExtension(path)}");
+        File.Move(path, destination);
+        return destination;
+    }
+
+    private static string DuplicateExternalFile(string path)
+    {
+        string directory = Path.GetDirectoryName(path) ?? string.Empty;
+        string destination = FindAvailableDestination(directory, Path.GetFileName(path));
+        File.Copy(path, destination);
+        return destination;
+    }
+
+    private static string FindAvailableDestination(string directory, string fileName)
+    {
+        string displayName = Path.GetFileNameWithoutExtension(fileName);
+        string extension = Path.GetExtension(fileName);
+        for (int index = 0; ; index++)
+        {
+            string candidate = Path.Combine(
+                directory,
+                index == 0 ? fileName : $"{displayName}-{index}{extension}");
+            if (!File.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+    }
+
+    private static void RevealInFileExplorer(string path)
+    {
+        string arguments = File.Exists(path) ? $"/select,\"{path}\"" : $"\"{path}\"";
+        Process.Start(new ProcessStartInfo("explorer.exe", arguments)
+        {
+            UseShellExecute = true,
+        });
+    }
+}

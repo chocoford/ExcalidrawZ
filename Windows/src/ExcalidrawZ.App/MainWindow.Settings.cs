@@ -17,6 +17,7 @@ public sealed partial class MainWindow
         };
 
         SyncCanvasTheme();
+        QueueMissingFileCovers(resetForTheme: true);
     }
 
     private void RootGrid_ActualThemeChanged(FrameworkElement sender, object args)
@@ -24,6 +25,7 @@ public sealed partial class MainWindow
         if (selectedTheme == "system")
         {
             SyncCanvasTheme();
+            QueueMissingFileCovers(resetForTheme: true);
         }
     }
 
@@ -34,15 +36,15 @@ public sealed partial class MainWindow
             return;
         }
 
-        string effectiveTheme = selectedTheme switch
-        {
-            "light" => "light",
-            "dark" => "dark",
-            _ => RootGrid.ActualTheme == ElementTheme.Dark ? "dark" : "light",
-        };
-
         canvasHost.Send(BridgeMessage.Create(
             BridgeEvents.SetTheme,
-            new { theme = effectiveTheme }));
+            new { theme = GetEffectiveTheme() }));
     }
+
+    private string GetEffectiveTheme() => selectedTheme switch
+    {
+        "light" => "light",
+        "dark" => "dark",
+        _ => RootGrid.ActualTheme == ElementTheme.Dark ? "dark" : "light",
+    };
 }

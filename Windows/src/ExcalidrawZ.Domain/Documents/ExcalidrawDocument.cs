@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace ExcalidrawZ.Domain.Documents;
 
@@ -70,6 +71,43 @@ public sealed class ExcalidrawDocument
             : Root.GetRawText();
     }
 
+    /// <summary>
+    /// Replaces the live scene fields while preserving top-level metadata that
+    /// may have been written by newer Excalidraw versions or another client.
+    /// </summary>
+    public ExcalidrawDocument WithSceneSnapshot(JsonElement snapshot)
+    {
+        if (snapshot.ValueKind is not JsonValueKind.Object)
+        {
+            throw new JsonException("An Excalidraw scene snapshot must be a JSON object.");
+        }
+
+        ValidateOptionalPropertyKind(snapshot, "elements", JsonValueKind.Array);
+        ValidateOptionalPropertyKind(snapshot, "appState", JsonValueKind.Object);
+        ValidateOptionalPropertyKind(snapshot, "files", JsonValueKind.Object);
+
+        JsonObject merged = JsonNode.Parse(Root.GetRawText())?.AsObject() ??
+            throw new JsonException("The existing Excalidraw document is invalid.");
+
+        CopySceneProperty(snapshot, merged, "elements", new JsonArray());
+        CopySceneProperty(snapshot, merged, "appState", new JsonObject());
+        CopySceneProperty(snapshot, merged, "files", new JsonObject());
+        return Parse(merged.ToJsonString());
+    }
+
+    public ExcalidrawDocument WithAppState(JsonElement appState)
+    {
+        if (appState.ValueKind is not JsonValueKind.Object)
+        {
+            throw new JsonException("The Excalidraw appState must be a JSON object.");
+        }
+
+        JsonObject merged = JsonNode.Parse(Root.GetRawText())?.AsObject() ??
+            throw new JsonException("The existing Excalidraw document is invalid.");
+        merged["appState"] = JsonNode.Parse(appState.GetRawText());
+        return Parse(merged.ToJsonString());
+    }
+
     private static void ValidateOptionalPropertyKind(
         JsonElement root,
         string propertyName,
@@ -80,5 +118,16 @@ public sealed class ExcalidrawDocument
             throw new JsonException(
                 $"The Excalidraw property '{propertyName}' must be {expectedKind} when present.");
         }
+    }
+
+    private static void CopySceneProperty(
+        JsonElement snapshot,
+        JsonObject destination,
+        string propertyName,
+        JsonNode fallback)
+    {
+        destination[propertyName] = snapshot.TryGetProperty(propertyName, out JsonElement value)
+            ? JsonNode.Parse(value.GetRawText())
+            : fallback;
     }
 }

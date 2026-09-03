@@ -6,6 +6,8 @@
   let isApplyingDocument = false;
   let shouldHandleKeyboard = true;
   let documentMetadata = {};
+  let loadedFileId = null;
+  const snapshotRequests = new Map();
   const systemThemeQuery = window.matchMedia("(prefers-color-scheme: dark)");
   let followsSystemTheme = false;
   const toolbarActions = {
@@ -64,6 +66,8 @@
         capabilities: [
           "document.open",
           "document.requestSnapshot",
+          "document.snapshotStream",
+          "document.requestPreview",
           "canvas.setTheme",
           "canvas.setTool",
           "canvas.toggleToolLock",
@@ -87,7 +91,61 @@
     if (message.event === "onStateChanged" && hasDocument && !isApplyingDocument) {
       const state = message.data?.data;
       if (state?.dirty || state?.contentDirty || state?.appStateDirty) {
-        post("document.changed", { isDirty: true });
+        post("document.changed", {
+          fileId: loadedFileId,
+          isDirty: true,
+          revision: Number.isInteger(state.revision) ? state.revision : null,
+          contentDirty: typeof state.contentDirty === "boolean"
+            ? state.contentDirty
+            : null,
+          appStateDirty: typeof state.appStateDirty === "boolean"
+            ? state.appStateDirty
+            : null,
+          appState: state.appState && typeof state.appState === "object"
+            ? state.appState
+            : null,
+        });
+      }
+      return;
+    }
+
+    if (
+      typeof message.event === "string" &&
+      message.event.startsWith("currentFileSaveStream")
+    ) {
+      const data = message.data;
+      const streamId = data?.streamId;
+      const request = typeof streamId === "string"
+        ? snapshotRequests.get(streamId)
+        : null;
+      if (!request) {
+        return;
+      }
+
+      switch (message.event) {
+        case "currentFileSaveStreamStarted":
+          post("document.snapshotStreamStarted", {
+            ...data,
+            fileId: request.fileId,
+          });
+          break;
+        case "currentFileSaveStreamChunk":
+          post("document.snapshotStreamChunk", data);
+          break;
+        case "currentFileSaveStreamFinished":
+          post("document.snapshotStreamFinished", {
+            ...data,
+            fileId: request.fileId,
+          });
+          snapshotRequests.delete(streamId);
+          break;
+        case "currentFileSaveStreamFailed":
+          post("document.snapshotStreamFailed", {
+            streamId,
+            message: data?.message ?? data?.error ?? "Snapshot stream failed.",
+          });
+          snapshotRequests.delete(streamId);
+          break;
       }
       return;
     }
@@ -199,20 +257,37 @@
       switch (message.event) {
         case "document.open": {
           const document = message.payload.document;
+          const fileId = message.payload.fileId;
           if (!document || typeof document !== "object" || Array.isArray(document)) {
             throw new Error("The document.open payload is invalid.");
+          }
+          if (typeof fileId !== "string" || !fileId) {
+            throw new Error("The document.open fileId is invalid.");
           }
 
           isApplyingDocument = true;
           const bytes = new TextEncoder().encode(JSON.stringify(document));
-          await helper.loadFileBuffer(
+          const result = await helper.loadFileBuffer(
             bytes,
-            message.payload.fileName ?? "windows-document",
+            fileId,
             message.messageId,
           );
+          if (
+            !result ||
+            result.fileId !== fileId ||
+            result.requestId !== message.messageId
+          ) {
+            throw new Error("Excalidraw returned an invalid file load acknowledgement.");
+          }
           documentMetadata = retainMetadata(document);
+          loadedFileId = fileId;
           hasDocument = true;
-          post("document.changed", { isDirty: false });
+          post("document.loaded", {
+            fileId,
+            requestId: result.requestId,
+            elementCount: result.elementCount ?? 0,
+            durationMs: result.durationMs ?? 0,
+          }, message.messageId);
           queueMicrotask(() => {
             isApplyingDocument = false;
           });
@@ -220,6 +295,24 @@
         }
 
         case "document.requestSnapshot": {
+          const { fileId, streamId, chunkSize, includeFiles } = message.payload;
+          if (isApplyingDocument || !hasDocument || fileId !== loadedFileId) {
+            throw new Error("The requested snapshot does not match the loaded document.");
+          }
+
+          if (typeof helper.requestCurrentFileSaveStream === "function") {
+            snapshotRequests.set(streamId, { fileId, requestId: message.messageId });
+            const acknowledgement = await helper.requestCurrentFileSaveStream({
+              streamId,
+              chunkSize,
+              includeFiles,
+            });
+            if (acknowledgement?.supported !== false) {
+              break;
+            }
+            snapshotRequests.delete(streamId);
+          }
+
           const snapshot = await helper.getCurrentFileSnapshot();
           const document = {
             ...documentMetadata,
@@ -228,10 +321,32 @@
             source: documentMetadata.source ?? "https://excalidrawz.com",
             elements: snapshot.elements ?? [],
             appState: snapshot.appState ?? {},
-            files: snapshot.files ?? {},
+            files: includeFiles ? snapshot.files ?? {} : {},
           };
-          post("document.snapshot", { document }, message.messageId);
-          post("document.changed", { isDirty: false });
+          post("document.snapshot", {
+            document,
+            fileId,
+            revision: Number.isInteger(snapshot.revision) ? snapshot.revision : null,
+          }, message.messageId);
+          break;
+        }
+
+        case "document.requestPreview": {
+          const document = message.payload.document;
+          if (!document || typeof document !== "object" || Array.isArray(document)) {
+            throw new Error("The document.requestPreview payload is invalid.");
+          }
+
+          const appState = {
+            ...(document.appState ?? {}),
+            theme: message.payload.theme,
+          };
+          const preview = await helper.exportViewportToBlob({
+            elements: document.elements ?? [],
+            appState,
+            files: document.files ?? {},
+          });
+          post("document.preview", preview, message.messageId);
           break;
         }
 

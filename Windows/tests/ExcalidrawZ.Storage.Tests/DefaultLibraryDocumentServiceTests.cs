@@ -35,6 +35,18 @@ public sealed class DefaultLibraryDocumentServiceTests
         Assert.IsTrue(File.Exists(second.Path));
     }
 
+    [TestMethod]
+    public async Task CreateAsyncCanTargetTheActiveGroup()
+    {
+        using TemporaryDirectory directory = new();
+        string groupPath = System.IO.Path.Combine(directory.Path, "Ideas");
+        DefaultLibraryDocumentService service = new(new AtomicFileDocumentStore(), directory.Path);
+
+        CreatedLibraryDocument created = await service.CreateAsync(groupPath);
+
+        Assert.AreEqual(System.IO.Path.Combine(groupPath, "Untitled.excalidraw"), created.Path);
+    }
+
     private sealed class TemporaryDirectory : IDisposable
     {
         public TemporaryDirectory()

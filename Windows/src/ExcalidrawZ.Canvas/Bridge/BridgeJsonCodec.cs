@@ -102,19 +102,59 @@ public static class BridgeJsonCodec
         return message.EventName switch
         {
             BridgeEvents.CanvasReady => ValidateArrayProperty(message.Payload, "capabilities"),
-            BridgeEvents.DocumentChanged => ValidateBooleanProperty(message.Payload, "isDirty"),
+            BridgeEvents.DocumentLoaded =>
+                message.CorrelationId is null
+                    ? "A document load acknowledgement must include correlationId."
+                    : ValidateStringProperty(message.Payload, "fileId"),
+            BridgeEvents.DocumentChanged =>
+                ValidateBooleanProperty(message.Payload, "isDirty") ??
+                ValidateOptionalStringProperty(message.Payload, "fileId") ??
+                ValidateOptionalIntegerProperty(message.Payload, "revision") ??
+                ValidateOptionalBooleanProperty(message.Payload, "contentDirty") ??
+                ValidateOptionalBooleanProperty(message.Payload, "appStateDirty") ??
+                ValidateOptionalObjectProperty(message.Payload, "appState"),
             BridgeEvents.ToolChanged => ValidateTool(message.Payload),
             BridgeEvents.ToolLockChanged => ValidateBooleanProperty(message.Payload, "isLocked"),
             BridgeEvents.KeyboardAction => ValidateKeyboardAction(message.Payload),
             BridgeEvents.DocumentSnapshot =>
                 message.CorrelationId is null
                     ? "A document snapshot must include correlationId."
-                    : ValidateObjectProperty(message.Payload, "document"),
+                    : ValidateObjectProperty(message.Payload, "document") ??
+                        ValidateStringProperty(message.Payload, "fileId") ??
+                        ValidateOptionalIntegerProperty(message.Payload, "revision"),
+            BridgeEvents.DocumentSnapshotStreamStarted =>
+                ValidateStringProperty(message.Payload, "streamId") ??
+                ValidateStringProperty(message.Payload, "fileId") ??
+                ValidateNonNegativeIntegerProperty(message.Payload, "totalBytes"),
+            BridgeEvents.DocumentSnapshotStreamChunk =>
+                ValidateStringProperty(message.Payload, "streamId") ??
+                ValidateNonNegativeIntegerProperty(message.Payload, "index") ??
+                ValidateStringProperty(message.Payload, "base64"),
+            BridgeEvents.DocumentSnapshotStreamFinished =>
+                ValidateStringProperty(message.Payload, "streamId") ??
+                ValidateStringProperty(message.Payload, "fileId") ??
+                ValidateNonNegativeIntegerProperty(message.Payload, "totalBytes") ??
+                ValidateStringProperty(message.Payload, "sha256"),
+            BridgeEvents.DocumentSnapshotStreamFailed =>
+                ValidateStringProperty(message.Payload, "streamId") ??
+                ValidateStringProperty(message.Payload, "message"),
+            BridgeEvents.DocumentPreview =>
+                message.CorrelationId is null
+                    ? "A document preview must include correlationId."
+                    : ValidateStringProperty(message.Payload, "blobData"),
             BridgeEvents.BridgeError => ValidateStringProperty(message.Payload, "message"),
             BridgeEvents.OpenDocument =>
                 ValidateObjectProperty(message.Payload, "document") ??
-                ValidateStringProperty(message.Payload, "fileName"),
-            BridgeEvents.RequestSnapshot => null,
+                ValidateStringProperty(message.Payload, "fileName") ??
+                ValidateStringProperty(message.Payload, "fileId"),
+            BridgeEvents.RequestSnapshot =>
+                ValidateStringProperty(message.Payload, "fileId") ??
+                ValidateStringProperty(message.Payload, "streamId") ??
+                ValidatePositiveIntegerProperty(message.Payload, "chunkSize") ??
+                ValidateBooleanProperty(message.Payload, "includeFiles"),
+            BridgeEvents.RequestPreview =>
+                ValidateObjectProperty(message.Payload, "document") ??
+                ValidateTheme(message.Payload),
             BridgeEvents.SetTheme => ValidateTheme(message.Payload),
             BridgeEvents.SetTool => ValidateTool(message.Payload),
             BridgeEvents.ToggleToolLock => null,
@@ -168,6 +208,60 @@ public static class BridgeJsonCodec
         return theme is "light" or "dark" or "system"
             ? null
             : "The canvas theme must be 'light', 'dark', or 'system'.";
+    }
+
+    private static string? ValidateOptionalStringProperty(JsonElement payload, string propertyName)
+    {
+        return !payload.TryGetProperty(propertyName, out JsonElement value) ||
+            value.ValueKind is JsonValueKind.Null ||
+            value.ValueKind is JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString())
+            ? null
+            : $"The payload property '{propertyName}' must be a non-empty string when present.";
+    }
+
+    private static string? ValidateOptionalIntegerProperty(JsonElement payload, string propertyName)
+    {
+        return !payload.TryGetProperty(propertyName, out JsonElement value) ||
+            value.ValueKind is JsonValueKind.Null ||
+            value.ValueKind is JsonValueKind.Number && value.TryGetInt64(out _)
+            ? null
+            : $"The payload property '{propertyName}' must be an integer when present.";
+    }
+
+    private static string? ValidateOptionalBooleanProperty(JsonElement payload, string propertyName)
+    {
+        return !payload.TryGetProperty(propertyName, out JsonElement value) ||
+            value.ValueKind is JsonValueKind.Null or JsonValueKind.True or JsonValueKind.False
+            ? null
+            : $"The payload property '{propertyName}' must be a boolean when present.";
+    }
+
+    private static string? ValidateOptionalObjectProperty(JsonElement payload, string propertyName)
+    {
+        return !payload.TryGetProperty(propertyName, out JsonElement value) ||
+            value.ValueKind is JsonValueKind.Null or JsonValueKind.Object
+            ? null
+            : $"The payload property '{propertyName}' must be an object when present.";
+    }
+
+    private static string? ValidateNonNegativeIntegerProperty(JsonElement payload, string propertyName)
+    {
+        return payload.TryGetProperty(propertyName, out JsonElement value) &&
+            value.ValueKind is JsonValueKind.Number &&
+            value.TryGetInt64(out long number) &&
+            number >= 0
+            ? null
+            : $"The payload property '{propertyName}' must be a non-negative integer.";
+    }
+
+    private static string? ValidatePositiveIntegerProperty(JsonElement payload, string propertyName)
+    {
+        return payload.TryGetProperty(propertyName, out JsonElement value) &&
+            value.ValueKind is JsonValueKind.Number &&
+            value.TryGetInt64(out long number) &&
+            number > 0
+            ? null
+            : $"The payload property '{propertyName}' must be a positive integer.";
     }
 
     private static string? ValidateTool(JsonElement payload)

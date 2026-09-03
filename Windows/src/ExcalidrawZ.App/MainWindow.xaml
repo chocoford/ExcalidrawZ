@@ -17,14 +17,37 @@
       Grid.Row="0"
       Padding="0,0,148,0"
       Background="Transparent"
-      ColumnDefinitions="Auto,8,*">
+      ColumnDefinitions="Auto,Auto,8,*">
+      <Button
+        x:Name="TitleBarBackButton"
+        Grid.Column="0"
+        Width="36"
+        Height="32"
+        MinWidth="36"
+        HorizontalAlignment="Left"
+        VerticalAlignment="Center"
+        AutomationProperties.Name="Back"
+        Background="Transparent"
+        BorderThickness="0"
+        Click="TitleBarBackButton_Click"
+        IsEnabled="False"
+        Padding="0"
+        ToolTipService.ToolTip="Back (Alt+Left)">
+        <Button.Resources>
+          <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent" />
+          <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="Transparent" />
+        </Button.Resources>
+        <Button.KeyboardAccelerators>
+          <KeyboardAccelerator Key="Left" Modifiers="Menu" />
+        </Button.KeyboardAccelerators>
+        <FontIcon FontSize="12" Glyph="&#xE72B;" />
+      </Button>
+
       <StackPanel
         x:Name="AppIdentityPanel"
-        Margin="12,0,0,0"
+        Grid.Column="1"
         Orientation="Horizontal"
-        Spacing="8"
         VerticalAlignment="Center">
-        <FontIcon FontSize="15" Glyph="&#xE70F;" />
         <TextBlock
           x:Name="AppTitleText"
           MaxWidth="180"
@@ -34,29 +57,9 @@
           TextTrimming="CharacterEllipsis" />
       </StackPanel>
 
-      <Button
-        x:Name="TitleBarBackButton"
-        Width="40"
-        Height="36"
-        MinWidth="40"
-        HorizontalAlignment="Left"
-        VerticalAlignment="Center"
-        AutomationProperties.Name="Back"
-        Background="Transparent"
-        BorderThickness="0"
-        Click="TitleBarBackButton_Click"
-        Padding="0"
-        ToolTipService.ToolTip="Back (Alt+Left)"
-        Visibility="Collapsed">
-        <Button.KeyboardAccelerators>
-          <KeyboardAccelerator Key="Left" Modifiers="Menu" />
-        </Button.KeyboardAccelerators>
-        <FontIcon FontSize="16" Glyph="&#xE72B;" />
-      </Button>
-
       <StackPanel
         x:Name="CanvasToolbar"
-        Grid.Column="2"
+        Grid.Column="3"
         Height="34"
         HorizontalAlignment="Center"
         IsHitTestVisible="False"
@@ -65,6 +68,9 @@
         Spacing="7"
         VerticalAlignment="Center"
         Visibility="Collapsed">
+        <StackPanel.OpacityTransition>
+          <ScalarTransition Duration="0:0:0.18" />
+        </StackPanel.OpacityTransition>
         <StackPanel.Resources>
           <Style
             BasedOn="{StaticResource CanvasToolbarToggleStyle}"
@@ -382,17 +388,6 @@
               </Button>
             </Grid>
           </controls:NavigationViewItem.Content>
-          <controls:NavigationViewItem.MenuItems>
-            <controls:NavigationViewItem
-              x:Name="DefaultFilesNavigationItem"
-              Content="default"
-              IsExpanded="True"
-              Tag="FileHome">
-              <controls:NavigationViewItem.Icon>
-                <FontIcon Glyph="&#xE8B7;" />
-              </controls:NavigationViewItem.Icon>
-            </controls:NavigationViewItem>
-          </controls:NavigationViewItem.MenuItems>
         </controls:NavigationViewItem>
 
         <controls:NavigationViewItemSeparator />
@@ -499,11 +494,9 @@
                 <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Recently visited" />
               </StackPanel>
 
-              <Grid MinHeight="172">
+              <Grid MinHeight="190">
                 <ListView
                   x:Name="HomeRecentDocumentsList"
-                  IsItemClickEnabled="True"
-                  ItemClick="RecentDocumentsList_ItemClick"
                   ItemsSource="{x:Bind ViewModel.FilteredDocuments, Mode=OneWay}"
                   SelectionMode="None"
                   ScrollViewer.CanContentRenderOutsideBounds="True"
@@ -536,39 +529,12 @@
                   </ListView.ItemsPanel>
                   <ListView.ItemTemplate>
                     <DataTemplate>
-                      <Border
-                        Width="224"
-                        Height="156"
+                      <views:FileHomeItemView
                         Margin="0,0,10,0"
-                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                        BorderThickness="1"
-                        CornerRadius="8">
-                        <Grid RowDefinitions="106,*">
-                          <Grid Background="{ThemeResource ControlFillColorSecondaryBrush}">
-                            <FontIcon
-                              FontSize="34"
-                              Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                              Glyph="&#xE8A5;" />
-                          </Grid>
-                          <Grid
-                            Grid.Row="1"
-                            Padding="10,6"
-                            Background="{ThemeResource LayerFillColorAltBrush}"
-                            RowDefinitions="Auto,Auto">
-                            <TextBlock
-                              Style="{StaticResource BodyStrongTextBlockStyle}"
-                              Text="{Binding DisplayName}"
-                              TextTrimming="CharacterEllipsis" />
-                            <TextBlock
-                              Grid.Row="1"
-                              Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                              Style="{StaticResource CaptionTextBlockStyle}"
-                              Text="{Binding FolderName}"
-                              TextTrimming="CharacterEllipsis" />
-                          </Grid>
-                        </Grid>
-                      </Border>
+                        ContextMenuRequested="FileHomeItemView_ContextMenuRequested"
+                        Document="{Binding}"
+                        Invoked="FileHomeItemView_Invoked"
+                        Subtitle="{Binding DisplayLocation}" />
                     </DataTemplate>
                   </ListView.ItemTemplate>
                 </ListView>
@@ -691,7 +657,10 @@
           Visibility="Collapsed">
           <StackPanel Padding="48,42,48,56" Spacing="24">
             <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="default" />
+              <TextBlock
+                x:Name="FileHomeTitleText"
+                Style="{StaticResource TitleTextBlockStyle}"
+                Text="default" />
               <Button Grid.Column="1" Style="{StaticResource SubtleButtonStyle}" ToolTipService.ToolTip="More options">
                 <FontIcon Glyph="&#xE712;" />
               </Button>
@@ -703,20 +672,41 @@
                 Icon="Edit"
                 Label="New file" />
               <AppBarButton
-                Click="OpenButton_Click"
+                Click="ImportFilesButton_Click"
                 Icon="OpenFile"
-                IsEnabled="{x:Bind ViewModel.IsCanvasReady, Mode=OneWay}"
                 Label="Import file" />
+              <AppBarButton
+                Click="ImportFolderButton_Click"
+                Icon="Folder"
+                Label="Import folder" />
               <AppBarButton Click="NewFolderButton_Click" Icon="NewFolder" Label="New folder" />
             </CommandBar>
 
             <Grid MinHeight="420">
               <GridView
                 x:Name="FileHomeDocumentsGrid"
-                IsItemClickEnabled="True"
-                ItemClick="RecentDocumentsList_ItemClick"
-                ItemsSource="{x:Bind ViewModel.FilteredDocuments, Mode=OneWay}"
+                ItemsSource="{x:Bind ViewModel.GroupDocuments, Mode=OneWay}"
                 SelectionMode="None">
+                <GridView.Resources>
+                  <SolidColorBrush x:Key="GridViewItemBackground" Color="Transparent" />
+                  <SolidColorBrush x:Key="GridViewItemBackgroundPointerOver" Color="Transparent" />
+                  <SolidColorBrush x:Key="GridViewItemBackgroundPressed" Color="Transparent" />
+                  <SolidColorBrush x:Key="GridViewItemBackgroundSelected" Color="Transparent" />
+                  <SolidColorBrush x:Key="GridViewItemBackgroundSelectedPointerOver" Color="Transparent" />
+                  <SolidColorBrush x:Key="GridViewItemBackgroundSelectedPressed" Color="Transparent" />
+                </GridView.Resources>
+                <GridView.ItemContainerStyle>
+                  <Style
+                    BasedOn="{StaticResource DefaultGridViewItemStyle}"
+                    TargetType="GridViewItem">
+                    <Setter Property="Margin" Value="0" />
+                    <Setter Property="Padding" Value="0" />
+                    <Setter Property="MinHeight" Value="0" />
+                    <Setter Property="MinWidth" Value="0" />
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                  </Style>
+                </GridView.ItemContainerStyle>
                 <GridView.ItemsPanel>
                   <ItemsPanelTemplate>
                     <ItemsWrapGrid ItemHeight="190" ItemWidth="240" Orientation="Horizontal" />
@@ -724,24 +714,12 @@
                 </GridView.ItemsPanel>
                 <GridView.ItemTemplate>
                   <DataTemplate>
-                    <Border
-                      Width="228"
-                      Height="178"
+                    <views:FileHomeItemView
                       Margin="0,0,12,12"
-                      Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                      BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                      BorderThickness="1"
-                      CornerRadius="8">
-                      <Grid RowDefinitions="120,*">
-                        <Grid Background="{ThemeResource ControlFillColorSecondaryBrush}">
-                          <FontIcon FontSize="38" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Glyph="&#xE8A5;" />
-                        </Grid>
-                        <StackPanel Grid.Row="1" Padding="10,7" Spacing="2">
-                          <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
-                          <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="{Binding ModifiedText}" TextTrimming="CharacterEllipsis" />
-                        </StackPanel>
-                      </Grid>
-                    </Border>
+                      ContextMenuRequested="FileHomeItemView_ContextMenuRequested"
+                      Document="{Binding}"
+                      Invoked="FileHomeItemView_Invoked"
+                      Subtitle="{Binding ModifiedText}" />
                   </DataTemplate>
                 </GridView.ItemTemplate>
               </GridView>
@@ -867,7 +845,7 @@
               </DoubleAnimation>
             </Storyboard>
           </ScrollViewer.Resources>
-          <Grid Padding="40,0,40,56">
+          <StackPanel Padding="40,0,40,56" Spacing="18">
             <Grid
               Height="540"
               MaxWidth="1200"
@@ -987,7 +965,51 @@
                   Severity="Informational" />
               </StackPanel>
             </Grid>
-          </Grid>
+
+            <StackPanel MaxWidth="1200" HorizontalAlignment="Stretch" Spacing="10">
+              <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Rooms" />
+              <ListView
+                x:Name="CollaborationRoomsList"
+                ItemsSource="{x:Bind ViewModel.CollaborationRooms, Mode=OneWay}"
+                SelectionMode="None">
+                <ListView.ItemTemplate>
+                  <DataTemplate>
+                    <Button
+                      MinWidth="260"
+                      Height="74"
+                      Margin="0,0,8,8"
+                      Padding="14,10"
+                      Click="CollaborationRoomButton_Click"
+                      ContextRequested="CollaborationRoom_ContextRequested"
+                      HorizontalContentAlignment="Stretch"
+                      Style="{StaticResource DefaultButtonStyle}"
+                      Tag="{Binding}">
+                      <Grid ColumnDefinitions="Auto,*,Auto">
+                        <FontIcon FontSize="22" Glyph="&#xE716;" />
+                        <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center">
+                          <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{Binding Name}" />
+                          <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="{Binding RoleText}" />
+                        </StackPanel>
+                        <FontIcon Grid.Column="2" FontSize="12" Glyph="&#xE72A;" />
+                      </Grid>
+                    </Button>
+                  </DataTemplate>
+                </ListView.ItemTemplate>
+              </ListView>
+              <Border
+                x:Name="CollaborationRoomsEmptyState"
+                Height="112"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
+                  <FontIcon FontSize="24" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="&#xE716;" />
+                  <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="No collaboration rooms yet." />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </StackPanel>
         </ScrollViewer>
 
         <views:SettingsView
@@ -995,8 +1017,30 @@
           ThemeChanged="SettingsPage_ThemeChanged"
           Visibility="Collapsed" />
 
-        <Grid x:Name="CanvasPage" Visibility="Collapsed">
+        <Grid
+          x:Name="CanvasPage"
+          IsHitTestVisible="False"
+          Opacity="0">
           <controls:WebView2 x:Name="CanvasWebView" />
+          <Border
+            x:Name="FileOpenTransitionSurface"
+            Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+            IsHitTestVisible="False"
+            Visibility="Collapsed">
+            <Border.OpacityTransition>
+              <ScalarTransition Duration="0:0:0.14" />
+            </Border.OpacityTransition>
+            <Grid>
+              <FontIcon
+                FontSize="52"
+                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                Glyph="&#xE8A5;" />
+              <Image
+                x:Name="FileOpenTransitionCover"
+                IsHitTestVisible="False"
+                Stretch="UniformToFill" />
+            </Grid>
+          </Border>
         </Grid>
       </Grid>
     </controls:NavigationView>
