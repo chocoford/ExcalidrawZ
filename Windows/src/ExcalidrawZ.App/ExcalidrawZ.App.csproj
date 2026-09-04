@@ -28,10 +28,10 @@
     <Content Include="Assets\AppIcon.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\AppIcon.appiconset\AppIcon-256.0x256.0@1x.png">
+    <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\AppIcon-macOS.imageset\ExcalidrawZ Icon 26-iOS-Default-83.5x83.5@3x.png">
       <Link>Assets\AppIcon.png</Link>
       <TargetPath>Assets\AppIcon.png</TargetPath>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </Content>
     <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\Collaboration\hero-background.imageset\Collaboration Hero Background 2x.png">
       <Link>Assets\Collaboration\hero-background.png</Link>
