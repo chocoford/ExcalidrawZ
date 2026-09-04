@@ -303,9 +303,13 @@ public sealed partial class MainWindow
 
     private void UpdateCollaborationEmptyState()
     {
-        CollaborationRoomsEmptyState.Visibility = ViewModel.CollaborationRooms.Count == 0
+        bool hasRooms = ViewModel.CollaborationRooms.Count > 0;
+        CollaborationRoomsSection.Visibility = hasRooms
             ? Visibility.Visible
             : Visibility.Collapsed;
+        CollaborationActionsPanel.Orientation = hasRooms
+            ? Orientation.Horizontal
+            : Orientation.Vertical;
     }
 
     private MenuFlyout CreateCollaborationRoomContextFlyout(CollaborationRoomItem room)

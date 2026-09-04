@@ -11,6 +11,28 @@
     <Setter Property="CornerRadius" Value="4" />
   </Style>
 
+  <Style
+    x:Key="SettingsNavigationCardStyle"
+    BasedOn="{StaticResource DefaultButtonStyle}"
+    TargetType="Button">
+    <Setter Property="MinHeight" Value="72" />
+    <Setter Property="Padding" Value="16,10" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+    <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="4" />
+  </Style>
+
+  <Style x:Key="SettingsChevronStyle" TargetType="FontIcon">
+    <Setter Property="Margin" Value="16,0,4,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+    <Setter Property="Glyph" Value="&#xE76C;" />
+  </Style>
+
   <Style x:Key="SettingsCardIconStyle" TargetType="FontIcon">
     <Setter Property="Width" Value="32" />
     <Setter Property="Margin" Value="0,0,12,0" />

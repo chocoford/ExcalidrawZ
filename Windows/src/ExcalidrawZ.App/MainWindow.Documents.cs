@@ -458,7 +458,46 @@ public sealed partial class MainWindow
 
         LinkedStorageHeader.MenuItems.Add(navigationItem);
         LinkedStorageHeader.IsExpanded = true;
+        UpdateLinkedStorageEmptyState();
         RefreshDocumentDisplayLocations();
+    }
+
+    private void UpdateLinkedStorageEmptyState()
+    {
+        bool hasLinkedStorage = LinkedStorageHeader.MenuItems
+            .OfType<NavigationViewItem>()
+            .Any(item => item.DataContext is SidebarLinkedFolderItem);
+        LinkedStorageEmptyItem.Visibility =
+            hasLinkedStorage || isLinkedStoragePlaceholderDismissed
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+    }
+
+    private void DismissLinkedStoragePlaceholder_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        isLinkedStoragePlaceholderDismissed = true;
+        try
+        {
+            string? directory =
+                Path.GetDirectoryName(linkedStoragePlaceholderDismissedPath);
+            if (directory is not null)
+            {
+                Directory.CreateDirectory(directory);
+                File.WriteAllText(linkedStoragePlaceholderDismissedPath, string.Empty);
+            }
+        }
+        catch (IOException)
+        {
+            // Dismissing the optional suggestion should still work for the
+            // current session if its preference cannot be persisted.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Keep the UI responsive in restricted or portable environments.
+        }
+        UpdateLinkedStorageEmptyState();
     }
 
     private void AddOrPromoteRecentDocument(string path)

@@ -5,7 +5,7 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <Button
     Width="228"
-    Height="178"
+    Height="156"
     Padding="0"
     HorizontalContentAlignment="Stretch"
     VerticalContentAlignment="Stretch"
@@ -38,9 +38,9 @@
         <ScaleTransform
           x:Name="CardScale"
           CenterX="114"
-          CenterY="89" />
+          CenterY="78" />
       </Border.RenderTransform>
-      <Grid RowDefinitions="106,*">
+      <Grid RowDefinitions="106,50">
         <Grid
           x:Name="CoverSurface"
           Background="{ThemeResource ControlFillColorSecondaryBrush}">
@@ -56,7 +56,7 @@
 
         <Grid
           Grid.Row="1"
-          Padding="10,7"
+          Padding="10,5"
           Background="{ThemeResource LayerFillColorAltBrush}"
           RowDefinitions="Auto,Auto">
           <TextBlock

@@ -2,139 +2,257 @@
   x:Class="ExcalidrawZ.App.Views.SettingsView"
   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <ScrollViewer
-    HorizontalContentAlignment="Stretch"
-    HorizontalScrollBarVisibility="Disabled"
-    VerticalScrollBarVisibility="Auto">
-    <StackPanel
-      MaxWidth="920"
-      Margin="32,24,32,48"
-      HorizontalAlignment="Stretch"
-      Spacing="24">
-      <StackPanel Orientation="Horizontal" Spacing="10">
-        <FontIcon
-          VerticalAlignment="Center"
-          FontSize="22"
-          Glyph="&#xE713;" />
-        <TextBlock
-          VerticalAlignment="Center"
-          FontSize="24"
-          FontWeight="SemiBold"
-          Text="Settings" />
-      </StackPanel>
+  <Grid Background="{ThemeResource LayerFillColorDefaultBrush}">
+    <ScrollViewer
+      x:Name="SettingsHome"
+      HorizontalContentAlignment="Stretch"
+      HorizontalScrollBarVisibility="Disabled"
+      VerticalScrollBarVisibility="Auto">
+      <Grid Padding="40,32,40,56">
+        <StackPanel MaxWidth="920" HorizontalAlignment="Stretch" Spacing="24">
+          <TextBlock FontSize="32" FontWeight="SemiBold" Text="Settings" />
 
-      <StackPanel Spacing="6">
-        <TextBlock
-          Style="{StaticResource SettingsSectionHeaderStyle}"
-          Text="Personalization" />
-        <Border Style="{StaticResource SettingsCardStyle}">
-          <Grid ColumnDefinitions="Auto,*,Auto">
-            <FontIcon
-              Glyph="&#xE790;"
-              Style="{StaticResource SettingsCardIconStyle}" />
-            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-              <TextBlock
-                Style="{StaticResource SettingsCardTitleStyle}"
-                Text="App theme" />
-              <TextBlock
-                Style="{StaticResource SettingsCardDescriptionStyle}"
-                Text="Choose how ExcalidrawZ and the canvas appear." />
+          <StackPanel Spacing="4">
+            <Button Click="SettingsCategory_Click" Style="{StaticResource SettingsNavigationCardStyle}" Tag="general">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <FontIcon Glyph="&#xE713;" Style="{StaticResource SettingsCardIconStyle}" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                  <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="General" />
+                  <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}" Text="Appearance, library, and app preferences" />
+                </StackPanel>
+                <FontIcon Grid.Column="2" Style="{StaticResource SettingsChevronStyle}" />
+              </Grid>
+            </Button>
+            <Button Click="SettingsCategory_Click" Style="{StaticResource SettingsNavigationCardStyle}" Tag="excalidraw">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <FontIcon Glyph="&#xE70F;" Style="{StaticResource SettingsCardIconStyle}" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                  <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="Excalidraw" />
+                  <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}" Text="Canvas runtime, tools, and keyboard shortcuts" />
+                </StackPanel>
+                <FontIcon Grid.Column="2" Style="{StaticResource SettingsChevronStyle}" />
+              </Grid>
+            </Button>
+            <Button Click="SettingsCategory_Click" Style="{StaticResource SettingsNavigationCardStyle}" Tag="media">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <FontIcon Glyph="&#xEB9F;" Style="{StaticResource SettingsCardIconStyle}" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                  <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="Media" />
+                  <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}" Text="Images and media behavior" />
+                </StackPanel>
+                <FontIcon Grid.Column="2" Style="{StaticResource SettingsChevronStyle}" />
+              </Grid>
+            </Button>
+            <Button Click="SettingsCategory_Click" Style="{StaticResource SettingsNavigationCardStyle}" Tag="backups">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <FontIcon Glyph="&#xE81C;" Style="{StaticResource SettingsCardIconStyle}" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                  <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="Backups" />
+                  <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}" Text="File recovery and backup preferences" />
+                </StackPanel>
+                <FontIcon Grid.Column="2" Style="{StaticResource SettingsChevronStyle}" />
+              </Grid>
+            </Button>
+            <Button Click="SettingsCategory_Click" Style="{StaticResource SettingsNavigationCardStyle}" Tag="security">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <FontIcon Glyph="&#xEA18;" Style="{StaticResource SettingsCardIconStyle}" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                  <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="Security" />
+                  <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}" Text="Encryption and privacy" />
+                </StackPanel>
+                <FontIcon Grid.Column="2" Style="{StaticResource SettingsChevronStyle}" />
+              </Grid>
+            </Button>
+            <Button Click="SettingsCategory_Click" Style="{StaticResource SettingsNavigationCardStyle}" Tag="storage">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <FontIcon Glyph="&#xE753;" Style="{StaticResource SettingsCardIconStyle}" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                  <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="Connected storage" />
+                  <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}" Text="Local folders and cloud accounts" />
+                </StackPanel>
+                <FontIcon Grid.Column="2" Style="{StaticResource SettingsChevronStyle}" />
+              </Grid>
+            </Button>
+            <Button Click="SettingsCategory_Click" Style="{StaticResource SettingsNavigationCardStyle}" Tag="ai">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <FontIcon Glyph="&#xE945;" Style="{StaticResource SettingsCardIconStyle}" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                  <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="AI" />
+                  <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}" Text="AI features and model preferences" />
+                </StackPanel>
+                <FontIcon Grid.Column="2" Style="{StaticResource SettingsChevronStyle}" />
+              </Grid>
+            </Button>
+            <Button Click="SettingsCategory_Click" Style="{StaticResource SettingsNavigationCardStyle}" Tag="fonts">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <FontIcon Glyph="&#xE8D2;" Style="{StaticResource SettingsCardIconStyle}" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                  <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="Fonts" />
+                  <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}" Text="Installed and custom fonts" />
+                </StackPanel>
+                <FontIcon Grid.Column="2" Style="{StaticResource SettingsChevronStyle}" />
+              </Grid>
+            </Button>
+            <Button Click="SettingsCategory_Click" Style="{StaticResource SettingsNavigationCardStyle}" Tag="about">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <FontIcon Glyph="&#xE946;" Style="{StaticResource SettingsCardIconStyle}" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                  <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="About" />
+                  <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}" Text="Version and Windows client information" />
+                </StackPanel>
+                <FontIcon Grid.Column="2" Style="{StaticResource SettingsChevronStyle}" />
+              </Grid>
+            </Button>
+          </StackPanel>
+        </StackPanel>
+      </Grid>
+    </ScrollViewer>
+
+    <ScrollViewer
+      x:Name="GeneralSettingsPanel"
+      HorizontalContentAlignment="Stretch"
+      HorizontalScrollBarVisibility="Disabled"
+      VerticalScrollBarVisibility="Auto"
+      Visibility="Collapsed">
+      <Grid Padding="40,32,40,56">
+        <StackPanel MaxWidth="920" HorizontalAlignment="Stretch" Spacing="24">
+          <TextBlock FontSize="32" FontWeight="SemiBold" Text="General" />
+          <StackPanel Spacing="6">
+            <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" Text="Personalization" />
+            <Border Style="{StaticResource SettingsCardStyle}">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <FontIcon Glyph="&#xE790;" Style="{StaticResource SettingsCardIconStyle}" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                  <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="App theme" />
+                  <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}" Text="Choose how ExcalidrawZ and the canvas appear." />
+                </StackPanel>
+                <ComboBox Grid.Column="2" MinWidth="148" VerticalAlignment="Center" SelectedIndex="0" SelectionChanged="ThemeComboBox_SelectionChanged">
+                  <ComboBoxItem Content="Use system setting" Tag="system" />
+                  <ComboBoxItem Content="Light" Tag="light" />
+                  <ComboBoxItem Content="Dark" Tag="dark" />
+                </ComboBox>
+              </Grid>
+            </Border>
+          </StackPanel>
+          <StackPanel Spacing="6">
+            <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" Text="Files" />
+            <Border Style="{StaticResource SettingsCardStyle}">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <FontIcon Glyph="&#xE8B7;" Style="{StaticResource SettingsCardIconStyle}" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                  <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="Default library" />
+                  <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}" Text="Files created in ExcalidrawZ are organized in the local library." />
+                </StackPanel>
+                <TextBlock Grid.Column="2" Style="{StaticResource SettingsCardValueStyle}" Text="On this device" />
+              </Grid>
+            </Border>
+          </StackPanel>
+        </StackPanel>
+      </Grid>
+    </ScrollViewer>
+
+    <ScrollViewer
+      x:Name="ExcalidrawSettingsPanel"
+      HorizontalContentAlignment="Stretch"
+      HorizontalScrollBarVisibility="Disabled"
+      VerticalScrollBarVisibility="Auto"
+      Visibility="Collapsed">
+      <Grid Padding="40,32,40,56">
+        <StackPanel MaxWidth="920" HorizontalAlignment="Stretch" Spacing="24">
+          <TextBlock FontSize="32" FontWeight="SemiBold" Text="Excalidraw" />
+          <StackPanel Spacing="6">
+            <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" Text="Canvas" />
+            <StackPanel Spacing="2">
+              <Border Style="{StaticResource SettingsCardStyle}">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <FontIcon Glyph="&#xE968;" Style="{StaticResource SettingsCardIconStyle}" />
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="Local canvas runtime" />
+                    <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}" Text="The bundled ExcalidrawZ core runs only on this device." />
+                  </StackPanel>
+                  <StackPanel Grid.Column="2" VerticalAlignment="Center" Orientation="Horizontal" Spacing="6">
+                    <FontIcon FontSize="12" Foreground="{ThemeResource SystemFillColorSuccessBrush}" Glyph="&#xE73E;" />
+                    <TextBlock VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="On-device" />
+                  </StackPanel>
+                </Grid>
+              </Border>
+              <Border Style="{StaticResource SettingsCardStyle}">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <FontIcon Glyph="&#xE765;" Style="{StaticResource SettingsCardIconStyle}" />
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="Keyboard shortcuts" />
+                    <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}" Text="Use number or letter keys to switch tools while the canvas is active." />
+                  </StackPanel>
+                  <TextBlock Grid.Column="2" Style="{StaticResource SettingsCardValueStyle}" Text="1–0 and tool keys" />
+                </Grid>
+              </Border>
             </StackPanel>
-            <ComboBox
-              Grid.Column="2"
-              MinWidth="148"
-              VerticalAlignment="Center"
-              SelectedIndex="0"
-              SelectionChanged="ThemeComboBox_SelectionChanged">
-              <ComboBoxItem Content="Use system setting" Tag="system" />
-              <ComboBoxItem Content="Light" Tag="light" />
-              <ComboBoxItem Content="Dark" Tag="dark" />
-            </ComboBox>
-          </Grid>
-        </Border>
-      </StackPanel>
+          </StackPanel>
+        </StackPanel>
+      </Grid>
+    </ScrollViewer>
 
-      <StackPanel Spacing="6">
-        <TextBlock
-          Style="{StaticResource SettingsSectionHeaderStyle}"
-          Text="Canvas" />
-        <StackPanel Spacing="2">
+    <ScrollViewer
+      x:Name="StorageSettingsPanel"
+      HorizontalContentAlignment="Stretch"
+      HorizontalScrollBarVisibility="Disabled"
+      VerticalScrollBarVisibility="Auto"
+      Visibility="Collapsed">
+      <Grid Padding="40,32,40,56">
+        <StackPanel MaxWidth="920" HorizontalAlignment="Stretch" Spacing="24">
+          <TextBlock FontSize="32" FontWeight="SemiBold" Text="Connected storage" />
+          <StackPanel Spacing="6">
+            <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" Text="Accounts" />
+            <Border Style="{StaticResource SettingsCardStyle}">
+              <Grid ColumnDefinitions="Auto,*">
+                <FontIcon Glyph="&#xE753;" Style="{StaticResource SettingsCardIconStyle}" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                  <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="No connected cloud accounts" />
+                  <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}" Text="Use Add storage in the sidebar to connect a local folder or cloud provider." />
+                </StackPanel>
+              </Grid>
+            </Border>
+          </StackPanel>
+        </StackPanel>
+      </Grid>
+    </ScrollViewer>
+
+    <ScrollViewer
+      x:Name="AboutSettingsPanel"
+      HorizontalContentAlignment="Stretch"
+      HorizontalScrollBarVisibility="Disabled"
+      VerticalScrollBarVisibility="Auto"
+      Visibility="Collapsed">
+      <Grid Padding="40,32,40,56">
+        <StackPanel MaxWidth="920" HorizontalAlignment="Stretch" Spacing="24">
+          <TextBlock FontSize="32" FontWeight="SemiBold" Text="About" />
           <Border Style="{StaticResource SettingsCardStyle}">
             <Grid ColumnDefinitions="Auto,*,Auto">
-              <FontIcon
-                Glyph="&#xE968;"
-                Style="{StaticResource SettingsCardIconStyle}" />
+              <FontIcon Glyph="&#xE946;" Style="{StaticResource SettingsCardIconStyle}" />
               <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                <TextBlock
-                  Style="{StaticResource SettingsCardTitleStyle}"
-                  Text="Local canvas runtime" />
-                <TextBlock
-                  Style="{StaticResource SettingsCardDescriptionStyle}"
-                  Text="The bundled ExcalidrawZ core runs only on this device." />
+                <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="ExcalidrawZ for Windows" />
+                <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}" Text="Built with WinUI 3 and Microsoft Edge WebView2." />
               </StackPanel>
-              <StackPanel
-                Grid.Column="2"
-                VerticalAlignment="Center"
-                Orientation="Horizontal"
-                Spacing="6">
-                <FontIcon
-                  FontSize="12"
-                  Foreground="{ThemeResource SystemFillColorSuccessBrush}"
-                  Glyph="&#xE73E;" />
-                <TextBlock
-                  VerticalAlignment="Center"
-                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                  Text="On-device" />
-              </StackPanel>
-            </Grid>
-          </Border>
-
-          <Border Style="{StaticResource SettingsCardStyle}">
-            <Grid ColumnDefinitions="Auto,*,Auto">
-              <FontIcon
-                Glyph="&#xE765;"
-                Style="{StaticResource SettingsCardIconStyle}" />
-              <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                <TextBlock
-                  Style="{StaticResource SettingsCardTitleStyle}"
-                  Text="Keyboard shortcuts" />
-                <TextBlock
-                  Style="{StaticResource SettingsCardDescriptionStyle}"
-                  Text="Use number or letter keys to switch tools while the canvas is active." />
-              </StackPanel>
-              <TextBlock
-                Grid.Column="2"
-                Style="{StaticResource SettingsCardValueStyle}"
-                Text="1–0 and tool keys" />
+              <TextBlock Grid.Column="2" Style="{StaticResource SettingsCardValueStyle}" Text="Windows client" />
             </Grid>
           </Border>
         </StackPanel>
-      </StackPanel>
+      </Grid>
+    </ScrollViewer>
 
-      <StackPanel Spacing="6">
-        <TextBlock
-          Style="{StaticResource SettingsSectionHeaderStyle}"
-          Text="About" />
+    <Grid x:Name="SettingsCategoryPlaceholder" Padding="40,32,40,56" Visibility="Collapsed">
+      <StackPanel MaxWidth="920" HorizontalAlignment="Stretch" Spacing="24">
+        <TextBlock x:Name="SettingsCategoryTitle" FontSize="32" FontWeight="SemiBold" />
         <Border Style="{StaticResource SettingsCardStyle}">
-          <Grid ColumnDefinitions="Auto,*,Auto">
-            <FontIcon
-              Glyph="&#xE946;"
-              Style="{StaticResource SettingsCardIconStyle}" />
+          <Grid ColumnDefinitions="Auto,*">
+            <FontIcon x:Name="SettingsCategoryIcon" Glyph="&#xE946;" Style="{StaticResource SettingsCardIconStyle}" />
             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-              <TextBlock
-                Style="{StaticResource SettingsCardTitleStyle}"
-                Text="ExcalidrawZ for Windows" />
-              <TextBlock
-                Style="{StaticResource SettingsCardDescriptionStyle}"
-                Text="Built with WinUI 3 and Microsoft Edge WebView2." />
+              <TextBlock x:Name="SettingsCategoryMessageTitle" Style="{StaticResource SettingsCardTitleStyle}" />
+              <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}" Text="This settings category is ready for its Windows-specific options." />
             </StackPanel>
-            <TextBlock
-              Grid.Column="2"
-              Style="{StaticResource SettingsCardValueStyle}"
-              Text="Windows client" />
           </Grid>
         </Border>
       </StackPanel>
-    </StackPanel>
-  </ScrollViewer>
+    </Grid>
+  </Grid>
 </UserControl>

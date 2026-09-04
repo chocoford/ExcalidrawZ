@@ -6,6 +6,7 @@ using ExcalidrawZ.Storage.Documents;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Windows.Graphics;
 
@@ -28,12 +29,12 @@ public sealed partial class MainWindow : Window, IDisposable
     private readonly string libraryRootPath;
     private readonly string collaborationRoomsPath;
     private readonly string collaborationProfilePath;
+    private readonly string linkedStoragePlaceholderDismissedPath;
     private readonly string defaultGroupPath;
     private readonly Dictionary<string, NavigationViewItem> groupNavigationItems =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, NavigationViewItem> documentNavigationItems =
         new(StringComparer.OrdinalIgnoreCase);
-    private readonly long paneOpenCallbackToken;
     private WebViewCanvasHost? canvasHost;
     private string? currentDocumentPath;
     private CollaborationRoomItem? currentCollaborationRoom;
@@ -43,6 +44,8 @@ public sealed partial class MainWindow : Window, IDisposable
     private bool isDisposed;
     private bool isClosingAfterFlush;
     private bool allowWindowClose;
+    private bool isToolbarLayoutQueued;
+    private bool isLinkedStoragePlaceholderDismissed;
     private MainPage currentPage = MainPage.Home;
     private MainPage settingsReturnPage = MainPage.Home;
     private string activeToolbarTool = "selection";
@@ -69,20 +72,30 @@ public sealed partial class MainWindow : Window, IDisposable
             Path.GetDirectoryName(collaborationRoomsPath) ??
                 throw new InvalidOperationException("The collaboration folder is unavailable."),
             "profile.txt");
+        linkedStoragePlaceholderDismissedPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "ExcalidrawZ",
+            "preferences",
+            "linked-storage-placeholder.dismissed");
         activeGroupPath = defaultGroupPath;
         defaultLibraryDocuments = new DefaultLibraryDocumentService(documentStore, defaultGroupPath);
         libraryWorkspace = new LibraryWorkspaceService(libraryRootPath);
 
         InitializeComponent();
+        isLinkedStoragePlaceholderDismissed =
+            File.Exists(linkedStoragePlaceholderDismissedPath);
         LoadDefaultLibraryDocuments();
         LoadCollaborationRooms();
         LoadCollaborationProfile();
+        UpdateLinkedStorageEmptyState();
 
         RootGrid.SizeChanged += RootGrid_SizeChanged;
+        CanvasPage.SizeChanged += RootGrid_SizeChanged;
         RootGrid.ActualThemeChanged += RootGrid_ActualThemeChanged;
-        paneOpenCallbackToken = ShellNavigationView.RegisterPropertyChangedCallback(
-            NavigationView.IsPaneOpenProperty,
-            (_, _) => UpdateCanvasToolbarLayout());
+        RootGrid.AddHandler(
+            UIElement.TappedEvent,
+            (TappedEventHandler)RootGrid_Tapped,
+            handledEventsToo: true);
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
         RootGrid.Loaded += RootGrid_Loaded;
         Closed += MainWindow_Closed;
@@ -91,6 +104,14 @@ public sealed partial class MainWindow : Window, IDisposable
         SystemBackdrop = new MicaBackdrop();
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
+        string appIconPath = Path.Combine(
+            AppContext.BaseDirectory,
+            "Assets",
+            "AppIcon.ico");
+        if (File.Exists(appIconPath))
+        {
+            AppWindow.SetIcon(appIconPath);
+        }
         AppWindow.Resize(new SizeInt32(1280, 820));
         Title = ViewModel.WindowTitle;
 
@@ -108,10 +129,11 @@ public sealed partial class MainWindow : Window, IDisposable
         isDisposed = true;
         RootGrid.Loaded -= RootGrid_Loaded;
         RootGrid.SizeChanged -= RootGrid_SizeChanged;
+        CanvasPage.SizeChanged -= RootGrid_SizeChanged;
         RootGrid.ActualThemeChanged -= RootGrid_ActualThemeChanged;
-        ShellNavigationView.UnregisterPropertyChangedCallback(
-            NavigationView.IsPaneOpenProperty,
-            paneOpenCallbackToken);
+        RootGrid.RemoveHandler(
+            UIElement.TappedEvent,
+            (TappedEventHandler)RootGrid_Tapped);
         ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
         Closed -= MainWindow_Closed;
         AppWindow.Closing -= AppWindow_Closing;
@@ -165,6 +187,64 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             Title = ViewModel.WindowTitle;
         }
+    }
+
+    private void RootGrid_Tapped(object sender, TappedRoutedEventArgs args)
+    {
+        if (RootGrid.XamlRoot is null ||
+            FocusManager.GetFocusedElement(RootGrid.XamlRoot) is not DependencyObject focused ||
+            args.OriginalSource is not DependencyObject source)
+        {
+            return;
+        }
+
+        if (IsVisualDescendantOf(focused, HomeSearchBox) &&
+            !IsVisualDescendantOf(source, HomeSearchBox))
+        {
+            HomeSearchBox.IsSuggestionListOpen = false;
+            MovePointerFocusToPage(HomePage, HomeNavigationItem);
+            return;
+        }
+
+        if (IsVisualDescendantOf(focused, CollaborationNameTextBox) &&
+            !IsVisualDescendantOf(source, CollaborationNameTextBox))
+        {
+            MovePointerFocusToPage(CollaborationPage, CollaborationNavigationItem);
+        }
+    }
+
+    private static void MovePointerFocusToPage(
+        Control page,
+        Control fallback)
+    {
+        // ScrollViewer is excluded from the tab order by default, and WinUI can
+        // reject a programmatic focus request while that is true. Make it a
+        // focus target only for this operation, then immediately restore the
+        // normal tab order.
+        page.IsTabStop = true;
+        bool focusMoved = page.Focus(FocusState.Pointer);
+        page.IsTabStop = false;
+        if (!focusMoved)
+        {
+            fallback.Focus(FocusState.Pointer);
+        }
+    }
+
+    private static bool IsVisualDescendantOf(
+        DependencyObject candidate,
+        DependencyObject ancestor)
+    {
+        for (DependencyObject? current = candidate;
+             current is not null;
+             current = VisualTreeHelper.GetParent(current))
+        {
+            if (ReferenceEquals(current, ancestor))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void MainWindow_Closed(object sender, WindowEventArgs args)

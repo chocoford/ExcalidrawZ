@@ -48,6 +48,11 @@
         Grid.Column="1"
         Orientation="Horizontal"
         VerticalAlignment="Center">
+        <Image
+          Width="16"
+          Height="16"
+          Margin="0,0,7,0"
+          Source="ms-appx:///Assets/AppIcon.png" />
         <TextBlock
           x:Name="AppTitleText"
           MaxWidth="180"
@@ -306,7 +311,7 @@
       IsBackButtonVisible="Collapsed"
       IsPaneOpen="True"
       IsPaneToggleButtonVisible="True"
-      IsSettingsVisible="True"
+      IsSettingsVisible="False"
       ItemInvoked="ShellNavigationView_ItemInvoked"
       OpenPaneLength="286"
       PaneDisplayMode="Left">
@@ -366,6 +371,8 @@
           SelectsOnInvoked="False">
           <controls:NavigationViewItem.Icon>
             <FontIcon
+              Width="20"
+              HorizontalAlignment="Center"
               Foreground="{ThemeResource AccentFillColorDefaultBrush}"
               Glyph="&#xE8F1;" />
           </controls:NavigationViewItem.Icon>
@@ -394,10 +401,13 @@
 
         <controls:NavigationViewItem
           x:Name="LinkedStorageHeader"
+          IsExpanded="True"
           IsTabStop="False"
           SelectsOnInvoked="False">
           <controls:NavigationViewItem.Icon>
             <FontIcon
+              Width="20"
+              HorizontalAlignment="Center"
               Foreground="{ThemeResource AccentFillColorDefaultBrush}"
               Glyph="&#xE753;" />
           </controls:NavigationViewItem.Icon>
@@ -451,17 +461,136 @@
               </Button>
             </Grid>
           </controls:NavigationViewItem.Content>
+          <controls:NavigationViewItem.MenuItems>
+            <controls:NavigationViewItemHeader
+          x:Name="LinkedStorageEmptyItem"
+          IsTabStop="False">
+          <controls:NavigationViewItemHeader.Template>
+            <ControlTemplate TargetType="controls:NavigationViewItemHeader">
+              <ContentPresenter
+                HorizontalContentAlignment="Stretch"
+                Content="{TemplateBinding Content}"
+                ContentTemplate="{TemplateBinding ContentTemplate}" />
+            </ControlTemplate>
+          </controls:NavigationViewItemHeader.Template>
+          <controls:NavigationViewItemHeader.Content>
+        <Grid Width="286">
+                <Border
+                  Margin="12,8,12,10"
+                  Padding="18,22"
+                  HorizontalAlignment="Stretch"
+                  Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                  BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                  BorderThickness="1"
+                  CornerRadius="12">
+                  <Grid>
+                    <Button
+                      Width="26"
+                      Height="26"
+                      Margin="-8,-12,0,0"
+                      Padding="0"
+                      HorizontalAlignment="Left"
+                      VerticalAlignment="Top"
+                      AutomationProperties.Name="Dismiss linked storage suggestion"
+                      Click="DismissLinkedStoragePlaceholder_Click"
+                      Style="{StaticResource SubtleButtonStyle}"
+                      ToolTipService.ToolTip="Dismiss">
+                      <FontIcon FontSize="10" Glyph="&#xE711;" />
+                    </Button>
+
+                    <StackPanel Spacing="16">
+                      <StackPanel
+                        HorizontalAlignment="Center"
+                        Orientation="Horizontal"
+                        Spacing="8">
+                        <Border
+                          Width="34"
+                          Height="34"
+                          Background="{ThemeResource ControlFillColorSecondaryBrush}"
+                          CornerRadius="8">
+                          <FontIcon FontSize="18" Glyph="&#xE8B7;" />
+                        </Border>
+                        <Image Width="34" Height="34" Source="ms-appx:///Assets/CloudStorage/OneDrive.png" />
+                        <Image Width="34" Height="34" Source="ms-appx:///Assets/CloudStorage/Dropbox.png" />
+                        <Image Width="34" Height="34" Source="ms-appx:///Assets/CloudStorage/WebDAV.png" />
+                      </StackPanel>
+
+                      <TextBlock
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="Link a local folder or cloud storage to browse drawings from one place."
+                        TextAlignment="Center"
+                        TextWrapping="Wrap" />
+
+                      <Button
+                        MinWidth="154"
+                        Height="36"
+                        HorizontalAlignment="Center"
+                        Style="{StaticResource AccentButtonStyle}">
+                        <StackPanel Orientation="Horizontal" Spacing="7">
+                          <FontIcon FontSize="13" Glyph="&#xE71B;" />
+                          <TextBlock Text="Add storage" />
+                        </StackPanel>
+                        <Button.Flyout>
+                          <MenuFlyout Placement="Bottom">
+                            <MenuFlyoutItem Click="LinkLocalFolderMenuItem_Click" Text="Link local folder">
+                              <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE8B7;" />
+                              </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutSeparator />
+                            <MenuFlyoutSubItem Text="Cloud storage">
+                              <MenuFlyoutSubItem.Icon>
+                                <FontIcon Glyph="&#xE753;" />
+                              </MenuFlyoutSubItem.Icon>
+                              <MenuFlyoutItem IsEnabled="False" Text="OneDrive">
+                                <MenuFlyoutItem.Icon>
+                                  <ImageIcon Source="ms-appx:///Assets/CloudStorage/OneDrive.png" />
+                                </MenuFlyoutItem.Icon>
+                              </MenuFlyoutItem>
+                              <MenuFlyoutItem IsEnabled="False" Text="Dropbox">
+                                <MenuFlyoutItem.Icon>
+                                  <ImageIcon Source="ms-appx:///Assets/CloudStorage/Dropbox.png" />
+                                </MenuFlyoutItem.Icon>
+                              </MenuFlyoutItem>
+                              <MenuFlyoutItem IsEnabled="False" Text="WebDAV (Beta)">
+                                <MenuFlyoutItem.Icon>
+                                  <ImageIcon Source="ms-appx:///Assets/CloudStorage/WebDAV.png" />
+                                </MenuFlyoutItem.Icon>
+                              </MenuFlyoutItem>
+                            </MenuFlyoutSubItem>
+                          </MenuFlyout>
+                        </Button.Flyout>
+                      </Button>
+                    </StackPanel>
+                  </Grid>
+                </Border>
+        </Grid>
+          </controls:NavigationViewItemHeader.Content>
+            </controls:NavigationViewItemHeader>
+          </controls:NavigationViewItem.MenuItems>
         </controls:NavigationViewItem>
       </controls:NavigationView.MenuItems>
 
       <controls:NavigationView.PaneFooter>
-        <Button
-          HorizontalAlignment="Right"
-          Click="SortButton_Click"
-          Style="{StaticResource SubtleButtonStyle}"
-          ToolTipService.ToolTip="Sort files">
-          <FontIcon FontSize="16" Glyph="&#xE8CB;" />
-        </Button>
+        <Grid HorizontalAlignment="Stretch" ColumnDefinitions="*,Auto">
+          <Button
+            HorizontalAlignment="Left"
+            Click="SortButton_Click"
+            Style="{StaticResource SubtleButtonStyle}"
+            ToolTipService.ToolTip="Sort files">
+            <FontIcon FontSize="16" Glyph="&#xE8CB;" />
+          </Button>
+          <Button
+            Grid.Column="1"
+            HorizontalAlignment="Right"
+            AutomationProperties.Name="Settings"
+            Click="SettingsButton_Click"
+            Style="{StaticResource SubtleButtonStyle}"
+            ToolTipService.ToolTip="Settings">
+            <FontIcon FontSize="16" Glyph="&#xE713;" />
+          </Button>
+        </Grid>
       </controls:NavigationView.PaneFooter>
 
       <Grid Background="Transparent">
@@ -483,10 +612,34 @@
             <AutoSuggestBox
               x:Name="HomeSearchBox"
               Width="560"
+              Height="40"
+              Background="{ThemeResource ControlFillColorDefaultBrush}"
+              BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+              BorderThickness="1"
               HorizontalAlignment="Center"
+              CornerRadius="20"
               PlaceholderText="Search"
               QueryIcon="Find"
-              TextChanged="HomeSearchBox_TextChanged" />
+              TextChanged="HomeSearchBox_TextChanged"
+              VerticalContentAlignment="Center">
+              <AutoSuggestBox.Resources>
+                <!-- AutoSuggestBox normally emphasizes only the lower edge on
+                     focus. A capsule needs one balanced outline and symmetric
+                     content in every state. -->
+                <Thickness x:Key="TextControlBorderThemeThickness">1</Thickness>
+                <Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
+                <Thickness x:Key="TextControlThemePadding">16,0,8,0</Thickness>
+                <StaticResource
+                  x:Key="TextControlBorderBrush"
+                  ResourceKey="ControlStrokeColorDefaultBrush" />
+                <StaticResource
+                  x:Key="TextControlBorderBrushPointerOver"
+                  ResourceKey="ControlStrokeColorSecondaryBrush" />
+                <StaticResource
+                  x:Key="TextControlBorderBrushFocused"
+                  ResourceKey="AccentFillColorDefaultBrush" />
+              </AutoSuggestBox.Resources>
+            </AutoSuggestBox>
 
             <StackPanel Spacing="12">
               <StackPanel Orientation="Horizontal" Spacing="8">
@@ -672,13 +825,23 @@
                 Icon="Edit"
                 Label="New file" />
               <AppBarButton
-                Click="ImportFilesButton_Click"
                 Icon="OpenFile"
-                Label="Import file" />
-              <AppBarButton
-                Click="ImportFolderButton_Click"
-                Icon="Folder"
-                Label="Import folder" />
+                Label="Import">
+                <AppBarButton.Flyout>
+                  <MenuFlyout>
+                    <MenuFlyoutItem Click="ImportFilesButton_Click" Text="Choose files…">
+                      <MenuFlyoutItem.Icon>
+                        <FontIcon Glyph="&#xE8B5;" />
+                      </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutItem Click="ImportFolderButton_Click" Text="Choose folder…">
+                      <MenuFlyoutItem.Icon>
+                        <FontIcon Glyph="&#xE8B7;" />
+                      </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                  </MenuFlyout>
+                </AppBarButton.Flyout>
+              </AppBarButton>
               <AppBarButton Click="NewFolderButton_Click" Icon="NewFolder" Label="New folder" />
             </CommandBar>
 
@@ -687,6 +850,12 @@
                 x:Name="FileHomeDocumentsGrid"
                 ItemsSource="{x:Bind ViewModel.GroupDocuments, Mode=OneWay}"
                 SelectionMode="None">
+                <!-- The page itself owns Group navigation motion. Keeping this
+                     collection explicitly empty prevents GridView from adding a
+                     second, per-card entrance animation on top of that motion. -->
+                <GridView.ItemContainerTransitions>
+                  <TransitionCollection />
+                </GridView.ItemContainerTransitions>
                 <GridView.Resources>
                   <SolidColorBrush x:Key="GridViewItemBackground" Color="Transparent" />
                   <SolidColorBrush x:Key="GridViewItemBackgroundPointerOver" Color="Transparent" />
@@ -709,7 +878,7 @@
                 </GridView.ItemContainerStyle>
                 <GridView.ItemsPanel>
                   <ItemsPanelTemplate>
-                    <ItemsWrapGrid ItemHeight="190" ItemWidth="240" Orientation="Horizontal" />
+                    <ItemsWrapGrid ItemHeight="168" ItemWidth="240" Orientation="Horizontal" />
                   </ItemsPanelTemplate>
                 </GridView.ItemsPanel>
                 <GridView.ItemTemplate>
@@ -934,15 +1103,24 @@
                 HorizontalAlignment="Center"
                 VerticalAlignment="Top"
                 Spacing="10">
-                <TextBox
-                  x:Name="CollaborationNameTextBox"
-                  PlaceholderText="Your name"
-                  TextChanged="CollaborationNameTextBox_TextChanged" />
+                <Border
+                  Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+                  CornerRadius="4">
+                  <TextBox
+                    x:Name="CollaborationNameTextBox"
+                    Background="Transparent"
+                    PlaceholderText="Your name"
+                    TextChanged="CollaborationNameTextBox_TextChanged" />
+                </Border>
                 <Border
                   Height="1"
                   Margin="0,2"
                   Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
-                <StackPanel HorizontalAlignment="Center" Orientation="Horizontal" Spacing="10">
+                <StackPanel
+                  x:Name="CollaborationActionsPanel"
+                  HorizontalAlignment="Center"
+                  Orientation="Vertical"
+                  Spacing="10">
                   <Button
                     x:Name="CreateRoomButton"
                     Width="170"
@@ -966,8 +1144,12 @@
               </StackPanel>
             </Grid>
 
-            <StackPanel MaxWidth="1200" HorizontalAlignment="Stretch" Spacing="10">
-              <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Rooms" />
+            <StackPanel
+              x:Name="CollaborationRoomsSection"
+              MaxWidth="1200"
+              HorizontalAlignment="Stretch"
+              Spacing="10"
+              Visibility="Collapsed">
               <ListView
                 x:Name="CollaborationRoomsList"
                 ItemsSource="{x:Bind ViewModel.CollaborationRooms, Mode=OneWay}"
@@ -996,18 +1178,6 @@
                   </DataTemplate>
                 </ListView.ItemTemplate>
               </ListView>
-              <Border
-                x:Name="CollaborationRoomsEmptyState"
-                Height="112"
-                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1"
-                CornerRadius="8">
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
-                  <FontIcon FontSize="24" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="&#xE716;" />
-                  <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="No collaboration rooms yet." />
-                </StackPanel>
-              </Border>
             </StackPanel>
           </StackPanel>
         </ScrollViewer>

@@ -12,19 +12,7 @@ public sealed partial class MainWindow
     {
         if (args.IsSettingsInvoked)
         {
-            if (currentPage == MainPage.Canvas &&
-                !await FlushCurrentDocumentAsync("openSettings"))
-            {
-                SelectActiveDocumentNavigationItem();
-                return;
-            }
-
-            if (currentPage != MainPage.Settings)
-            {
-                settingsReturnPage = currentPage;
-            }
-            ViewModel.StatusText = "Settings";
-            ShowPage(MainPage.Settings);
+            await OpenSettingsAsync();
             return;
         }
 
@@ -136,6 +124,29 @@ public sealed partial class MainWindow
         ViewModel.StatusText = "Files are sorted by most recently opened.";
     }
 
+    private async void SettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        await OpenSettingsAsync();
+    }
+
+    private async Task OpenSettingsAsync()
+    {
+        if (currentPage == MainPage.Canvas &&
+            !await FlushCurrentDocumentAsync("openSettings"))
+        {
+            SelectActiveDocumentNavigationItem();
+            return;
+        }
+
+        if (currentPage != MainPage.Settings)
+        {
+            settingsReturnPage = currentPage;
+        }
+        SettingsViewControl.ResetNavigation();
+        ViewModel.StatusText = "Settings";
+        ShowPage(MainPage.Settings, PageTransitionDirection.Forward);
+    }
+
     private async void TitleBarBackButton_Click(object sender, RoutedEventArgs e)
     {
         switch (currentPage)
@@ -153,7 +164,7 @@ public sealed partial class MainWindow
                     ResetCurrentDocumentState();
                     currentCollaborationRoom = null;
                     ViewModel.StatusText = "Collaboration";
-                    ShowPage(MainPage.Collaboration);
+                    ShowPage(MainPage.Collaboration, PageTransitionDirection.Backward);
                     break;
                 }
                 if (currentDocumentPath is not null && libraryWorkspace.IsInLibrary(currentDocumentPath))
@@ -161,33 +172,39 @@ public sealed partial class MainWindow
                     SetActiveGroup(Path.GetDirectoryName(currentDocumentPath) ?? defaultGroupPath);
                 }
                 ViewModel.StatusText = Path.GetFileName(activeGroupPath);
-                ShowPage(MainPage.FileHome);
+                ShowPage(MainPage.FileHome, PageTransitionDirection.Backward);
                 break;
             case MainPage.FileHome:
                 ViewModel.StatusText = "Home";
-                ShowPage(MainPage.Home);
+                ShowPage(MainPage.Home, PageTransitionDirection.Backward);
                 break;
             case MainPage.Settings:
-                ShowPage(settingsReturnPage);
+                if (SettingsViewControl.TryGoBack())
+                {
+                    ViewModel.StatusText = "Settings";
+                    break;
+                }
+                ShowPage(settingsReturnPage, PageTransitionDirection.Backward);
                 break;
         }
     }
 
-    private void ShowPage(MainPage page)
+    private void ShowPage(
+        MainPage page,
+        PageTransitionDirection direction = PageTransitionDirection.Automatic)
     {
+        MainPage previousPage = currentPage;
         currentPage = page;
-        HomePage.Visibility = page == MainPage.Home ? Visibility.Visible : Visibility.Collapsed;
-        FileHomePage.Visibility = page == MainPage.FileHome ? Visibility.Visible : Visibility.Collapsed;
-        CollaborationPage.Visibility = page == MainPage.Collaboration
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-        SettingsViewControl.Visibility = page == MainPage.Settings
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-        bool isCanvasPage = page == MainPage.Canvas;
-        CanvasPage.Opacity = isCanvasPage ? 1 : 0;
-        CanvasPage.IsHitTestVisible = isCanvasPage;
-        CanvasToolbar.Visibility = page == MainPage.Canvas ? Visibility.Visible : Visibility.Collapsed;
+        PreparePageVisibility(previousPage, page);
+        if (previousPage != page)
+        {
+            BeginPageTransition(previousPage, page, direction);
+        }
+        else
+        {
+            CompletePageVisibility(page);
+        }
+
         bool canNavigateBack = page is MainPage.FileHome or MainPage.Canvas or MainPage.Settings;
         TitleBarBackButton.IsEnabled = canNavigateBack;
         CollaborationEntranceStoryboard.Stop();

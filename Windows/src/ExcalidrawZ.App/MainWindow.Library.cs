@@ -63,10 +63,7 @@ public sealed partial class MainWindow
         }));
         flyout.Items.Add(MenuItem("Create subgroup", "\uE8F4", async () =>
             await ShowCreateGroupDialogAsync(group.Path)));
-        flyout.Items.Add(MenuItem("Import files", "\uE8B5", async () =>
-            await ImportFilesAsync(group.Path)));
-        flyout.Items.Add(MenuItem("Import folder", "\uE8B7", async () =>
-            await ImportFolderAsync(group.Path)));
+        flyout.Items.Add(CreateImportMenu(group.Path, group.Path));
         flyout.Items.Add(new MenuFlyoutSeparator());
 
         MenuFlyoutItem rename = MenuItem("Rename", "\uE70F", async () =>
@@ -88,10 +85,7 @@ public sealed partial class MainWindow
         MenuFlyout flyout = new();
         flyout.Items.Add(MenuItem("Create group", "\uE8F4", async () =>
             await ShowCreateGroupDialogAsync(libraryRootPath)));
-        flyout.Items.Add(MenuItem("Import files to default", "\uE8B5", async () =>
-            await ImportFilesAsync(defaultGroupPath)));
-        flyout.Items.Add(MenuItem("Import folder", "\uE8B7", async () =>
-            await ImportFolderAsync(libraryRootPath)));
+        flyout.Items.Add(CreateImportMenu(defaultGroupPath, libraryRootPath));
         flyout.Items.Add(MenuItem("Show library in File Explorer", "\uE8B7", () =>
             RevealInFileExplorer(libraryRootPath)));
         return flyout;
@@ -120,6 +114,7 @@ public sealed partial class MainWindow
             if (item is not null)
             {
                 LinkedStorageHeader.MenuItems.Remove(item);
+                UpdateLinkedStorageEmptyState();
                 RefreshDocumentDisplayLocations();
                 ViewModel.StatusText = $"Removed linked folder {folder.DisplayName}";
             }
@@ -136,6 +131,22 @@ public sealed partial class MainWindow
         };
         item.Click += (_, _) => action();
         return item;
+    }
+
+    private MenuFlyoutSubItem CreateImportMenu(
+        string fileDestinationPath,
+        string folderDestinationPath)
+    {
+        MenuFlyoutSubItem import = new()
+        {
+            Text = "Import…",
+            Icon = new FontIcon { Glyph = "\uE8B5" },
+        };
+        import.Items.Add(MenuItem("Choose files…", "\uE8B5", async () =>
+            await ImportFilesAsync(fileDestinationPath)));
+        import.Items.Add(MenuItem("Choose folder…", "\uE8B7", async () =>
+            await ImportFolderAsync(folderDestinationPath)));
+        return import;
     }
 
     private async Task ShowCreateGroupDialogAsync(string parentPath)

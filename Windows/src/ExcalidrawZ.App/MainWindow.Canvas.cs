@@ -251,7 +251,25 @@ public sealed partial class MainWindow
 
     private void RootGrid_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        UpdateCanvasToolbarLayout();
+        QueueCanvasToolbarLayout();
+    }
+
+    private void QueueCanvasToolbarLayout()
+    {
+        if (isToolbarLayoutQueued || isDisposed)
+        {
+            return;
+        }
+
+        isToolbarLayoutQueued = true;
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            isToolbarLayoutQueued = false;
+            if (!isDisposed)
+            {
+                UpdateCanvasToolbarLayout();
+            }
+        });
     }
 
     private void UpdateCanvasToolbarLayout()
