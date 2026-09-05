@@ -108,8 +108,8 @@
               Label="Selection"
               ToolTipService.ToolTip="Active drawing tool"
               Visibility="Collapsed">
-              <AppBarButton.Icon>
-                <FontIcon x:Name="DenseToolPickerIcon" Glyph="&#xE7C9;" />
+            <AppBarButton.Icon>
+                <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/selection.png" />
               </AppBarButton.Icon>
             </AppBarButton>
         <AppBarToggleButton
@@ -121,7 +121,7 @@
           Tag="selection"
           ToolTipService.ToolTip="Selection (V)">
           <AppBarToggleButton.Icon>
-            <FontIcon Glyph="&#xE7C9;" />
+            <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/selection.png" />
           </AppBarToggleButton.Icon>
         </AppBarToggleButton>
         <AppBarToggleButton
@@ -132,7 +132,7 @@
           Tag="rectangle"
           ToolTipService.ToolTip="Rectangle (R)">
           <AppBarToggleButton.Icon>
-            <FontIcon FontFamily="Segoe UI Symbol" Glyph="&#x25A1;" />
+            <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/rectangle.png" />
           </AppBarToggleButton.Icon>
         </AppBarToggleButton>
         <AppBarToggleButton
@@ -143,7 +143,7 @@
           Tag="diamond"
           ToolTipService.ToolTip="Diamond (D)">
           <AppBarToggleButton.Icon>
-            <FontIcon FontFamily="Segoe UI Symbol" Glyph="&#x25C7;" />
+            <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/diamond.png" />
           </AppBarToggleButton.Icon>
         </AppBarToggleButton>
         <AppBarToggleButton
@@ -154,7 +154,7 @@
           Tag="ellipse"
           ToolTipService.ToolTip="Ellipse (O)">
           <AppBarToggleButton.Icon>
-            <FontIcon FontFamily="Segoe UI Symbol" Glyph="&#x25CB;" />
+            <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/ellipse.png" />
           </AppBarToggleButton.Icon>
         </AppBarToggleButton>
         <AppBarToggleButton
@@ -165,7 +165,7 @@
           Tag="arrow"
           ToolTipService.ToolTip="Arrow (A)">
           <AppBarToggleButton.Icon>
-            <FontIcon FontFamily="Segoe UI Symbol" Glyph="&#x2197;" />
+            <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/arrow.png" />
           </AppBarToggleButton.Icon>
         </AppBarToggleButton>
         <AppBarToggleButton
@@ -176,7 +176,7 @@
           Tag="line"
           ToolTipService.ToolTip="Line (L)">
           <AppBarToggleButton.Icon>
-            <FontIcon FontFamily="Segoe UI Symbol" Glyph="&#x2571;" />
+            <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/line.png" />
           </AppBarToggleButton.Icon>
         </AppBarToggleButton>
         <AppBarToggleButton
@@ -187,7 +187,7 @@
           Tag="freedraw"
           ToolTipService.ToolTip="Draw (P)">
           <AppBarToggleButton.Icon>
-            <FontIcon Glyph="&#xE76D;" />
+            <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/freedraw.png" />
           </AppBarToggleButton.Icon>
         </AppBarToggleButton>
         <AppBarToggleButton
@@ -198,7 +198,7 @@
           Tag="text"
           ToolTipService.ToolTip="Text (T)">
           <AppBarToggleButton.Icon>
-            <FontIcon Glyph="&#xE8D2;" />
+            <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/text.png" />
           </AppBarToggleButton.Icon>
         </AppBarToggleButton>
         <AppBarToggleButton
@@ -209,7 +209,7 @@
           Tag="image"
           ToolTipService.ToolTip="Insert image (9)">
           <AppBarToggleButton.Icon>
-            <FontIcon Glyph="&#xE91B;" />
+            <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/image.png" />
           </AppBarToggleButton.Icon>
         </AppBarToggleButton>
         <AppBarToggleButton
@@ -220,7 +220,7 @@
           Tag="eraser"
           ToolTipService.ToolTip="Eraser (E)">
           <AppBarToggleButton.Icon>
-            <FontIcon Glyph="&#xE75C;" />
+            <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/eraser.png" />
           </AppBarToggleButton.Icon>
         </AppBarToggleButton>
         <AppBarToggleButton
@@ -230,7 +230,7 @@
           Tag="laser"
           ToolTipService.ToolTip="Laser pointer (K)">
           <AppBarToggleButton.Icon>
-            <FontIcon Glyph="&#xE7E6;" />
+            <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/laser.png" />
           </AppBarToggleButton.Icon>
         </AppBarToggleButton>
         <AppBarToggleButton
@@ -240,7 +240,7 @@
           Tag="hand"
           ToolTipService.ToolTip="Hand (H)">
           <AppBarToggleButton.Icon>
-            <FontIcon Glyph="&#xE765;" />
+            <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/hand.png" />
           </AppBarToggleButton.Icon>
         </AppBarToggleButton>
         <AppBarToggleButton
@@ -250,7 +250,7 @@
           Tag="frame"
           ToolTipService.ToolTip="Frame (F)">
           <AppBarToggleButton.Icon>
-            <FontIcon Glyph="&#xE7FB;" />
+            <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/frame.png" />
           </AppBarToggleButton.Icon>
         </AppBarToggleButton>
         <AppBarToggleButton
@@ -260,7 +260,7 @@
           Tag="lasso"
           ToolTipService.ToolTip="Lasso selection">
           <AppBarToggleButton.Icon>
-            <FontIcon Glyph="&#xEA3A;" />
+            <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/lasso.png" />
           </AppBarToggleButton.Icon>
         </AppBarToggleButton>
         <AppBarToggleButton
@@ -270,7 +270,7 @@
           Tag="embeddable"
           ToolTipService.ToolTip="Web embed">
           <AppBarToggleButton.Icon>
-            <FontIcon Glyph="&#xE774;" />
+            <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/embed.png" />
           </AppBarToggleButton.Icon>
         </AppBarToggleButton>
         <AppBarToggleButton
@@ -280,7 +280,7 @@
           Tag="magicframe"
           ToolTipService.ToolTip="Magic frame">
           <AppBarToggleButton.Icon>
-            <FontIcon Glyph="&#xE945;" />
+            <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/magic.png" />
           </AppBarToggleButton.Icon>
         </AppBarToggleButton>
           </StackPanel>
@@ -722,28 +722,25 @@
                 VerticalScrollBarVisibility="Disabled"
                 VerticalScrollMode="Disabled">
                 <StackPanel Orientation="Horizontal" Spacing="14">
-                  <Border
-                    Width="250"
-                    Padding="0,0,0,12"
-                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1"
-                    CornerRadius="8">
+                  <Button
+                    AutomationProperties.Name="What's new"
+                    Click="WhatsNewTip_Click"
+                    Style="{StaticResource HomeTipCardButtonStyle}">
                     <StackPanel Spacing="10">
                       <Grid Height="116" Background="{ThemeResource ControlFillColorSecondaryBrush}">
-                        <FontIcon FontSize="42" Foreground="{ThemeResource AccentFillColorDefaultBrush}" Glyph="&#xE946;" />
+                        <Image
+                          Width="64"
+                          Height="64"
+                          Source="ms-appx:///Assets/AppIcon.png" />
                       </Grid>
                       <TextBlock Margin="12,0" Style="{StaticResource BodyStrongTextBlockStyle}" Text="What's new" />
                       <TextBlock Margin="12,0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="The latest ExcalidrawZ features." />
                     </StackPanel>
-                  </Border>
-                  <Border
-                    Width="250"
-                    Padding="0,0,0,12"
-                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1"
-                    CornerRadius="8">
+                  </Button>
+                  <Button
+                    AutomationProperties.Name="AI chat"
+                    Click="AiTip_Click"
+                    Style="{StaticResource HomeTipCardButtonStyle}">
                     <StackPanel Spacing="10">
                       <Grid Height="116" Background="{ThemeResource ControlFillColorSecondaryBrush}">
                         <FontIcon FontSize="42" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Glyph="&#xE945;" />
@@ -751,14 +748,11 @@
                       <TextBlock Margin="12,0" Style="{StaticResource BodyStrongTextBlockStyle}" Text="AI chat" />
                       <TextBlock Margin="12,0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="Read, explain, and edit your canvas." />
                     </StackPanel>
-                  </Border>
-                  <Border
-                    Width="250"
-                    Padding="0,0,0,12"
-                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1"
-                    CornerRadius="8">
+                  </Button>
+                  <Button
+                    AutomationProperties.Name="Organize files"
+                    Click="OrganizeFilesTip_Click"
+                    Style="{StaticResource HomeTipCardButtonStyle}">
                     <StackPanel Spacing="10">
                       <Grid Height="116" Background="{ThemeResource ControlFillColorSecondaryBrush}">
                         <FontIcon FontSize="42" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Glyph="&#xE8FD;" />
@@ -766,14 +760,11 @@
                       <TextBlock Margin="12,0" Style="{StaticResource BodyStrongTextBlockStyle}" Text="Organize files" />
                       <TextBlock Margin="12,0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="Keep drawings together in folders." />
                     </StackPanel>
-                  </Border>
-                  <Border
-                    Width="250"
-                    Padding="0,0,0,12"
-                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1"
-                    CornerRadius="8">
+                  </Button>
+                  <Button
+                    AutomationProperties.Name="File history"
+                    Click="FileHistoryTip_Click"
+                    Style="{StaticResource HomeTipCardButtonStyle}">
                     <StackPanel Spacing="10">
                       <Grid Height="116" Background="{ThemeResource ControlFillColorSecondaryBrush}">
                         <FontIcon FontSize="42" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Glyph="&#xE81C;" />
@@ -781,14 +772,11 @@
                       <TextBlock Margin="12,0" Style="{StaticResource BodyStrongTextBlockStyle}" Text="File history" />
                       <TextBlock Margin="12,0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="Recover earlier drawing versions." />
                     </StackPanel>
-                  </Border>
-                  <Border
-                    Width="250"
-                    Padding="0,0,0,12"
-                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1"
-                    CornerRadius="8">
+                  </Button>
+                  <Button
+                    AutomationProperties.Name="Share"
+                    Click="ShareTip_Click"
+                    Style="{StaticResource HomeTipCardButtonStyle}">
                     <StackPanel Spacing="10">
                       <Grid Height="116" Background="{ThemeResource ControlFillColorSecondaryBrush}">
                         <FontIcon FontSize="42" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Glyph="&#xE72D;" />
@@ -796,7 +784,7 @@
                       <TextBlock Margin="12,0" Style="{StaticResource BodyStrongTextBlockStyle}" Text="Share" />
                       <TextBlock Margin="12,0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="Share drawings with other people." />
                     </StackPanel>
-                  </Border>
+                  </Button>
                 </StackPanel>
               </ScrollViewer>
             </StackPanel>
@@ -1214,5 +1202,83 @@
         </Grid>
       </Grid>
     </controls:NavigationView>
+
+    <Grid
+      x:Name="TipModalOverlay"
+      Grid.RowSpan="2"
+      Canvas.ZIndex="1000"
+      Background="{ThemeResource SmokeFillColorDefaultBrush}"
+      IsTabStop="True"
+      KeyDown="TipModalOverlay_KeyDown"
+      SizeChanged="TipModalOverlay_SizeChanged"
+      Visibility="Collapsed">
+      <Border
+        x:Name="TipModalCard"
+        Width="720"
+        MaxHeight="740"
+        Margin="24"
+        HorizontalAlignment="Center"
+        VerticalAlignment="Center"
+        Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+        BorderBrush="{ThemeResource SurfaceStrokeColorDefaultBrush}"
+        BorderThickness="1"
+        CornerRadius="12">
+        <Grid>
+          <ContentPresenter
+            x:Name="TipModalContent"
+            Margin="0,52,0,68"
+            HorizontalContentAlignment="Stretch"
+            VerticalContentAlignment="Stretch" />
+
+          <Grid
+            Height="76"
+            Padding="20,8,8,0"
+            VerticalAlignment="Top"
+            ColumnDefinitions="*,Auto">
+            <Grid.Background>
+              <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                <GradientStop x:Name="TipModalTopSolidStop" Offset="0.58" Color="#FFF3F3F3" />
+                <GradientStop x:Name="TipModalTopTransparentStop" Offset="1" Color="#00F3F3F3" />
+              </LinearGradientBrush>
+            </Grid.Background>
+            <TextBlock
+              x:Name="TipModalTitleText"
+              VerticalAlignment="Top"
+              Margin="0,8,0,0"
+              Style="{StaticResource SubtitleTextBlockStyle}"
+              TextTrimming="CharacterEllipsis" />
+            <Button
+              x:Name="TipModalCloseButton"
+              Grid.Column="1"
+              Width="36"
+              Height="36"
+              Click="TipModalCloseButton_Click"
+              Style="{StaticResource SubtleButtonStyle}"
+              ToolTipService.ToolTip="Close">
+              <FontIcon FontSize="12" Glyph="&#xE711;" />
+            </Button>
+          </Grid>
+
+          <Grid
+            Height="92"
+            Padding="20,12,20,20"
+            HorizontalAlignment="Stretch"
+            VerticalAlignment="Bottom">
+            <Grid.Background>
+              <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                <GradientStop x:Name="TipModalBottomTransparentStop" Offset="0" Color="#00F3F3F3" />
+                <GradientStop x:Name="TipModalBottomSolidStop" Offset="0.34" Color="#FFF3F3F3" />
+              </LinearGradientBrush>
+            </Grid.Background>
+            <Button
+              HorizontalAlignment="Right"
+              VerticalAlignment="Bottom"
+              Click="TipModalCloseButton_Click"
+              Content="Done"
+              Style="{StaticResource AccentButtonStyle}" />
+          </Grid>
+        </Grid>
+      </Border>
+    </Grid>
   </Grid>
 </Window>

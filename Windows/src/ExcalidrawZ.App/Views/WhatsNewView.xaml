@@ -1,0 +1,112 @@
+<UserControl
+  x:Class="ExcalidrawZ.App.Views.WhatsNewView"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ScrollViewer
+    MaxHeight="650"
+    HorizontalScrollBarVisibility="Disabled"
+    VerticalScrollBarVisibility="Auto">
+    <StackPanel Padding="0,0,4,20" Spacing="24">
+      <Grid
+        Height="340"
+        Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+        CornerRadius="12">
+        <Image
+          x:Name="CoverImage"
+          Height="400"
+          Margin="0,-16,0,0"
+          VerticalAlignment="Top"
+          Stretch="UniformToFill" />
+        <Rectangle>
+          <Rectangle.Fill>
+            <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+              <GradientStop x:Name="CoverBottomTransparentStop" Offset="0.28" Color="#00F3F3F3" />
+              <GradientStop x:Name="CoverFadeStop" Offset="1" Color="#FFF3F3F3" />
+            </LinearGradientBrush>
+          </Rectangle.Fill>
+        </Rectangle>
+        <Rectangle Width="190" HorizontalAlignment="Left">
+          <Rectangle.Fill>
+            <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+              <GradientStop x:Name="CoverLeadingFadeStop" Offset="0" Color="#FFF3F3F3" />
+              <GradientStop x:Name="CoverLeadingTransparentStop" Offset="1" Color="#00F3F3F3" />
+            </LinearGradientBrush>
+          </Rectangle.Fill>
+        </Rectangle>
+      </Grid>
+
+      <StackPanel Margin="20,0" Spacing="6">
+        <TextBlock
+          HorizontalAlignment="Center"
+          FontSize="30"
+          FontWeight="SemiBold"
+          Text="What’s New in ExcalidrawZ" />
+        <TextBlock
+          HorizontalAlignment="Center"
+          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+          Style="{StaticResource BodyTextBlockStyle}"
+          Text="The Windows client is taking shape." />
+      </StackPanel>
+
+      <StackPanel Margin="20,0" Spacing="18">
+        <Grid ColumnDefinitions="68,*" ColumnSpacing="12">
+          <FontIcon
+            HorizontalAlignment="Center"
+            FontSize="34"
+            Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+            Glyph="&#xE8A7;" />
+          <StackPanel Grid.Column="1" Spacing="3">
+            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="A native Windows home" />
+            <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Browse recent drawings, organize groups, and manage linked storage in a Windows 11 interface." TextWrapping="WrapWholeWords" />
+          </StackPanel>
+        </Grid>
+        <Grid ColumnDefinitions="68,*" ColumnSpacing="12">
+          <FontIcon
+            HorizontalAlignment="Center"
+            FontSize="34"
+            Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+            Glyph="&#xE70F;" />
+          <StackPanel Grid.Column="1" Spacing="3">
+            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Local-first canvas" />
+            <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="The bundled Excalidraw canvas runs locally and follows the app and system color theme." TextWrapping="WrapWholeWords" />
+          </StackPanel>
+        </Grid>
+        <Grid ColumnDefinitions="68,*" ColumnSpacing="12">
+          <FontIcon
+            HorizontalAlignment="Center"
+            FontSize="34"
+            Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+            Glyph="&#xE8B7;" />
+          <StackPanel Grid.Column="1" Spacing="3">
+            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="File library and covers" />
+            <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Create, import, preview, and reopen drawings from the same library structure as ExcalidrawZ on macOS." TextWrapping="WrapWholeWords" />
+          </StackPanel>
+        </Grid>
+        <Grid ColumnDefinitions="68,*" ColumnSpacing="12">
+          <FontIcon
+            HorizontalAlignment="Center"
+            FontSize="34"
+            Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+            Glyph="&#xE716;" />
+          <StackPanel Grid.Column="1" Spacing="3">
+            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Live collaboration" />
+            <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Create or join private collaboration rooms and move into the shared canvas without leaving the app." TextWrapping="WrapWholeWords" />
+          </StackPanel>
+        </Grid>
+      </StackPanel>
+
+      <Border
+        Margin="20,4,20,0"
+        Padding="16"
+        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+        BorderThickness="1"
+        CornerRadius="8">
+        <TextBlock
+          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+          Text="This is an early Windows build. Some macOS features are still being brought across and polished for Windows."
+          TextWrapping="WrapWholeWords" />
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

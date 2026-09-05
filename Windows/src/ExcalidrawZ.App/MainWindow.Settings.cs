@@ -22,6 +22,7 @@ public sealed partial class MainWindow
 
     private void RootGrid_ActualThemeChanged(FrameworkElement sender, object args)
     {
+        UpdateTipModalChromeTheme();
         if (selectedTheme == "system")
         {
             SyncCanvasTheme();

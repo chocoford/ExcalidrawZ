@@ -218,12 +218,12 @@ public sealed partial class MainWindow
         {
             DenseToolPickerButton.Label = activeButton.Label;
             ToolTipService.SetToolTip(DenseToolPickerButton, activeButton.Label);
-            if (activeButton.Icon is FontIcon activeIcon)
+            if (activeButton.Icon is not null)
             {
-                DenseToolPickerIcon.Glyph = activeIcon.Glyph;
-                DenseToolPickerIcon.FontFamily = activeIcon.FontFamily;
+                DenseToolPickerButton.Icon = CloneToolbarIcon(activeButton.Icon);
+                DenseToolPickerButton.Icon.Foreground =
+                    ToolbarBrush("CanvasToolbarActiveForegroundBrush");
             }
-            DenseToolPickerIcon.Foreground = ToolbarBrush("CanvasToolbarActiveForegroundBrush");
         }
 
         UpdateCanvasToolbarLayout();
@@ -344,9 +344,9 @@ public sealed partial class MainWindow
                 ? "CanvasToolbarActiveForegroundBrush"
                 : "CanvasToolbarInactiveForegroundBrush");
         button.Foreground = foreground;
-        if (button.Icon is FontIcon icon)
+        if (button.Icon is not null)
         {
-            icon.Foreground = foreground;
+            button.Icon.Foreground = foreground;
         }
     }
 
@@ -370,6 +370,7 @@ public sealed partial class MainWindow
 
             ToggleMenuFlyoutItem item = new()
             {
+                Icon = button.Icon is null ? null : CloneToolbarIcon(button.Icon),
                 IsChecked = string.Equals(tool, activeToolbarTool, StringComparison.Ordinal),
                 Tag = tool,
                 Text = button.Label,
@@ -379,6 +380,33 @@ public sealed partial class MainWindow
         }
 
         owner.Flyout = flyout;
+    }
+
+    private static IconElement CloneToolbarIcon(IconElement icon)
+    {
+        IconElement clone = icon switch
+        {
+            BitmapIcon bitmapIcon => new BitmapIcon
+            {
+                ShowAsMonochrome = bitmapIcon.ShowAsMonochrome,
+                UriSource = bitmapIcon.UriSource,
+            },
+            ImageIcon imageIcon => new ImageIcon { Source = imageIcon.Source },
+            FontIcon fontIcon => new FontIcon
+            {
+                FontFamily = fontIcon.FontFamily,
+                FontSize = fontIcon.FontSize,
+                FontStyle = fontIcon.FontStyle,
+                FontWeight = fontIcon.FontWeight,
+                Glyph = fontIcon.Glyph,
+            },
+            PathIcon pathIcon => new PathIcon { Data = pathIcon.Data },
+            SymbolIcon symbolIcon => new SymbolIcon(symbolIcon.Symbol),
+            _ => throw new NotSupportedException(
+                $"Unsupported toolbar icon type: {icon.GetType().Name}"),
+        };
+        clone.Foreground = icon.Foreground;
+        return clone;
     }
 
 }

@@ -25,6 +25,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Content Include="Assets\Toolbar\*.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Content Include="Assets\AppIcon.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
@@ -32,6 +35,16 @@
       <Link>Assets\AppIcon.png</Link>
       <TargetPath>Assets\AppIcon.png</TargetPath>
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\WhatsNew\AI Cover.imageset\219_1x_shots_so.png">
+      <Link>Assets\WhatsNew\cover-light.png</Link>
+      <TargetPath>Assets\WhatsNew\cover-light.png</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\WhatsNew\AI Cover.imageset\351_1x_shots_so.png">
+      <Link>Assets\WhatsNew\cover-dark.png</Link>
+      <TargetPath>Assets\WhatsNew\cover-dark.png</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\Collaboration\hero-background.imageset\Collaboration Hero Background 2x.png">
       <Link>Assets\Collaboration\hero-background.png</Link>

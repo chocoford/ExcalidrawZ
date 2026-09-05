@@ -12,6 +12,7 @@ public sealed partial class SettingsView : UserControl
     public SettingsView()
     {
         InitializeComponent();
+        ResetNavigation();
     }
 
     public event EventHandler<ThemeChangedEventArgs>? ThemeChanged;
@@ -29,6 +30,7 @@ public sealed partial class SettingsView : UserControl
         activeCategory = null;
         HideDetailPanels();
         SettingsHome.Visibility = Visibility.Visible;
+        SettingsBreadcrumb.ItemsSource = new[] { "Settings" };
     }
 
     public bool TryGoBack()
@@ -38,11 +40,17 @@ public sealed partial class SettingsView : UserControl
             return false;
         }
 
-        activeCategory = null;
-        HideDetailPanels();
-        SettingsHome.Visibility = Visibility.Visible;
+        ResetNavigation();
         AnimateIn(SettingsHome, forward: false);
         return true;
+    }
+
+    private void SettingsBreadcrumb_ItemClicked(BreadcrumbBar sender, BreadcrumbBarItemClickedEventArgs args)
+    {
+        if (args.Index == 0 && TryGoBack())
+        {
+            SettingsBreadcrumb.Focus(FocusState.Programmatic);
+        }
     }
 
     private void SettingsCategory_Click(object sender, RoutedEventArgs e)
@@ -54,6 +62,20 @@ public sealed partial class SettingsView : UserControl
 
         FrameworkElement target = GetCategoryPanel(category);
         activeCategory = category;
+        string categoryTitle = category switch
+        {
+            "general" => "General",
+            "excalidraw" => "Excalidraw",
+            "media" => "Media",
+            "backups" => "Backups",
+            "security" => "Security",
+            "storage" => "Connected storage",
+            "ai" => "AI",
+            "fonts" => "Fonts",
+            "about" => "About",
+            _ => "Settings",
+        };
+        SettingsBreadcrumb.ItemsSource = new[] { "Settings", categoryTitle };
         SettingsHome.Visibility = Visibility.Collapsed;
         HideDetailPanels();
         target.Visibility = Visibility.Visible;
@@ -79,14 +101,14 @@ public sealed partial class SettingsView : UserControl
             return AboutSettingsPanel;
         }
 
-        (SettingsCategoryTitle.Text, SettingsCategoryMessageTitle.Text, SettingsCategoryIcon.Glyph) = category switch
+        (SettingsCategoryMessageTitle.Text, SettingsCategoryIcon.Glyph) = category switch
         {
-            "media" => ("Media", "Media preferences", "\uEB9F"),
-            "backups" => ("Backups", "Backup preferences", "\uE81C"),
-            "security" => ("Security", "Security preferences", "\uEA18"),
-            "ai" => ("AI", "AI preferences", "\uE945"),
-            "fonts" => ("Fonts", "Font preferences", "\uE8D2"),
-            _ => ("Settings", "Preferences", "\uE713"),
+            "media" => ("Media preferences", "\uEB9F"),
+            "backups" => ("Backup preferences", "\uE81C"),
+            "security" => ("Security preferences", "\uEA18"),
+            "ai" => ("AI preferences", "\uE945"),
+            "fonts" => ("Font preferences", "\uE8D2"),
+            _ => ("Preferences", "\uE713"),
         };
         return SettingsCategoryPlaceholder;
     }
@@ -102,25 +124,27 @@ public sealed partial class SettingsView : UserControl
 
     private static void AnimateIn(FrameworkElement element, bool forward)
     {
+        ElementCompositionPreview.SetIsTranslationEnabled(element, true);
         var visual = ElementCompositionPreview.GetElementVisual(element);
         var compositor = visual.Compositor;
         var easing = compositor.CreateCubicBezierEasingFunction(
             new Vector2(0.1f, 0.9f),
             new Vector2(0.2f, 1f));
 
-        var offset = compositor.CreateVector3KeyFrameAnimation();
-        offset.InsertKeyFrame(
+        var translation = compositor.CreateVector3KeyFrameAnimation();
+        translation.InsertKeyFrame(
             0,
             new Vector3(forward ? 24 : -24, 0, 0));
-        offset.InsertKeyFrame(1, Vector3.Zero, easing);
-        offset.Duration = TimeSpan.FromMilliseconds(180);
+        translation.InsertKeyFrame(1, Vector3.Zero, easing);
+        translation.Duration = TimeSpan.FromMilliseconds(180);
 
         var opacity = compositor.CreateScalarKeyFrameAnimation();
         opacity.InsertKeyFrame(0, 0.25f);
         opacity.InsertKeyFrame(1, 1, easing);
         opacity.Duration = TimeSpan.FromMilliseconds(150);
 
-        visual.StartAnimation("Offset", offset);
+        // Offset belongs to XAML layout; animate relative to that position.
+        visual.StartAnimation("Translation", translation);
         visual.StartAnimation("Opacity", opacity);
     }
 }
