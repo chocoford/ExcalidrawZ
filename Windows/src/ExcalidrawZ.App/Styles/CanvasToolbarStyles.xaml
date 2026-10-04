@@ -25,6 +25,7 @@
     <Setter Property="Height" Value="30" />
     <Setter Property="MinWidth" Value="34" />
     <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="6" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="{ThemeResource DividerStrokeColorDefaultBrush}" />
     <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
@@ -38,6 +39,7 @@
             Background="Transparent"
             BorderBrush="{TemplateBinding BorderBrush}"
             BorderThickness="{TemplateBinding BorderThickness}"
+            CornerRadius="{TemplateBinding CornerRadius}"
             Control.IsTemplateFocusTarget="True">
             <Grid>
               <VisualStateManager.VisualStateGroups>
@@ -94,12 +96,12 @@
                 x:Name="InteractionFill"
                 Margin="1"
                 Background="Transparent"
-                CornerRadius="6" />
+                CornerRadius="{TemplateBinding CornerRadius}" />
               <Border
                 x:Name="SelectionFill"
                 Margin="2"
                 Background="{TemplateBinding Background}"
-                CornerRadius="6"
+                CornerRadius="{TemplateBinding CornerRadius}"
                 Opacity="0.24" />
               <Grid x:Name="ToolContent">
                 <ContentPresenter

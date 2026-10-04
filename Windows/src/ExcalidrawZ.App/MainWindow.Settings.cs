@@ -1,32 +1,88 @@
 using ExcalidrawZ.Canvas.Bridge;
-using ExcalidrawZ.App.Views;
+using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 
 namespace ExcalidrawZ.App;
 
 public sealed partial class MainWindow
 {
-    private void SettingsPage_ThemeChanged(object? sender, ThemeChangedEventArgs e)
+    private readonly Windows.UI.ViewManagement.UISettings systemSettings = new();
+    private string? appliedCanvasTheme;
+    private string[] appliedToolOrder = [];
+
+    private void SettingsPage_PreferencesChanged(object? sender, EventArgs e)
     {
-        selectedTheme = e.Theme;
-        RootGrid.RequestedTheme = e.Theme switch
+        ApplySettings();
+        RefreshCanvasDrawingSettingsForGlobalPreferences();
+    }
+
+    private void ApplySettings()
+    {
+        RootGrid.RequestedTheme = SettingsViewControl.Preferences.AppTheme switch
         {
             "light" => ElementTheme.Light,
             "dark" => ElementTheme.Dark,
             _ => ElementTheme.Default,
         };
 
-        SyncCanvasTheme();
-        QueueMissingFileCovers(resetForTheme: true);
+        if (appliedCanvasTheme != SettingsViewControl.Preferences.CanvasTheme)
+        {
+            appliedCanvasTheme = SettingsViewControl.Preferences.CanvasTheme;
+            SyncCanvasTheme();
+            QueueMissingFileCovers(resetForTheme: true);
+            RefreshLibraryTheme();
+            QueueFileHistoryRefresh(resetPreviews: true);
+        }
+        if (!appliedToolOrder.SequenceEqual(SettingsViewControl.Preferences.ToolOrder))
+        {
+            appliedToolOrder = SettingsViewControl.Preferences.ToolOrder.ToArray();
+            ApplyToolbarOrder();
+        }
+    }
+
+    private JsonObject? CaptureCurrentDrawingSettings()
+    {
+        return currentDocumentBase?.Root.TryGetProperty("appState", out var state) == true
+            ? JsonNode.Parse(state.GetRawText())?.AsObject() : null;
+    }
+
+    private void SystemSettings_ColorValuesChanged(Windows.UI.ViewManagement.UISettings sender, object args)
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (isDisposed) return;
+            SyncCanvasTheme();
+            QueueMissingFileCovers(resetForTheme: true);
+            RefreshLibraryTheme();
+            QueueFileHistoryRefresh(resetPreviews: true);
+        });
+    }
+
+    private void ApplyToolbarOrder()
+    {
+        if (CanvasToolGroupSurface.Child is not Microsoft.UI.Xaml.Controls.StackPanel panel) return;
+        var buttons = GetCanvasToolButtons().ToDictionary(button => (string)button.Tag);
+        foreach (var button in buttons.Values) panel.Children.Remove(button);
+        foreach (string tool in SettingsViewControl.Preferences.ToolOrder)
+        {
+            var button = buttons[tool];
+            int index = Array.IndexOf(SettingsViewControl.Preferences.ToolOrder, tool);
+            button.KeyboardAcceleratorTextOverride = index < 10 && tool != "lasso"
+                ? ((index + 1) % 10).ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
+            panel.Children.Add(button);
+        }
+        UpdateCanvasToolbarLayout();
     }
 
     private void RootGrid_ActualThemeChanged(FrameworkElement sender, object args)
     {
         UpdateTipModalChromeTheme();
-        if (selectedTheme == "system")
+        if (SettingsViewControl.Preferences.CanvasTheme == "system")
         {
             SyncCanvasTheme();
             QueueMissingFileCovers(resetForTheme: true);
+            RefreshLibraryTheme();
+            QueueFileHistoryRefresh(resetPreviews: true);
         }
     }
 
@@ -39,13 +95,14 @@ public sealed partial class MainWindow
 
         canvasHost.Send(BridgeMessage.Create(
             BridgeEvents.SetTheme,
-            new { theme = GetEffectiveTheme() }));
+            new { theme = SettingsViewControl.Preferences.CanvasTheme }));
     }
 
-    private string GetEffectiveTheme() => selectedTheme switch
+    private string GetEffectiveTheme() => SettingsViewControl.Preferences.CanvasTheme switch
     {
         "light" => "light",
         "dark" => "dark",
-        _ => RootGrid.ActualTheme == ElementTheme.Dark ? "dark" : "light",
+        _ => systemSettings.GetColorValue(Windows.UI.ViewManagement.UIColorType.Background).R < 128
+            ? "dark" : "light",
     };
 }

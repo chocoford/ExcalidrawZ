@@ -6,6 +6,21 @@ namespace ExcalidrawZ.App;
 
 public sealed partial class MainWindow
 {
+    private void ShellNavigationView_PaneClosing(
+        NavigationView sender,
+        NavigationViewPaneClosingEventArgs args)
+    {
+        isNavigationPaneTransitioning = true;
+        ClearSidebarDragState();
+    }
+
+    private void ShellNavigationView_PaneClosed(NavigationView sender, object args)
+    {
+        isNavigationPaneTransitioning = false;
+        appliedCanvasToolbarLayout = null;
+        QueueCanvasToolbarLayout();
+    }
+
     private async void ShellNavigationView_ItemInvoked(
         NavigationView sender,
         NavigationViewItemInvokedEventArgs args)
@@ -23,14 +38,7 @@ public sealed partial class MainWindow
             invokedContainer?.DataContext as SidebarDocumentItem;
         if (document is not null)
         {
-            try
-            {
-                await OpenDocumentAsync(document.Path);
-            }
-            catch (Exception exception)
-            {
-                ViewModel.StatusText = $"Open failed: {exception.Message}";
-            }
+            await OpenSidebarDocumentAsync(document);
             return;
         }
 
@@ -121,7 +129,42 @@ public sealed partial class MainWindow
 
     private void SortButton_Click(object sender, RoutedEventArgs e)
     {
-        ViewModel.StatusText = "Files are sorted by most recently opened.";
+        if (sender is not FrameworkElement target)
+        {
+            return;
+        }
+
+        MenuFlyout flyout = new();
+        flyout.Items.Add(CreateFileSortMenuItem("Name", "name"));
+        flyout.Items.Add(CreateFileSortMenuItem("Updated at", "updatedAt"));
+        flyout.ShowAt(target);
+    }
+
+    private ToggleMenuFlyoutItem CreateFileSortMenuItem(string text, string field)
+    {
+        ToggleMenuFlyoutItem item = new()
+        {
+            Text = text,
+            IsChecked = SettingsViewControl.Preferences.FileSortField == field,
+        };
+        item.Click += (_, _) => ApplyFileSort(field);
+        return item;
+    }
+
+    private void ApplyFileSort(string field)
+    {
+        string normalized = ExcalidrawZ.Domain.Preferences.AppPreferences
+            .NormalizeFileSortField(field);
+        if (SettingsViewControl.Preferences.FileSortField == normalized)
+        {
+            return;
+        }
+
+        SettingsViewControl.SetFileSortField(normalized);
+        RefreshRecentDocumentNavigationItems();
+        ViewModel.StatusText = normalized == "name"
+            ? "Files sorted by name."
+            : "Files sorted by update time.";
     }
 
     private async void SettingsButton_Click(object sender, RoutedEventArgs e)
@@ -196,6 +239,11 @@ public sealed partial class MainWindow
         MainPage previousPage = currentPage;
         currentPage = page;
         PreparePageVisibility(previousPage, page);
+        if (page == MainPage.Canvas)
+        {
+            appliedCanvasToolbarLayout = null;
+            QueueCanvasToolbarLayout();
+        }
         if (previousPage != page)
         {
             BeginPageTransition(previousPage, page, direction);

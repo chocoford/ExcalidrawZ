@@ -52,10 +52,34 @@ public sealed partial class MainWindow
         return flyout;
     }
 
-    private MenuFlyout CreateGroupContextFlyout(SidebarGroupItem group)
+    private void FileHomeMoreButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement target)
+        {
+            return;
+        }
+
+        string groupPath = Path.GetFullPath(activeGroupPath);
+        if (!Directory.Exists(groupPath) || !libraryWorkspace.IsInLibrary(groupPath))
+        {
+            SetActiveGroup(defaultGroupPath);
+            groupPath = activeGroupPath;
+        }
+
+        CreateGroupContextFlyout(CreateSidebarGroup(groupPath), includeOpen: false)
+            .ShowAt(target);
+    }
+
+    private MenuFlyout CreateGroupContextFlyout(
+        SidebarGroupItem group,
+        bool includeOpen = true)
     {
         MenuFlyout flyout = new();
-        flyout.Items.Add(MenuItem("Open", "\uE8A7", () => OpenGroup(group.Path)));
+        if (includeOpen)
+        {
+            flyout.Items.Add(MenuItem("Open", "\uE8A7", () => OpenGroup(group.Path)));
+        }
+
         flyout.Items.Add(MenuItem("New file", "\uE70F", async () =>
         {
             SetActiveGroup(group.Path);
@@ -289,6 +313,8 @@ public sealed partial class MainWindow
             string destination = libraryWorkspace.IsInLibrary(document.Path)
                 ? libraryWorkspace.RenameFile(document.Path, name)
                 : RenameExternalFile(document.Path, name);
+            await RelocateFileHistoryAsync(document.Path, destination);
+            SettingsViewControl.TransferFileRank(document.Path, destination, append: false);
             ViewModel.RemoveRecentDocument(document.Path);
             AddOrPromoteRecentDocument(destination);
             RefreshRecentDocumentNavigationItems();
@@ -324,7 +350,12 @@ public sealed partial class MainWindow
         }
     }
 
-    private async Task MoveDocumentAsync(SidebarDocumentItem document, string destinationGroupPath)
+    private async Task<string?> MoveDocumentAsync(
+        SidebarDocumentItem document,
+        string destinationGroupPath,
+        bool activateDestination = true,
+        bool refreshNavigation = true,
+        bool updateFileRank = true)
     {
         try
         {
@@ -334,26 +365,39 @@ public sealed partial class MainWindow
                 StringComparison.OrdinalIgnoreCase);
             if (wasActive && !await FlushCurrentDocumentAsync("moveFile"))
             {
-                return;
+                return null;
             }
             string destination = FindAvailableDestination(
                 destinationGroupPath,
                 Path.GetFileName(document.Path));
             File.Move(document.Path, destination);
+            await RelocateFileHistoryAsync(document.Path, destination);
+            if (updateFileRank)
+            {
+                SettingsViewControl.TransferFileRank(document.Path, destination, append: true);
+            }
             ViewModel.RemoveRecentDocument(document.Path);
             AddOrPromoteRecentDocument(destination);
-            SetActiveGroup(destinationGroupPath);
-            RefreshRecentDocumentNavigationItems();
+            if (activateDestination)
+            {
+                SetActiveGroup(destinationGroupPath);
+            }
+            if (refreshNavigation)
+            {
+                RefreshRecentDocumentNavigationItems();
+            }
             if (wasActive)
             {
                 ResetCurrentDocumentState();
                 await OpenDocumentAsync(destination);
             }
             ViewModel.StatusText = $"Moved {document.DisplayName}";
+            return destination;
         }
         catch (Exception exception)
         {
             await ShowErrorDialogAsync("Couldn’t move the file", exception.Message);
+            return null;
         }
     }
 
@@ -380,6 +424,8 @@ public sealed partial class MainWindow
                 document.Path,
                 UIOption.OnlyErrorDialogs,
                 RecycleOption.SendToRecycleBin);
+            await RemoveFileHistoryAsync(document.Path);
+            SettingsViewControl.RemoveFileRanksUnder(document.Path);
             ViewModel.RemoveRecentDocument(document.Path);
             RefreshRecentDocumentNavigationItems();
             if (wasActive)
@@ -415,6 +461,8 @@ public sealed partial class MainWindow
                 return;
             }
             string destination = libraryWorkspace.RenameGroup(group.Path, name);
+            await RelocateFileHistoryAsync(group.Path, destination);
+            SettingsViewControl.TransferFileRanksUnder(group.Path, destination);
             ViewModel.RemoveRecentDocumentsUnder(group.Path);
             AddDocumentsUnder(destination);
             activeGroupPath = IsPathInside(activeGroupPath, group.Path)
@@ -455,6 +503,8 @@ public sealed partial class MainWindow
                 group.Path,
                 UIOption.OnlyErrorDialogs,
                 RecycleOption.SendToRecycleBin);
+            await RemoveFileHistoryAsync(group.Path);
+            SettingsViewControl.RemoveFileRanksUnder(group.Path);
             ViewModel.RemoveRecentDocumentsUnder(group.Path);
             if (containsActiveDocument)
             {
@@ -598,6 +648,7 @@ public sealed partial class MainWindow
         currentDocumentPath = null;
         currentDocumentBase = null;
         currentDocumentDiskVersion = null;
+        ResetFileHistorySession();
         ViewModel.DocumentName = "No document";
         ViewModel.IsDirty = false;
     }

@@ -19,6 +19,8 @@ public sealed partial class MainWindow
 
     private async void CanvasHost_MessageReceived(object? sender, BridgeMessage message)
     {
+        if (HandleContentInsertReply(message)) return;
+        if (HandleLibraryPreviewReply(message)) return;
         switch (message.EventName)
         {
             case BridgeEvents.CanvasReady:
@@ -31,6 +33,7 @@ public sealed partial class MainWindow
                 CanvasToolbar.IsHitTestVisible = true;
                 CanvasToolbar.Opacity = 1;
                 SyncCanvasTheme();
+                QueueLibraryPreviews();
 
                 if (startupDocumentPath is not null)
                 {
@@ -56,6 +59,7 @@ public sealed partial class MainWindow
 
             case BridgeEvents.DocumentLoaded:
                 HandleDocumentLoaded(message);
+                RefreshTrailingSidebarForLoadedDocument();
                 break;
 
             case BridgeEvents.DocumentChanged:
@@ -97,7 +101,26 @@ public sealed partial class MainWindow
                     ToolLockButton.IsChecked = toolIsLocked;
                     ToolLockIcon.Glyph = toolIsLocked ? "\uE72E" : "\uE785";
                     ApplyToolbarToggleVisual(ToolLockButton, toolIsLocked);
+                    isApplyingCanvasPreferences = true;
+                    CanvasToolLockSwitch.IsOn = toolIsLocked;
+                    isApplyingCanvasPreferences = false;
                 }
+                break;
+
+            case BridgeEvents.CanvasPreferencesChanged:
+                HandleCanvasPreferencesChanged(message);
+                break;
+
+            case BridgeEvents.DrawingSettingsChanged:
+                HandleCanvasDrawingSettingsChanged(message);
+                break;
+
+            case BridgeEvents.SearchResults:
+                HandleCanvasSearchResults(message);
+                break;
+
+            case BridgeEvents.SearchRequested:
+                OpenCanvasSearch();
                 break;
 
             case BridgeEvents.KeyboardAction:
@@ -164,7 +187,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (CanvasKeyboardShortcuts.TryGetTool(key, out string? tool) && tool is not null)
+        if (CanvasKeyboardShortcuts.TryGetTool(key, SettingsViewControl.Preferences.ToolOrder, out string? tool) && tool is not null)
         {
             ActivateCanvasTool(tool);
             return;
@@ -249,14 +272,14 @@ public sealed partial class MainWindow
         yield return MagicFrameToolButton;
     }
 
-    private void RootGrid_SizeChanged(object sender, SizeChangedEventArgs e)
+    private void CanvasToolbarHost_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         QueueCanvasToolbarLayout();
     }
 
     private void QueueCanvasToolbarLayout()
     {
-        if (isToolbarLayoutQueued || isDisposed)
+        if (isToolbarLayoutQueued || isDisposed || isNavigationPaneTransitioning)
         {
             return;
         }
@@ -265,7 +288,7 @@ public sealed partial class MainWindow
         DispatcherQueue.TryEnqueue(() =>
         {
             isToolbarLayoutQueued = false;
-            if (!isDisposed)
+            if (!isDisposed && !isNavigationPaneTransitioning)
             {
                 UpdateCanvasToolbarLayout();
             }
@@ -274,31 +297,51 @@ public sealed partial class MainWindow
 
     private void UpdateCanvasToolbarLayout()
     {
-        double width = RootGrid.ActualWidth;
-        bool hasSidebar = ShellNavigationView.IsPaneOpen;
-        CanvasToolbarSizeClass sizeClass = hasSidebar
-            ? width switch
-            {
-                < 1330 => CanvasToolbarSizeClass.Dense,
-                < 1480 => CanvasToolbarSizeClass.Compact,
-                < 1680 => CanvasToolbarSizeClass.Regular,
-                _ => CanvasToolbarSizeClass.Expanded,
-            }
-            : width switch
-            {
-                < 1170 => CanvasToolbarSizeClass.Dense,
-                < 1330 => CanvasToolbarSizeClass.Compact,
-                < 1510 => CanvasToolbarSizeClass.Regular,
-                _ => CanvasToolbarSizeClass.Expanded,
-            };
-
-        List<AppBarToggleButton> tools = GetCanvasToolButtons().ToList();
-        int primaryCount = sizeClass switch
+        if (currentPage != MainPage.Canvas || CanvasToolbar.Visibility != Visibility.Visible ||
+            isNavigationPaneTransitioning || !CanvasToolbarHost.IsLoaded ||
+            ToolLockSurface is null || ToolbarOverflowSurface is null ||
+            CanvasToolGroupSurface is null || MoreToolsSurface is null ||
+            ToolLockButton is null || ToolbarOverflowButton is null ||
+            MoreToolsButton is null || CanvasToolbar is null)
         {
-            CanvasToolbarSizeClass.Dense => 0,
-            CanvasToolbarSizeClass.Compact => 6,
-            CanvasToolbarSizeClass.Regular => 9,
-            _ => tools.Count,
+            return;
+        }
+
+        double availableWidth = CanvasToolbarHost.ActualWidth;
+        double availableHeight = CanvasToolbarHost.ActualHeight;
+        if (!double.IsFinite(availableWidth) || !double.IsFinite(availableHeight) ||
+            availableWidth < 0 || availableHeight < 0)
+        {
+            return;
+        }
+
+        CanvasToolbarHost.Clip = new RectangleGeometry
+        {
+            Rect = new Windows.Foundation.Rect(0, 0, availableWidth, availableHeight),
+        };
+        var buttonsByTool = GetCanvasToolButtons().ToDictionary(button => (string)button.Tag);
+        List<AppBarToggleButton> tools = SettingsViewControl.Preferences.ToolOrder
+            .Select(tool => buttonsByTool[tool]).ToList();
+        double lockWidth = ToolLockButton.Width + HorizontalChrome(ToolLockSurface);
+        double overflowWidth = ToolbarOverflowButton.Width + HorizontalChrome(ToolbarOverflowSurface);
+        int primaryCount = CanvasToolbarLayout.GetPrimaryCount(
+            Math.Max(0, availableWidth - 8),
+            tools.Select(button => button.Width + button.Margin.Left + button.Margin.Right).ToArray(),
+            lockWidth, HorizontalChrome(CanvasToolGroupSurface), overflowWidth, CanvasToolbar.Spacing,
+            MoreToolsButton.Width + HorizontalChrome(MoreToolsSurface));
+        string layoutSignature = string.Join('\u001F', SettingsViewControl.Preferences.ToolOrder) +
+            $"\u001E{primaryCount}\u001E{activeToolbarTool}";
+        if (string.Equals(appliedCanvasToolbarLayout, layoutSignature, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        CanvasToolbarSizeClass sizeClass = primaryCount switch
+        {
+            0 => CanvasToolbarSizeClass.Dense,
+            6 => CanvasToolbarSizeClass.Compact,
+            9 => CanvasToolbarSizeClass.Regular,
+            _ => CanvasToolbarSizeClass.Expanded,
         };
 
         DenseToolPickerButton.Visibility = sizeClass == CanvasToolbarSizeClass.Dense
@@ -331,7 +374,13 @@ public sealed partial class MainWindow
             ? Visibility.Visible
             : Visibility.Collapsed;
         ConfigureToolMenu(ToolbarOverflowButton, overflowTools);
+        appliedCanvasToolbarLayout = layoutSignature;
     }
+
+    private static double HorizontalChrome(Border? border) => border is null
+        ? 0
+        : border.Padding.Left + border.Padding.Right + border.BorderThickness.Left +
+            border.BorderThickness.Right + border.Margin.Left + border.Margin.Right;
 
     private static void ApplyToolbarToggleVisual(AppBarToggleButton button, bool isActive)
     {

@@ -1,0 +1,104 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using ExcalidrawZ.Domain.Preferences;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+
+namespace ExcalidrawZ.App.Views;
+
+public sealed partial class SettingsView
+{
+    private static string ToolTitle(string tool) => tool switch
+    {
+        "selection" => "Selection", "freedraw" => "Draw", "embeddable" => "Web embed",
+        "magicframe" => "Magic frame", _ => char.ToUpperInvariant(tool[0]) + tool[1..],
+    };
+
+    private void BuildExcalidraw()
+    {
+        var toolbar = Section("Toolbar order");
+        ObservableCollection<ToolbarSettingsItem> order = new(Preferences.ToolOrder.Select((tool, index) =>
+        {
+            string asset = tool switch { "embeddable" => "embed", "magicframe" => "magic", _ => tool };
+            return new ToolbarSettingsItem(tool, ToolTitle(tool),
+                new Uri($"ms-appx:///Assets/Toolbar/{asset}.png"), ToolShortcut(tool, index));
+        }));
+        ListView list = new()
+        {
+            ItemsSource = order, CanDragItems = true, CanReorderItems = true, AllowDrop = true,
+            ItemTemplate = (DataTemplate)Resources["ToolbarOrderItemTemplate"],
+            ItemsPanel = (ItemsPanelTemplate)Resources["ToolbarOrderItemsPanel"],
+            SelectionMode = ListViewSelectionMode.Single, MaxHeight = 380,
+        };
+        AutomationProperties.SetName(list, "Toolbar order");
+        bool suppressBringIntoView = false;
+        list.BringIntoViewRequested += (_, args) =>
+        {
+            if (suppressBringIntoView) args.Handled = true;
+        };
+        toolbar.Children.Add(list);
+        StackPanel actions = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
+        Button up = IconCommand("Move tool up", "\uE74A", null);
+        Button down = IconCommand("Move tool down", "\uE74B", null);
+        up.Click += (_, _) => Move(-1);
+        down.Click += (_, _) => Move(1);
+        actions.Children.Add(up);
+        actions.Children.Add(down);
+        list.DragItemsCompleted += (_, _) => CommitOrder();
+        actions.Children.Add(Command("Reset", () =>
+        {
+            Preferences.ToolOrder = AppPreferences.DefaultToolOrder.ToArray();
+            SavePreferences();
+            Navigate("excalidraw");
+        }, "\uE777"));
+        toolbar.Children.Add(actions);
+        list.SelectionChanged += (_, _) => UpdateMoveButtons();
+        UpdateMoveButtons();
+
+        void UpdateMoveButtons()
+        {
+            up.IsEnabled = list.SelectedIndex > 0;
+            down.IsEnabled = list.SelectedIndex >= 0 && list.SelectedIndex < order.Count - 1;
+        }
+        void Move(int direction)
+        {
+            int index = list.SelectedIndex;
+            if (index < 0 || index + direction < 0 || index + direction >= order.Count) return;
+            // Reordering must not ask the ListView to reveal the moved item.
+            suppressBringIntoView = true;
+            order.Move(index, index + direction);
+            list.SelectedIndex = index + direction;
+            CommitOrder();
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+                () => suppressBringIntoView = false);
+        }
+        void CommitOrder()
+        {
+            Preferences.ToolOrder = order.Select(item => item.Id).ToArray();
+            SavePreferences();
+            for (int index = 0; index < order.Count; index++)
+                order[index].Shortcut = ToolShortcut(order[index].Id, index);
+            UpdateMoveButtons();
+        }
+
+        BuildDrawingPanel();
+    }
+
+    private static string ToolShortcut(string tool, int index) => index < 10 && tool != "lasso"
+        ? ((index + 1) % 10).ToString(CultureInfo.InvariantCulture) : "";
+}
+
+public sealed class ToolbarSettingsItem(string id, string title, Uri iconUri, string shortcut) : ObservableObject
+{
+    private string shortcut = shortcut;
+    public string Id { get; } = id;
+    public string Title { get; } = title;
+    public Uri IconUri { get; } = iconUri;
+    public string Shortcut
+    {
+        get => shortcut;
+        set => SetProperty(ref shortcut, value);
+    }
+}

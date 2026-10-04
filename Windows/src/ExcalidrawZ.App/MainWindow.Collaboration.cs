@@ -307,6 +307,9 @@ public sealed partial class MainWindow
         CollaborationRoomsSection.Visibility = hasRooms
             ? Visibility.Visible
             : Visibility.Collapsed;
+        CollaborationContentPanel.VerticalAlignment = hasRooms
+            ? VerticalAlignment.Top
+            : VerticalAlignment.Center;
         CollaborationActionsPanel.Orientation = hasRooms
             ? Orientation.Horizontal
             : Orientation.Vertical;

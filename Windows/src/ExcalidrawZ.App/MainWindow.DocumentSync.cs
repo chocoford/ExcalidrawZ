@@ -302,6 +302,7 @@ public sealed partial class MainWindow
                 ? "Document saved"
                 : "Saving newer changes…";
             RefreshDocumentAfterSave(target.Path);
+            await RecordSavedFileHistoryAsync(target, baseDocument, merged);
             return isCurrentRevisionSaved;
         }
         catch (Exception exception)
@@ -326,6 +327,33 @@ public sealed partial class MainWindow
         }
 
         return await SaveCurrentDocumentAsync(force: true, reason);
+    }
+
+    private async Task LoadDocumentIntoCanvasAsync(string path, ExcalidrawDocument document)
+    {
+        if (isDisposed || canvasHost is null) throw new OperationCanceledException("The canvas is closed.");
+        BridgeMessage message = BridgeMessage.Create(BridgeEvents.OpenDocument, new
+        {
+            document = document.Root,
+            fileName = Path.GetFileName(path),
+            fileId = path,
+        });
+        var request = documentSyncSession.BeginLoad(path, message.MessageId);
+        PendingDocumentLoad pending = new(request.FileId, request.MessageId,
+            new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+        pendingDocumentLoad = pending;
+        try
+        {
+            canvasHost.Send(message);
+            await pending.Completion.Task.WaitAsync(BridgeRequestTimeout);
+            if (isDisposed) throw new OperationCanceledException("The canvas is closed.");
+        }
+        catch
+        {
+            documentSyncSession.FailLoad(request.MessageId);
+            throw;
+        }
+        finally { if (ReferenceEquals(pendingDocumentLoad, pending)) pendingDocumentLoad = null; }
     }
 
     private async Task<DocumentSnapshotPayload> RequestDocumentSnapshotAsync(

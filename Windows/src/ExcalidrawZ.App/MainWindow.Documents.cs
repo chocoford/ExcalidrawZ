@@ -7,6 +7,7 @@ using ExcalidrawZ.Storage.Documents;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Windows.Storage;
 using Windows.Storage.Pickers;
 
@@ -103,7 +104,9 @@ public sealed partial class MainWindow
             InvalidateCurrentDocumentCoverIfNeeded();
 
             ViewModel.StatusText = "Creating new file…";
-            CreatedLibraryDocument created = await defaultLibraryDocuments.CreateAsync(activeGroupPath);
+            CreatedLibraryDocument created = await defaultLibraryDocuments.CreateAsync(
+                activeGroupPath,
+                initialAppState: SettingsViewControl.Preferences.CreateInitialAppState());
 
             if (canvasHost is not null && ViewModel.IsCanvasReady)
             {
@@ -194,8 +197,12 @@ public sealed partial class MainWindow
                 fullPath,
                 StringComparison.OrdinalIgnoreCase))
             {
+                ImageSource? existingCanvasPreview = await CaptureCurrentCanvasPreviewAsync();
                 FileOpenTransition? existingDocumentTransition =
-                    PrepareFileOpenTransition(fullPath, transitionSource);
+                    PrepareFileOpenTransition(
+                        fullPath,
+                        transitionSource,
+                        existingCanvasPreview);
                 ShowPage(MainPage.Canvas);
                 StartFileOpenTransition(existingDocumentTransition);
                 await CompleteFileOpenTransitionAsync(existingDocumentTransition);
@@ -212,47 +219,19 @@ public sealed partial class MainWindow
             string json = System.Text.Encoding.UTF8.GetString(fileContent.Content)
                 .TrimStart('\uFEFF');
             ExcalidrawDocument document = ExcalidrawDocument.Parse(json);
-            string fileName = Path.GetFileName(fullPath);
-            BridgeMessage message = BridgeMessage.Create(
-                BridgeEvents.OpenDocument,
-                new
-                {
-                    document = document.Root,
-                    fileName,
-                    fileId = fullPath,
-                });
-
+            ImageSource? retainedCanvasPreview = await CaptureCurrentCanvasPreviewAsync();
             FileOpenTransition? fileOpenTransition =
-                PrepareFileOpenTransition(fullPath, transitionSource);
+                PrepareFileOpenTransition(fullPath, transitionSource, retainedCanvasPreview);
             ViewModel.StatusText = $"Opening {Path.GetFileNameWithoutExtension(fullPath)}…";
             ShowPage(MainPage.Canvas);
             StartFileOpenTransition(fileOpenTransition);
-            if (documentNavigationItems.TryGetValue(
-                fullPath,
-                out NavigationViewItem? requestedDocumentItem))
-            {
-                ShellNavigationView.SelectedItem = requestedDocumentItem;
-            }
-
-            DocumentLoadRequest request = documentSyncSession.BeginLoad(fullPath, message.MessageId);
-            PendingDocumentLoad pending = new(
-                request.FileId,
-                request.MessageId,
-                new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
-            pendingDocumentLoad = pending;
-            canvasHost.Send(message);
 
             try
             {
-                await pending.Completion.Task.WaitAsync(BridgeRequestTimeout);
+                await LoadDocumentIntoCanvasAsync(fullPath, document);
             }
             catch
             {
-                documentSyncSession.FailLoad(request.MessageId);
-                if (ReferenceEquals(pendingDocumentLoad, pending))
-                {
-                    pendingDocumentLoad = null;
-                }
                 CancelFileOpenTransition(fileOpenTransition);
                 ShowPage(sourcePage);
                 SelectActiveDocumentNavigationItem();
@@ -262,6 +241,8 @@ public sealed partial class MainWindow
             currentDocumentPath = fullPath;
             currentDocumentBase = document;
             currentDocumentDiskVersion = fileContent.Version;
+            ResetFileHistorySession();
+            RefreshCanvasDrawingSettingsFromDocument();
             if (currentCollaborationRoom is null)
             {
                 ViewModel.DocumentName = Path.GetFileNameWithoutExtension(fullPath);
@@ -277,6 +258,12 @@ public sealed partial class MainWindow
             ViewModel.StatusText = "Document opened";
             UpdateEmptyStates();
             ShowPage(MainPage.Canvas);
+            if (documentNavigationItems.TryGetValue(
+                fullPath,
+                out NavigationViewItem? requestedDocumentItem))
+            {
+                ShellNavigationView.SelectedItem = requestedDocumentItem;
+            }
             await CompleteFileOpenTransitionAsync(fileOpenTransition);
         }
         finally
@@ -343,10 +330,7 @@ public sealed partial class MainWindow
 
     private NavigationViewItem CreateGroupNavigationItem(string groupPath)
     {
-        SidebarGroupItem group = new(
-            Path.GetFileName(groupPath),
-            Path.GetFullPath(groupPath),
-            string.Equals(groupPath, defaultGroupPath, StringComparison.OrdinalIgnoreCase));
+        SidebarGroupItem group = CreateSidebarGroup(groupPath);
         NavigationViewItem item = new()
         {
             Content = group.DisplayName,
@@ -360,6 +344,7 @@ public sealed partial class MainWindow
             },
         };
         item.ContextFlyout = CreateGroupContextFlyout(group);
+        ConfigureGroupNavigationDrop(item);
         groupNavigationItems[group.Path] = item;
 
         foreach (string childPath in Directory
@@ -369,12 +354,11 @@ public sealed partial class MainWindow
             item.MenuItems.Add(CreateGroupNavigationItem(childPath));
         }
 
-        foreach (SidebarDocumentItem document in ViewModel.RecentDocuments
-            .Where(document => string.Equals(
+        foreach (SidebarDocumentItem document in SortGroupDocuments(
+            ViewModel.RecentDocuments.Where(document => string.Equals(
                 Path.GetDirectoryName(document.Path),
                 group.Path,
-                StringComparison.OrdinalIgnoreCase))
-            .OrderBy(document => document.DisplayName, StringComparer.CurrentCultureIgnoreCase))
+                StringComparison.OrdinalIgnoreCase))))
         {
             NavigationViewItem documentItem = CreateDocumentNavigationItem(document);
             item.MenuItems.Add(documentItem);
@@ -384,11 +368,31 @@ public sealed partial class MainWindow
         return item;
     }
 
+    private SidebarGroupItem CreateSidebarGroup(string groupPath)
+    {
+        string fullPath = Path.GetFullPath(groupPath);
+        return new SidebarGroupItem(
+            Path.GetFileName(fullPath),
+            fullPath,
+            string.Equals(fullPath, defaultGroupPath, StringComparison.OrdinalIgnoreCase));
+    }
+
     private NavigationViewItem CreateDocumentNavigationItem(SidebarDocumentItem document)
     {
+        Grid dragSurface = new()
+        {
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+        };
+        dragSurface.Children.Add(new TextBlock
+        {
+            Text = document.DisplayName,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
         NavigationViewItem item = new()
         {
-            Content = document.DisplayName,
+            Content = dragSurface,
             DataContext = document,
             Tag = document,
             Icon = new FontIcon
@@ -399,6 +403,7 @@ public sealed partial class MainWindow
         };
         ToolTipService.SetToolTip(item, document.DisplayLocation);
         item.ContextFlyout = CreateDocumentContextFlyout(document);
+        ConfigureDocumentNavigationDrag(item, dragSurface);
         return item;
     }
 
@@ -412,13 +417,32 @@ public sealed partial class MainWindow
 
         activeGroupPath = fullPath;
         FileHomeTitleText.Text = Path.GetFileName(activeGroupPath);
-        ViewModel.SetGroupDocuments(ViewModel.RecentDocuments
-            .Where(document => string.Equals(
+        ViewModel.SetGroupDocuments(SortGroupDocuments(
+            ViewModel.RecentDocuments.Where(document => string.Equals(
                 Path.GetDirectoryName(document.Path),
                 activeGroupPath,
-                StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(document => File.GetLastWriteTimeUtc(document.Path)));
+                StringComparison.OrdinalIgnoreCase))));
         UpdateEmptyStates();
+    }
+
+    private IEnumerable<SidebarDocumentItem> SortGroupDocuments(
+        IEnumerable<SidebarDocumentItem> documents)
+    {
+        return SettingsViewControl.Preferences.FileSortField switch
+        {
+            "name" => documents
+                .OrderBy(document => document.DisplayName, StringComparer.CurrentCultureIgnoreCase)
+                .ThenByDescending(document => File.GetLastWriteTimeUtc(document.Path)),
+            "rank" => documents
+                .OrderBy(document => SettingsViewControl.Preferences.FileRanks.TryGetValue(
+                    Path.GetFullPath(document.Path),
+                    out long rank) ? rank : long.MaxValue)
+                .ThenByDescending(document => File.GetLastWriteTimeUtc(document.Path))
+                .ThenBy(document => document.DisplayName, StringComparer.CurrentCultureIgnoreCase),
+            _ => documents
+                .OrderByDescending(document => File.GetLastWriteTimeUtc(document.Path))
+                .ThenBy(document => document.DisplayName, StringComparer.CurrentCultureIgnoreCase),
+        };
     }
 
     private void SelectActiveDocumentNavigationItem()

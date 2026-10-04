@@ -45,11 +45,12 @@ public sealed partial class MainWindow : Window, IDisposable
     private bool isClosingAfterFlush;
     private bool allowWindowClose;
     private bool isToolbarLayoutQueued;
+    private bool isNavigationPaneTransitioning;
+    private string? appliedCanvasToolbarLayout;
     private bool isLinkedStoragePlaceholderDismissed;
     private MainPage currentPage = MainPage.Home;
     private MainPage settingsReturnPage = MainPage.Home;
     private string activeToolbarTool = "selection";
-    private string selectedTheme = "system";
 
     public MainWindowViewModel ViewModel { get; } = new();
 
@@ -82,6 +83,12 @@ public sealed partial class MainWindow : Window, IDisposable
         libraryWorkspace = new LibraryWorkspaceService(libraryRootPath);
 
         InitializeComponent();
+        InitializeCanvasLibraries();
+        InitializeFileHistory();
+        InitializeTrailingSidebar();
+        SettingsViewControl.CaptureDrawingSettings = CaptureCurrentDrawingSettings;
+        ApplySettings();
+        systemSettings.ColorValuesChanged += SystemSettings_ColorValuesChanged;
         isLinkedStoragePlaceholderDismissed =
             File.Exists(linkedStoragePlaceholderDismissedPath);
         LoadDefaultLibraryDocuments();
@@ -89,8 +96,6 @@ public sealed partial class MainWindow : Window, IDisposable
         LoadCollaborationProfile();
         UpdateLinkedStorageEmptyState();
 
-        RootGrid.SizeChanged += RootGrid_SizeChanged;
-        CanvasPage.SizeChanged += RootGrid_SizeChanged;
         RootGrid.ActualThemeChanged += RootGrid_ActualThemeChanged;
         RootGrid.AddHandler(
             UIElement.TappedEvent,
@@ -127,9 +132,9 @@ public sealed partial class MainWindow : Window, IDisposable
         }
 
         isDisposed = true;
+        _ = SettingsViewControl.DisposeAsync().AsTask();
+        systemSettings.ColorValuesChanged -= SystemSettings_ColorValuesChanged;
         RootGrid.Loaded -= RootGrid_Loaded;
-        RootGrid.SizeChanged -= RootGrid_SizeChanged;
-        CanvasPage.SizeChanged -= RootGrid_SizeChanged;
         RootGrid.ActualThemeChanged -= RootGrid_ActualThemeChanged;
         RootGrid.RemoveHandler(
             UIElement.TappedEvent,
@@ -139,6 +144,12 @@ public sealed partial class MainWindow : Window, IDisposable
         AppWindow.Closing -= AppWindow_Closing;
         CancelScheduledAutosave();
         CancelScheduledAppStateAutosave();
+        canvasSearchDebounceTimer?.Stop();
+        libraryPreviewCancellation.Cancel();
+        libraryPreviewCancellation.Dispose();
+        importLibraryCancellation?.Cancel();
+        historyPreviewCancellation.Cancel();
+        _ = DisposeFileHistoryAsync();
         pendingDocumentLoad?.Completion.TrySetCanceled();
         pendingDocumentSnapshot?.Completion.TrySetCanceled();
         documentSyncSession.Reset();
