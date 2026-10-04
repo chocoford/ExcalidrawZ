@@ -132,6 +132,7 @@ public sealed partial class MainWindow : Window, IDisposable
         }
 
         isDisposed = true;
+        StopTrailingSidebarAnimation();
         _ = SettingsViewControl.DisposeAsync().AsTask();
         systemSettings.ColorValuesChanged -= SystemSettings_ColorValuesChanged;
         RootGrid.Loaded -= RootGrid_Loaded;

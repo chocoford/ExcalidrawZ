@@ -23,7 +23,7 @@ public sealed partial class MainWindow
     private bool historyPreviewsNeedReset;
     private Flyout? historyDetailFlyout;
 
-    private bool IsHistoryVisible => TrailingSidebarSplitView.IsPaneOpen && activeTrailingSidebarTab == TrailingSidebarTab.History;
+    private bool IsHistoryVisible => isTrailingSidebarOpen && activeTrailingSidebarTab == TrailingSidebarTab.History;
 
     private void InitializeFileHistory()
     {

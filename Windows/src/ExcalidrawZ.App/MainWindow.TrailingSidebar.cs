@@ -43,10 +43,11 @@ public sealed partial class MainWindow
 
     private void InitializeTrailingSidebar()
     {
-        TrailingSidebarSplitView.OpenPaneLength = Math.Clamp(
+        trailingSidebarWidth = Math.Clamp(
             SettingsViewControl.Preferences.TrailingSidebarWidth,
             TrailingSidebarMinimumWidth,
             TrailingSidebarMaximumWidth);
+        ApplyTrailingSidebarInset(0);
         CanvasSearchResultsList.ItemsSource = canvasSearchResults;
         appliedGlobalDrawingSettings = CreateGlobalDrawingSettings();
         currentCanvasDrawingSettings = (JsonObject)appliedGlobalDrawingSettings.DeepClone();
@@ -68,16 +69,16 @@ public sealed partial class MainWindow
 
     private void ToggleTrailingSidebar(TrailingSidebarTab tab)
     {
-        bool wasSearchVisible = TrailingSidebarSplitView.IsPaneOpen &&
+        bool wasSearchVisible = isTrailingSidebarOpen &&
             activeTrailingSidebarTab == TrailingSidebarTab.Search;
-        if (TrailingSidebarSplitView.IsPaneOpen && activeTrailingSidebarTab == tab)
+        if (isTrailingSidebarOpen && activeTrailingSidebarTab == tab)
         {
             CloseTrailingSidebar();
             return;
         }
 
         activeTrailingSidebarTab = tab;
-        TrailingSidebarSplitView.IsPaneOpen = true;
+        SetTrailingSidebarOpen(true);
         if (wasSearchVisible && tab != TrailingSidebarTab.Search)
         {
             ClearCanvasSearchHighlights();
@@ -104,13 +105,13 @@ public sealed partial class MainWindow
         {
             ClearCanvasSearchHighlights();
         }
-        TrailingSidebarSplitView.IsPaneOpen = false;
+        SetTrailingSidebarOpen(false);
         UpdateTrailingSidebarPresentation();
     }
 
     private void UpdateTrailingSidebarPresentation()
     {
-        bool isOpen = TrailingSidebarSplitView.IsPaneOpen;
+        bool isOpen = isTrailingSidebarOpen;
         CanvasPreferencesTabButton.IsChecked = isOpen && activeTrailingSidebarTab == TrailingSidebarTab.Preferences;
         CanvasSearchTabButton.IsChecked = isOpen && activeTrailingSidebarTab == TrailingSidebarTab.Search;
         CanvasLibraryTabButton.IsChecked = isOpen && activeTrailingSidebarTab == TrailingSidebarTab.Library;
@@ -159,9 +160,6 @@ public sealed partial class MainWindow
         QueueLibraryPreviews();
         QueueHistoryPreviews();
 
-        CanvasToolbarHost.Margin = isOpen
-            ? new Thickness(0, 0, TrailingSidebarSplitView.OpenPaneLength, 0)
-            : new Thickness(0);
         appliedCanvasToolbarLayout = null;
         QueueCanvasToolbarLayout();
     }
@@ -179,18 +177,16 @@ public sealed partial class MainWindow
     private void TrailingSidebarResizeThumb_DragDelta(object sender, DragDeltaEventArgs e)
     {
         double width = Math.Clamp(
-            TrailingSidebarSplitView.OpenPaneLength - e.HorizontalChange,
+            trailingSidebarWidth - e.HorizontalChange,
             TrailingSidebarMinimumWidth,
             TrailingSidebarMaximumWidth);
-        TrailingSidebarSplitView.OpenPaneLength = width;
-        CanvasToolbarHost.Margin = new Thickness(0, 0, width, 0);
-        appliedCanvasToolbarLayout = null;
-        QueueCanvasToolbarLayout();
+        trailingSidebarWidth = width;
+        CompleteTrailingSidebarAnimation();
     }
 
     private void TrailingSidebarResizeThumb_DragCompleted(object sender, DragCompletedEventArgs e)
     {
-        SettingsViewControl.SetTrailingSidebarWidth(TrailingSidebarSplitView.OpenPaneLength);
+        SettingsViewControl.SetTrailingSidebarWidth(trailingSidebarWidth);
     }
 
     private static bool TryParseTrailingSidebarTab(string tag, out TrailingSidebarTab tab)
@@ -223,7 +219,7 @@ public sealed partial class MainWindow
 
     private void OpenCanvasSearch()
     {
-        if (!TrailingSidebarSplitView.IsPaneOpen ||
+        if (!isTrailingSidebarOpen ||
             activeTrailingSidebarTab != TrailingSidebarTab.Search)
         {
             ToggleTrailingSidebar(TrailingSidebarTab.Search);
@@ -319,7 +315,7 @@ public sealed partial class MainWindow
         canvasSearchResults.Clear();
         selectedCanvasSearchIndex = -1;
         UpdateCanvasSearchSelectionText();
-        if (!TrailingSidebarSplitView.IsPaneOpen)
+        if (!isTrailingSidebarOpen)
         {
             return;
         }

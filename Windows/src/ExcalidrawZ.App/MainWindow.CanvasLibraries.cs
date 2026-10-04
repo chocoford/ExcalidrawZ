@@ -462,7 +462,7 @@ public sealed partial class MainWindow
     private void QueueLibraryPreviews()
     {
         if (isDisposed || isGeneratingLibraryPreviews || !ViewModel.IsCanvasReady || canvasHost is null ||
-            !TrailingSidebarSplitView.IsPaneOpen || activeTrailingSidebarTab != TrailingSidebarTab.Library) return;
+            !isTrailingSidebarOpen || activeTrailingSidebarTab != TrailingSidebarTab.Library) return;
         if (CanvasLibrariesPanel.MissingPreviews.Any(item => !failedLibraryPreviews.Contains(item.Key)))
             _ = GenerateLibraryPreviewsAsync(libraryPreviewCancellation.Token);
     }
@@ -475,7 +475,7 @@ public sealed partial class MainWindow
             foreach (CanvasLibraryItemReference item in CanvasLibrariesPanel.MissingPreviews.Where(item => !failedLibraryPreviews.Contains(item.Key)))
             {
                 token.ThrowIfCancellationRequested();
-                if (!TrailingSidebarSplitView.IsPaneOpen || activeTrailingSidebarTab != TrailingSidebarTab.Library) break;
+                if (!isTrailingSidebarOpen || activeTrailingSidebarTab != TrailingSidebarTab.Library) break;
                 try
                 {
                     BitmapImage image = await CreateLibraryItemPreviewAsync(item, GetEffectiveTheme(), token);

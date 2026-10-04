@@ -1230,16 +1230,8 @@
         <Grid
           x:Name="CanvasPage"
           IsHitTestVisible="False"
+          SizeChanged="CanvasPage_SizeChanged"
           Opacity="0">
-          <SplitView
-            x:Name="TrailingSidebarSplitView"
-            CompactPaneLength="0"
-            DisplayMode="Inline"
-            IsPaneOpen="False"
-            OpenPaneLength="350"
-            PaneBackground="{ThemeResource SolidBackgroundFillColorBaseBrush}"
-            PanePlacement="Right">
-            <SplitView.Content>
               <Grid x:Name="CanvasWorkspace">
                 <controls:WebView2 x:Name="CanvasWebView" />
                 <Border
@@ -1351,10 +1343,16 @@
                   </Border>
                 </StackPanel>
               </Grid>
-            </SplitView.Content>
 
-            <SplitView.Pane>
-              <Border BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="1,0,0,0">
+              <Border
+                x:Name="TrailingSidebarPane"
+                Width="350"
+                HorizontalAlignment="Right"
+                Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="1,0,0,0"
+                Visibility="Collapsed">
+                <Border.RenderTransform><TranslateTransform x:Name="TrailingSidebarPaneTranslation" /></Border.RenderTransform>
                 <Grid>
                 <Thumb
                   x:Name="TrailingSidebarResizeThumb"
@@ -1800,8 +1798,6 @@
                 </Grid>
                 </Grid>
               </Border>
-            </SplitView.Pane>
-          </SplitView>
         </Grid>
       </Grid>
     </controls:NavigationView>

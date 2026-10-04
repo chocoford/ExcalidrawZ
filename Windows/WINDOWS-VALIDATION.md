@@ -36,6 +36,8 @@ Do not mark an item complete based only on static review.
 - [ ] Hold Space before dragging the canvas: pan without drawing/selecting, release Space and confirm the previous tool resumes. Check key repeat, release during a drag, and losing window focus; Space in text editing must still enter a space.
 - [ ] Check slow diagonal two-finger panning on a local precision touchpad at 50%/100%/200% zoom, including very small movements. Compare with a remote Mac trackpad session separately: the host preserves fractional wheel deltas, but cannot recover precision already lost by remote input conversion.
 - [ ] Check Escape cancels an active canvas operation once, without repeated bridge messages.
+- [ ] Open/close each trailing inspector: the canvas's left edge stays fixed and its actual viewport width follows the panel edge continuously, without a target-width flash, translation, scaling or rebound. Trailing controls and the top toolbar use the same inset as the canvas.
+- [ ] Rapidly reverse an inspector animation, switch inspector tabs mid-animation, resize the inspector, navigate away, and resize the window with the inspector open. Check clipping, focus return, drag/drop coordinates and the final viewport width. With Windows animations disabled, apply the final layout immediately.
 - [ ] Measure cold/warm startup, idle memory, and large-document load time.
 - [ ] Kill the WebView2 process and verify recovery without document loss.
 

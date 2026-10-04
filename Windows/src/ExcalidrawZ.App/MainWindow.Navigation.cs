@@ -238,6 +238,7 @@ public sealed partial class MainWindow
     {
         MainPage previousPage = currentPage;
         currentPage = page;
+        if (page != MainPage.Canvas) CompleteTrailingSidebarAnimation();
         PreparePageVisibility(previousPage, page);
         if (page == MainPage.Canvas)
         {
