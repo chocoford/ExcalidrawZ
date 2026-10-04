@@ -1246,6 +1246,10 @@
                   x:Name="CanvasLibraryDropTarget"
                   AllowDrop="True"
                   Background="Transparent"
+                  BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
+                  Canvas.ZIndex="2"
+                  DragEnter="CanvasLibraryDropTarget_DragOver"
+                  DragLeave="CanvasLibraryDropTarget_DragLeave"
                   DragOver="CanvasLibraryDropTarget_DragOver"
                   Drop="CanvasLibraryDropTarget_Drop"
                   Visibility="Collapsed" />

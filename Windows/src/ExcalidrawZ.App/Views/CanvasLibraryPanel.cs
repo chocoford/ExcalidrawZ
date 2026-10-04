@@ -4,7 +4,9 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.ApplicationModel.DataTransfer;
+using Windows.Graphics.Imaging;
 using Windows.Storage;
 
 namespace ExcalidrawZ.App.Views;
@@ -16,7 +18,7 @@ public sealed record CanvasLibraryItemReference(CanvasLibrary Collection, Excali
 
 public sealed class CanvasLibraryPanel : UserControl
 {
-    private sealed record TilePresentation(Button Button, Border Badge, FontIcon Checkmark);
+    private sealed record TilePresentation(Grid DragSurface, Border Badge, FontIcon Checkmark);
 
     public const string DragFormat = "ExcalidrawZ.LibraryItem";
     private readonly Grid root = new() { RowSpacing = 8 };
@@ -39,11 +41,12 @@ public sealed class CanvasLibraryPanel : UserControl
     public event EventHandler? SelectionChanged;
     public event EventHandler? PreviewsRequested;
     public event EventHandler<CanvasLibraryItemReference>? ItemInvoked;
-    public event EventHandler? ItemDragStarted;
+    public event EventHandler<CanvasLibraryItemReference>? ItemDragStarted;
     public event EventHandler? ItemDragCompleted;
     public event EventHandler<IReadOnlyList<string>>? FilesDropped;
     public Func<CanvasLibraryItemReference, MenuFlyout>? ItemMenuFactory { get; set; }
     public Func<CanvasLibrary, MenuFlyout>? SectionMenuFactory { get; set; }
+    public Func<bool>? CanStartItemDrag { get; set; }
 
     public bool IsSelecting => selectionMode;
     public IReadOnlyList<CanvasLibraryItemReference> Items => libraries.SelectMany(library =>
@@ -217,7 +220,7 @@ public sealed class CanvasLibraryPanel : UserControl
     private void UpdateTileSelection(string key, TilePresentation tile)
     {
         bool isSelected = selected.Contains(key);
-        tile.Button.CanDrag = !selectionMode;
+        tile.DragSurface.CanDrag = !selectionMode;
         tile.Badge.Visibility = selectionMode ? Visibility.Visible : Visibility.Collapsed;
         tile.Badge.Background = isSelected ? (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"] : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
         tile.Checkmark.Visibility = isSelected ? Visibility.Visible : Visibility.Collapsed;
@@ -233,7 +236,7 @@ public sealed class CanvasLibraryPanel : UserControl
     private Button CreateTile(CanvasLibraryItemReference reference)
     {
         Grid content = new() { Height = 80, Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
-        Image image = new() { Margin = new Thickness(6), Stretch = Stretch.Uniform };
+        Image image = new() { Margin = new Thickness(6), Stretch = Stretch.Uniform, IsHitTestVisible = false };
         images[reference.Key] = image;
         if (previews.TryGetValue(reference.Key, out ImageSource? preview)) image.Source = preview;
         content.Children.Add(image);
@@ -251,7 +254,6 @@ public sealed class CanvasLibraryPanel : UserControl
         Button button = new()
         {
             Content = content, Padding = new Thickness(0), CornerRadius = new CornerRadius(6),
-            CanDrag = !selectionMode,
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Background = tileBackground,
         };
@@ -259,7 +261,7 @@ public sealed class CanvasLibraryPanel : UserControl
         button.Resources["ButtonBackgroundPressed"] = tileBackground;
         button.Resources["ButtonBorderBrushPointerOver"] = activeBorder;
         button.Resources["ButtonBorderBrushPressed"] = activeBorder;
-        TilePresentation tile = new(button, badge, checkmark);
+        TilePresentation tile = new(content, badge, checkmark);
         tilePresentations[reference.Key] = tile;
         UpdateTileSelection(reference.Key, tile);
         AutomationProperties.SetName(button, reference.Item.Name);
@@ -286,15 +288,74 @@ public sealed class CanvasLibraryPanel : UserControl
             args.Handled = true;
             ItemMenuFactory?.Invoke(reference).ShowAt(button);
         };
-        button.DragStarting += (_, args) =>
+        // Keep ButtonBase from capturing the normal-mode press before the drag surface sees it.
+        content.PointerPressed += (_, args) =>
         {
-            args.Data.Properties.Title = reference.Item.Name;
-            args.Data.SetData(DragFormat, reference.Key);
-            args.Data.RequestedOperation = DataPackageOperation.Copy;
-            args.AllowedOperations = DataPackageOperation.Copy;
-            ItemDragStarted?.Invoke(this, EventArgs.Empty);
+            if (selectionMode || !args.GetCurrentPoint(content).Properties.IsLeftButtonPressed) return;
+            button.Focus(FocusState.Pointer);
+            args.Handled = true;
         };
-        button.DropCompleted += (_, _) => ItemDragCompleted?.Invoke(this, EventArgs.Empty);
+        SoftwareBitmap? dragPreview = null;
+        void ReleaseDragPreview()
+        {
+            dragPreview?.Dispose();
+            dragPreview = null;
+            content.Opacity = 1;
+        }
+        content.DragStarting += async (_, args) =>
+        {
+            if (selectionMode || CanStartItemDrag?.Invoke() == false)
+            {
+                args.Cancel = true;
+                return;
+            }
+            var deferral = args.GetDeferral();
+            try
+            {
+                args.Data.Properties.Title = reference.Item.Name;
+                args.Data.SetData(DragFormat, reference.Key);
+                args.Data.RequestedOperation = DataPackageOperation.Copy;
+                args.AllowedOperations = DataPackageOperation.Copy;
+                ItemDragStarted?.Invoke(this, reference);
+                try
+                {
+                    // Stream-backed covers need pixel content for the system drag visual.
+                    var anchor = args.GetPosition(content);
+                    RenderTargetBitmap snapshot = new();
+                    await snapshot.RenderAsync(content);
+                    var pixels = await snapshot.GetPixelsAsync();
+                    dragPreview = SoftwareBitmap.CreateCopyFromBuffer(pixels, BitmapPixelFormat.Bgra8,
+                        snapshot.PixelWidth, snapshot.PixelHeight, BitmapAlphaMode.Premultiplied);
+                    args.DragUI.SetContentFromSoftwareBitmap(dragPreview, anchor);
+                }
+                catch (Exception exception)
+                {
+                    ReleaseDragPreview();
+                    System.Diagnostics.Debug.WriteLine($"Could not render library drag cover: {exception.Message}");
+                }
+                if (selectionMode || CanStartItemDrag?.Invoke() == false)
+                {
+                    args.Cancel = true;
+                    ReleaseDragPreview();
+                    ItemDragCompleted?.Invoke(this, EventArgs.Empty);
+                    return;
+                }
+                content.Opacity = 0.55;
+            }
+            catch (Exception exception)
+            {
+                args.Cancel = true;
+                ReleaseDragPreview();
+                ItemDragCompleted?.Invoke(this, EventArgs.Empty);
+                ShowError($"Could not start the library drag: {exception.Message}");
+            }
+            finally { deferral.Complete(); }
+        };
+        content.DropCompleted += (_, _) =>
+        {
+            ReleaseDragPreview();
+            ItemDragCompleted?.Invoke(this, EventArgs.Empty);
+        };
         return button;
     }
 }

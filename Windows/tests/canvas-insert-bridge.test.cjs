@@ -115,6 +115,46 @@ test('Library drop position is converted from viewport pixels to zoomed scene co
   assert.equal(position.anchor, 'center');
 });
 
+test('Repeated library drops copy to each pointer position without changing the stored item or camera', async () => {
+  const camera = { scrollX: -120, scrollY: 80, zoom: 0.5 };
+  const h = await harness({ getCamera: () => camera });
+  const elements = [{ id: 'image', type: 'image', x: 10, y: 20, width: 40, height: 50, fileId: 'asset' }];
+  const files = { asset: { dataURL: 'data:image/png;base64,eA==' } };
+  const original = JSON.stringify({ elements, files, camera });
+  for (const position of [{ x: 0, y: 0 }, { x: 450, y: 200 }]) {
+    h.send('canvas.insertContent', { contextId: 'file-a', kind: 'libraryItem', elements, files, position });
+    await h.settle();
+  }
+  const first = h.calls[0], second = h.calls[1];
+  assert.deepEqual({ ...first[2].position }, { x: 120, y: -80, anchor: 'center' });
+  assert.deepEqual({ ...second[2].position }, { x: 1020, y: 320, anchor: 'center' });
+  assert.notEqual(first[1][0].id, second[1][0].id);
+  assert.equal(first[1][0].fileId, 'asset');
+  assert.equal(second[2].files, files);
+  assert.ok(h.calls.every(call => call[0] === 'libraryItem' && call[2].focus === false));
+  assert.equal(JSON.stringify({ elements, files, camera }), original);
+  assert.equal(h.posts.filter(message => message.event === 'document.changed').length, 2);
+});
+
+test('A library drop from the previous document is rejected and a new drag can insert normally', async () => {
+  const h = await harness();
+  const elements = [{ id: 'shape', type: 'rectangle', x: 0, y: 0, width: 10, height: 10 }];
+  h.send('document.open', { document: { elements: [] }, fileId: 'file-b' });
+  await h.settle();
+  h.posts.length = 0;
+  const stale = h.send('canvas.insertContent', { contextId: 'file-a', kind: 'libraryItem', elements, position: { x: 10, y: 20 } });
+  await h.settle();
+  assert.equal(h.calls.length, 0);
+  assert.equal(h.posts.length, 1);
+  assert.equal(h.posts[0].event, 'bridge.error');
+  assert.equal(h.posts[0].correlationId, stale);
+  const current = h.send('canvas.insertContent', { contextId: 'file-b', kind: 'libraryItem', elements, position: { x: 30, y: 40 } });
+  await h.settle();
+  assert.equal(h.calls.length, 1);
+  assert.ok(h.posts.some(message => message.event === 'canvas.contentInserted' && message.correlationId === current));
+  assert.equal(h.posts.find(message => message.event === 'document.changed').payload.fileId, 'file-b');
+});
+
 test('Invalid and stale library insertions never mutate the canvas', async () => {
   const h = await harness();
   const element = { id: 'shape', type: 'rectangle', x: 0, y: 0, width: 10, height: 10 };

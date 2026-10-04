@@ -78,6 +78,10 @@ browser-verification page must not be treated as a library JSON response.
 - [ ] Enter/leave selection mode and repeatedly select/deselect items while scrolled down: keep the existing previews, scroll position and collapsed groups without rebuilding cards or restarting preview requests. Drag/insert should be disabled while selecting and work again after leaving selection mode.
 - [ ] Hover/press library thumbnails in light/dark canvas themes: retain the preview background and use only an accent border, without gray fills obscuring the artwork.
 - [ ] Double-click or press Enter to insert; drag an item to a zoomed/panned canvas and check its drop position.
+- [ ] Start an item drag from both its artwork and empty tile padding. Check the preview/copy cursor and canvas outline, then drop twice at different positions without moving the camera; the library item must remain reusable.
+- [ ] Check that the item's actual cover follows the pointer, stays visible when crossing onto the canvas, and excludes hover/focus borders. Try light/dark themes and 100%/150%/200% display scaling; cancellation/repeated drags must release the preview and restore source opacity.
+- [ ] Cancel with Escape or release over the inspector/outside the window: no insertion, no dimmed source tile, and no transparent layer left blocking the canvas. Selection mode must only select items and never start a drag.
+- [ ] Reject a drag if its target document is loading or has changed; verify that returning to the canvas still permits the next drag.
 - [ ] Insert a bound-text/arrow/frame item twice, then verify bindings, undo/redo, autosave and reopening.
 - [ ] Export one/all libraries and reimport without duplicate items or lost metadata/images.
 - [ ] Restart the app and check persistence; change canvas theme and check thumbnail refresh.

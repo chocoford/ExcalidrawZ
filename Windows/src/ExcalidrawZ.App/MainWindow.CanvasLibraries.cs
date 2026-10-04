@@ -28,6 +28,7 @@ public sealed partial class MainWindow
     private bool isLibraryActionRunning;
     private bool isGeneratingLibraryPreviews;
     private string? libraryDragContextId;
+    private string? libraryDragItemKey;
 
     private void InitializeCanvasLibraries()
     {
@@ -39,12 +40,16 @@ public sealed partial class MainWindow
         CanvasLibrariesPanel.FilesDropped += (_, paths) => _ = RunLibraryActionAsync(() => ImportCanvasLibraryFilesAsync(paths));
         CanvasLibrariesPanel.SelectionChanged += (_, _) => UpdateCanvasLibraryHeader();
         CanvasLibrariesPanel.PreviewsRequested += (_, _) => QueueLibraryPreviews();
-        CanvasLibrariesPanel.ItemDragStarted += (_, _) =>
+        CanvasLibrariesPanel.CanStartItemDrag = () => !isDisposed && !isLibraryActionRunning &&
+            ViewModel.IsCanvasReady && currentPage == MainPage.Canvas && pendingDocumentLoad is null &&
+            CurrentInsertContext is not null;
+        CanvasLibrariesPanel.ItemDragStarted += (_, item) =>
         {
             libraryDragContextId = CurrentInsertContext;
-            CanvasLibraryDropTarget.Visibility = ViewModel.IsCanvasReady && libraryDragContextId is not null ? Visibility.Visible : Visibility.Collapsed;
+            libraryDragItemKey = item.Key;
+            CanvasLibraryDropTarget.Visibility = Visibility.Visible;
         };
-        CanvasLibrariesPanel.ItemDragCompleted += (_, _) => { CanvasLibraryDropTarget.Visibility = Visibility.Collapsed; libraryDragContextId = null; };
+        CanvasLibrariesPanel.ItemDragCompleted += (_, _) => ClearCanvasLibraryDragState();
         try { canvasLibraries = canvasLibraryStore.Load(); areCanvasLibrariesValid = true; }
         catch (Exception exception) { CanvasLibrariesPanel.ShowError($"Could not load the saved libraries: {exception.Message}"); }
         CanvasLibrariesPanel.SetLibraries(canvasLibraries);
@@ -384,27 +389,65 @@ public sealed partial class MainWindow
     private void CanvasLibraryDropTarget_DragOver(object sender, DragEventArgs args)
     {
         if (!args.DataView.Contains(CanvasLibraryPanel.DragFormat)) return;
-        args.AcceptedOperation = DataPackageOperation.Copy;
+        bool canDrop = CanAcceptCanvasLibraryDrop(args);
+        args.AcceptedOperation = canDrop ? DataPackageOperation.Copy : DataPackageOperation.None;
+        args.DragUIOverride.IsContentVisible = true;
+        args.DragUIOverride.Caption = "Add to canvas";
+        args.DragUIOverride.IsCaptionVisible = canDrop;
+        CanvasLibraryDropTarget.BorderThickness = new Thickness(canDrop ? 1 : 0);
         args.Handled = true;
+    }
+
+    private void CanvasLibraryDropTarget_DragLeave(object sender, DragEventArgs args) =>
+        CanvasLibraryDropTarget.BorderThickness = new Thickness(0);
+
+    private bool CanAcceptCanvasLibraryDrop(DragEventArgs args)
+    {
+        if (isDisposed || isLibraryActionRunning || !ViewModel.IsCanvasReady ||
+            currentPage != MainPage.Canvas || pendingDocumentLoad is not null ||
+            libraryDragContextId is null || libraryDragContextId != CurrentInsertContext ||
+            libraryDragItemKey is null || CanvasLibrariesPanel.IsSelecting) return false;
+        var point = args.GetPosition(CanvasWebView);
+        return double.IsFinite(point.X) && double.IsFinite(point.Y) &&
+            point.X >= 0 && point.Y >= 0 && point.X < CanvasWebView.ActualWidth && point.Y < CanvasWebView.ActualHeight;
+    }
+
+    private void ClearCanvasLibraryDragState()
+    {
+        libraryDragContextId = null;
+        libraryDragItemKey = null;
+        if (isDisposed) return;
+        CanvasLibraryDropTarget.Visibility = Visibility.Collapsed;
+        CanvasLibraryDropTarget.BorderThickness = new Thickness(0);
     }
 
     private async void CanvasLibraryDropTarget_Drop(object sender, DragEventArgs args)
     {
         if (!args.DataView.Contains(CanvasLibraryPanel.DragFormat)) return;
         args.Handled = true;
+        args.AcceptedOperation = DataPackageOperation.None;
+        if (!CanAcceptCanvasLibraryDrop(args)) { ClearCanvasLibraryDragState(); return; }
         var deferral = args.GetDeferral();
         try
         {
-            string? contextId = libraryDragContextId;
+            string contextId = libraryDragContextId!;
+            string itemKey = libraryDragItemKey!;
             var point = args.GetPosition(CanvasWebView);
             string? key = await args.DataView.GetDataAsync(CanvasLibraryPanel.DragFormat) as string;
+            if (key != itemKey || !CanAcceptCanvasLibraryDrop(args)) return;
             CanvasLibraryItemReference? item = CanvasLibrariesPanel.Items.FirstOrDefault(item => item.Key == key);
             CanvasLibraryDropTarget.Visibility = Visibility.Collapsed;
-            if (item is not null && contextId is not null) await RunLibraryActionAsync(() => InsertLibraryItemAsync(item,
-                new JsonObject { ["x"] = point.X, ["y"] = point.Y }, contextId));
+            if (item is null) return;
+            bool inserted = false;
+            await RunLibraryActionAsync(async () =>
+            {
+                await InsertLibraryItemAsync(item, new JsonObject { ["x"] = point.X, ["y"] = point.Y }, contextId);
+                inserted = true;
+            });
+            if (inserted) args.AcceptedOperation = DataPackageOperation.Copy;
         }
-        catch (Exception exception) { CanvasLibrariesPanel.ShowError(exception.Message); }
-        finally { CanvasLibraryDropTarget.Visibility = Visibility.Collapsed; deferral.Complete(); }
+        catch (Exception exception) { if (!isDisposed) CanvasLibrariesPanel.ShowError(exception.Message); }
+        finally { ClearCanvasLibraryDragState(); deferral.Complete(); }
     }
 
     private bool HandleLibraryPreviewReply(BridgeMessage message)
