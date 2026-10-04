@@ -46,4 +46,18 @@ public sealed class DocumentSyncSessionTests
         Assert.IsFalse(session.MarkCommitted(target, 10));
         Assert.IsTrue(session.IsDirty);
     }
+
+    [TestMethod]
+    public void CheckpointActionsCannotUseTheOldGenerationAfterReloadingTheSameFile()
+    {
+        DocumentSyncSession session = new();
+        session.BeginLoad("drawing", "first-open");
+        session.TryConfirmLoad("first-open", "drawing");
+        var oldTarget = session.CaptureSaveTarget("drawing")!;
+        session.BeginLoad("drawing", "restored-open");
+        Assert.IsFalse(session.CanPersist(oldTarget));
+        session.TryConfirmLoad("restored-open", "drawing");
+        Assert.IsFalse(session.CanPersist(oldTarget));
+        Assert.IsTrue(session.CanPersist(session.CaptureSaveTarget("drawing")!));
+    }
 }
