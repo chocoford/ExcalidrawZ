@@ -28,6 +28,22 @@
     <Content Include="Assets\Toolbar\*.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\ExcalidrawIcon\FillHachureIcon.imageset\FillHachureIcon 3x.png">
+      <Link>Assets\DrawingSettings\FillHachureIcon.png</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\ExcalidrawIcon\FillCrossHatchIcon.imageset\FillCrossHatchIcon 3x.png">
+      <Link>Assets\DrawingSettings\FillCrossHatchIcon.png</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\ExcalidrawIcon\EdgeSharpIcon.imageset\EdgeSharpIcon 3x.png">
+      <Link>Assets\DrawingSettings\EdgeSharpIcon.png</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\ExcalidrawIcon\EdgeRoundIcon.imageset\EdgeRoundIcon 3x.png">
+      <Link>Assets\DrawingSettings\EdgeRoundIcon.png</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Content Include="Assets\AppIcon.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
@@ -108,6 +124,8 @@
       DestinationFiles="@(CanvasOutputFile->'$(CanvasOutputRoot)\%(RecursiveDir)%(Filename)%(Extension)')"
       SkipUnchangedFiles="false" />
     <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(CanvasValidationScript)&quot; -RootPath &quot;$(CanvasOutputRoot)&quot;" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\..\..\ExcalidrawZ\Resources\MathRendering\mathjax-svg-3.2.2.js;$(MSBuildProjectDirectory)\..\..\..\ExcalidrawZ\Resources\MathRendering\mathjax-svg-3.2.2.LICENSE.txt"
+          DestinationFolder="$(CanvasOutputRoot)\native" />
   </Target>
 
   <Target Name="MirrorCanvasContentToPublish" AfterTargets="Publish" Condition="'$(DesignTimeBuild)' != 'true'">
@@ -130,5 +148,7 @@
       DestinationFiles="@(CanvasPublishFile->'$(CanvasPublishRoot)\%(RecursiveDir)%(Filename)%(Extension)')"
       SkipUnchangedFiles="false" />
     <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(CanvasPublishValidationScript)&quot; -RootPath &quot;$(CanvasPublishRoot)&quot;" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\..\..\ExcalidrawZ\Resources\MathRendering\mathjax-svg-3.2.2.js;$(MSBuildProjectDirectory)\..\..\..\ExcalidrawZ\Resources\MathRendering\mathjax-svg-3.2.2.LICENSE.txt"
+          DestinationFolder="$(CanvasPublishRoot)\native" />
   </Target>
 </Project>

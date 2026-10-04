@@ -1,0 +1,352 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Style x:Key="DrawingOptionStyle" TargetType="ToggleButton">
+    <Setter Property="Width" Value="28" /><Setter Property="Height" Value="28" />
+    <Setter Property="MinWidth" Value="0" /><Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="0" /><Setter Property="CornerRadius" Value="6" />
+  </Style>
+  <Style x:Key="DrawingColorButtonStyle" TargetType="Button">
+    <Setter Property="Width" Value="28" /><Setter Property="Height" Value="28" />
+    <Setter Property="MinWidth" Value="0" /><Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="0" /><Setter Property="CornerRadius" Value="6" />
+  </Style>
+  <DataTemplate x:Key="DrawingIcon.width-thin">
+    <Canvas Width="20" Height="20">
+      <Canvas.Resources><Style TargetType="Path">
+        <Setter Property="Stroke" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="StrokeThickness" Value="1.25" />
+        <Setter Property="StrokeStartLineCap" Value="Round" /><Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+      </Style></Canvas.Resources>
+      <Path Data="M0,10 L20,10" StrokeThickness="1"/>
+    </Canvas>
+  </DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.width-medium">
+    <Canvas Width="20" Height="20">
+      <Canvas.Resources><Style TargetType="Path">
+        <Setter Property="Stroke" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="StrokeThickness" Value="1.25" />
+        <Setter Property="StrokeStartLineCap" Value="Round" /><Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+      </Style></Canvas.Resources>
+      <Path Data="M0,10 L20,10" StrokeThickness="2"/>
+    </Canvas>
+  </DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.width-bold">
+    <Canvas Width="20" Height="20">
+      <Canvas.Resources><Style TargetType="Path">
+        <Setter Property="Stroke" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="StrokeThickness" Value="1.25" />
+        <Setter Property="StrokeStartLineCap" Value="Round" /><Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+      </Style></Canvas.Resources>
+      <Path Data="M0,10 L20,10" StrokeThickness="4"/>
+    </Canvas>
+  </DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.stroke-solid">
+    <Canvas Width="20" Height="20">
+      <Canvas.Resources><Style TargetType="Path">
+        <Setter Property="Stroke" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="StrokeThickness" Value="1.25" />
+        <Setter Property="StrokeStartLineCap" Value="Round" /><Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+      </Style></Canvas.Resources>
+      <Path Data="M0,10 L20,10"/>
+    </Canvas>
+  </DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.stroke-dashed">
+    <Canvas Width="20" Height="20">
+      <Canvas.Resources><Style TargetType="Path">
+        <Setter Property="Stroke" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="StrokeThickness" Value="1.25" />
+        <Setter Property="StrokeStartLineCap" Value="Round" /><Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+      </Style></Canvas.Resources>
+      <Path Data="M0,10 L20,10" StrokeDashArray="4,3"/>
+    </Canvas>
+  </DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.stroke-dotted">
+    <Canvas Width="20" Height="20">
+      <Canvas.Resources><Style TargetType="Path">
+        <Setter Property="Stroke" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="StrokeThickness" Value="1.25" />
+        <Setter Property="StrokeStartLineCap" Value="Round" /><Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+      </Style></Canvas.Resources>
+      <Path Data="M1,10 L19,10" StrokeDashArray="1,3"/>
+    </Canvas>
+  </DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.pressure-constant">
+    <Canvas Width="20" Height="20">
+      <Canvas.Resources><Style TargetType="Path">
+        <Setter Property="Stroke" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="StrokeThickness" Value="1.25" />
+        <Setter Property="StrokeStartLineCap" Value="Round" /><Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+      </Style></Canvas.Resources>
+      <Path Data="M2,12 C3,8 5,8 7,12 C8,16 9,16 11,12 C13,8 14,8 15.5,12 C17,16 17.5,16 19,12"/>
+    </Canvas>
+  </DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.pressure-variable">
+    <Canvas Width="20" Height="20">
+      <Canvas.Resources><Style TargetType="Path">
+        <Setter Property="Stroke" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="StrokeThickness" Value="1.25" />
+        <Setter Property="StrokeStartLineCap" Value="Round" /><Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+      </Style></Canvas.Resources>
+      <Path Data="M2,12 C3,8 5,8 7,12" StrokeThickness="1"/><Path Data="M7,12 C8,16 9,16 11,12" StrokeThickness="2"/><Path Data="M11,12 C13,8 14,8 15.5,12" StrokeThickness="2.75"/><Path Data="M15.5,12 C17,16 17.5,16 19,12" StrokeThickness="3.25"/>
+    </Canvas>
+  </DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.rough-0">
+    <Canvas Width="20" Height="20">
+      <Canvas.Resources><Style TargetType="Path">
+        <Setter Property="Stroke" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="StrokeThickness" Value="1.25" />
+        <Setter Property="StrokeStartLineCap" Value="Round" /><Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+      </Style></Canvas.Resources>
+      <Path Data="M2.5,12.038 C4.155,11.153 8.4,8.746 11.068,7.684 C13.736,6.621 11.169,10.505 12.388,10.788 C13.606,11.071 17.5,8.974 17.5,8.974"/>
+    </Canvas>
+  </DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.rough-1">
+    <Canvas Width="20" Height="20">
+      <Canvas.Resources><Style TargetType="Path">
+        <Setter Property="Stroke" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="StrokeThickness" Value="1.25" />
+        <Setter Property="StrokeStartLineCap" Value="Round" /><Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+      </Style></Canvas.Resources>
+      <Path Data="M2.5,12.563 C4.155,11.677 8.4,9.27 11.068,8.208 C13.736,7.146 11.169,11.03 12.388,11.313 C13.606,11.596 17.5,9.499 17.5,9.499 M4.031,11.729 C6.994,10.143 10.161,6.109 11.499,6.731 C12.837,7.354 10.346,10.841 11.367,12.326 C12.387,13.813 17.5,10.896 17.5,10.896"/>
+    </Canvas>
+  </DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.rough-2">
+    <Canvas Width="20" Height="20">
+      <Canvas.Resources><Style TargetType="Path">
+        <Setter Property="Stroke" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="StrokeThickness" Value="1.25" />
+        <Setter Property="StrokeStartLineCap" Value="Round" /><Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+      </Style></Canvas.Resources>
+      <Path Data="M2.5,11.936 C4.237,11.057 11.127,6.59 12.92,6.668 C14.715,6.746 12.502,11.806 13.265,12.404 C14.028,13.002 16.795,10.615 17.5,10.257 M2.929,9.788 C4.093,9.269 8.399,6.508 9.916,6.674 C11.435,6.839 10.916,10.501 12.037,10.783 C13.159,11.064 15.876,8.767 16.643,8.363"/>
+    </Canvas>
+  </DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.fill-solid">
+    <Canvas Width="20" Height="20">
+      <Canvas.Resources><Style TargetType="Path">
+        <Setter Property="Stroke" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="StrokeThickness" Value="1.25" />
+        <Setter Property="StrokeStartLineCap" Value="Round" /><Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+      </Style></Canvas.Resources>
+      <Path Data="M3,3 L17,3 L17,17 L3,17 Z" Fill="{ThemeResource TextFillColorPrimaryBrush}"/>
+    </Canvas>
+  </DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.arrow-sharp">
+    <Canvas Width="20" Height="20">
+      <Canvas.Resources><Style TargetType="Path">
+        <Setter Property="Stroke" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="StrokeThickness" Value="1.25" />
+        <Setter Property="StrokeStartLineCap" Value="Round" /><Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+      </Style></Canvas.Resources>
+      <Path Data="M3,17 L17,3 M8,3 L17,3 L17,12"/>
+    </Canvas>
+  </DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.arrow-round">
+    <Canvas Width="20" Height="20">
+      <Canvas.Resources><Style TargetType="Path">
+        <Setter Property="Stroke" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="StrokeThickness" Value="1.25" />
+        <Setter Property="StrokeStartLineCap" Value="Round" /><Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+      </Style></Canvas.Resources>
+      <Path Data="M3,17 L3,10 Q3,5 8,5 L17,5 M12,1 L17,5 L12,9"/>
+    </Canvas>
+  </DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.arrow-elbow">
+    <Canvas Width="20" Height="20">
+      <Canvas.Resources><Style TargetType="Path">
+        <Setter Property="Stroke" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="StrokeThickness" Value="1.25" />
+        <Setter Property="StrokeStartLineCap" Value="Round" /><Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+      </Style></Canvas.Resources>
+      <Path Data="M3,17 L3,10 L17,10 L17,3 M13,7 L17,3 L20,7"/>
+    </Canvas>
+  </DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.head-none">
+    <Canvas Width="20" Height="20">
+      <Canvas.Resources><Style TargetType="Path">
+        <Setter Property="Stroke" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="StrokeThickness" Value="1.25" />
+        <Setter Property="StrokeStartLineCap" Value="Round" /><Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+      </Style></Canvas.Resources>
+      <Path Data="M3,10 L17,10" Opacity="0.5"/>
+    </Canvas>
+  </DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.head-arrow">
+    <Canvas Width="20" Height="20">
+      <Canvas.Resources><Style TargetType="Path">
+        <Setter Property="Stroke" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="StrokeThickness" Value="1.25" />
+        <Setter Property="StrokeStartLineCap" Value="Round" /><Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+      </Style></Canvas.Resources>
+      <Path Data="M3,10 L17,10 M13,5 L17,10 L13,15"/>
+    </Canvas>
+  </DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.head-bar">
+    <Canvas Width="20" Height="20">
+      <Canvas.Resources><Style TargetType="Path">
+        <Setter Property="Stroke" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="StrokeThickness" Value="1.25" />
+        <Setter Property="StrokeStartLineCap" Value="Round" /><Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+      </Style></Canvas.Resources>
+      <Path Data="M3,10 L17,10 M17,5 L17,15"/>
+    </Canvas>
+  </DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.head-circle">
+    <Canvas Width="20" Height="20">
+      <Canvas.Resources><Style TargetType="Path">
+        <Setter Property="Stroke" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="StrokeThickness" Value="1.25" />
+        <Setter Property="StrokeStartLineCap" Value="Round" /><Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+      </Style></Canvas.Resources>
+      <Path Data="M3,10 L12,10"/><Ellipse Width="8" Height="8" Canvas.Left="11" Canvas.Top="6" Fill="{ThemeResource TextFillColorPrimaryBrush}"/>
+    </Canvas>
+  </DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.head-circle_outline">
+    <Canvas Width="20" Height="20">
+      <Canvas.Resources><Style TargetType="Path">
+        <Setter Property="Stroke" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="StrokeThickness" Value="1.25" />
+        <Setter Property="StrokeStartLineCap" Value="Round" /><Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+      </Style></Canvas.Resources>
+      <Path Data="M3,10 L11,10 M19,10 A4,4 0 1 0 11,10 A4,4 0 1 0 19,10"/>
+    </Canvas>
+  </DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.head-triangle">
+    <Canvas Width="20" Height="20">
+      <Canvas.Resources><Style TargetType="Path">
+        <Setter Property="Stroke" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="StrokeThickness" Value="1.25" />
+        <Setter Property="StrokeStartLineCap" Value="Round" /><Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+      </Style></Canvas.Resources>
+      <Path Data="M3,10 L12,10"/><Path Data="M12,5 L19,10 L12,15 Z" Fill="{ThemeResource TextFillColorPrimaryBrush}"/>
+    </Canvas>
+  </DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.head-triangle_outline">
+    <Canvas Width="20" Height="20">
+      <Canvas.Resources><Style TargetType="Path">
+        <Setter Property="Stroke" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="StrokeThickness" Value="1.25" />
+        <Setter Property="StrokeStartLineCap" Value="Round" /><Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+      </Style></Canvas.Resources>
+      <Path Data="M3,10 L12,10 M12,5 L19,10 L12,15 Z"/>
+    </Canvas>
+  </DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.head-diamond">
+    <Canvas Width="20" Height="20">
+      <Canvas.Resources><Style TargetType="Path">
+        <Setter Property="Stroke" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="StrokeThickness" Value="1.25" />
+        <Setter Property="StrokeStartLineCap" Value="Round" /><Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+      </Style></Canvas.Resources>
+      <Path Data="M3,10 L10,10"/><Path Data="M10,10 L14,5 L19,10 L14,15 Z" Fill="{ThemeResource TextFillColorPrimaryBrush}"/>
+    </Canvas>
+  </DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.head-diamond_outline">
+    <Canvas Width="20" Height="20">
+      <Canvas.Resources><Style TargetType="Path">
+        <Setter Property="Stroke" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="StrokeThickness" Value="1.25" />
+        <Setter Property="StrokeStartLineCap" Value="Round" /><Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+      </Style></Canvas.Resources>
+      <Path Data="M3,10 L10,10 M10,10 L14,5 L19,10 L14,15 Z"/>
+    </Canvas>
+  </DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.head-cardinality_one">
+    <Canvas Width="20" Height="20">
+      <Canvas.Resources><Style TargetType="Path">
+        <Setter Property="Stroke" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="StrokeThickness" Value="1.25" />
+        <Setter Property="StrokeStartLineCap" Value="Round" /><Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+      </Style></Canvas.Resources>
+      <Path Data="M3,10 L17,10 M14,5 L14,15"/>
+    </Canvas>
+  </DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.head-cardinality_many">
+    <Canvas Width="20" Height="20">
+      <Canvas.Resources><Style TargetType="Path">
+        <Setter Property="Stroke" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="StrokeThickness" Value="1.25" />
+        <Setter Property="StrokeStartLineCap" Value="Round" /><Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+      </Style></Canvas.Resources>
+      <Path Data="M3,10 L17,10 M17,4 L10,10 L17,16"/>
+    </Canvas>
+  </DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.head-cardinality_one_or_many">
+    <Canvas Width="20" Height="20">
+      <Canvas.Resources><Style TargetType="Path">
+        <Setter Property="Stroke" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="StrokeThickness" Value="1.25" />
+        <Setter Property="StrokeStartLineCap" Value="Round" /><Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+      </Style></Canvas.Resources>
+      <Path Data="M3,10 L17,10 M17,4 L10,10 L17,16 M7,5 L7,15"/>
+    </Canvas>
+  </DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.head-cardinality_exactly_one">
+    <Canvas Width="20" Height="20">
+      <Canvas.Resources><Style TargetType="Path">
+        <Setter Property="Stroke" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="StrokeThickness" Value="1.25" />
+        <Setter Property="StrokeStartLineCap" Value="Round" /><Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+      </Style></Canvas.Resources>
+      <Path Data="M3,10 L17,10 M13,5 L13,15 M17,5 L17,15"/>
+    </Canvas>
+  </DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.head-cardinality_zero_or_one">
+    <Canvas Width="20" Height="20">
+      <Canvas.Resources><Style TargetType="Path">
+        <Setter Property="Stroke" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="StrokeThickness" Value="1.25" />
+        <Setter Property="StrokeStartLineCap" Value="Round" /><Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+      </Style></Canvas.Resources>
+      <Path Data="M3,10 L17,10 M17,5 L17,15 M13,10 A3,3 0 1 0 7,10 A3,3 0 1 0 13,10"/>
+    </Canvas>
+  </DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.head-cardinality_zero_or_many">
+    <Canvas Width="20" Height="20">
+      <Canvas.Resources><Style TargetType="Path">
+        <Setter Property="Stroke" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="StrokeThickness" Value="1.25" />
+        <Setter Property="StrokeStartLineCap" Value="Round" /><Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+      </Style></Canvas.Resources>
+      <Path Data="M3,10 L17,10 M17,4 L12,10 L17,16 M10,10 A3,3 0 1 0 4,10 A3,3 0 1 0 10,10"/>
+    </Canvas>
+  </DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.fill-hachure"><BitmapIcon Width="20" Height="20" ShowAsMonochrome="True" UriSource="ms-appx:///Assets/DrawingSettings/FillHachureIcon.png" /></DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.fill-cross"><BitmapIcon Width="20" Height="20" ShowAsMonochrome="True" UriSource="ms-appx:///Assets/DrawingSettings/FillCrossHatchIcon.png" /></DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.edge-sharp"><BitmapIcon Width="20" Height="20" ShowAsMonochrome="True" UriSource="ms-appx:///Assets/DrawingSettings/EdgeSharpIcon.png" /></DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.edge-round"><BitmapIcon Width="20" Height="20" ShowAsMonochrome="True" UriSource="ms-appx:///Assets/DrawingSettings/EdgeRoundIcon.png" /></DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.font-hand"><FontIcon FontSize="16" Glyph="&#xE70F;" /></DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.font-normal"><FontIcon FontSize="16" Glyph="&#xE8D2;" /></DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.font-code"><FontIcon FontSize="16" Glyph="&#xE943;" /></DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.align-left"><FontIcon FontSize="16" Glyph="&#xE8E4;" /></DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.align-center"><FontIcon FontSize="16" Glyph="&#xE8E3;" /></DataTemplate>
+  <DataTemplate x:Key="DrawingIcon.align-right"><FontIcon FontSize="16" Glyph="&#xE8E2;" /></DataTemplate>
+</ResourceDictionary>
