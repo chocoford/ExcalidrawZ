@@ -21,10 +21,12 @@ public sealed partial class MainWindow
     {
         if (HandleContentInsertReply(message)) return;
         if (HandleLibraryPreviewReply(message)) return;
+        if (HandlePresentationReply(message)) return;
         switch (message.EventName)
         {
             case BridgeEvents.CanvasReady:
                 ViewModel.IsCanvasReady = true;
+                InvalidatePresentation(delayed: true);
                 ViewModel.StatusText = "Canvas bridge ready";
                 if (startupDocumentPath is null)
                 {
@@ -64,6 +66,7 @@ public sealed partial class MainWindow
 
             case BridgeEvents.DocumentChanged:
                 HandleDocumentChanged(message);
+                HandlePresentationCanvasChange(message);
                 break;
 
             case BridgeEvents.DocumentSnapshot:

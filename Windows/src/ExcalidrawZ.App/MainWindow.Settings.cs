@@ -32,6 +32,7 @@ public sealed partial class MainWindow
             QueueMissingFileCovers(resetForTheme: true);
             RefreshLibraryTheme();
             QueueFileHistoryRefresh(resetPreviews: true);
+            InvalidatePresentation(delayed: true);
         }
         if (!appliedToolOrder.SequenceEqual(SettingsViewControl.Preferences.ToolOrder))
         {
@@ -55,6 +56,7 @@ public sealed partial class MainWindow
             QueueMissingFileCovers(resetForTheme: true);
             RefreshLibraryTheme();
             QueueFileHistoryRefresh(resetPreviews: true);
+            InvalidatePresentation(delayed: true);
         });
     }
 
@@ -83,6 +85,7 @@ public sealed partial class MainWindow
             QueueMissingFileCovers(resetForTheme: true);
             RefreshLibraryTheme();
             QueueFileHistoryRefresh(resetPreviews: true);
+            InvalidatePresentation(delayed: true);
         }
     }
 

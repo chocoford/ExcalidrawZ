@@ -154,6 +154,12 @@ public static class BridgeJsonCodec
                 ? "Search results must include correlationId."
                 : ValidateArrayProperty(message.Payload, "results"),
             BridgeEvents.SearchRequested => null,
+            BridgeEvents.PresentationFrames => message.CorrelationId is null
+                ? "Presentation frames must include correlationId."
+                : ValidateStringProperty(message.Payload, "contextId") ?? ValidatePresentationFrames(message.Payload),
+            BridgeEvents.RequestPresentationFrames => ValidateStringProperty(message.Payload, "contextId"),
+            BridgeEvents.RequestPresentationPreview => ValidateStringProperty(message.Payload, "contextId") ??
+                ValidateStringProperty(message.Payload, "frameId") ?? ValidateStringProperty(message.Payload, "renderKey") ?? ValidateTheme(message.Payload),
             BridgeEvents.InsertContent => CanvasInsertValidation.Validate(message.Payload),
             BridgeEvents.OpenDocument =>
                 ValidateObjectProperty(message.Payload, "document") ??
@@ -231,6 +237,23 @@ public static class BridgeJsonCodec
         return theme is "light" or "dark" or "system"
             ? null
             : "The canvas theme must be 'light', 'dark', or 'system'.";
+    }
+
+    private static string? ValidatePresentationFrames(JsonElement payload)
+    {
+        if (!payload.TryGetProperty("frames", out var frames) || frames.ValueKind != JsonValueKind.Array || frames.GetArrayLength() > 10000)
+            return "Presentation frames must be an array of at most 10,000 frames.";
+        HashSet<string> ids = new(StringComparer.Ordinal);
+        foreach (var frame in frames.EnumerateArray())
+        {
+            if (frame.ValueKind != JsonValueKind.Object || ValidateStringProperty(frame, "id") is not null ||
+                ValidateStringProperty(frame, "title") is not null || ValidateStringProperty(frame, "renderKey") is not null)
+                return "Each presentation frame must contain an id, title and renderKey.";
+            string id = frame.GetProperty("id").GetString()!;
+            if (id.Length > 1024 || !ids.Add(id) || frame.GetProperty("title").GetString()!.Length > 4096 || frame.GetProperty("renderKey").GetString()!.Length != 64)
+                return "Invalid or duplicate presentation frame metadata.";
+        }
+        return null;
     }
 
     private static string? ValidateOptionalStringProperty(JsonElement payload, string propertyName)

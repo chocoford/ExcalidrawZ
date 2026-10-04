@@ -244,7 +244,9 @@ public sealed partial class MainWindow
         {
             appliedCanvasToolbarLayout = null;
             QueueCanvasToolbarLayout();
+            if (IsPresentationVisible) QueuePresentationRefresh();
         }
+        else InvalidatePresentation(delayed: true);
         if (previousPage != page)
         {
             BeginPageTransition(previousPage, page, direction);

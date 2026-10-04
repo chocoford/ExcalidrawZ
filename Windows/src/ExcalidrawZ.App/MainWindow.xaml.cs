@@ -85,6 +85,7 @@ public sealed partial class MainWindow : Window, IDisposable
         InitializeComponent();
         InitializeCanvasLibraries();
         InitializeFileHistory();
+        InitializePresentation();
         InitializeTrailingSidebar();
         SettingsViewControl.CaptureDrawingSettings = CaptureCurrentDrawingSettings;
         ApplySettings();
@@ -151,6 +152,7 @@ public sealed partial class MainWindow : Window, IDisposable
         importLibraryCancellation?.Cancel();
         historyPreviewCancellation.Cancel();
         _ = DisposeFileHistoryAsync();
+        _ = DisposePresentationAsync();
         pendingDocumentLoad?.Completion.TrySetCanceled();
         pendingDocumentSnapshot?.Completion.TrySetCanceled();
         documentSyncSession.Reset();
@@ -266,20 +268,36 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private async void AppWindow_Closing(AppWindow sender, AppWindowClosingEventArgs args)
     {
-        if (allowWindowClose || !documentSyncSession.IsDirty)
+        if (allowWindowClose)
+        {
+            return;
+        }
+
+        if (isClosingAfterFlush)
+        {
+            args.Cancel = true;
+            return;
+        }
+        if (!documentSyncSession.IsDirty && pendingPresentationConfigurations.Count == 0 && presentationSaveTasks.Count == 0)
         {
             return;
         }
 
         args.Cancel = true;
-        if (isClosingAfterFlush)
-        {
-            return;
-        }
-
         isClosingAfterFlush = true;
-        bool saved = await FlushCurrentDocumentAsync("windowClosing");
-        isClosingAfterFlush = false;
+        CanvasPresentationPanel.IsEnabled = false;
+        bool saved;
+        try
+        {
+            bool drawingSaved = await FlushCurrentDocumentAsync("windowClosing");
+            bool presentationSaved = await FlushPresentationSettingsAsync();
+            saved = drawingSaved && presentationSaved;
+        }
+        finally
+        {
+            isClosingAfterFlush = false;
+            CanvasPresentationPanel.IsEnabled = true;
+        }
         if (saved)
         {
             allowWindowClose = true;

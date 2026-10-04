@@ -35,6 +35,9 @@ public static class BridgeEvents
     public const string Search = "canvas.search";
     public const string FocusSearchResult = "canvas.focusSearchResult";
     public const string ClearSearch = "canvas.clearSearch";
+    public const string RequestPresentationFrames = "canvas.requestPresentationFrames";
+    public const string PresentationFrames = "canvas.presentationFrames";
+    public const string RequestPresentationPreview = "canvas.requestPresentationPreview";
 
     internal static readonly ISet<string> JavaScriptToNativeEvents = new HashSet<string>(
         StringComparer.Ordinal)
@@ -57,6 +60,7 @@ public static class BridgeEvents
         DrawingSettingsChanged,
         SearchResults,
         SearchRequested,
+        PresentationFrames,
     };
 
     internal static readonly ISet<string> NativeToJavaScriptEvents = new HashSet<string>(
@@ -76,5 +80,7 @@ public static class BridgeEvents
         Search,
         FocusSearchResult,
         ClearSearch,
+        RequestPresentationFrames,
+        RequestPresentationPreview,
     };
 }

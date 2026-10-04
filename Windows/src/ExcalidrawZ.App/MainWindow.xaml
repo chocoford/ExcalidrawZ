@@ -1421,9 +1421,10 @@
                       <Button
                         x:Name="PresentationStartHeaderButton"
                         AutomationProperties.Name="Start presentation"
+                        Click="PresentationStartHeaderButton_Click"
                         IsEnabled="False"
                         Style="{StaticResource InspectorHeaderButtonStyle}"
-                        ToolTipService.ToolTip="Presentation is not available on Windows yet."
+                        ToolTipService.ToolTip="Start presentation"
                         Visibility="Collapsed">
                         <FontIcon FontSize="14" Glyph="&#xE768;" />
                       </Button>
@@ -1471,6 +1472,7 @@
                   <Grid Grid.Row="1">
                     <views:CanvasLibraryPanel x:Name="CanvasLibrariesPanel" Visibility="Collapsed" />
                     <views:FileHistoryPanel x:Name="CanvasHistoryPanel" Visibility="Collapsed" />
+                    <views:PresentationPanel x:Name="CanvasPresentationPanel" Visibility="Collapsed" />
                     <ScrollViewer
                       x:Name="CanvasPreferencesPanel"
                       HorizontalContentAlignment="Stretch"

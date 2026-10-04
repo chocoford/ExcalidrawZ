@@ -371,6 +371,118 @@ test('A one-shot native Space command is rejected instead of starting a stuck pa
   assert.equal(h.posts[0].correlationId, requestId);
 });
 
+async function presentationReply(h, event, payload) {
+  const id = h.send(event, payload);
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const reply = h.posts.find(message => message.correlationId === id);
+    if (reply) return reply;
+    await new Promise(resolve => setTimeout(resolve, 5));
+  }
+  assert.fail('Presentation bridge response timed out');
+}
+
+const presentationFrame = { id: 'frame-1', type: 'frame', name: '  Opening  ', x: 100, y: 200,
+  width: 1000, height: 500, version: 1, versionNonce: 10 };
+
+test('Presentation reads only live frames and produces stable keys without changing the canvas', async () => {
+  const elements = [{ ...presentationFrame }, { ...presentationFrame, id: 'empty-name', name: ' ' },
+    { ...presentationFrame, id: 'deleted', isDeleted: true }, { ...presentationFrame, id: 'magic', type: 'magicframe' },
+    { ...presentationFrame, id: 'zero', width: 0 }, { id: 'rect', type: 'rectangle', version: 2, frameId: 'frame-1' }];
+  const original = JSON.stringify(elements);
+  const h = await harness({ _api: { getSceneElements: () => elements, getAppState: () => ({ viewBackgroundColor: '#abc123' }) } });
+  const first = await presentationReply(h, 'canvas.requestPresentationFrames', { contextId: 'file-a' });
+  const second = await presentationReply(h, 'canvas.requestPresentationFrames', { contextId: 'file-a' });
+  assert.equal(first.event, 'canvas.presentationFrames');
+  assert.deepEqual(Array.from(first.payload.frames, frame => frame.title), ['Opening', 'Slide 2']);
+  assert.equal(first.payload.frames[0].renderKey.length, 64);
+  assert.equal(first.payload.frames[0].renderKey, second.payload.frames[0].renderKey);
+  elements.at(-1).version++;
+  const changed = await presentationReply(h, 'canvas.requestPresentationFrames', { contextId: 'file-a' });
+  assert.notEqual(first.payload.frames[0].renderKey, changed.payload.frames[0].renderKey);
+  assert.equal(first.payload.frames[1].renderKey, changed.payload.frames[1].renderKey);
+  elements.at(-1).version--;
+  assert.equal(JSON.stringify(elements), original);
+  assert.equal(h.calls.length, 0);
+  assert.ok(h.posts.every(message => message.event === 'canvas.presentationFrames'));
+});
+
+test('Presentation preview uses frame clipping, bound contents and live image files with background and theme', async () => {
+  const frame = { ...presentationFrame, width: 4800 };
+  const child = { id: 'image', type: 'image', frameId: frame.id, fileId: 'asset', version: 1 };
+  const elements = [frame, child, { id: 'outside', type: 'rectangle' }, { id: 'deleted', frameId: frame.id, isDeleted: true }];
+  const original = JSON.stringify(elements);
+  const h = await harness({ _api: { getSceneElements: () => elements, getAppState: () => ({ viewBackgroundColor: '#abc123' }) } });
+  const metadata = await presentationReply(h, 'canvas.requestPresentationFrames', { contextId: 'file-a' });
+  const renderKey = metadata.payload.frames[0].renderKey;
+  const reply = await presentationReply(h, 'canvas.requestPresentationPreview', { contextId: 'file-a', frameId: frame.id, renderKey, theme: 'dark' });
+  assert.equal(reply.event, 'document.preview');
+  assert.equal(reply.payload.frameId, frame.id);
+  assert.equal(reply.payload.renderKey, renderKey);
+  const call = h.calls[0];
+  assert.deepEqual(Array.from(call[1], element => element.id), ['image']);
+  assert.equal(call[2], undefined);
+  assert.equal(call[3].exportingFrame.id, frame.id);
+  assert.equal(call[3].withBackground, true);
+  assert.equal(call[3].exportWithDarkMode, true);
+  assert.equal(call[3].viewBackgroundColor, '#abc123');
+  assert.equal(call[3].exportScale, 0.5);
+  assert.equal(JSON.stringify(elements), original);
+  assert.ok(h.posts.every(message => message.event !== 'document.changed'));
+});
+
+test('Presentation rejects stale document and frame render keys before rendering', async () => {
+  const elements = [{ ...presentationFrame }];
+  const h = await harness({ _api: { getSceneElements: () => elements, getAppState: () => ({}) } });
+  const metadata = await presentationReply(h, 'canvas.requestPresentationFrames', { contextId: 'file-a' });
+  elements[0].version++;
+  const invalid = await presentationReply(h, 'canvas.requestPresentationPreview', { contextId: 'file-a', frameId: 'frame-1', renderKey: metadata.payload.frames[0].renderKey, theme: 'light' });
+  assert.equal(invalid.event, 'bridge.error');
+  const stale = await presentationReply(h, 'canvas.requestPresentationFrames', { contextId: 'file-b' });
+  assert.equal(stale.event, 'bridge.error');
+  assert.equal(h.calls.length, 0);
+});
+
+test('Changing files while exporting prevents a stale presentation cover from reaching the new file', async () => {
+  let finish;
+  const h = await harness({ _api: { getSceneElements: () => [{ ...presentationFrame }], getAppState: () => ({}) },
+    exportElementsToBlob: () => new Promise(resolve => finish = resolve) });
+  const metadata = await presentationReply(h, 'canvas.requestPresentationFrames', { contextId: 'file-a' });
+  const id = h.send('canvas.requestPresentationPreview', { contextId: 'file-a', frameId: 'frame-1', renderKey: metadata.payload.frames[0].renderKey, theme: 'light' });
+  for (let attempt = 0; !finish && attempt < 100; attempt++) await new Promise(resolve => setTimeout(resolve, 5));
+  assert.ok(finish);
+  h.send('document.open', { document: { elements: [] }, fileId: 'file-b' }); await h.settle();
+  finish({ blobData: 'eA==' }); await h.settle();
+  assert.equal(h.posts.find(message => message.correlationId === id).event, 'bridge.error');
+  assert.ok(h.posts.every(message => message.event !== 'document.changed'));
+});
+
+test('A changed frame during export is rejected and the next refreshed request can succeed', async () => {
+  let finish;
+  const elements = [{ ...presentationFrame }];
+  const h = await harness({ _api: { getSceneElements: () => elements, getAppState: () => ({}) },
+    exportElementsToBlob: () => new Promise(resolve => finish = resolve) });
+  const metadata = await presentationReply(h, 'canvas.requestPresentationFrames', { contextId: 'file-a' });
+  const id = h.send('canvas.requestPresentationPreview', { contextId: 'file-a', frameId: 'frame-1', renderKey: metadata.payload.frames[0].renderKey, theme: 'light' });
+  for (let attempt = 0; !finish && attempt < 100; attempt++) await new Promise(resolve => setTimeout(resolve, 5));
+  assert.ok(finish); elements[0].version++; finish({ blobData: 'eA==' });
+  for (let attempt = 0; !h.posts.find(message => message.correlationId === id) && attempt < 100; attempt++) await new Promise(resolve => setTimeout(resolve, 5));
+  assert.equal(h.posts.find(message => message.correlationId === id).event, 'bridge.error');
+  const updated = await presentationReply(h, 'canvas.requestPresentationFrames', { contextId: 'file-a' });
+  assert.notEqual(updated.payload.frames[0].renderKey, metadata.payload.frames[0].renderKey);
+});
+
+test('A rejected presentation request during document loading cannot unlock the document load guard', async () => {
+  let finish;
+  const h = await harness();
+  h.context.window.excalidrawZHelper.loadFileBuffer = (_, fileId, requestId) => new Promise(resolve => finish = () => resolve({ fileId, requestId }));
+  h.send('document.open', { document: { elements: [] }, fileId: 'file-b' });
+  const first = await presentationReply(h, 'canvas.requestPresentationFrames', { contextId: 'file-a' });
+  const second = await presentationReply(h, 'canvas.requestPresentationFrames', { contextId: 'file-a' });
+  assert.match(first.payload.message, /loading/);
+  assert.match(second.payload.message, /loading/);
+  finish(); await h.settle();
+});
+
 test('Bundled MathJax renders fractions and reports malformed LaTeX without a browser', () => {
   const context = vm.createContext({ console: { warn() {}, log() {}, error() {} } });
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../../ExcalidrawZ/Resources/MathRendering/mathjax-svg-3.2.2.js'), 'utf8'), context);

@@ -109,3 +109,31 @@ Checkpoints use immutable document snapshots plus an atomic index in
 - [ ] Switch files while a preview loads; a stale preview must not restore/delete another file's history. Rename/move files or groups and verify history follows them; duplicates have independent history.
 - [ ] Modify the active file externally before restoring. Verify the conflict leaves the external file intact.
 - [ ] Simulate storage errors or a WebView reload failure during restoration. Verify the error is visible, the previous complete drawing remains recoverable, and an unloaded canvas cannot autosave over it.
+
+## Presentation
+
+Automated coverage: `PresentationTests`, `PresentationPlaybackInputTests`, `PresentationConfigurationStoreTests`,
+`CanvasPresentationBridgeTests`, and `canvas-insert-bridge.test.cjs`.
+Version 1 page configurations are saved separately from drawing content with atomic writes in
+`%LOCALAPPDATA%\ExcalidrawZ\presentation\configurations.json`.
+The independent full-screen player uses images exported by the shared canvas core;
+it does not change the drawing's camera, tools, selection, or dirty state.
+
+- [ ] Open Presentation with no drawing, no frames, one frame, and several named/unnamed frames; check light/dark themes and inspector widths 280/350/400 DIP. Deleted frames and magic frames must not become slides.
+- [ ] Check 16:10 preview containers, clipped frame children, bound text, images, frame background and title truncation. Hover a slide to reveal its transition control; configured transitions and durations remain visible.
+- [ ] Drag to reorder and use Move up/down. Hide a page, add speaker notes, and choose None/Fade/Slide/Zoom with durations 0.1-3 seconds. Restart and verify each drawing retains its own order and settings.
+- [ ] Rename/move a drawing or containing folder and verify settings follow it. Duplicate a drawing and check the two presentations can then be edited independently; delete a drawing without removing another drawing's settings.
+- [ ] Start from a selected page. Hidden pages are skipped; a hidden selection falls back to the first visible page. No visible pages, failed exports, and incomplete previews must disable Start.
+- [ ] Check full-screen playback on the main window's display, image fit, slide titles and counts. Left-click/tap advances; N/Enter/Page Down/Right/Down/Space advance and P/Page Up/Left/Up/Backspace go back. Home/End jump to the first/last visible slide. Escape exits without closing or modifying the drawing.
+- [ ] Advance beyond the last slide to the end screen, go back to the last slide, then advance twice to exit. The first-slide previous boundary must not wrap. Check single-slide presentations too.
+- [ ] Type a slide number then Enter, including multi-digit numbers, Backspace corrections, zero/out-of-range values and a pause of more than three seconds. Invalid numbers must not advance. Hidden slides are excluded from playback numbering.
+- [ ] Use Ctrl+S/G or the All slides button to open the image overview. Select a page by mouse or arrow keys plus Enter/Space; jump without an entry transition. Escape/Ctrl+S return to the current slide. Holding Escape must not also exit the player, and focusing the overview's return button must not select a page.
+- [ ] Right-click/long-press or use Shift+F10/the Menu key. Check Next/Previous, First/Last, All slides, black/white screen, Resume and End presentation. Touch release after opening the menu must not advance a slide; closing the menu must restore the appropriate stage/overview focus.
+- [ ] Use B/period and W/comma to toggle black/white screens, switch between them, resume by advancing and exit with Escape. Blank screens must hide slide content and controls without changing the current page; held toggle keys must not flicker.
+- [ ] Move the mouse to show controls, wait two seconds to hide them, and hover or keyboard-focus actual buttons to keep them visible. Controls must not steal ordinary stage clicks. Enter/Space on a focused toolbar button must invoke only that button, without an extra global advance.
+- [ ] Swipe horizontally to navigate; small taps advance once, vertical/canceled gestures do not advance. Scroll with a wheel and trackpad: accumulate small deltas, navigate once per inertial burst and allow reversing direction. Ignore horizontal scrolling and scrolling over the overview. Switch window focus during gestures and pending number input.
+- [ ] Test all four transitions forward and backward, rapid repeated navigation, display resizing and reduced system animations; reversing uses the current page's entry transition, without leaving a stale image layer. Disable system animations to verify immediate page changes.
+- [ ] Edit frame contents, add/delete/rename frames, change the canvas background or theme, and verify previews refresh while retaining existing images. Panning, zooming and tool changes must not continually re-export slides.
+- [ ] Switch drawings or collaboration rooms while preview export is pending, close/reopen the inspector, and change frames during export. Stale replies must not replace another file's previews or settings. Check retry after an export/storage failure.
+- [ ] Change transition/notes and immediately close the main window, including when the drawing itself is clean. Wait for metadata writes; a write failure must leave the window open with an error, without overwriting previous complete settings.
+- [ ] Corrupt the saved presentation index or use an unsupported version. Report the error without replacing that file; drawing content and file history must remain intact.

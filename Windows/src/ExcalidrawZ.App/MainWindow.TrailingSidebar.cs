@@ -78,6 +78,7 @@ public sealed partial class MainWindow
         }
 
         activeTrailingSidebarTab = tab;
+        if (tab != TrailingSidebarTab.Presentation) InvalidatePresentation(delayed: true);
         SetTrailingSidebarOpen(true);
         if (wasSearchVisible && tab != TrailingSidebarTab.Search)
         {
@@ -97,6 +98,10 @@ public sealed partial class MainWindow
         {
             QueueFileHistoryRefresh();
         }
+        else if (tab == TrailingSidebarTab.Presentation)
+        {
+            QueuePresentationRefresh();
+        }
     }
 
     private void CloseTrailingSidebar()
@@ -106,6 +111,7 @@ public sealed partial class MainWindow
             ClearCanvasSearchHighlights();
         }
         SetTrailingSidebarOpen(false);
+        InvalidatePresentation(delayed: true);
         UpdateTrailingSidebarPresentation();
     }
 
@@ -131,8 +137,10 @@ public sealed partial class MainWindow
             ? Visibility.Visible : Visibility.Collapsed;
         CanvasHistoryPanel.Visibility = activeTrailingSidebarTab == TrailingSidebarTab.History
             ? Visibility.Visible : Visibility.Collapsed;
+        CanvasPresentationPanel.Visibility = activeTrailingSidebarTab == TrailingSidebarTab.Presentation
+            ? Visibility.Visible : Visibility.Collapsed;
         bool unavailable = activeTrailingSidebarTab is not
-            (TrailingSidebarTab.Preferences or TrailingSidebarTab.Search or TrailingSidebarTab.Library or TrailingSidebarTab.History);
+            (TrailingSidebarTab.Preferences or TrailingSidebarTab.Search or TrailingSidebarTab.Library or TrailingSidebarTab.History or TrailingSidebarTab.Presentation);
         TrailingSidebarUnavailablePanel.Visibility = unavailable
             ? Visibility.Visible : Visibility.Collapsed;
 
@@ -143,7 +151,7 @@ public sealed partial class MainWindow
             TrailingSidebarTab.Search => ("Search", "\uE721", string.Empty),
             TrailingSidebarTab.Library => ("Libraries", "\uE8F1", string.Empty),
             TrailingSidebarTab.History => ("File history", "\uE81C", string.Empty),
-            TrailingSidebarTab.Presentation => ("Presentation", "\uE768", "Presentation is not available on Windows yet."),
+            TrailingSidebarTab.Presentation => ("Presentation", "\uE768", string.Empty),
             TrailingSidebarTab.AiChat => ("AI Chat", "\uE945", "AI Chat is not available on Windows yet."),
             _ => throw new ArgumentOutOfRangeException(),
         };
@@ -157,6 +165,7 @@ public sealed partial class MainWindow
         AiChatMoreHeaderButton.Visibility = activeTrailingSidebarTab == TrailingSidebarTab.AiChat
             ? Visibility.Visible : Visibility.Collapsed;
         UpdateCanvasLibraryHeader();
+        UpdatePresentationHeader();
         QueueLibraryPreviews();
         QueueHistoryPreviews();
 
@@ -311,6 +320,7 @@ public sealed partial class MainWindow
 
     private void RefreshTrailingSidebarForLoadedDocument()
     {
+        ResetPresentationSession();
         pendingCanvasSearchMessageId = null;
         canvasSearchResults.Clear();
         selectedCanvasSearchIndex = -1;

@@ -309,10 +309,12 @@ public sealed partial class MainWindow
             {
                 return;
             }
+            if (!await FlushPresentationSettingsAsync()) return;
 
             string destination = libraryWorkspace.IsInLibrary(document.Path)
                 ? libraryWorkspace.RenameFile(document.Path, name)
                 : RenameExternalFile(document.Path, name);
+            await RelocatePresentationAsync(document.Path, destination);
             await RelocateFileHistoryAsync(document.Path, destination);
             SettingsViewControl.TransferFileRank(document.Path, destination, append: false);
             ViewModel.RemoveRecentDocument(document.Path);
@@ -335,9 +337,11 @@ public sealed partial class MainWindow
     {
         try
         {
+            if (!await FlushPresentationSettingsAsync()) return;
             string destination = libraryWorkspace.IsInLibrary(document.Path)
                 ? libraryWorkspace.DuplicateFile(document.Path)
                 : DuplicateExternalFile(document.Path);
+            await presentationStore.CopyAsync(document.Path, destination);
             AddOrPromoteRecentDocument(destination);
             SetActiveGroup(Path.GetDirectoryName(destination) ?? activeGroupPath);
             RefreshRecentDocumentNavigationItems();
@@ -367,10 +371,12 @@ public sealed partial class MainWindow
             {
                 return null;
             }
+            if (!await FlushPresentationSettingsAsync()) return null;
             string destination = FindAvailableDestination(
                 destinationGroupPath,
                 Path.GetFileName(document.Path));
             File.Move(document.Path, destination);
+            await RelocatePresentationAsync(document.Path, destination);
             await RelocateFileHistoryAsync(document.Path, destination);
             if (updateFileRank)
             {
@@ -420,10 +426,12 @@ public sealed partial class MainWindow
             {
                 return;
             }
+            if (!await FlushPresentationSettingsAsync()) return;
             FileSystem.DeleteFile(
                 document.Path,
                 UIOption.OnlyErrorDialogs,
                 RecycleOption.SendToRecycleBin);
+            await RemovePresentationAsync(document.Path);
             await RemoveFileHistoryAsync(document.Path);
             SettingsViewControl.RemoveFileRanksUnder(document.Path);
             ViewModel.RemoveRecentDocument(document.Path);
@@ -460,7 +468,9 @@ public sealed partial class MainWindow
             {
                 return;
             }
+            if (!await FlushPresentationSettingsAsync()) return;
             string destination = libraryWorkspace.RenameGroup(group.Path, name);
+            await RelocatePresentationAsync(group.Path, destination);
             await RelocateFileHistoryAsync(group.Path, destination);
             SettingsViewControl.TransferFileRanksUnder(group.Path, destination);
             ViewModel.RemoveRecentDocumentsUnder(group.Path);
@@ -499,10 +509,12 @@ public sealed partial class MainWindow
             {
                 return;
             }
+            if (!await FlushPresentationSettingsAsync()) return;
             FileSystem.DeleteDirectory(
                 group.Path,
                 UIOption.OnlyErrorDialogs,
                 RecycleOption.SendToRecycleBin);
+            await RemovePresentationAsync(group.Path);
             await RemoveFileHistoryAsync(group.Path);
             SettingsViewControl.RemoveFileRanksUnder(group.Path);
             ViewModel.RemoveRecentDocumentsUnder(group.Path);
@@ -649,6 +661,7 @@ public sealed partial class MainWindow
         currentDocumentBase = null;
         currentDocumentDiskVersion = null;
         ResetFileHistorySession();
+        ResetPresentationSession();
         ViewModel.DocumentName = "No document";
         ViewModel.IsDirty = false;
     }

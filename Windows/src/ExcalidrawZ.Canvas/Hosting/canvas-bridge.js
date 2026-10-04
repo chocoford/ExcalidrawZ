@@ -78,6 +78,7 @@
           "canvas.drawingSettings",
           "canvas.search",
           "canvas.insertContent",
+          "canvas.presentation",
           "images",
         ],
       });
@@ -421,6 +422,30 @@
     }
   };
 
+  const assertPresentationContext = (contextId) => {
+    if (!contextId || contextId !== canvasContextId() || isApplyingDocument) {
+      throw new Error("The presentation canvas has changed or is loading.");
+    }
+  };
+
+  const presentationScene = (helper) => {
+    if (!helper._api?.getSceneElements) throw new Error("The canvas is not ready for presentation.");
+    return { elements: helper._api.getSceneElements().filter(element => !element.isDeleted),
+      background: helper._api.getAppState?.().viewBackgroundColor ?? "#ffffff" };
+  };
+  const isPresentationFrame = (element) => element.type === "frame" &&
+    typeof element.id === "string" && element.id.length > 0 &&
+    Number.isFinite(element.width) && element.width > 0 && Number.isFinite(element.height) && element.height > 0;
+  const presentationRenderKey = async (frame, scene) => {
+    const signature = JSON.stringify([
+      scene.background, frame.id, frame.version, frame.versionNonce, frame.x, frame.y, frame.width, frame.height,
+      scene.elements.filter(element => element.frameId === frame.id).map(element =>
+        [element.id, element.version, element.versionNonce, element.fileId]),
+    ]);
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(signature));
+    return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
+  };
+
   const receive = async (message) => {
     if (!coreReady || !isBridgeMessage(message)) {
       return;
@@ -434,6 +459,39 @@
 
     try {
       switch (message.event) {
+        case "canvas.requestPresentationFrames": {
+          assertPresentationContext(message.payload.contextId);
+          const scene = presentationScene(helper);
+          const frames = await Promise.all(scene.elements.filter(isPresentationFrame).map(async (frame, index) => ({
+            id: frame.id, title: frame.name?.trim() || `Slide ${index + 1}`,
+            renderKey: await presentationRenderKey(frame, scene),
+          })));
+          assertPresentationContext(message.payload.contextId);
+          post("canvas.presentationFrames", { contextId: message.payload.contextId, frames, background: scene.background }, message.messageId);
+          break;
+        }
+
+        case "canvas.requestPresentationPreview": {
+          const { contextId, frameId, renderKey, theme } = message.payload;
+          assertPresentationContext(contextId);
+          const scene = presentationScene(helper);
+          const frame = scene.elements.find(element => element.id === frameId && isPresentationFrame(element));
+          if (!frame || await presentationRenderKey(frame, scene) !== renderKey) throw new Error("The presentation frame has changed. Refresh its preview.");
+          if (theme !== "dark" && theme !== "light") throw new Error("Invalid presentation theme.");
+          // Keep frame clipping and bound text/image rendering in the shared core.
+          const preview = await helper.exportElementsToBlob(scene.elements.filter(element => element.frameId === frame.id), undefined, {
+            exportingFrame: { ...frame }, withBackground: true, exportWithDarkMode: theme === "dark",
+            viewBackgroundColor: scene.background, exportScale: Math.min(1, 2400 / Math.max(frame.width, frame.height)),
+          });
+          assertPresentationContext(contextId);
+          const current = presentationScene(helper);
+          const currentFrame = current.elements.find(element => element.id === frameId && isPresentationFrame(element));
+          if (!currentFrame || await presentationRenderKey(currentFrame, current) !== renderKey) throw new Error("The presentation frame changed while rendering.");
+          if (!preview?.blobData || preview.blobData.length > 16000000) throw new Error("The presentation preview is too large or incomplete.");
+          post("document.preview", { ...preview, contextId, frameId, renderKey }, message.messageId);
+          break;
+        }
+
         case "document.open": {
           if (isInsertingContent) throw new Error("Wait for the current insertion to finish before opening another document.");
           const document = message.payload.document;
@@ -614,7 +672,7 @@
         }
       }
     } catch (error) {
-      isApplyingDocument = false;
+      if (message.event === "document.open") isApplyingDocument = false;
       post(
         "bridge.error",
         { message: error instanceof Error ? error.message : String(error) },

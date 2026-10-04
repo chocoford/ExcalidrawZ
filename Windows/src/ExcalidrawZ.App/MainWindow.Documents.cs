@@ -242,6 +242,7 @@ public sealed partial class MainWindow
             currentDocumentBase = document;
             currentDocumentDiskVersion = fileContent.Version;
             ResetFileHistorySession();
+            ResetPresentationSession();
             RefreshCanvasDrawingSettingsFromDocument();
             if (currentCollaborationRoom is null)
             {
