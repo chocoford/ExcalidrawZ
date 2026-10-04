@@ -7,6 +7,8 @@
   let shouldHandleKeyboard = true;
   let documentMetadata = {};
   let loadedFileId = null;
+  let isInsertingContent = false;
+  let mathRuntimePromise;
   const snapshotRequests = new Map();
   const systemThemeQuery = window.matchMedia("(prefers-color-scheme: dark)");
   let followsSystemTheme = false;
@@ -72,6 +74,10 @@
           "canvas.setTool",
           "canvas.toggleToolLock",
           "canvas.keyboardAction",
+          "canvas.preferences",
+          "canvas.drawingSettings",
+          "canvas.search",
+          "canvas.insertContent",
           "images",
         ],
       });
@@ -160,6 +166,18 @@
 
     if (message.event === "didToggleToolLock" && typeof message.data === "boolean") {
       post("canvas.toolLockChanged", { isLocked: message.data });
+      return;
+    }
+
+    if (message.event === "onCanvasPreferencesChanged" &&
+        message.data && typeof message.data === "object") {
+      post("canvas.preferencesChanged", { preferences: message.data });
+      return;
+    }
+
+    if (message.event === "onUserSettingsChanged" &&
+        message.data && typeof message.data === "object") {
+      post("canvas.drawingSettingsChanged", { settings: message.data });
     }
   };
 
@@ -203,6 +221,13 @@
   };
 
   window.addEventListener("keydown", (event) => {
+    if (coreReady && hasDocument && !event.repeat && !event.isComposing &&
+        (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "f") {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      post("canvas.searchRequested", {});
+      return;
+    }
     if (
       !coreReady ||
       !hasDocument ||
@@ -242,6 +267,164 @@
       Object.entries(document).filter(([key]) => !sceneKeys.has(key)),
     );
 
+  const waitForCanvasPaint = () => new Promise((resolve) => {
+    if (typeof requestAnimationFrame !== "function") {
+      queueMicrotask(resolve);
+      return;
+    }
+    let completed = false;
+    const finish = () => {
+      if (completed) return;
+      completed = true;
+      clearTimeout(timeout);
+      resolve();
+    };
+    const timeout = setTimeout(finish, 250);
+    requestAnimationFrame(() => requestAnimationFrame(finish));
+  });
+
+  const canvasContextId = () => loadedFileId ??
+    (location.hash.startsWith("#room=") ? `room:${decodeURIComponent(location.hash.slice(6))}` : null);
+
+  const renderMath = async (latex) => {
+    if (!mathRuntimePromise) {
+      mathRuntimePromise = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "/native/mathjax-svg-3.2.2.js";
+        script.onload = resolve;
+        script.onerror = () => {
+          script.remove();
+          mathRuntimePromise = null;
+          reject(new Error("The bundled MathJax runtime could not be loaded."));
+        };
+        document.head.append(script);
+      });
+    }
+    await mathRuntimePromise;
+    const result = window.svg.SVGConverter.tex2svg([latex], false, false, false, true,
+      { display: true, em: 16, ex: 8, containerWidth: 640, lineWidth: 100000, scale: 1 },
+      { enableAssistiveMml: false, enableMenu: false },
+      { loadPackages: ["base", "ams", "autoload", "cases", "color", "empheq",
+        "mathtools", "newcommand", "noundefined", "require"] },
+      { fontCache: "local", internalSpeechTitles: true });
+    const xml = new DOMParser().parseFromString(Array.isArray(result) ? result[0] : result, "image/svg+xml");
+    const error = xml.querySelector("parsererror, [data-mjx-error]");
+    if (error) throw new Error(error.getAttribute("data-mjx-error") || error.textContent || "Invalid LaTeX.");
+    const svg = xml.documentElement;
+    if (svg.nodeName.toLowerCase() !== "svg") throw new Error("MathJax did not produce an SVG.");
+    const pixels = (value) => {
+      const match = String(value).match(/^([0-9]+(?:\.[0-9]+)?)(px|em|ex|pt)?$/i);
+      return match ? Number(match[1]) * ({ em: 16, ex: 8, pt: 4 / 3 }[match[2]] ?? 1) : null;
+    };
+    const width = pixels(svg.getAttribute("width"));
+    const height = pixels(svg.getAttribute("height"));
+    if (width) svg.setAttribute("width", `${width}px`);
+    if (height) svg.setAttribute("height", `${height}px`);
+    svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    svg.setAttribute("color", "#1e1e1e");
+    svg.setAttribute("fill", "#1e1e1e");
+    return { svg: new XMLSerializer().serializeToString(svg), width, height,
+      latex, renderer: "mathjax" };
+  };
+
+  const prepareLibraryElements = (source) => {
+    if (!Array.isArray(source) || !source.length || source.length > 5000) throw new Error("Invalid library elements.");
+    const elements = JSON.parse(JSON.stringify(source)).filter(element => !element.isDeleted);
+    const ids = new Map();
+    const groups = new Map();
+    for (const element of elements) {
+      if (!element || typeof element.id !== "string" || !element.id || ids.has(element.id) ||
+          typeof element.type !== "string" || !Number.isFinite(element.x) || !Number.isFinite(element.y) ||
+          !Number.isFinite(element.width) || !Number.isFinite(element.height)) throw new Error("Invalid library element.");
+      ids.set(element.id, crypto.randomUUID());
+    }
+    if (!elements.length) throw new Error("The library item has no visible elements.");
+    // Every internal reference must follow the new IDs when a reusable item is pasted again.
+    for (const element of elements) {
+      element.id = ids.get(element.id);
+      element.groupIds = (element.groupIds ?? []).map(id => {
+        if (!groups.has(id)) groups.set(id, crypto.randomUUID());
+        return groups.get(id);
+      });
+      for (const key of ["frameId", "containerId"]) {
+        if (element[key] != null) element[key] = ids.get(element[key]) ?? null;
+      }
+      if (Array.isArray(element.boundElements)) element.boundElements = element.boundElements
+        .filter(binding => ids.has(binding.id)).map(binding => ({ ...binding, id: ids.get(binding.id) }));
+      for (const key of ["startBinding", "endBinding"]) {
+        const binding = element[key];
+        if (binding) element[key] = ids.has(binding.elementId) ? { ...binding, elementId: ids.get(binding.elementId) } : null;
+      }
+    }
+    return elements;
+  };
+
+  const insertContent = async (payload, helper) => {
+    if (isApplyingDocument || isInsertingContent || !payload.contextId || payload.contextId !== canvasContextId()) {
+      throw new Error("The target canvas has changed or is busy. Open the insertion dialog again.");
+    }
+    isInsertingContent = true;
+    try {
+      switch (payload.kind) {
+        case "libraryItem": {
+          const elements = prepareLibraryElements(payload.elements);
+          let position = "viewport-center";
+          if (payload.position != null) {
+            if (!Number.isFinite(payload.position.x) || !Number.isFinite(payload.position.y)) throw new Error("Invalid drop position.");
+            const camera = helper.getCamera() ?? { scrollX: 0, scrollY: 0, zoom: 1 };
+            if (!Number.isFinite(camera.zoom) || camera.zoom <= 0) throw new Error("Invalid canvas zoom.");
+            position = { x: payload.position.x / camera.zoom - camera.scrollX,
+              y: payload.position.y / camera.zoom - camera.scrollY, anchor: "center" };
+          }
+          const result = await helper.insertElements(elements, { position, focus: false, files: payload.files ?? {} });
+          if (!result?.elementIds?.length) throw new Error("The library item could not be inserted.");
+          break;
+        }
+        case "mermaid":
+        case "latex": {
+          if (typeof payload.source !== "string" || !payload.source.trim() || payload.source.length > 100000) {
+            throw new Error("Enter an expression of at most 100,000 characters.");
+          }
+          if (payload.kind === "mermaid") {
+            await helper.insertFromMermaid(payload.source, { position: "auto", focus: true });
+          } else {
+            const math = await renderMath(payload.source.trim());
+            if (payload.contextId !== canvasContextId()) throw new Error("The target canvas has changed.");
+            await helper.insertMathImage(math, { position: "auto", focus: true });
+          }
+          break;
+        }
+        case "pdfViewer": {
+          if (typeof payload.base64 !== "string" || payload.base64.length > 28000000 ||
+              !Number.isInteger(payload.totalPages) || payload.totalPages < 1) throw new Error("Invalid PDF data.");
+          const bytes = Uint8Array.from(atob(payload.base64), c => c.charCodeAt(0));
+          const camera = helper.getCamera() ?? { scrollX: 0, scrollY: 0, zoom: 1 };
+          await helper.loadPDFViewer(bytes.buffer, {
+            x: -camera.scrollX + window.innerWidth / camera.zoom / 2 - 300,
+            y: -camera.scrollY + window.innerHeight / camera.zoom / 2 - 400,
+            width: 600, height: 800, totalPages: payload.totalPages,
+          });
+          break;
+        }
+        case "pdfTiles":
+          if (!Array.isArray(payload.pages) || !payload.pages.length || payload.pages.length > 100 ||
+              !["vertical", "horizontal"].includes(payload.direction) ||
+              !Number.isInteger(payload.itemsPerLine) || payload.itemsPerLine < 1 || payload.itemsPerLine > 100) {
+            throw new Error("Invalid PDF layout.");
+          }
+          await helper.loadPDFTiles(payload.pages, { direction: payload.direction,
+            itemsPerLine: payload.itemsPerLine, autoScroll: true });
+          break;
+        default:
+          throw new Error("The insertion kind is not supported.");
+      }
+      // Programmatic edits must also enter native autosave, even if the core batches its state event.
+      if (loadedFileId) post("document.changed", { fileId: loadedFileId, isDirty: true, contentDirty: true });
+    } finally {
+      isInsertingContent = false;
+    }
+  };
+
   const receive = async (message) => {
     if (!coreReady || !isBridgeMessage(message)) {
       return;
@@ -256,6 +439,7 @@
     try {
       switch (message.event) {
         case "document.open": {
+          if (isInsertingContent) throw new Error("Wait for the current insertion to finish before opening another document.");
           const document = message.payload.document;
           const fileId = message.payload.fileId;
           if (!document || typeof document !== "object" || Array.isArray(document)) {
@@ -282,6 +466,7 @@
           documentMetadata = retainMetadata(document);
           loadedFileId = fileId;
           hasDocument = true;
+          await waitForCanvasPaint();
           post("document.loaded", {
             fileId,
             requestId: result.requestId,
@@ -341,12 +526,22 @@
             ...(document.appState ?? {}),
             theme: message.payload.theme,
           };
-          const preview = await helper.exportViewportToBlob({
+          const preview = message.payload.fitToElements === true
+            ? await helper.exportElementsToBlob(document.elements ?? [], document.files ?? {}, {
+              withBackground: true, exportWithDarkMode: message.payload.theme === "dark",
+              viewBackgroundColor: document.appState?.viewBackgroundColor ?? "#ffffff", exportScale: 1,
+            }) : await helper.exportViewportToBlob({
             elements: document.elements ?? [],
             appState,
             files: document.files ?? {},
           });
           post("document.preview", preview, message.messageId);
+          break;
+        }
+
+        case "canvas.insertContent": {
+          await insertContent(message.payload, helper);
+          post("canvas.contentInserted", { contextId: message.payload.contextId }, message.messageId);
           break;
         }
 
@@ -384,6 +579,41 @@
             throw new Error(`The canvas keyboard action '${key}' is not supported.`);
           }
           helper.toggleToolbarAction(key === "space" ? "Space" : "Escape");
+          break;
+        }
+
+        case "canvas.requestPreferences": {
+          const preferences = await helper.getCanvasPreferences();
+          post("canvas.preferencesChanged", { preferences: preferences ?? {} }, message.messageId);
+          break;
+        }
+
+        case "canvas.setPreferences": {
+          await helper.setCanvasPreferences(message.payload.preferences);
+          break;
+        }
+
+        case "canvas.setDrawingSettings": {
+          await helper.applyUserSettings(message.payload.settings);
+          break;
+        }
+
+        case "canvas.search": {
+          const results = await helper.searchElements(message.payload.query, {
+            highlightOnCanvas: true,
+            caseSensitive: message.payload.caseSensitive,
+          });
+          post("canvas.searchResults", { results: Array.isArray(results) ? results : [] }, message.messageId);
+          break;
+        }
+
+        case "canvas.focusSearchResult": {
+          await helper.focusSearchResult(message.payload.elementId);
+          break;
+        }
+
+        case "canvas.clearSearch": {
+          await helper.clearCanvasHighlights();
           break;
         }
       }

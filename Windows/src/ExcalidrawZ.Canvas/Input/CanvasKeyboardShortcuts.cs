@@ -40,6 +40,9 @@ public static class CanvasKeyboardShortcuts
         };
 
     public static bool TryGetTool(string key, out string? tool)
+        => TryGetTool(key, OrderedTools, out tool);
+
+    public static bool TryGetTool(string key, IReadOnlyList<string> orderedTools, out string? tool)
     {
         ArgumentNullException.ThrowIfNull(key);
 
@@ -47,8 +50,9 @@ public static class CanvasKeyboardShortcuts
         {
             int number = key[0] - '0';
             int index = number == 0 ? 9 : number - 1;
-            tool = OrderedTools[index];
-            return true;
+            tool = index < orderedTools.Count ? orderedTools[index] : null;
+            if (tool == "lasso") tool = null;
+            return tool is not null;
         }
 
         return FixedToolKeys.TryGetValue(key, out tool);

@@ -7,6 +7,18 @@ namespace ExcalidrawZ.Canvas.Tests;
 public sealed class CanvasKeyboardShortcutsTests
 {
     [TestMethod]
+    public void CustomOrderChangesNumbersButPreservesLetterShortcuts()
+    {
+        string[] order = ["text", "lasso", "rectangle"];
+        Assert.IsTrue(CanvasKeyboardShortcuts.TryGetTool("1", order, out string? tool));
+        Assert.AreEqual("text", tool);
+        Assert.IsFalse(CanvasKeyboardShortcuts.TryGetTool("2", order, out _));
+        Assert.IsFalse(CanvasKeyboardShortcuts.TryGetTool("0", order, out _));
+        Assert.IsTrue(CanvasKeyboardShortcuts.TryGetTool("r", order, out tool));
+        Assert.AreEqual("rectangle", tool);
+    }
+
+    [TestMethod]
     [DataRow("1", "selection")]
     [DataRow("2", "rectangle")]
     [DataRow("9", "image")]

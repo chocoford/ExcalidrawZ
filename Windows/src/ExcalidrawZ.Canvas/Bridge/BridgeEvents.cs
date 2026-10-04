@@ -15,6 +15,12 @@ public static class BridgeEvents
     public const string ToolLockChanged = "canvas.toolLockChanged";
     public const string KeyboardAction = "canvas.keyboardAction";
     public const string BridgeError = "bridge.error";
+    public const string ContentInserted = "canvas.contentInserted";
+    public const string CanvasPreferencesChanged = "canvas.preferencesChanged";
+    public const string DrawingSettingsChanged = "canvas.drawingSettingsChanged";
+    public const string SearchResults = "canvas.searchResults";
+    public const string SearchRequested = "canvas.searchRequested";
+    public const string InsertContent = "canvas.insertContent";
 
     public const string OpenDocument = "document.open";
     public const string RequestSnapshot = "document.requestSnapshot";
@@ -23,6 +29,12 @@ public static class BridgeEvents
     public const string SetTool = "canvas.setTool";
     public const string ToggleToolLock = "canvas.toggleToolLock";
     public const string PerformKeyboardAction = "canvas.performKeyboardAction";
+    public const string RequestCanvasPreferences = "canvas.requestPreferences";
+    public const string SetCanvasPreferences = "canvas.setPreferences";
+    public const string SetDrawingSettings = "canvas.setDrawingSettings";
+    public const string Search = "canvas.search";
+    public const string FocusSearchResult = "canvas.focusSearchResult";
+    public const string ClearSearch = "canvas.clearSearch";
 
     internal static readonly ISet<string> JavaScriptToNativeEvents = new HashSet<string>(
         StringComparer.Ordinal)
@@ -40,6 +52,11 @@ public static class BridgeEvents
         ToolLockChanged,
         KeyboardAction,
         BridgeError,
+        ContentInserted,
+        CanvasPreferencesChanged,
+        DrawingSettingsChanged,
+        SearchResults,
+        SearchRequested,
     };
 
     internal static readonly ISet<string> NativeToJavaScriptEvents = new HashSet<string>(
@@ -52,5 +69,12 @@ public static class BridgeEvents
         SetTool,
         ToggleToolLock,
         PerformKeyboardAction,
+        InsertContent,
+        RequestCanvasPreferences,
+        SetCanvasPreferences,
+        SetDrawingSettings,
+        Search,
+        FocusSearchResult,
+        ClearSearch,
     };
 }

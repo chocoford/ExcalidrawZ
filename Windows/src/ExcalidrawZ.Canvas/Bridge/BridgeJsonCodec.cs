@@ -143,6 +143,18 @@ public static class BridgeJsonCodec
                     ? "A document preview must include correlationId."
                     : ValidateStringProperty(message.Payload, "blobData"),
             BridgeEvents.BridgeError => ValidateStringProperty(message.Payload, "message"),
+            BridgeEvents.ContentInserted => message.CorrelationId is null
+                ? "An insert acknowledgement must include correlationId."
+                : ValidateStringProperty(message.Payload, "contextId"),
+            BridgeEvents.CanvasPreferencesChanged =>
+                ValidateObjectProperty(message.Payload, "preferences"),
+            BridgeEvents.DrawingSettingsChanged =>
+                ValidateObjectProperty(message.Payload, "settings"),
+            BridgeEvents.SearchResults => message.CorrelationId is null
+                ? "Search results must include correlationId."
+                : ValidateArrayProperty(message.Payload, "results"),
+            BridgeEvents.SearchRequested => null,
+            BridgeEvents.InsertContent => CanvasInsertValidation.Validate(message.Payload),
             BridgeEvents.OpenDocument =>
                 ValidateObjectProperty(message.Payload, "document") ??
                 ValidateStringProperty(message.Payload, "fileName") ??
@@ -154,11 +166,22 @@ public static class BridgeJsonCodec
                 ValidateBooleanProperty(message.Payload, "includeFiles"),
             BridgeEvents.RequestPreview =>
                 ValidateObjectProperty(message.Payload, "document") ??
+                ValidateOptionalBooleanProperty(message.Payload, "fitToElements") ??
                 ValidateTheme(message.Payload),
             BridgeEvents.SetTheme => ValidateTheme(message.Payload),
             BridgeEvents.SetTool => ValidateTool(message.Payload),
             BridgeEvents.ToggleToolLock => null,
             BridgeEvents.PerformKeyboardAction => ValidateForwardedKeyboardAction(message.Payload),
+            BridgeEvents.RequestCanvasPreferences => null,
+            BridgeEvents.SetCanvasPreferences =>
+                ValidateObjectProperty(message.Payload, "preferences"),
+            BridgeEvents.SetDrawingSettings =>
+                ValidateObjectProperty(message.Payload, "settings"),
+            BridgeEvents.Search =>
+                ValidateStringProperty(message.Payload, "query") ??
+                ValidateBooleanProperty(message.Payload, "caseSensitive"),
+            BridgeEvents.FocusSearchResult => ValidateStringProperty(message.Payload, "elementId"),
+            BridgeEvents.ClearSearch => null,
             _ => $"No payload schema is registered for '{message.EventName}'.",
         };
     }

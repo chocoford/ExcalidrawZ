@@ -2,6 +2,7 @@
 using ExcalidrawZ.Canvas.Bridge;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Web.WebView2.Core;
+using Windows.Storage.Streams;
 
 namespace ExcalidrawZ.Canvas.Hosting;
 
@@ -74,6 +75,29 @@ public sealed class WebViewCanvasHost : IDisposable
 
         string json = BridgeJsonCodec.Serialize(message, BridgeDirection.NativeToJavaScript);
         webView.CoreWebView2.PostWebMessageAsJson(json);
+    }
+
+    public async Task<byte[]?> CapturePreviewAsync()
+    {
+        if (!isInitialized || webView.CoreWebView2 is null)
+        {
+            return null;
+        }
+
+        using InMemoryRandomAccessStream stream = new();
+        await webView.CoreWebView2.CapturePreviewAsync(
+            CoreWebView2CapturePreviewImageFormat.Png,
+            stream);
+        if (stream.Size == 0 || stream.Size > int.MaxValue)
+        {
+            return null;
+        }
+
+        using DataReader reader = new(stream.GetInputStreamAt(0));
+        await reader.LoadAsync((uint)stream.Size);
+        byte[] bytes = new byte[(int)stream.Size];
+        reader.ReadBytes(bytes);
+        return bytes;
     }
 
     public async Task NavigateToRoomAsync(string roomId, string username)

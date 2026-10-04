@@ -1,0 +1,267 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const fs = require('node:fs');
+const path = require('node:path');
+const { webcrypto } = require('node:crypto');
+const script = fs.readFileSync(path.join(__dirname, '../src/ExcalidrawZ.Canvas/Hosting/canvas-bridge.js'), 'utf8');
+
+async function harness(overrides = {}) {
+  const posts = [], calls = [], listeners = {};
+  let receive;
+  const helper = {
+    loadFileBuffer: async (_, fileId, requestId) => ({ fileId, requestId }),
+    insertFromMermaid: async (...args) => calls.push(['mermaid', ...args]),
+    insertMathImage: async (...args) => calls.push(['latex', ...args]),
+    loadPDFViewer: async (...args) => calls.push(['pdfViewer', ...args]),
+    loadPDFTiles: async (...args) => calls.push(['pdfTiles', ...args]),
+    insertElements: async (...args) => { calls.push(['libraryItem', ...args]); return { elementIds: args[0].map(element => element.id) }; },
+    exportElementsToBlob: async (...args) => { calls.push(['libraryPreview', ...args]); return { blobData: 'eA==' }; },
+    exportViewportToBlob: async (...args) => { calls.push(['viewportPreview', ...args]); return { blobData: 'eA==' }; },
+    getCamera: () => ({ scrollX: 10, scrollY: 20, zoom: 2 }),
+    getCanvasPreferences: async () => ({ gridModeEnabled: true }),
+    setCanvasPreferences: async (...args) => calls.push(['preferences', ...args]),
+    applyUserSettings: async (...args) => calls.push(['drawingSettings', ...args]),
+    searchElements: async (...args) => [{ elementId: 'text-1', elementType: 'text',
+      matchIndex: 0, matchLength: 4, preview: { text: 'test', matchStart: 0, matchLength: 4 } }],
+    focusSearchResult: async (...args) => calls.push(['focusSearchResult', ...args]),
+    clearCanvasHighlights: async () => calls.push(['clearSearch']),
+    ...overrides,
+  };
+  const window = {
+    matchMedia: () => ({ addEventListener() {}, matches: false }),
+    addEventListener: (name, callback) => listeners[name] = callback,
+    excalidrawZHelper: helper, innerWidth: 1200, innerHeight: 800,
+    chrome: { webview: { postMessage: message => posts.push(message), addEventListener: (_, callback) => receive = callback } },
+  };
+  const context = vm.createContext({ window, location: { hash: '' }, crypto: webcrypto, TextEncoder,
+    queueMicrotask, Uint8Array, atob, console });
+  vm.runInContext(script, context);
+  window.webkit.messageHandlers.excalidrawZ.postMessage({ event: 'onload' });
+  const send = (event, payload) => {
+    const messageId = webcrypto.randomUUID();
+    receive({ data: { protocolVersion: 1, messageId, event, payload } });
+    return messageId;
+  };
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  send('document.open', { document: { elements: [] }, fileId: 'file-a' });
+  await settle();
+  posts.length = 0;
+  return { posts, calls, send, settle, context, listeners };
+}
+
+test('Mermaid inserts through core, acknowledges and schedules autosave', async () => {
+  const h = await harness();
+  const id = h.send('canvas.insertContent', { contextId: 'file-a', kind: 'mermaid', source: 'graph TD; A-->B' });
+  await h.settle();
+  assert.equal(h.calls[0][0], 'mermaid');
+  assert.equal(h.calls[0][2].focus, true);
+  assert.equal(h.posts.find(m => m.event === 'canvas.contentInserted').correlationId, id);
+  assert.equal(h.posts.find(m => m.event === 'document.changed').payload.fileId, 'file-a');
+});
+
+test('Invalid source and stale document never mutate the canvas', async () => {
+  const h = await harness();
+  h.send('canvas.insertContent', { contextId: 'file-b', kind: 'mermaid', source: 'graph TD' });
+  h.send('canvas.insertContent', { contextId: 'file-a', kind: 'latex', source: ' ' });
+  await h.settle();
+  assert.equal(h.calls.length, 0);
+  assert.equal(h.posts.filter(m => m.event === 'bridge.error').length, 2);
+});
+
+test('Library insertion remaps IDs, groups, frames, text containers and arrow bindings without mutating stored items', async () => {
+  const h = await harness();
+  const geometry = { x: 10, y: 20, width: 40, height: 50 };
+  const elements = [
+    { ...geometry, id: 'frame', type: 'frame' },
+    { ...geometry, id: 'shape', type: 'rectangle', groupIds: ['group'], frameId: 'frame',
+      boundElements: [{ id: 'label', type: 'text' }, { id: 'arrow', type: 'arrow' }, { id: 'absent', type: 'text' }], customData: { future: true } },
+    { ...geometry, id: 'label', type: 'text', groupIds: ['group'], containerId: 'shape' },
+    { ...geometry, id: 'arrow', type: 'arrow', startBinding: { elementId: 'shape', focus: 0 }, endBinding: { elementId: 'absent' } },
+  ];
+  const original = JSON.stringify(elements);
+  const payload = { contextId: 'file-a', kind: 'libraryItem', elements, files: { file: { dataURL: 'data:image/png;base64,eA==' } } };
+  const requestId = h.send('canvas.insertContent', payload);
+  await h.settle();
+  h.send('canvas.insertContent', payload);
+  await h.settle();
+  const first = h.calls[0][1], second = h.calls[1][1];
+  assert.equal(h.calls[0][2].position, 'viewport-center');
+  assert.equal(h.calls[0][2].focus, false);
+  assert.equal(h.calls[0][2].files, payload.files);
+  assert.equal(first[1].frameId, first[0].id);
+  assert.equal(first[2].containerId, first[1].id);
+  assert.equal(first[3].startBinding.elementId, first[1].id);
+  assert.equal(first[3].endBinding, null);
+  assert.equal(first[1].boundElements.length, 2);
+  assert.equal(first[1].boundElements[0].id, first[2].id);
+  assert.equal(first[1].groupIds[0], first[2].groupIds[0]);
+  assert.notEqual(first[1].groupIds[0], second[1].groupIds[0]);
+  for (let index = 0; index < first.length; index++) assert.notEqual(first[index].id, second[index].id);
+  assert.equal(first[1].customData.future, true);
+  assert.equal(JSON.stringify(elements), original);
+  assert.ok(h.posts.some(message => message.event === 'canvas.contentInserted' && message.correlationId === requestId));
+  assert.equal(h.posts.filter(message => message.event === 'document.changed').length, 2);
+});
+
+test('Library drop position is converted from viewport pixels to zoomed scene coordinates', async () => {
+  const h = await harness();
+  h.send('canvas.insertContent', { contextId: 'file-a', kind: 'libraryItem', position: { x: 200, y: 300 },
+    elements: [{ id: 'shape', type: 'rectangle', x: 0, y: 0, width: 10, height: 10 }] });
+  await h.settle();
+  const position = h.calls[0][2].position;
+  assert.equal(position.x, 90);
+  assert.equal(position.y, 130);
+  assert.equal(position.anchor, 'center');
+});
+
+test('Invalid and stale library insertions never mutate the canvas', async () => {
+  const h = await harness();
+  const element = { id: 'shape', type: 'rectangle', x: 0, y: 0, width: 10, height: 10 };
+  h.send('canvas.insertContent', { contextId: 'file-b', kind: 'libraryItem', elements: [element] });
+  h.send('canvas.insertContent', { contextId: 'file-a', kind: 'libraryItem', elements: [element, element] });
+  h.send('canvas.insertContent', { contextId: 'file-a', kind: 'libraryItem', elements: [{ ...element, isDeleted: true }] });
+  h.send('canvas.insertContent', { contextId: 'file-a', kind: 'libraryItem', elements: [element], position: { x: 'bad', y: 2 } });
+  await h.settle();
+  assert.equal(h.calls.length, 0);
+  assert.equal(h.posts.filter(message => message.event === 'bridge.error').length, 4);
+});
+
+test('Library thumbnails use element bounds and never load or modify the active document', async () => {
+  const h = await harness();
+  const requestId = h.send('document.requestPreview', { document: { elements: [], files: {} }, theme: 'dark', fitToElements: true });
+  await h.settle();
+  assert.equal(h.calls.length, 1);
+  assert.equal(h.calls[0][0], 'libraryPreview');
+  assert.equal(h.calls[0][3].exportWithDarkMode, true);
+  assert.equal(h.posts.length, 1);
+  assert.equal(h.posts[0].event, 'document.preview');
+  assert.equal(h.posts[0].correlationId, requestId);
+  h.send('document.requestPreview', { document: { elements: [] }, theme: 'light' });
+  await h.settle();
+  assert.equal(h.calls[1][0], 'viewportPreview');
+});
+
+test('Core syntax failures return to the dialog without a success or dirty event', async () => {
+  const h = await harness({ insertFromMermaid: async () => { throw new Error('Parse error'); } });
+  const id = h.send('canvas.insertContent', { contextId: 'file-a', kind: 'mermaid', source: 'invalid' });
+  await h.settle();
+  assert.equal(h.posts.length, 1);
+  assert.equal(h.posts[0].event, 'bridge.error');
+  assert.equal(h.posts[0].correlationId, id);
+});
+
+test('History previews preserve checkpoint content and never mutate or dirty the active drawing', async () => {
+  const h = await harness();
+  const document = { elements: [{ id: 'old-shape', type: 'rectangle', x: 0, y: 0, width: 50, height: 50 }],
+    appState: { viewBackgroundColor: '#abc123', scrollX: 100, zoom: { value: 2 } },
+    files: { image: { dataURL: 'data:image/png;base64,eA==' } } };
+  const original = JSON.stringify(document);
+  const row = h.send('document.requestPreview', { document, theme: 'dark', fitToElements: false });
+  await h.settle();
+  assert.equal(h.calls[0][0], 'viewportPreview');
+  assert.equal(h.calls[0][1].files, document.files);
+  assert.equal(h.calls[0][1].appState.scrollX, 100);
+  assert.equal(h.calls[0][1].appState.theme, 'dark');
+  const detail = h.send('document.requestPreview', { document, theme: 'light', fitToElements: true });
+  await h.settle();
+  assert.equal(h.calls[1][0], 'libraryPreview');
+  assert.equal(h.calls[1][3].viewBackgroundColor, '#abc123');
+  assert.equal(h.calls[1][2], document.files);
+  assert.equal(JSON.stringify(document), original);
+  assert.equal(h.posts.length, 2);
+  assert.equal(h.posts[0].correlationId, row);
+  assert.equal(h.posts[1].correlationId, detail);
+  assert.ok(h.posts.every(message => message.event === 'document.preview'));
+});
+
+test('PDF viewer decodes bytes and inserts in the visible canvas', async () => {
+  const h = await harness();
+  h.send('canvas.insertContent', { contextId: 'file-a', kind: 'pdfViewer', base64: 'JVBERg==', totalPages: 3 });
+  await h.settle();
+  assert.equal(Buffer.from(h.calls[0][1]).toString(), '%PDF');
+  assert.equal(h.calls[0][2].totalPages, 3);
+  assert.equal(h.calls[0][2].x, -10);
+});
+
+test('PDF tiles preserve page order, dimensions and wrapping', async () => {
+  const h = await harness();
+  const pages = [{ imageData: 'data:image/png;base64,eA==', width: 400, height: 600 }];
+  h.send('canvas.insertContent', { contextId: 'file-a', kind: 'pdfTiles', pages, direction: 'horizontal', itemsPerLine: 2 });
+  await h.settle();
+  assert.equal(h.calls[0][1], pages);
+  assert.equal(h.calls[0][2].itemsPerLine, 2);
+  assert.equal(h.calls[0][2].direction, 'horizontal');
+});
+
+test('An in-flight conversion blocks document loads and duplicate insertions', async () => {
+  let finish;
+  const h = await harness({ insertFromMermaid: () => new Promise(resolve => finish = resolve) });
+  h.send('canvas.insertContent', { contextId: 'file-a', kind: 'mermaid', source: 'graph TD' });
+  h.send('document.open', { document: {}, fileId: 'file-b' });
+  h.send('canvas.insertContent', { contextId: 'file-a', kind: 'mermaid', source: 'graph TD' });
+  await h.settle();
+  assert.equal(h.posts.filter(m => m.event === 'bridge.error').length, 2);
+  finish();
+  await h.settle();
+  assert.equal(h.posts.find(m => m.event === 'canvas.contentInserted').payload.contextId, 'file-a');
+});
+
+test('Canvas inspector preferences request and update use the helper contract', async () => {
+  const h = await harness();
+  const requestId = h.send('canvas.requestPreferences', {});
+  h.send('canvas.setPreferences', { preferences: { zenModeEnabled: true } });
+  await h.settle();
+  const response = h.posts.find(m => m.event === 'canvas.preferencesChanged');
+  assert.equal(response.correlationId, requestId);
+  assert.equal(response.payload.preferences.gridModeEnabled, true);
+  assert.deepEqual(h.calls.find(call => call[0] === 'preferences')[1], { zenModeEnabled: true });
+});
+
+test('Canvas drawing settings apply through the helper and mirror core changes', async () => {
+  const h = await harness();
+  h.send('canvas.setDrawingSettings', { settings: { currentItemStrokeColor: '#e03131' } });
+  h.context.window.webkit.messageHandlers.excalidrawZ.postMessage({
+    event: 'onUserSettingsChanged',
+    data: { currentItemBackgroundColor: 'transparent' },
+  });
+  await h.settle();
+  assert.deepEqual(h.calls.find(call => call[0] === 'drawingSettings')[1],
+    { currentItemStrokeColor: '#e03131' });
+  assert.equal(h.posts.find(m => m.event === 'canvas.drawingSettingsChanged')
+    .payload.settings.currentItemBackgroundColor, 'transparent');
+});
+
+test('Canvas inspector search returns correlated results and focuses matches', async () => {
+  const h = await harness();
+  const requestId = h.send('canvas.search', { query: 'test', caseSensitive: true });
+  h.send('canvas.focusSearchResult', { elementId: 'text-1' });
+  h.send('canvas.clearSearch', {});
+  await h.settle();
+  const response = h.posts.find(m => m.event === 'canvas.searchResults');
+  assert.equal(response.correlationId, requestId);
+  assert.equal(response.payload.results[0].elementId, 'text-1');
+  assert.deepEqual(h.calls.find(call => call[0] === 'focusSearchResult'), ['focusSearchResult', 'text-1']);
+  assert.ok(h.calls.some(call => call[0] === 'clearSearch'));
+});
+
+test('Ctrl+F inside the canvas requests the native search inspector', async () => {
+  const h = await harness();
+  let prevented = false;
+  let stopped = false;
+  h.listeners.keydown({ key: 'f', ctrlKey: true, metaKey: false, altKey: false,
+    repeat: false, isComposing: false, preventDefault: () => prevented = true,
+    stopImmediatePropagation: () => stopped = true });
+  assert.equal(h.posts[0].event, 'canvas.searchRequested');
+  assert.equal(prevented, true);
+  assert.equal(stopped, true);
+});
+
+test('Bundled MathJax renders fractions and reports malformed LaTeX without a browser', () => {
+  const context = vm.createContext({ console: { warn() {}, log() {}, error() {} } });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../../ExcalidrawZ/Resources/MathRendering/mathjax-svg-3.2.2.js'), 'utf8'), context);
+  const convert = source => context.svg.SVGConverter.tex2svg([source], false, false, false, true,
+    { display: true, em: 16, ex: 8, containerWidth: 640 }, {}, { loadPackages: ['base', 'ams'] }, { fontCache: 'local' })[0];
+  assert.match(convert(String.raw`\frac{a}{b} = \sqrt{c}`), /<svg[^>]*width=/);
+  assert.match(convert(String.raw`\frac{a}{`), /data-mjx-error/);
+});
