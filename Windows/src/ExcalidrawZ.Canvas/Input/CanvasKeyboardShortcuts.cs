@@ -60,7 +60,8 @@ public static class CanvasKeyboardShortcuts
 
     public static bool IsToolLockKey(string key) => key == "q";
 
-    public static bool IsForwardedAction(string key) => key is "space" or "escape";
+    // Space must stay in the DOM so keydown/keyup are delivered in order.
+    public static bool IsForwardedAction(string key) => key == "escape";
 
     public static bool IsSupported(string key)
     {

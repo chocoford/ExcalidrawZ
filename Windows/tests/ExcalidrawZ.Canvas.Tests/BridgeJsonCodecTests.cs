@@ -261,11 +261,13 @@ public sealed class BridgeJsonCodecTests
     }
 
     [TestMethod]
-    public void SerializeRejectsUnsupportedForwardedKeyboardAction()
+    [DataRow("q")]
+    [DataRow("space")]
+    public void SerializeRejectsUnsupportedForwardedKeyboardAction(string key)
     {
         BridgeMessage message = BridgeMessage.Create(
             BridgeEvents.PerformKeyboardAction,
-            new { key = "q" });
+            new { key });
 
         Assert.Throws<ArgumentException>(() =>
             BridgeJsonCodec.Serialize(message, BridgeDirection.NativeToJavaScript));

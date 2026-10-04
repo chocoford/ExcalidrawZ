@@ -33,6 +33,9 @@ Do not mark an item complete based only on static review.
 - [ ] Validate English and Chinese IME composition.
 - [ ] Validate mouse, precision touchpad, touch, and pen input.
 - [ ] Validate keyboard shortcuts, clipboard, and drag-and-drop.
+- [ ] Hold Space before dragging the canvas: pan without drawing/selecting, release Space and confirm the previous tool resumes. Check key repeat, release during a drag, and losing window focus; Space in text editing must still enter a space.
+- [ ] Check slow diagonal two-finger panning on a local precision touchpad at 50%/100%/200% zoom, including very small movements. Compare with a remote Mac trackpad session separately: the host preserves fractional wheel deltas, but cannot recover precision already lost by remote input conversion.
+- [ ] Check Escape cancels an active canvas operation once, without repeated bridge messages.
 - [ ] Measure cold/warm startup, idle memory, and large-document load time.
 - [ ] Kill the WebView2 process and verify recovery without document loss.
 

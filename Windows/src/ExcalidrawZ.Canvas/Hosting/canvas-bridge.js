@@ -211,12 +211,8 @@
     if (fixedToolKeys.has(event.key)) {
       return event.key;
     }
-    if (event.key === " ") {
-      return "space";
-    }
-    if (event.key === "Escape") {
-      return "escape";
-    }
+    // Held Space and Escape belong to the core's synchronous event lifecycle.
+    // A native round trip loses keyup ordering and can recapture synthetic keys.
     return null;
   };
 
@@ -575,10 +571,10 @@
 
         case "canvas.performKeyboardAction": {
           const key = message.payload.key;
-          if (key !== "space" && key !== "escape") {
+          if (key !== "escape") {
             throw new Error(`The canvas keyboard action '${key}' is not supported.`);
           }
-          helper.toggleToolbarAction(key === "space" ? "Space" : "Escape");
+          helper.toggleToolbarAction("Escape");
           break;
         }
 

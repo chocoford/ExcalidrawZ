@@ -6,6 +6,20 @@ const path = require('node:path');
 const { webcrypto } = require('node:crypto');
 const script = fs.readFileSync(path.join(__dirname, '../src/ExcalidrawZ.Canvas/Hosting/canvas-bridge.js'), 'utf8');
 
+class TestElement {
+  constructor(isTextEntry = false) { this.isTextEntry = isTextEntry; }
+  closest() { return this.isTextEntry ? this : null; }
+}
+
+function keyEvent(type, key, overrides = {}) {
+  return { type, key, target: new TestElement(), defaultPrevented: false,
+    propagationStopped: false, repeat: false, isComposing: false,
+    ctrlKey: false, metaKey: false, altKey: false, shiftKey: false,
+    preventDefault() { this.defaultPrevented = true; },
+    stopImmediatePropagation() { this.propagationStopped = true; },
+    ...overrides };
+}
+
 async function harness(overrides = {}) {
   const posts = [], calls = [], listeners = {};
   let receive;
@@ -35,7 +49,7 @@ async function harness(overrides = {}) {
     chrome: { webview: { postMessage: message => posts.push(message), addEventListener: (_, callback) => receive = callback } },
   };
   const context = vm.createContext({ window, location: { hash: '' }, crypto: webcrypto, TextEncoder,
-    queueMicrotask, Uint8Array, atob, console });
+    queueMicrotask, Uint8Array, atob, console, Element: TestElement });
   vm.runInContext(script, context);
   window.webkit.messageHandlers.excalidrawZ.postMessage({ event: 'onload' });
   const send = (event, payload) => {
@@ -295,6 +309,66 @@ test('Ctrl+F inside the canvas requests the native search inspector', async () =
   assert.equal(h.posts[0].event, 'canvas.searchRequested');
   assert.equal(prevented, true);
   assert.equal(stopped, true);
+});
+
+test('Held Space reaches the core synchronously, including repeat and release, without a native round trip', async () => {
+  const h = await harness();
+  const received = [];
+  const events = [keyEvent('keydown', ' '), keyEvent('keydown', ' ', { repeat: true }),
+    keyEvent('keyup', ' ')];
+  for (const event of events) {
+    h.listeners[event.type]?.(event);
+    if (!event.propagationStopped) received.push(event);
+    assert.equal(event.defaultPrevented, false);
+  }
+  assert.deepEqual(received, events);
+  assert.equal(h.posts.length, 0);
+  assert.equal(h.calls.length, 0);
+});
+
+test('Space in text entry is left alone and tool shortcuts still respect text focus', async () => {
+  const h = await harness();
+  const target = new TestElement(true);
+  for (const key of [' ', 'r', '1', 'q']) {
+    const event = keyEvent('keydown', key, { target });
+    h.listeners.keydown(event);
+    assert.equal(event.defaultPrevented, false);
+    assert.equal(event.propagationStopped, false);
+  }
+  assert.equal(h.posts.length, 0);
+});
+
+test('Tool ordering and lock keys continue to use the native toolbar', async () => {
+  const h = await harness();
+  for (const key of ['1', '0', 'r', 'h', 'q']) {
+    const event = keyEvent('keydown', key);
+    h.listeners.keydown(event);
+    assert.equal(event.defaultPrevented, true);
+    assert.equal(event.propagationStopped, true);
+  }
+  assert.deepEqual(h.posts.map(message => message.payload.key), ['1', '0', 'r', 'h', 'q']);
+  assert.ok(h.posts.every(message => message.event === 'canvas.keyboardAction'));
+});
+
+test('Physical and synthetic Escape reach the core without being recaptured', async () => {
+  const h = await harness();
+  for (const isTrusted of [true, false]) {
+    const event = keyEvent('keydown', 'Escape', { isTrusted });
+    h.listeners.keydown(event);
+    assert.equal(event.defaultPrevented, false);
+    assert.equal(event.propagationStopped, false);
+  }
+  assert.equal(h.posts.length, 0);
+});
+
+test('A one-shot native Space command is rejected instead of starting a stuck pan', async () => {
+  const h = await harness({ toggleToolbarAction: key => h.calls.push(['toolbar', key]) });
+  const requestId = h.send('canvas.performKeyboardAction', { key: 'space' });
+  await h.settle();
+  assert.equal(h.calls.length, 0);
+  assert.equal(h.posts.length, 1);
+  assert.equal(h.posts[0].event, 'bridge.error');
+  assert.equal(h.posts[0].correlationId, requestId);
 });
 
 test('Bundled MathJax renders fractions and reports malformed LaTeX without a browser', () => {

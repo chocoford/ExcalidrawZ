@@ -35,7 +35,6 @@ public sealed class CanvasKeyboardShortcutsTests
 
     [TestMethod]
     [DataRow("q")]
-    [DataRow("space")]
     [DataRow("escape")]
     public void IsSupportedAcceptsNonToolCanvasActions(string key)
     {
@@ -49,5 +48,12 @@ public sealed class CanvasKeyboardShortcutsTests
     public void IsSupportedRejectsModifiedOrUnknownKeys(string key)
     {
         Assert.IsFalse(CanvasKeyboardShortcuts.IsSupported(key));
+    }
+
+    [TestMethod]
+    public void HeldSpaceIsNeverAOneShotNativeAction()
+    {
+        Assert.IsFalse(CanvasKeyboardShortcuts.IsSupported("space"));
+        Assert.IsFalse(CanvasKeyboardShortcuts.IsForwardedAction("space"));
     }
 }
