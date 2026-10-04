@@ -1,0 +1,112 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace ExcalidrawZ.Domain.Preferences;
+
+public sealed class AppPreferences
+{
+    public static IReadOnlyList<string> DefaultToolOrder { get; } = Array.AsReadOnly(new[]
+    {
+        "selection", "rectangle", "diamond", "ellipse", "arrow", "line", "freedraw", "text",
+        "image", "eraser", "laser", "lasso", "hand", "frame", "embeddable", "magicframe",
+    });
+
+    public string AppTheme { get; set; } = "system";
+    public string CanvasTheme { get; set; } = "system";
+    public string FileSortField { get; set; } = "updatedAt";
+    public double TrailingSidebarWidth { get; set; } = 350;
+    public Dictionary<string, long> FileRanks { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public string[] ToolOrder { get; set; } = DefaultToolOrder.ToArray();
+    public JsonObject DrawingDefaults { get; set; } = new();
+
+    public void Normalize()
+    {
+        AppTheme = NormalizeTheme(AppTheme);
+        CanvasTheme = NormalizeTheme(CanvasTheme);
+        FileSortField = NormalizeFileSortField(FileSortField);
+        TrailingSidebarWidth = double.IsFinite(TrailingSidebarWidth)
+            ? Math.Clamp(TrailingSidebarWidth, 280, 400)
+            : 350;
+        Dictionary<string, long> normalizedRanks = new(StringComparer.OrdinalIgnoreCase);
+        foreach ((string path, long rank) in FileRanks ?? [])
+        {
+            if (string.IsNullOrWhiteSpace(path) || rank < 0)
+            {
+                continue;
+            }
+
+            try
+            {
+                normalizedRanks[Path.GetFullPath(path)] = rank;
+            }
+            catch (Exception exception) when (exception is ArgumentException or NotSupportedException)
+            {
+                // Ignore malformed paths from an older or manually edited settings file.
+            }
+        }
+        FileRanks = normalizedRanks;
+        ToolOrder = (ToolOrder ?? []).Where(DefaultToolOrder.Contains)
+            .Concat(DefaultToolOrder).Distinct(StringComparer.Ordinal).ToArray();
+        DrawingDefaults = SelectDrawingSettings(DrawingDefaults ?? new());
+    }
+
+    public static string NormalizeTheme(string? theme) => theme is "light" or "dark" ? theme : "system";
+
+    public static string NormalizeFileSortField(string? field) => field switch
+    {
+        "name" => "name",
+        "rank" => "rank",
+        _ => "updatedAt",
+    };
+
+    public static JsonObject SelectDrawingSettings(JsonObject source)
+    {
+        JsonObject result = new();
+        foreach ((string key, JsonNode? value) in source)
+        {
+            if (key is "currentItemStrokeWidthKey" or "currentItemStrokeWidth" or "currentItemStrokeVariability"
+                or "currentItemStrokeColor" or "currentItemBackgroundColor" or "currentItemStrokeStyle"
+                or "currentItemFillStyle" or "currentItemRoughness" or "currentItemOpacity"
+                or "currentItemFontFamily" or "currentItemFontSize" or "currentItemTextAlign"
+                or "currentItemRoundness" or "currentItemArrowType" or "currentItemStartArrowhead"
+                or "currentItemEndArrowhead")
+            {
+                if (value is null or JsonValue)
+                {
+                    result[key] = value?.DeepClone();
+                }
+            }
+        }
+        if (!result.ContainsKey("currentItemStrokeWidthKey") &&
+            result["currentItemStrokeWidth"] is JsonValue width && width.GetValueKind() == JsonValueKind.Number &&
+            JsonSerializer.SerializeToElement(width).TryGetDouble(out double legacyWidth))
+        {
+            string? widthKey = legacyWidth switch { 1 => "thin", 2 => "medium", 4 => "bold", _ => null };
+            if (widthKey is not null) result["currentItemStrokeWidthKey"] = widthKey;
+        }
+        return result;
+    }
+
+    public JsonElement CreateInitialAppState()
+    {
+        // Explicit defaults prevent the web canvas from inheriting the previous file's tool state.
+        JsonObject state = new()
+        {
+            ["currentItemStrokeWidthKey"] = "medium", ["currentItemStrokeWidth"] = 2,
+            ["currentItemStrokeVariability"] = "constant", ["currentItemStrokeColor"] = "#1e1e1e",
+            ["currentItemBackgroundColor"] = "transparent", ["currentItemStrokeStyle"] = "solid",
+            ["currentItemFillStyle"] = "solid", ["currentItemRoughness"] = 1, ["currentItemOpacity"] = 100,
+            ["currentItemFontFamily"] = 5, ["currentItemFontSize"] = 20, ["currentItemTextAlign"] = "left",
+            ["currentItemRoundness"] = "round", ["currentItemArrowType"] = "sharp",
+            ["currentItemStartArrowhead"] = null, ["currentItemEndArrowhead"] = "arrow",
+            ["gridSize"] = null, ["viewBackgroundColor"] = "#ffffff",
+        };
+        foreach ((string key, JsonNode? value) in SelectDrawingSettings(DrawingDefaults))
+            state[key] = value?.DeepClone();
+        state["currentItemStrokeWidth"] = state["currentItemStrokeWidthKey"]?.ToString() switch
+        {
+            "thin" => 1, "bold" => 4, _ => 2,
+        };
+        return JsonSerializer.SerializeToElement(state);
+    }
+}

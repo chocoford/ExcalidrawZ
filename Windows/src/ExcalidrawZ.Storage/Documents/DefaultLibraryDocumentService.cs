@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using ExcalidrawZ.Domain.Documents;
 
 namespace ExcalidrawZ.Storage.Documents;
@@ -16,6 +17,7 @@ public sealed class DefaultLibraryDocumentService(
 {
     public async Task<CreatedLibraryDocument> CreateAsync(
         string? groupPath = null,
+        JsonElement? initialAppState = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(documentStore);
@@ -27,6 +29,10 @@ public sealed class DefaultLibraryDocumentService(
         Directory.CreateDirectory(destinationGroupPath);
         string destinationPath = FindAvailablePath(destinationGroupPath);
         ExcalidrawDocument document = ExcalidrawDocument.CreateEmpty();
+        if (initialAppState is JsonElement appState)
+        {
+            document = document.WithAppState(appState);
+        }
         await documentStore.WriteAsync(
             destinationPath,
             Encoding.UTF8.GetBytes(document.ToJson(writeIndented: true)),
