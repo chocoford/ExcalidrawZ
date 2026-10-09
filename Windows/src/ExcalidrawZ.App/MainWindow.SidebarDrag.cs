@@ -1,9 +1,11 @@
 using ExcalidrawZ.App.ViewModels;
+using ExcalidrawZ.Domain.Documents;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Windows.ApplicationModel.DataTransfer;
+using Windows.Foundation;
 
 namespace ExcalidrawZ.App;
 
@@ -11,6 +13,8 @@ public sealed partial class MainWindow
 {
     private NavigationViewItem? sidebarDocumentDropTarget;
     private NavigationViewItem? sidebarDraggedDocumentItem;
+    private SidebarFileReorderSession? sidebarReorderSession;
+    private bool isCompletingSidebarDrop;
     private bool isOpeningSidebarDocument;
 
     private void ConfigureGroupNavigationDrop(NavigationViewItem item)
@@ -52,13 +56,14 @@ public sealed partial class MainWindow
         }
 
         args.Handled = true;
+        if (sidebarDraggedDocumentItem is not null || isCompletingSidebarDrop) return;
         ShellNavigationView.SelectedItem = item;
         await OpenSidebarDocumentAsync(document);
     }
 
     private async Task OpenSidebarDocumentAsync(SidebarDocumentItem document)
     {
-        if (isOpeningSidebarDocument)
+        if (isOpeningSidebarDocument || sidebarDraggedDocumentItem is not null || isCompletingSidebarDrop)
         {
             return;
         }
@@ -88,13 +93,22 @@ public sealed partial class MainWindow
                 {
                     DataContext: SidebarDocumentItem document,
                 } item,
-            } || !libraryWorkspace.IsInLibrary(document.Path))
+            } || isCompletingSidebarDrop || isDisposed || !libraryWorkspace.IsInLibrary(document.Path))
         {
             args.Cancel = true;
             return;
         }
 
+        string? groupPath = Path.GetDirectoryName(document.Path);
+        if (groupPath is null || !groupNavigationItems.TryGetValue(groupPath, out NavigationViewItem? group))
+        {
+            args.Cancel = true;
+            return;
+        }
+        ClearSidebarDragState();
         sidebarDraggedDocumentItem = item;
+        sidebarReorderSession = new(group.MenuItems.OfType<NavigationViewItem>()
+            .Select(row => row.DataContext).OfType<SidebarDocumentItem>().Select(file => file.Path).ToArray(), document.Path);
         item.Opacity = 0.45;
         args.AllowedOperations = DataPackageOperation.Move;
         args.Data.Properties.Title = document.DisplayName;
@@ -112,11 +126,84 @@ public sealed partial class MainWindow
             return;
         }
 
+        PreviewSidebarDocumentDrop(item, args);
+    }
+
+    private void Sidebar_DragOver(object sender, DragEventArgs args)
+    {
+        if (sidebarDraggedDocumentItem is not null)
+        {
+            args.DragUIOverride.IsCaptionVisible = false;
+            args.DragUIOverride.IsGlyphVisible = false;
+        }
+        if (FindSidebarDocumentDropTarget(args) is { } item) PreviewSidebarDocumentDrop(item, args);
+    }
+
+    private async void Sidebar_Drop(object sender, DragEventArgs args)
+    {
+        if (FindSidebarDocumentDropTarget(args) is { } item) await DropSidebarDocumentAsync(item, args);
+    }
+
+    private NavigationViewItem? FindSidebarDocumentDropTarget(DragEventArgs args)
+    {
+        if (sidebarDraggedDocumentItem is null || isCompletingSidebarDrop ||
+            !ShellNavigationView.IsPaneOpen || !MyFilesHeader.IsExpanded) return null;
+        Point pointer = args.GetPosition(ShellNavigationView);
+        NavigationViewItem? closest = null;
+        double closestDistance = double.MaxValue;
+        foreach (NavigationViewItem item in documentNavigationItems.Values)
+        {
+            if (!IsSidebarDocumentRowVisible(item)) continue;
+            Point top = item.TransformToVisual(ShellNavigationView).TransformPoint(new Point());
+            if (pointer.X < top.X || pointer.X > top.X + item.ActualWidth) continue;
+            double distance = Math.Max(top.Y - pointer.Y, pointer.Y - top.Y - item.ActualHeight);
+            if (distance <= 6 && distance < closestDistance)
+            {
+                closest = item;
+                closestDistance = distance;
+            }
+        }
+        return closest;
+    }
+
+    private bool IsSidebarDocumentRowVisible(NavigationViewItem item)
+    {
+        if (!item.IsLoaded || item.ActualHeight <= 0 || item.DataContext is not SidebarDocumentItem document) return false;
+        string? groupPath = Path.GetDirectoryName(document.Path);
+        while (groupPath is not null && groupNavigationItems.TryGetValue(groupPath, out NavigationViewItem? group))
+        {
+            if (!group.IsExpanded) return false;
+            groupPath = Path.GetDirectoryName(groupPath);
+        }
+        return true;
+    }
+
+    private void PreviewSidebarDocumentDrop(NavigationViewItem item, DragEventArgs args)
+    {
+        if (sidebarDraggedDocumentItem is null || isCompletingSidebarDrop ||
+            item.DataContext is not SidebarDocumentItem target) return;
+
+        Point top = item.TransformToVisual(ShellNavigationView).TransformPoint(new Point());
+        double pointerY = args.GetPosition(ShellNavigationView).Y;
+        SidebarFileDropPlacement placement = SidebarFileReorderSession.GetPlacement(pointerY - top.Y, item.ActualHeight);
         args.AcceptedOperation = DataPackageOperation.Move;
-        args.DragUIOverride.Caption = "Move and reorder";
-        args.DragUIOverride.IsCaptionVisible = true;
-        ShowSidebarDropIndicator(item, IsDropBefore(args, item));
+        args.DragUIOverride.IsCaptionVisible = false;
+        args.DragUIOverride.IsGlyphVisible = false;
         args.Handled = true;
+
+        if (sidebarReorderSession is { } session && string.Equals(
+            Path.GetDirectoryName(session.SourcePath), Path.GetDirectoryName(target.Path), StringComparison.OrdinalIgnoreCase))
+        {
+            if (session.Preview(target.Path, placement, pointerY, top.Y, item.ActualHeight))
+            {
+                ClearSidebarDropIndicator();
+                ApplySidebarDocumentOrder(Path.GetDirectoryName(session.SourcePath)!, session.Order);
+            }
+        }
+        else
+        {
+            ShowSidebarDropIndicator(item, placement);
+        }
     }
 
     private void DocumentNavigationItem_DragLeave(object sender, DragEventArgs args)
@@ -129,28 +216,39 @@ public sealed partial class MainWindow
 
     private void GroupNavigationItem_DragOver(object sender, DragEventArgs args)
     {
+        if (FindSidebarDocumentDropTarget(args) is { } documentItem)
+        {
+            PreviewSidebarDocumentDrop(documentItem, args);
+            return;
+        }
         if (sender is not NavigationViewItem
             {
                 DataContext: SidebarGroupItem group,
-            } item || sidebarDraggedDocumentItem is null ||
+            } item || sidebarDraggedDocumentItem is null || isCompletingSidebarDrop ||
             !libraryWorkspace.IsInLibrary(group.Path))
         {
             return;
         }
 
         args.AcceptedOperation = DataPackageOperation.Move;
-        args.DragUIOverride.Caption = $"Move to {group.DisplayName}";
-        args.DragUIOverride.IsCaptionVisible = true;
+        args.DragUIOverride.IsCaptionVisible = false;
+        args.DragUIOverride.IsGlyphVisible = false;
         ShowSidebarGroupDropIndicator(item);
         args.Handled = true;
     }
 
     private async void GroupNavigationItem_Drop(object sender, DragEventArgs args)
     {
+        if (isCompletingSidebarDrop) return;
+        if (FindSidebarDocumentDropTarget(args) is { } documentItem)
+        {
+            await DropSidebarDocumentAsync(documentItem, args);
+            return;
+        }
         if (sender is not NavigationViewItem
             {
                 DataContext: SidebarGroupItem group,
-            } || !args.DataView.Contains(StandardDataFormats.Text))
+            } || sidebarDraggedDocumentItem?.DataContext is not SidebarDocumentItem sourceDocument)
         {
             ClearSidebarDragState();
             return;
@@ -158,11 +256,12 @@ public sealed partial class MainWindow
 
         args.AcceptedOperation = DataPackageOperation.Move;
         args.Handled = true;
+        isCompletingSidebarDrop = true;
         ClearSidebarDropIndicator();
         try
         {
-            string sourcePath = await args.DataView.GetTextAsync();
-            await MoveSidebarDocumentToGroupAsync(sourcePath, group);
+            CancelSidebarReorderPreview();
+            await MoveSidebarDocumentToGroupAsync(sourceDocument.Path, group);
         }
         catch (Exception exception)
         {
@@ -176,24 +275,44 @@ public sealed partial class MainWindow
 
     private async void DocumentNavigationItem_Drop(object sender, DragEventArgs args)
     {
-        if (sender is not NavigationViewItem
-            {
-                DataContext: SidebarDocumentItem target,
-            } item || !args.DataView.Contains(StandardDataFormats.Text))
+        if (sender is NavigationViewItem item) await DropSidebarDocumentAsync(item, args);
+    }
+
+    private async Task DropSidebarDocumentAsync(NavigationViewItem item, DragEventArgs args)
+    {
+        if (item.DataContext is not SidebarDocumentItem target ||
+            sidebarDraggedDocumentItem?.DataContext is not SidebarDocumentItem sourceDocument ||
+            isCompletingSidebarDrop)
         {
-            ClearSidebarDragState();
             return;
         }
 
-        bool insertBefore = IsDropBefore(args, item);
+        SidebarFileDropPlacement placement = SidebarFileReorderSession.GetPlacement(
+            args.GetPosition(item).Y, item.ActualHeight);
+        PreviewSidebarDocumentDrop(item, args);
         args.AcceptedOperation = DataPackageOperation.Move;
         args.Handled = true;
+        isCompletingSidebarDrop = true;
         ClearSidebarDropIndicator();
 
         try
         {
-            string sourcePath = await args.DataView.GetTextAsync();
-            await ReorderSidebarDocumentAsync(sourcePath, target.Path, insertBefore);
+            if (sidebarReorderSession is { } session && string.Equals(
+                Path.GetDirectoryName(session.SourcePath), Path.GetDirectoryName(target.Path), StringComparison.OrdinalIgnoreCase))
+            {
+                if (session.HasChanges)
+                {
+                    SettingsViewControl.SetCustomFileOrders(new[] { session.Order });
+                    SetActiveGroup(activeGroupPath);
+                    ViewModel.StatusText = "File order updated.";
+                }
+                sidebarReorderSession = null;
+            }
+            else
+            {
+                CancelSidebarReorderPreview();
+                await ReorderSidebarDocumentAsync(sourceDocument.Path, target.Path, placement == SidebarFileDropPlacement.Before);
+            }
         }
         catch (Exception exception)
         {
@@ -209,7 +328,7 @@ public sealed partial class MainWindow
         UIElement sender,
         DropCompletedEventArgs args)
     {
-        ClearSidebarDragState();
+        if (!isCompletingSidebarDrop) ClearSidebarDragState();
     }
 
     private async Task ReorderSidebarDocumentAsync(
@@ -346,12 +465,7 @@ public sealed partial class MainWindow
         ViewModel.StatusText = $"Moved {sourceDocument.DisplayName} to {targetGroup.DisplayName}.";
     }
 
-    private static bool IsDropBefore(DragEventArgs args, FrameworkElement target)
-    {
-        return args.GetPosition(target).Y < target.ActualHeight / 2;
-    }
-
-    private void ShowSidebarDropIndicator(NavigationViewItem target, bool before)
+    private void ShowSidebarDropIndicator(NavigationViewItem target, SidebarFileDropPlacement placement)
     {
         if (!ReferenceEquals(sidebarDocumentDropTarget, target))
         {
@@ -361,9 +475,12 @@ public sealed partial class MainWindow
 
         target.BorderBrush = new SolidColorBrush(
             systemSettings.GetColorValue(Windows.UI.ViewManagement.UIColorType.Accent));
-        target.BorderThickness = before
-            ? new Thickness(0, 2, 0, 0)
-            : new Thickness(0, 0, 0, 2);
+        target.BorderThickness = placement switch
+        {
+            SidebarFileDropPlacement.Before => new Thickness(0, 2, 0, 0),
+            SidebarFileDropPlacement.After => new Thickness(0, 0, 0, 2),
+            _ => new Thickness(2),
+        };
     }
 
     private void ShowSidebarGroupDropIndicator(NavigationViewItem target)
@@ -392,10 +509,22 @@ public sealed partial class MainWindow
     private void ClearSidebarDragState()
     {
         ClearSidebarDropIndicator();
+        CancelSidebarReorderPreview();
+        isCompletingSidebarDrop = false;
         if (sidebarDraggedDocumentItem is not null)
         {
             sidebarDraggedDocumentItem.Opacity = 1;
             sidebarDraggedDocumentItem = null;
+        }
+    }
+
+    private void CancelSidebarReorderPreview()
+    {
+        SidebarFileReorderSession? session = sidebarReorderSession;
+        sidebarReorderSession = null;
+        if (!isDisposed && session is { HasChanges: true })
+        {
+            ApplySidebarDocumentOrder(Path.GetDirectoryName(session.SourcePath)!, session.OriginalOrder);
         }
     }
 }

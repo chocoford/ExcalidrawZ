@@ -133,6 +133,8 @@ public sealed partial class MainWindow : Window, IDisposable
         }
 
         isDisposed = true;
+        ClearSidebarDragState();
+        StopSidebarReorderAnimations();
         StopTrailingSidebarAnimation();
         CompleteActiveFileCover();
         _ = SettingsViewControl.DisposeAsync().AsTask();

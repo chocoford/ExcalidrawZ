@@ -309,6 +309,8 @@ public sealed partial class MainWindow
 
     private void RefreshRecentDocumentNavigationItems()
     {
+        ClearSidebarDragState();
+        StopSidebarReorderAnimations();
         MyFilesHeader.MenuItems.Clear();
         groupNavigationItems.Clear();
         documentNavigationItems.Clear();
