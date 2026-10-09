@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using ExcalidrawZ.Canvas.Synchronization;
+using ExcalidrawZ.Domain.Documents;
 using Microsoft.UI.Xaml.Media;
 
 namespace ExcalidrawZ.App.ViewModels;
@@ -11,6 +12,12 @@ public sealed class MainWindowViewModel : ObservableObject
     private string statusText = "Starting WebView2…";
     private bool isCanvasReady;
     private bool isDirty;
+    private readonly DocumentSearchResults<SidebarDocumentItem> homeSearch;
+
+    public MainWindowViewModel()
+    {
+        homeSearch = new(RecentDocuments, document => document.DisplayName, document => document.Path);
+    }
 
     public string DocumentName
     {
@@ -54,7 +61,7 @@ public sealed class MainWindowViewModel : ObservableObject
 
     public ObservableCollection<SidebarDocumentItem> RecentDocuments { get; } = [];
 
-    public ObservableCollection<SidebarDocumentItem> FilteredDocuments { get; } = [];
+    public ObservableCollection<SidebarDocumentItem> HomeSearchResults => homeSearch.Items;
 
     public ObservableCollection<SidebarDocumentItem> GroupDocuments { get; } = [];
 
@@ -70,32 +77,15 @@ public sealed class MainWindowViewModel : ObservableObject
             {
                 existing.SetDisplayLocation(displayLocation);
             }
-            RecentDocuments.Remove(existing);
-            RecentDocuments.Insert(0, existing);
-            FilterDocuments();
+            int index = RecentDocuments.IndexOf(existing);
+            if (index > 0) RecentDocuments.Move(index, 0);
             return;
         }
 
         RecentDocuments.Insert(0, SidebarDocumentItem.FromPath(path, displayLocation));
-        FilterDocuments();
     }
 
-    public void FilterDocuments(string? query = null)
-    {
-        IEnumerable<SidebarDocumentItem> documents = RecentDocuments;
-        if (!string.IsNullOrWhiteSpace(query))
-        {
-            documents = documents.Where(item =>
-                item.DisplayName.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
-                item.Path.Contains(query, StringComparison.CurrentCultureIgnoreCase));
-        }
-
-        FilteredDocuments.Clear();
-        foreach (SidebarDocumentItem document in documents)
-        {
-            FilteredDocuments.Add(document);
-        }
-    }
+    public void SearchDocuments(string? query) => homeSearch.UpdateQuery(query);
 
     public void SetGroupDocuments(IEnumerable<SidebarDocumentItem> documents)
     {
@@ -113,7 +103,6 @@ public sealed class MainWindowViewModel : ObservableObject
         if (document is not null)
         {
             RecentDocuments.Remove(document);
-            FilterDocuments();
         }
     }
 
@@ -128,7 +117,6 @@ public sealed class MainWindowViewModel : ObservableObject
         {
             RecentDocuments.Remove(document);
         }
-        FilterDocuments();
     }
 }
 

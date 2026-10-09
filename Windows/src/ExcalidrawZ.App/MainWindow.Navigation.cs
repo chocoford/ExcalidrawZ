@@ -97,17 +97,10 @@ public sealed partial class MainWindow
                 break;
             case "FileHome":
                 HomeSearchBox.Text = string.Empty;
-                ViewModel.FilterDocuments();
                 UpdateEmptyStates();
                 ShowPage(MainPage.FileHome);
                 break;
         }
-    }
-
-    private void HomeSearchBox_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
-    {
-        ViewModel.FilterDocuments(sender.Text);
-        UpdateEmptyStates();
     }
 
     private async void NewGroupButton_Click(object sender, RoutedEventArgs e)
@@ -239,6 +232,7 @@ public sealed partial class MainWindow
         MainPage previousPage = currentPage;
         if (previousPage == MainPage.Canvas && page != MainPage.Canvas) InvalidateCurrentDocumentCoverIfNeeded();
         currentPage = page;
+        if (page != MainPage.Home) HomeSearchBox.IsSuggestionListOpen = false;
         if (page != MainPage.Canvas) CompleteTrailingSidebarAnimation();
         PreparePageVisibility(previousPage, page);
         if (page == MainPage.Canvas)

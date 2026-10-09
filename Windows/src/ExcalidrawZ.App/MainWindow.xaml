@@ -646,32 +646,29 @@
               x:Name="HomeSearchBox"
               Width="560"
               Height="40"
-              Background="{ThemeResource ControlFillColorDefaultBrush}"
-              BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
-              BorderThickness="1"
               HorizontalAlignment="Center"
-              CornerRadius="20"
               PlaceholderText="Search"
               QueryIcon="Find"
+              ItemsSource="{x:Bind ViewModel.HomeSearchResults, Mode=OneWay}"
+              MaxSuggestionListHeight="360"
+              TextMemberPath="DisplayName"
+              UpdateTextOnSelect="False"
+              GotFocus="HomeSearchBox_GotFocus"
+              QuerySubmitted="HomeSearchBox_QuerySubmitted"
               TextChanged="HomeSearchBox_TextChanged"
               VerticalContentAlignment="Center">
-              <AutoSuggestBox.Resources>
-                <!-- AutoSuggestBox normally emphasizes only the lower edge on
-                     focus. A capsule needs one balanced outline and symmetric
-                     content in every state. -->
-                <Thickness x:Key="TextControlBorderThemeThickness">1</Thickness>
-                <Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
-                <Thickness x:Key="TextControlThemePadding">16,0,8,0</Thickness>
-                <StaticResource
-                  x:Key="TextControlBorderBrush"
-                  ResourceKey="ControlStrokeColorDefaultBrush" />
-                <StaticResource
-                  x:Key="TextControlBorderBrushPointerOver"
-                  ResourceKey="ControlStrokeColorSecondaryBrush" />
-                <StaticResource
-                  x:Key="TextControlBorderBrushFocused"
-                  ResourceKey="AccentFillColorDefaultBrush" />
-              </AutoSuggestBox.Resources>
+              <AutoSuggestBox.ItemTemplate>
+                <DataTemplate>
+                  <Grid Padding="0,6" ColumnDefinitions="20,*" ColumnSpacing="10">
+                    <FontIcon FontSize="16" Glyph="&#xE8A5;" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Spacing="2">
+                      <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding DisplayLocation}" FontSize="12"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                  </Grid>
+                </DataTemplate>
+              </AutoSuggestBox.ItemTemplate>
             </AutoSuggestBox>
 
             <StackPanel Spacing="12">
@@ -683,7 +680,7 @@
               <Grid MinHeight="190">
                 <ListView
                   x:Name="HomeRecentDocumentsList"
-                  ItemsSource="{x:Bind ViewModel.FilteredDocuments, Mode=OneWay}"
+                  ItemsSource="{x:Bind ViewModel.RecentDocuments, Mode=OneWay}"
                   SelectionMode="None"
                   ScrollViewer.CanContentRenderOutsideBounds="True"
                   ScrollViewer.HorizontalScrollBarVisibility="Auto"

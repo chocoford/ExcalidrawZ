@@ -275,7 +275,7 @@ public sealed partial class MainWindow
 
     private void UpdateEmptyStates()
     {
-        HomeRecentEmptyText.Visibility = ViewModel.FilteredDocuments.Count == 0
+        HomeRecentEmptyText.Visibility = ViewModel.RecentDocuments.Count == 0
             ? Visibility.Visible
             : Visibility.Collapsed;
         FileHomeEmptyState.Visibility = ViewModel.GroupDocuments.Count == 0
