@@ -13,12 +13,14 @@ public sealed partial class MainWindow
     private sealed record FileCoverRequest(
         SidebarDocumentItem Document,
         string Theme,
-        int Generation);
+        int Generation,
+        long Revision);
 
     private readonly Queue<FileCoverRequest> pendingFileCovers = new();
     private readonly HashSet<string> queuedFileCoverPaths = new(StringComparer.OrdinalIgnoreCase);
     private FileCoverRequest? activeFileCover;
     private string? activeFileCoverCorrelationId;
+    private CancellationTokenSource? activeFileCoverTimeout;
     private bool isPreparingFileCover;
     private bool currentDocumentCoverNeedsRefresh;
     private int fileCoverGeneration;
@@ -36,12 +38,10 @@ public sealed partial class MainWindow
         foreach (SidebarDocumentItem document in ViewModel.RecentDocuments)
         {
             bool isActiveRequest = activeFileCover is not null &&
+                ReferenceEquals(activeFileCover.Document, document) &&
                 activeFileCover.Generation == fileCoverGeneration &&
-                string.Equals(activeFileCover.Theme, theme, StringComparison.Ordinal) &&
-                string.Equals(
-                    activeFileCover.Document.Path,
-                    document.Path,
-                    StringComparison.OrdinalIgnoreCase);
+                activeFileCover.Revision == document.CoverRevision &&
+                string.Equals(activeFileCover.Theme, theme, StringComparison.Ordinal);
             if (document.CoverTheme == theme ||
                 isActiveRequest ||
                 !queuedFileCoverPaths.Add(document.Path))
@@ -52,19 +52,20 @@ public sealed partial class MainWindow
             pendingFileCovers.Enqueue(new FileCoverRequest(
                 document,
                 theme,
-                fileCoverGeneration));
+                fileCoverGeneration,
+                document.CoverRevision));
         }
 
         TryStartNextFileCover();
     }
 
+    private bool CanGenerateFileCovers => !isDisposed && canvasHost is not null &&
+        ViewModel.IsCanvasReady && currentPage != MainPage.Canvas &&
+        pendingDocumentLoad is null && pendingDocumentSnapshot is null;
+
     private void TryStartNextFileCover()
     {
-        if (canvasHost is null ||
-            !ViewModel.IsCanvasReady ||
-            currentPage == MainPage.Canvas ||
-            pendingDocumentLoad is not null ||
-            pendingDocumentSnapshot is not null ||
+        if (!CanGenerateFileCovers ||
             activeFileCover is not null ||
             isPreparingFileCover)
         {
@@ -82,15 +83,24 @@ public sealed partial class MainWindow
             while (pendingFileCovers.TryDequeue(out FileCoverRequest? request))
             {
                 queuedFileCoverPaths.Remove(request.Document.Path);
+                SidebarDocumentItem? currentDocument = ViewModel.RecentDocuments.FirstOrDefault(
+                    document => string.Equals(document.Path, request.Document.Path, StringComparison.OrdinalIgnoreCase));
                 if (request.Generation != fileCoverGeneration ||
-                    request.Document.CoverTheme == request.Theme)
+                    currentDocument is null || currentDocument.CoverTheme == request.Theme)
                 {
                     continue;
                 }
 
+                request = request with { Document = currentDocument, Revision = currentDocument.CoverRevision };
                 try
                 {
                     string json = await File.ReadAllTextAsync(request.Document.Path);
+                    if (!IsFileCoverCurrent(request)) continue;
+                    if (!CanGenerateFileCovers)
+                    {
+                        if (queuedFileCoverPaths.Add(request.Document.Path)) pendingFileCovers.Enqueue(request);
+                        return;
+                    }
                     ExcalidrawDocument document = ExcalidrawDocument.Parse(json);
                     BridgeMessage message = BridgeMessage.Create(
                         BridgeEvents.RequestPreview,
@@ -102,11 +112,14 @@ public sealed partial class MainWindow
 
                     activeFileCover = request;
                     activeFileCoverCorrelationId = message.MessageId;
-                    canvasHost?.Send(message);
+                    activeFileCoverTimeout = new();
+                    _ = ExpireFileCoverAsync(message.MessageId, activeFileCoverTimeout.Token);
+                    canvasHost!.Send(message);
                     return;
                 }
                 catch (Exception)
                 {
+                    if (ReferenceEquals(activeFileCover, request)) CompleteActiveFileCover();
                     // A malformed or unavailable file should not block the remaining previews.
                 }
             }
@@ -133,7 +146,7 @@ public sealed partial class MainWindow
         try
         {
             if (request is null ||
-                request.Generation != fileCoverGeneration ||
+                !IsFileCoverCurrent(request) ||
                 !message.Payload.TryGetProperty("blobData", out var blobDataElement))
             {
                 return;
@@ -158,11 +171,11 @@ public sealed partial class MainWindow
             BitmapImage image = new();
             ConfigureCoverDecodeSize(image, message.Payload);
             await image.SetSourceAsync(stream);
-            request.Document.SetCover(image, request.Theme);
+            if (IsFileCoverCurrent(request)) request.Document.TrySetCover(image, request.Theme, request.Revision);
         }
         catch (Exception)
         {
-            // Keep the neutral placeholder when a preview cannot be decoded.
+            // Keep the previous complete cover when a replacement cannot be decoded.
         }
         finally
         {
@@ -188,9 +201,26 @@ public sealed partial class MainWindow
 
     private void CompleteActiveFileCover()
     {
+        activeFileCoverTimeout?.Cancel();
+        activeFileCoverTimeout?.Dispose();
+        activeFileCoverTimeout = null;
         activeFileCover = null;
         activeFileCoverCorrelationId = null;
     }
+
+    private async Task ExpireFileCoverAsync(string correlationId, CancellationToken cancellationToken)
+    {
+        try { await Task.Delay(BridgeRequestTimeout, cancellationToken); }
+        catch (OperationCanceledException) { return; }
+
+        if (!string.Equals(correlationId, activeFileCoverCorrelationId, StringComparison.Ordinal)) return;
+        CompleteActiveFileCover();
+        TryStartNextFileCover();
+    }
+
+    private bool IsFileCoverCurrent(FileCoverRequest request) => !isDisposed &&
+        request.Generation == fileCoverGeneration && request.Revision == request.Document.CoverRevision &&
+        ViewModel.RecentDocuments.Contains(request.Document);
 
     private static void ConfigureCoverDecodeSize(BitmapImage image, System.Text.Json.JsonElement payload)
     {

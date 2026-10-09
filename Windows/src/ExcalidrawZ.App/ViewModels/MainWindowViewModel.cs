@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using ExcalidrawZ.Canvas.Synchronization;
 using Microsoft.UI.Xaml.Media;
 
 namespace ExcalidrawZ.App.ViewModels;
@@ -144,7 +145,7 @@ public sealed record CollaborationRoomItem(
 
 public sealed class SidebarDocumentItem : ObservableObject
 {
-    private ImageSource? coverImage;
+    private readonly DocumentCoverCache<ImageSource> coverCache = new();
     private string displayLocation;
     private string modifiedText;
 
@@ -176,13 +177,11 @@ public sealed class SidebarDocumentItem : ObservableObject
         private set => SetProperty(ref modifiedText, value);
     }
 
-    public ImageSource? CoverImage
-    {
-        get => coverImage;
-        private set => SetProperty(ref coverImage, value);
-    }
+    public ImageSource? CoverImage => coverCache.Image;
 
-    public string? CoverTheme { get; private set; }
+    public string? CoverTheme => coverCache.Theme;
+
+    public long CoverRevision => coverCache.Revision;
 
     public static SidebarDocumentItem FromPath(string path, string? displayLocation = null)
     {
@@ -209,10 +208,11 @@ public sealed class SidebarDocumentItem : ObservableObject
         }
     }
 
-    public void SetCover(ImageSource image, string theme)
+    public bool TrySetCover(ImageSource image, string theme, long revision)
     {
-        CoverTheme = theme;
-        CoverImage = image;
+        if (!coverCache.TryUpdate(image, theme, revision)) return false;
+        OnPropertyChanged(nameof(CoverImage));
+        return true;
     }
 
     public void RefreshAfterSave(bool invalidateCover = true)
@@ -223,8 +223,7 @@ public sealed class SidebarDocumentItem : ObservableObject
             : $"Modified {modified:g}";
         if (invalidateCover)
         {
-            CoverTheme = null;
-            CoverImage = null;
+            coverCache.Invalidate();
         }
     }
 

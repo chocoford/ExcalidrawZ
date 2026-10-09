@@ -237,6 +237,7 @@ public sealed partial class MainWindow
         PageTransitionDirection direction = PageTransitionDirection.Automatic)
     {
         MainPage previousPage = currentPage;
+        if (previousPage == MainPage.Canvas && page != MainPage.Canvas) InvalidateCurrentDocumentCoverIfNeeded();
         currentPage = page;
         if (page != MainPage.Canvas) CompleteTrailingSidebarAnimation();
         PreparePageVisibility(previousPage, page);
