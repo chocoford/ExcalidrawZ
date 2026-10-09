@@ -77,6 +77,11 @@ public sealed partial class PresentationPanel : UserControl
         ConfigurationChanged?.Invoke(this, Configuration);
     }
     private void RetryButton_Click(object sender, RoutedEventArgs args) => RefreshRequested?.Invoke(this, EventArgs.Empty);
+    private void SlidesList_SelectionChanged(object sender, SelectionChangedEventArgs args)
+    {
+        foreach (PresentationSlideItem item in args.RemovedItems) item.IsSelected = false;
+        foreach (PresentationSlideItem item in args.AddedItems) item.IsSelected = true;
+    }
     private void Preview_SizeChanged(object sender, SizeChangedEventArgs args)
     {
         if (sender is Border { Child: Grid grid } && args.NewSize.Width > 0) grid.Height = args.NewSize.Width * 10 / 16;
@@ -84,6 +89,7 @@ public sealed partial class PresentationPanel : UserControl
     private void TransitionButton_Click(object sender, RoutedEventArgs args)
     {
         if (sender is not Button { Tag: PresentationSlideItem item } button || !canEdit) return;
+        SlidesList.SelectedItem = item;
         MenuFlyout menu = new();
         foreach (string transition in PresentationTransitions.All)
         {
@@ -96,6 +102,7 @@ public sealed partial class PresentationPanel : UserControl
     private void DurationButton_Click(object sender, RoutedEventArgs args)
     {
         if (sender is not Button { Tag: PresentationSlideItem item } button || !canEdit) return;
+        SlidesList.SelectedItem = item;
         StackPanel content = new() { Width = 230, Spacing = 12 };
         content.Children.Add(new TextBlock { Text = "Transition duration", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         Slider slider = new() { Minimum = 0.1, Maximum = 3, StepFrequency = 0.1, Value = item.Page.TransitionDuration };
@@ -108,8 +115,9 @@ public sealed partial class PresentationPanel : UserControl
     private void PageOptionsButton_Click(object sender, RoutedEventArgs args)
     {
         if (sender is not Button { Tag: PresentationSlideItem item } button || !canEdit) return;
+        SlidesList.SelectedItem = item;
         MenuFlyout menu = new();
-        ToggleMenuFlyoutItem hidden = new() { Text = "Hide from presentation", IsChecked = item.Page.IsHidden };
+        ToggleMenuFlyoutItem hidden = new() { Text = "Hide from presentation", IsChecked = item.Page.IsHidden, Icon = new FontIcon { Glyph = "\uED1A" } };
         hidden.Click += (_, _) => { if (!canEdit || !items.Contains(item)) return; item.Page = item.Page with { IsHidden = !item.Page.IsHidden }; Changed(); };
         menu.Items.Add(hidden);
         MenuFlyoutItem notes = new() { Text = "Speaker notes", Icon = new FontIcon { Glyph = "\uE70B" } };
@@ -136,12 +144,15 @@ public sealed partial class PresentationPanel : UserControl
     }
     private void Slide_PointerEntered(object sender, PointerRoutedEventArgs args) => SetTransitionHover(sender, true);
     private void Slide_PointerExited(object sender, PointerRoutedEventArgs args) => SetTransitionHover(sender, false);
-    private void TransitionButton_GotFocus(object sender, RoutedEventArgs args) { if (sender is Button button) button.Opacity = 1; }
-    private void TransitionButton_LostFocus(object sender, RoutedEventArgs args) { if (sender is Button { Tag: PresentationSlideItem item } button) button.Opacity = item.TransitionOpacity; }
+    private void Slide_Unloaded(object sender, RoutedEventArgs args)
+    {
+        if (sender is StackPanel { Tag: PresentationSlideItem item }) { item.IsHovered = false; item.IsTransitionFocused = false; }
+    }
+    private void TransitionButton_GotFocus(object sender, RoutedEventArgs args) { if (sender is Button { Tag: PresentationSlideItem item }) item.IsTransitionFocused = true; }
+    private void TransitionButton_LostFocus(object sender, RoutedEventArgs args) { if (sender is Button { Tag: PresentationSlideItem item }) item.IsTransitionFocused = false; }
     private static void SetTransitionHover(object sender, bool hovered)
     {
-        if (sender is StackPanel panel && panel.Children[0] is StackPanel controls && controls.Children[0] is Button { Tag: PresentationSlideItem item } button)
-            button.Opacity = hovered || button.FocusState != FocusState.Unfocused || item.Page.Transition != "none" ? 1 : 0;
+        if (sender is StackPanel { Tag: PresentationSlideItem item }) item.IsHovered = hovered;
     }
     private void SlidesList_DragItemsStarting(object sender, DragItemsStartingEventArgs args)
     {
@@ -164,20 +175,29 @@ public sealed class PresentationSlideItem(PresentationFrame frame, PresentationP
     private PresentationPage page = page;
     private BitmapImage? preview;
     private int number;
+    private bool isSelected;
+    private bool isHovered;
+    private bool isTransitionFocused;
     public string Theme { get; set; } = theme;
     public string? PreviewKey { get; set; }
     public PresentationFrame Frame { get => frame; set { if (SetProperty(ref frame, value)) OnPropertyChanged(nameof(Title)); } }
-    public PresentationPage Page { get => page; set { if (SetProperty(ref page, value)) foreach (string name in new[] { nameof(TransitionLabel), nameof(DurationLabel), nameof(TransitionOpacity), nameof(AddTransitionVisibility), nameof(ConfiguredTransitionVisibility), nameof(PageOpacity) }) OnPropertyChanged(name); } }
+    public PresentationPage Page { get => page; set { if (SetProperty(ref page, value)) foreach (string name in new[] { nameof(TransitionLabel), nameof(DurationLabel), nameof(TransitionOpacity), nameof(IsTransitionInteractive), nameof(AddTransitionVisibility), nameof(ConfiguredTransitionVisibility), nameof(PageOpacity) }) OnPropertyChanged(name); } }
     public int Number { get => number; set => SetProperty(ref number, value); }
+    public bool IsSelected { get => isSelected; set { if (SetProperty(ref isSelected, value)) OnPropertyChanged(nameof(SelectionVisibility)); } }
+    public bool IsHovered { get => isHovered; set { if (SetProperty(ref isHovered, value)) NotifyTransitionInteraction(); } }
+    public bool IsTransitionFocused { get => isTransitionFocused; set { if (SetProperty(ref isTransitionFocused, value)) NotifyTransitionInteraction(); } }
+    public Visibility SelectionVisibility => IsSelected ? Visibility.Visible : Visibility.Collapsed;
     public string Title => Frame.Title;
     public BitmapImage? Preview { get => preview; set { if (SetProperty(ref preview, value)) { OnPropertyChanged(nameof(IsPreviewMissing)); OnPropertyChanged(nameof(PreviewLoadingVisibility)); } } }
     public bool IsPreviewMissing => Preview is null;
     public Visibility PreviewLoadingVisibility => IsPreviewMissing ? Visibility.Visible : Visibility.Collapsed;
     public double PageOpacity => Page.IsHidden ? 0.45 : 1;
-    public double TransitionOpacity => Page.Transition == "none" ? 0 : 1;
+    public bool IsTransitionInteractive => IsHovered || IsTransitionFocused || Page.Transition != "none";
+    public double TransitionOpacity => IsTransitionInteractive ? 1 : 0;
     public Visibility AddTransitionVisibility => Page.Transition == "none" ? Visibility.Visible : Visibility.Collapsed;
     public Visibility ConfiguredTransitionVisibility => Page.Transition == "none" ? Visibility.Collapsed : Visibility.Visible;
     public string TransitionLabel => Label(Page.Transition);
     public string DurationLabel => Page.TransitionDuration.ToString("0.0", CultureInfo.CurrentCulture) + " s";
+    private void NotifyTransitionInteraction() { OnPropertyChanged(nameof(TransitionOpacity)); OnPropertyChanged(nameof(IsTransitionInteractive)); }
     public static string Label(string transition) => transition switch { "fade" => "Fade", "slide" => "Slide", "zoom" => "Zoom", _ => "None" };
 }

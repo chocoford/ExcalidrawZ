@@ -5,7 +5,7 @@
   xmlns:controls="using:Microsoft.UI.Xaml.Controls"
   xmlns:views="using:ExcalidrawZ.App.Views">
 
-  <Grid x:Name="RootGrid" Background="Transparent" RowDefinitions="40,*">
+  <Grid x:Name="RootGrid" Background="Transparent" RowDefinitions="40,*" KeyboardAcceleratorPlacementMode="Hidden">
     <Grid.KeyboardAccelerators>
       <KeyboardAccelerator
         Invoked="NewFileKeyboardAccelerator_Invoked"
