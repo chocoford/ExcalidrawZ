@@ -16,11 +16,14 @@ public sealed partial class MainWindow
 
     private sealed record FileOpenTransition(
         int Generation,
+        string FileId,
+        long OpenGeneration,
         string? ConnectedAnimationKey,
         bool AnimationsEnabled,
         DateTimeOffset StartedAt);
 
     private int fileOpenTransitionGeneration;
+    private long documentOpenRequestGeneration;
     private FileOpenTransition? activeFileOpenTransition;
 
     private FileOpenTransition? PrepareFileOpenTransition(
@@ -28,18 +31,10 @@ public sealed partial class MainWindow
         FrameworkElement? source,
         ImageSource? retainedCanvasPreview = null)
     {
-        CancelFileOpenTransition(activeFileOpenTransition);
+        CancelFileOpenTransition(activeFileOpenTransition, restoreCanvas: false);
         bool animationsEnabled = AreSystemAnimationsEnabled();
 
-        SidebarDocumentItem? document = ViewModel.RecentDocuments.FirstOrDefault(
-            item => string.Equals(item.Path, path, StringComparison.OrdinalIgnoreCase));
-        FileOpenTransitionCover.Source = retainedCanvasPreview ?? document?.CoverImage;
-        FileOpenTransitionSurface.Opacity = 1;
-        FileOpenTransitionSurface.Visibility = Visibility.Visible;
-        CanvasWebView.Opacity = 0;
-        CanvasWebView.IsHitTestVisible = false;
-        CanvasToolbar.Opacity = 0;
-        CanvasToolbar.IsHitTestVisible = false;
+        ShowFileOpenCover(path, retainedCanvasPreview);
 
         int generation = ++fileOpenTransitionGeneration;
         string? animationKey = null;
@@ -55,12 +50,13 @@ public sealed partial class MainWindow
             catch
             {
                 animationKey = null;
-                FileOpenTransitionSurface.Opacity = 0;
             }
         }
 
         FileOpenTransition transition = new(
             generation,
+            path,
+            documentOpenRequestGeneration,
             animationKey,
             animationsEnabled,
             DateTimeOffset.UtcNow);
@@ -68,9 +64,28 @@ public sealed partial class MainWindow
         return transition;
     }
 
+    private void ShowFileOpenCover(string path, ImageSource? retainedCanvasPreview = null)
+    {
+        SidebarDocumentItem? document = ViewModel.RecentDocuments.FirstOrDefault(
+            item => string.Equals(item.Path, path, StringComparison.OrdinalIgnoreCase));
+        bool previewMatchesTarget = string.Equals(currentDocumentPath, path, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(documentSyncSession.LoadedFileId, path, StringComparison.OrdinalIgnoreCase);
+        FileOpenTransitionCover.Source = previewMatchesTarget ? retainedCanvasPreview ?? document?.CoverImage : document?.CoverImage;
+        // Arm the opaque target cover immediately; an implicit fade-in would expose the old scene.
+        FileOpenTransitionLayer.OpacityTransition = null;
+        FileOpenTransitionLayer.Opacity = 1;
+        FileOpenTransitionLayer.Visibility = Visibility.Visible;
+        FileOpenTransitionSurface.Opacity = 1;
+        // Keep WebView composition active under the cover so document.loaded acknowledges an actual paint.
+        CanvasWebView.Opacity = 1;
+        CanvasWebView.IsHitTestVisible = false;
+        CanvasToolbar.Opacity = 0;
+        CanvasToolbar.IsHitTestVisible = false;
+    }
+
     private void StartFileOpenTransition(FileOpenTransition? transition)
     {
-        if (!IsCurrentFileOpenTransition(transition))
+        if (!IsCurrentFileOpenTransition(transition) || transition!.OpenGeneration != documentOpenRequestGeneration)
         {
             return;
         }
@@ -107,7 +122,7 @@ public sealed partial class MainWindow
 
     private async Task CompleteFileOpenTransitionAsync(FileOpenTransition? transition)
     {
-        if (!IsCurrentFileOpenTransition(transition))
+        if (!IsCurrentFileOpenTransition(transition) || transition!.OpenGeneration != documentOpenRequestGeneration)
         {
             return;
         }
@@ -123,33 +138,37 @@ public sealed partial class MainWindow
             await Task.Delay(remaining);
         }
 
-        if (!IsCurrentFileOpenTransition(transition))
+        if (!IsCurrentFileOpenTransition(transition) || transition.OpenGeneration != documentOpenRequestGeneration)
         {
             return;
         }
 
-        // The live WebView stays fully hidden until the connected motion has
-        // reached the viewport. The cover then hands off to the loaded canvas.
+        if (!string.Equals(documentSyncSession.LoadedFileId, transition.FileId, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("The target drawing has not finished loading.");
+
+        // The target cover stays opaque until this file has acknowledged its painted scene.
         CanvasWebView.Opacity = 1;
         CanvasWebView.IsHitTestVisible = true;
         CanvasToolbar.IsHitTestVisible = true;
         if (transition.AnimationsEnabled)
         {
-            FileOpenTransitionSurface.Opacity = 0;
+            FileOpenTransitionLayer.OpacityTransition = new ScalarTransition { Duration = FileOpenCoverFadeDuration };
+            FileOpenTransitionLayer.Opacity = 0;
             await Task.Delay(FileOpenCoverFadeDuration);
-            if (!IsCurrentFileOpenTransition(transition))
+            if (!IsCurrentFileOpenTransition(transition) || transition.OpenGeneration != documentOpenRequestGeneration)
             {
                 return;
             }
         }
 
-        FileOpenTransitionSurface.Visibility = Visibility.Collapsed;
+        FileOpenTransitionLayer.Visibility = Visibility.Collapsed;
         FileOpenTransitionCover.Source = null;
         activeFileOpenTransition = null;
     }
 
-    private void CancelFileOpenTransition(FileOpenTransition? transition)
+    private void CancelFileOpenTransition(FileOpenTransition? transition, bool restoreCanvas = true)
     {
+        if (transition is not null && !ReferenceEquals(activeFileOpenTransition, transition)) return;
         if (transition?.ConnectedAnimationKey is string animationKey)
         {
             try
@@ -165,13 +184,17 @@ public sealed partial class MainWindow
 
         fileOpenTransitionGeneration++;
         activeFileOpenTransition = null;
-        FileOpenTransitionSurface.Opacity = 0;
-        FileOpenTransitionSurface.Visibility = Visibility.Collapsed;
+        FileOpenTransitionLayer.OpacityTransition = null;
+        FileOpenTransitionLayer.Opacity = 0;
+        FileOpenTransitionLayer.Visibility = Visibility.Collapsed;
         FileOpenTransitionCover.Source = null;
-        CanvasWebView.Opacity = 1;
-        CanvasWebView.IsHitTestVisible = true;
-        CanvasToolbar.Opacity = 1;
-        CanvasToolbar.IsHitTestVisible = ViewModel.IsCanvasReady;
+        if (restoreCanvas)
+        {
+            CanvasWebView.Opacity = 1;
+            CanvasWebView.IsHitTestVisible = true;
+            CanvasToolbar.Opacity = 1;
+            CanvasToolbar.IsHitTestVisible = ViewModel.IsCanvasReady;
+        }
     }
 
     private bool IsCurrentFileOpenTransition(FileOpenTransition? transition)

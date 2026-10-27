@@ -292,15 +292,9 @@
       queueMicrotask(resolve);
       return;
     }
-    let completed = false;
-    const finish = () => {
-      if (completed) return;
-      completed = true;
-      clearTimeout(timeout);
-      resolve();
-    };
-    const timeout = setTimeout(finish, 250);
-    requestAnimationFrame(() => requestAnimationFrame(finish));
+    // A timer is not proof of a painted target scene (especially with a throttled/background WebView).
+    // Native document-load timeouts handle a renderer that never resumes painting.
+    requestAnimationFrame(() => requestAnimationFrame(resolve));
   });
 
   const canvasContextId = () => loadedFileId ??

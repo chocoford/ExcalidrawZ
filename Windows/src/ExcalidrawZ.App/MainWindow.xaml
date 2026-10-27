@@ -1246,19 +1246,21 @@
                   DragOver="CanvasLibraryDropTarget_DragOver"
                   Drop="CanvasLibraryDropTarget_Drop"
                   Visibility="Collapsed" />
-                <Border
-                  x:Name="FileOpenTransitionSurface"
+                <Grid
+                  x:Name="FileOpenTransitionLayer"
                   Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
                   IsHitTestVisible="False"
                   Visibility="Collapsed">
-                  <Border.OpacityTransition>
-                    <ScalarTransition Duration="0:0:0.14" />
-                  </Border.OpacityTransition>
-                  <Image
-                    x:Name="FileOpenTransitionCover"
-                    IsHitTestVisible="False"
-                    Stretch="UniformToFill" />
-                </Border>
+                  <Border
+                    x:Name="FileOpenTransitionSurface"
+                    Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+                    IsHitTestVisible="False">
+                    <Image
+                      x:Name="FileOpenTransitionCover"
+                      IsHitTestVisible="False"
+                      Stretch="UniformToFill" />
+                  </Border>
+                </Grid>
 
                 <StackPanel
                   x:Name="TrailingSidebarControls"

@@ -7,6 +7,24 @@ namespace ExcalidrawZ.Canvas.Tests;
 public sealed class DocumentSyncSessionTests
 {
     [TestMethod]
+    public void ResetAfterAnUnconfirmedSwitchRejectsBothOldSaveTargetsAndLateLoadReplies()
+    {
+        DocumentSyncSession session = new();
+        session.BeginLoad("first", "first-open");
+        session.TryConfirmLoad("first-open", "first");
+        var previousSave = session.CaptureSaveTarget("first")!;
+        session.BeginLoad("target", "target-open");
+        session.Reset();
+
+        Assert.IsNull(session.LoadedFileId);
+        Assert.IsFalse(session.CanPersist(previousSave));
+        Assert.IsNull(session.CaptureSaveTarget("first"));
+        Assert.IsFalse(session.TryConfirmLoad("target-open", "target"));
+        Assert.IsFalse(session.MarkChanged("first", 1));
+        Assert.IsFalse(session.MarkChanged("target", 2));
+    }
+
+    [TestMethod]
     public void ConfirmLoadRejectsAStaleRequest()
     {
         DocumentSyncSession session = new();

@@ -23,6 +23,8 @@ Do not mark an item complete based only on static review.
 ## File correctness
 
 - [ ] Open a real `.excalidraw` file with the Windows picker.
+- [ ] Switch A -> B from the sidebar, Home cards, search and the picker, including uncached/image-heavy drawings and slow disk/save work. Show only B's cached cover (or an opaque plain background) immediately; never reuse A's live screenshot as B's preview. Keep WebView composition running behind the cover and reveal only after the matching file/request has loaded and painted. Home's connected animation must retain an opaque backdrop outside the moving cover. Check light/dark themes, resize/DPI and reduced motion. Clicking the already-visible file must not flash or reload it.
+- [ ] Rapidly request A -> B -> C and A -> B -> A, including during the handoff fade. Queued obsolete opens must not reveal an intermediate scene or dismiss the latest target's cover. Correlated stale/failed replies cannot reveal another file. Missing/invalid input or save failure restores the prior page; a failed/unconfirmed renderer load returns to File Home with no active save identity, since its scene may already have changed. Check correct title, selection and interactivity; late replies cannot reactivate that failed load. Check returning to an already-loaded file from Home and restoring a history checkpoint. Native visual validation remains manual.
 - [ ] Edit and save over the existing file.
 - [ ] Interrupt saving and verify the previous complete file remains recoverable.
 - [ ] Verify behavior on local NTFS, OneDrive-backed folders, removable media, and network shares.

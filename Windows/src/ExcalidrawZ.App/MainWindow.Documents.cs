@@ -176,18 +176,24 @@ public sealed partial class MainWindow
         string path,
         FrameworkElement? transitionSource = null)
     {
+        if (isDisposed) return;
+        string fullPath = Path.GetFullPath(path);
+        long openGeneration = ++documentOpenRequestGeneration;
         if (canvasHost is null || !ViewModel.IsCanvasReady)
         {
-            startupDocumentPath = path;
+            startupDocumentPath = fullPath;
             ShowPage(MainPage.Canvas);
             return;
         }
 
-        string fullPath = Path.GetFullPath(path);
-        MainPage sourcePage = currentPage;
+        if (documentTransitionGate.CurrentCount == 0) ShowFileOpenCover(fullPath);
         await documentTransitionGate.WaitAsync();
+        MainPage sourcePage = currentPage;
+        FileOpenTransition? fileOpenTransition = null;
+        bool fileLoadStarted = false;
         try
         {
+            if (isDisposed || openGeneration != documentOpenRequestGeneration) return;
             if (string.Equals(
                 currentDocumentPath,
                 fullPath,
@@ -197,17 +203,30 @@ public sealed partial class MainWindow
                 fullPath,
                 StringComparison.OrdinalIgnoreCase))
             {
+                if (sourcePage == MainPage.Canvas)
+                {
+                    if (activeFileOpenTransition is { } pending)
+                    {
+                        ViewModel.DocumentName = currentCollaborationRoom?.Name ?? Path.GetFileNameWithoutExtension(fullPath);
+                        fileOpenTransition = pending with { OpenGeneration = openGeneration };
+                        activeFileOpenTransition = fileOpenTransition;
+                        await CompleteFileOpenTransitionAsync(fileOpenTransition);
+                    }
+                    return;
+                }
                 ImageSource? existingCanvasPreview = await CaptureCurrentCanvasPreviewAsync();
-                FileOpenTransition? existingDocumentTransition =
-                    PrepareFileOpenTransition(
-                        fullPath,
-                        transitionSource,
-                        existingCanvasPreview);
+                fileOpenTransition = PrepareFileOpenTransition(fullPath, transitionSource, existingCanvasPreview);
                 ShowPage(MainPage.Canvas);
-                StartFileOpenTransition(existingDocumentTransition);
-                await CompleteFileOpenTransitionAsync(existingDocumentTransition);
+                StartFileOpenTransition(fileOpenTransition);
+                await CompleteFileOpenTransitionAsync(fileOpenTransition);
                 return;
             }
+
+            // Cover the old scene with this target's own preview before disk/save work begins.
+            fileOpenTransition = PrepareFileOpenTransition(fullPath, transitionSource);
+            ViewModel.StatusText = $"Opening {Path.GetFileNameWithoutExtension(fullPath)}…";
+            ShowPage(MainPage.Canvas);
+            StartFileOpenTransition(fileOpenTransition);
 
             if (!await FlushCurrentDocumentAsync("fileSwitch"))
             {
@@ -219,24 +238,8 @@ public sealed partial class MainWindow
             string json = System.Text.Encoding.UTF8.GetString(fileContent.Content)
                 .TrimStart('\uFEFF');
             ExcalidrawDocument document = ExcalidrawDocument.Parse(json);
-            ImageSource? retainedCanvasPreview = await CaptureCurrentCanvasPreviewAsync();
-            FileOpenTransition? fileOpenTransition =
-                PrepareFileOpenTransition(fullPath, transitionSource, retainedCanvasPreview);
-            ViewModel.StatusText = $"Opening {Path.GetFileNameWithoutExtension(fullPath)}…";
-            ShowPage(MainPage.Canvas);
-            StartFileOpenTransition(fileOpenTransition);
-
-            try
-            {
-                await LoadDocumentIntoCanvasAsync(fullPath, document);
-            }
-            catch
-            {
-                CancelFileOpenTransition(fileOpenTransition);
-                ShowPage(sourcePage);
-                SelectActiveDocumentNavigationItem();
-                throw;
-            }
+            fileLoadStarted = true;
+            await LoadDocumentIntoCanvasAsync(fullPath, document);
 
             currentDocumentPath = fullPath;
             currentDocumentBase = document;
@@ -244,6 +247,9 @@ public sealed partial class MainWindow
             ResetFileHistorySession();
             ResetPresentationSession();
             RefreshCanvasDrawingSettingsFromDocument();
+            ViewModel.IsDirty = false;
+            // A queued newer open still needs this file's save identity, but must not reveal this intermediate scene.
+            if (openGeneration != documentOpenRequestGeneration) return;
             if (currentCollaborationRoom is null)
             {
                 ViewModel.DocumentName = Path.GetFileNameWithoutExtension(fullPath);
@@ -266,6 +272,32 @@ public sealed partial class MainWindow
                 ShellNavigationView.SelectedItem = requestedDocumentItem;
             }
             await CompleteFileOpenTransitionAsync(fileOpenTransition);
+        }
+        catch
+        {
+            if (openGeneration == documentOpenRequestGeneration)
+            {
+                CancelFileOpenTransition(fileOpenTransition);
+                if (!isDisposed)
+                {
+                    if (fileLoadStarted)
+                    {
+                        // A timed-out/failed renderer may already contain the target scene. Do not expose it
+                        // under the old file's save identity. The previous drawing was flushed before loading.
+                        ResetCurrentDocumentState();
+                        CanvasWebView.Opacity = 0;
+                        ShowPage(MainPage.FileHome);
+                    }
+                    else
+                    {
+                        if (currentDocumentPath is { } loadedPath)
+                            ViewModel.DocumentName = currentCollaborationRoom?.Name ?? Path.GetFileNameWithoutExtension(loadedPath);
+                        ShowPage(sourcePage);
+                    }
+                    SelectActiveDocumentNavigationItem();
+                }
+            }
+            throw;
         }
         finally
         {

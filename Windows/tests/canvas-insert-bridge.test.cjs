@@ -74,7 +74,43 @@ test('Mermaid inserts through core, acknowledges and schedules autosave', async 
   assert.equal(h.posts.find(m => m.event === 'document.changed').payload.fileId, 'file-a');
 });
 
+test('File load completion waits for the matching core result and two paint frames', async () => {
+  const h = await harness();
+  const frames = [];
+  h.context.requestAnimationFrame = callback => frames.push(callback);
+  h.context.setTimeout = () => 1;
+  h.context.clearTimeout = () => {};
+  let finishLoad;
+  h.context.window.excalidrawZHelper.loadFileBuffer = (_, fileId, requestId) => new Promise(resolve => {
+    finishLoad = () => resolve({ fileId, requestId, elementCount: 2 });
+  });
+  const id = h.send('document.open', { fileId: 'file-b', document: { elements: [] } });
+  await h.settle();
+  assert.equal(frames.length, 0);
+  assert.equal(h.posts.length, 0, 'Reading/parsing must not reveal the old canvas.');
+  finishLoad();
+  await h.settle();
+  assert.equal(frames.length, 1);
+  assert.equal(h.posts.length, 0, 'A core load result alone is not a painted frame.');
+  frames.shift()();
+  await h.settle();
+  assert.equal(h.posts.length, 0);
+  frames.shift()();
+  await h.settle();
+  assert.equal(h.posts.length, 1);
+  assert.equal(h.posts[0].event, 'document.loaded');
+  assert.equal(h.posts[0].correlationId, id);
+  assert.equal(h.posts[0].payload.requestId, id);
+  assert.equal(h.posts[0].payload.fileId, 'file-b');
+});
 
+test('A stale core file acknowledgement cannot release the loading cover', async () => {
+  const h = await harness({ loadFileBuffer: async () => ({ fileId: 'old-file', requestId: 'old-request' }) });
+  const id = h.send('document.open', { fileId: 'target-file', document: { elements: [] } });
+  await h.settle();
+  assert.equal(h.posts.find(message => message.correlationId === id).event, 'bridge.error');
+  assert.ok(!h.posts.some(message => message.event === 'document.loaded'));
+});
 
 class DecodedImage {
   naturalWidth = 640;
