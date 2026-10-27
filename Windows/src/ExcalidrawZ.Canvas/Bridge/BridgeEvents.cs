@@ -17,6 +17,8 @@ public static class BridgeEvents
     public const string KeyboardAction = "canvas.keyboardAction";
     public const string BridgeError = "bridge.error";
     public const string ContentInserted = "canvas.contentInserted";
+    public const string MermaidPreview = "canvas.mermaidPreview";
+    public const string RequestMermaidPreview = "canvas.requestMermaidPreview";
     public const string CanvasPreferencesChanged = "canvas.preferencesChanged";
     public const string DrawingSettingsChanged = "canvas.drawingSettingsChanged";
     public const string SearchResults = "canvas.searchResults";
@@ -60,6 +62,7 @@ public static class BridgeEvents
         KeyboardAction,
         BridgeError,
         ContentInserted,
+        MermaidPreview,
         CanvasPreferencesChanged,
         DrawingSettingsChanged,
         SearchResults,
@@ -80,6 +83,7 @@ public static class BridgeEvents
         ToggleToolLock,
         PerformKeyboardAction,
         InsertContent,
+        RequestMermaidPreview,
         RequestCanvasPreferences,
         SetCanvasPreferences,
         SetDrawingSettings,

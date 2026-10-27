@@ -63,4 +63,28 @@ public sealed class CanvasInsertContractTests
         var message = BridgeMessage.Create(BridgeEvents.ContentInserted, new { contextId = "file-a" });
         Assert.ThrowsExactly<ArgumentException>(() => BridgeJsonCodec.Serialize(message, BridgeDirection.JavaScriptToNative));
     }
+
+    [TestMethod]
+    public void MermaidPreviewUsesAReadOnlyRequestWithoutAnActiveDocument()
+    {
+        var request = BridgeMessage.Create(BridgeEvents.RequestMermaidPreview, new { source = "flowchart TD\n A-->B" });
+        Assert.IsNotNull(BridgeJsonCodec.Serialize(request, BridgeDirection.NativeToJavaScript));
+        Assert.ThrowsExactly<ArgumentException>(() => BridgeJsonCodec.Serialize(request, BridgeDirection.JavaScriptToNative));
+        var response = BridgeMessage.Create(BridgeEvents.MermaidPreview, new { blobData = "eA==" }, request.MessageId);
+        Assert.IsNotNull(BridgeJsonCodec.Serialize(response, BridgeDirection.JavaScriptToNative));
+        Assert.ThrowsExactly<ArgumentException>(() => BridgeJsonCodec.Serialize(response, BridgeDirection.NativeToJavaScript));
+    }
+
+    [TestMethod]
+    public void MermaidPreviewRejectsMissingCorrelationAndOversizedOrEmptyContent()
+    {
+        Assert.ThrowsExactly<ArgumentException>(() => BridgeJsonCodec.Serialize(
+            BridgeMessage.Create(BridgeEvents.MermaidPreview, new { blobData = "eA==" }), BridgeDirection.JavaScriptToNative));
+        foreach (string source in new[] { " ", new string('x', 100_001) })
+            Assert.ThrowsExactly<ArgumentException>(() => BridgeJsonCodec.Serialize(
+                BridgeMessage.Create(BridgeEvents.RequestMermaidPreview, new { source }), BridgeDirection.NativeToJavaScript));
+        Assert.ThrowsExactly<ArgumentException>(() => BridgeJsonCodec.Serialize(
+            BridgeMessage.Create(BridgeEvents.MermaidPreview, new { blobData = "" }, "request"), BridgeDirection.JavaScriptToNative));
+    }
+
 }

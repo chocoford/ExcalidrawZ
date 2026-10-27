@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ExcalidrawZ.Canvas.Bridge;
+using ExcalidrawZ.App.Views;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -16,6 +17,7 @@ public sealed partial class MainWindow
 {
     private readonly Dictionary<string, TaskCompletionSource<JsonElement>> contentInsertRequests = [];
     private bool isInsertDialogOpen;
+    private ContentDialog? mermaidInsertDialog;
 
     private string? CurrentInsertContext => documentSyncSession.LoadedFileId ??
         (currentCollaborationRoom is { } room ? $"room:{room.RoomId}" : null);
@@ -30,7 +32,7 @@ public sealed partial class MainWindow
         return true;
     }
 
-    private async Task InsertContentAsync(string contextId, JsonObject payload)
+    private async Task InsertContentAsync(string contextId, JsonObject payload, CancellationToken cancellationToken = default)
     {
         if (isDisposed || canvasHost is null || !ViewModel.IsCanvasReady || CurrentInsertContext != contextId)
             throw new InvalidOperationException("The target canvas has changed. Open the insertion dialog again.");
@@ -41,8 +43,8 @@ public sealed partial class MainWindow
         try
         {
             canvasHost.Send(message);
-            var result = await completion.Task.WaitAsync(TimeSpan.FromMinutes(3));
-            if (result.GetProperty("contextId").GetString() != contextId)
+            var result = await completion.Task.WaitAsync(TimeSpan.FromMinutes(3), cancellationToken);
+            if (isDisposed || CurrentInsertContext != contextId || result.GetProperty("contextId").GetString() != contextId)
                 throw new InvalidOperationException("The insertion acknowledgement does not match the target canvas.");
         }
         finally
@@ -53,16 +55,19 @@ public sealed partial class MainWindow
 
     private async void InsertContentMenu_Click(object sender, RoutedEventArgs e)
     {
-        if (isInsertDialogOpen || sender is not MenuFlyoutItem { Tag: string kind } ||
+        if (isInsertDialogOpen || exportDialog is not null || sender is not MenuFlyoutItem { Tag: string kind } ||
             !ViewModel.IsCanvasReady || CurrentInsertContext is not { } contextId) return;
         isInsertDialogOpen = true;
         try
         {
-            if (kind == "pdf") await ShowPdfInsertDialogAsync(contextId);
-            else await ShowExpressionInsertDialogAsync(kind, contextId);
+            if (kind == "mermaid") await ShowMermaidInsertDialogAsync(contextId);
+            else if (kind == "pdf") await ShowPdfInsertDialogAsync(contextId);
+            else await ShowExpressionInsertDialogAsync("latex", contextId);
         }
+        catch (OperationCanceledException) when (isDisposed) { }
         catch (Exception exception)
         {
+            if (isDisposed) return;
             ContentDialog error = new()
             {
                 XamlRoot = RootGrid.XamlRoot, RequestedTheme = RootGrid.ActualTheme,
@@ -73,6 +78,43 @@ public sealed partial class MainWindow
         finally
         {
             isInsertDialogOpen = false;
+        }
+    }
+
+    private async Task ShowMermaidInsertDialogAsync(string contextId)
+    {
+        if (RootGrid.XamlRoot is not { } xamlRoot) return;
+        MermaidInsertView content = new(async (definition, token) =>
+        {
+            await InsertContentAsync(contextId, new JsonObject { ["kind"] = "mermaid", ["source"] = definition }, token);
+            ViewModel.StatusText = "Mermaid inserted";
+        });
+        ContentDialog dialog = new()
+        {
+            XamlRoot = xamlRoot, RequestedTheme = RootGrid.ActualTheme, Content = content,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch,
+        };
+        dialog.Resources["ContentDialogMaxWidth"] = 1000d;
+        dialog.Resources["ContentDialogMinWidth"] = 280d;
+        mermaidInsertDialog = dialog;
+        void UpdateLayout()
+        {
+            content.Width = Math.Max(232, Math.Min(952, xamlRoot.Size.Width - 112));
+            content.Height = Math.Max(200, Math.Min(560, xamlRoot.Size.Height - 128));
+        }
+        void RootChanged(XamlRoot sender, XamlRootChangedEventArgs args) => UpdateLayout();
+        UpdateLayout();
+        content.CloseRequested += (_, _) => dialog.Hide();
+        dialog.Closing += (_, args) => { if (content.IsInserting && !isDisposed) args.Cancel = true; };
+        dialog.Closed += (_, _) => content.Cancel();
+        dialog.Opened += (_, _) => content.FocusEditor();
+        xamlRoot.Changed += RootChanged;
+        try { await dialog.ShowAsync(); }
+        finally
+        {
+            xamlRoot.Changed -= RootChanged;
+            await content.DisposeAsync();
+            mermaidInsertDialog = null;
         }
     }
 
@@ -229,4 +271,5 @@ public sealed partial class MainWindow
         };
         await dialog.ShowAsync();
     }
+
 }

@@ -149,6 +149,10 @@ public static class BridgeJsonCodec
             BridgeEvents.ContentInserted => message.CorrelationId is null
                 ? "An insert acknowledgement must include correlationId."
                 : ValidateStringProperty(message.Payload, "contextId"),
+            BridgeEvents.MermaidPreview => message.CorrelationId is null
+                ? "A Mermaid preview must include correlationId."
+                : CanvasInsertValidation.ValidateMermaidPreviewResponse(message.Payload),
+            BridgeEvents.RequestMermaidPreview => CanvasInsertValidation.ValidateMermaidPreviewRequest(message.Payload),
             BridgeEvents.CanvasPreferencesChanged =>
                 ValidateObjectProperty(message.Payload, "preferences"),
             BridgeEvents.DrawingSettingsChanged =>

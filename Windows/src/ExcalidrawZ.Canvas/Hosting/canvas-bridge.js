@@ -79,6 +79,7 @@
           "canvas.drawingSettings",
           "canvas.search",
           "canvas.insertContent",
+          "canvas.requestMermaidPreview",
           "canvas.presentation",
           "images",
         ],
@@ -391,7 +392,7 @@
             throw new Error("Enter an expression of at most 100,000 characters.");
           }
           if (payload.kind === "mermaid") {
-            await helper.insertFromMermaid(payload.source, { position: "auto", focus: true });
+            await helper.insertFromMermaid(payload.source, { position: "auto", focus: "center" });
           } else {
             const math = await renderMath(payload.source.trim());
             if (payload.contextId !== canvasContextId()) throw new Error("The target canvas has changed.");
@@ -467,6 +468,28 @@
 
     try {
       switch (message.event) {
+        case "canvas.requestMermaidPreview": {
+          const source = message.payload.source;
+          if (typeof source !== "string" || !source.trim() || source.length > 100000) {
+            throw new Error("Enter a Mermaid definition of at most 100,000 characters.");
+          }
+          const convert = helper.mermaidToElements ?? helper.convertMermaidToExcalidraw;
+          if (typeof convert !== "function") throw new Error("The canvas core does not support Mermaid previews.");
+          // Conversion and export are pure: never insert, clear or load a scene to make a preview.
+          const converted = await convert.call(helper, source.trim(), { regenerateIds: true });
+          if (!Array.isArray(converted?.elements) || !converted.elements.length) {
+            throw new Error("The definition did not produce a diagram.");
+          }
+          const result = await helper.exportElementsToBlob(converted.elements, converted.files ?? {}, {
+            withBackground: true, exportWithDarkMode: false, viewBackgroundColor: "#ffffff", exportScale: 1, mimeType: "image/png",
+          });
+          if (typeof result?.blobData !== "string" || !result.blobData.length || result.blobData.length > 16000000) {
+            throw new Error("The Mermaid preview is incomplete or too large.");
+          }
+          post("canvas.mermaidPreview", { blobData: result.blobData }, message.messageId);
+          break;
+        }
+
         case "document.requestExport": {
           const { contextId, format, theme, withBackground, embedScene, scale } = message.payload;
           const assertExportContext = () => {

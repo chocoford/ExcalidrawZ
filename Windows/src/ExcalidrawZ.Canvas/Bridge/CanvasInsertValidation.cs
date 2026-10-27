@@ -4,6 +4,12 @@ namespace ExcalidrawZ.Canvas.Bridge;
 
 internal static class CanvasInsertValidation
 {
+    public static string? ValidateMermaidPreviewRequest(JsonElement payload)
+        => Text(payload, "source", 100_000) is null ? "Enter a Mermaid definition of at most 100,000 characters." : null;
+
+    public static string? ValidateMermaidPreviewResponse(JsonElement payload)
+        => Text(payload, "blobData", 16_000_000) is null ? "The Mermaid preview image is missing or too large." : null;
+
     public static string? Validate(JsonElement payload)
     {
         if (Text(payload, "contextId", 2048) is null) return "An insertion requires a canvas contextId.";

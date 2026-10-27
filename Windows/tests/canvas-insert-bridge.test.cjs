@@ -69,9 +69,59 @@ test('Mermaid inserts through core, acknowledges and schedules autosave', async 
   const id = h.send('canvas.insertContent', { contextId: 'file-a', kind: 'mermaid', source: 'graph TD; A-->B' });
   await h.settle();
   assert.equal(h.calls[0][0], 'mermaid');
-  assert.equal(h.calls[0][2].focus, true);
+  assert.equal(h.calls[0][2].focus, 'center');
   assert.equal(h.posts.find(m => m.event === 'canvas.contentInserted').correlationId, id);
   assert.equal(h.posts.find(m => m.event === 'document.changed').payload.fileId, 'file-a');
+});
+
+
+
+
+
+
+test('Mermaid previews convert and export without inserting, dirtying or changing the active scene', async () => {
+  const elements = [{ id: 'preview-node', type: 'rectangle' }];
+  const files = { resource: { dataURL: 'data:image/svg+xml;base64,eA==' } };
+  const calls = [];
+  const h = await harness({ mermaidToElements: async (...args) => { calls.push(args); return { elements, files }; } });
+  const request = h.send('canvas.requestMermaidPreview', { source: '  flowchart TD\n A-->B  ' });
+  await h.settle();
+  assert.equal(calls[0][0], 'flowchart TD\n A-->B');
+  assert.equal(calls[0][1].regenerateIds, true);
+  assert.equal(h.calls.length, 1);
+  assert.equal(h.calls[0][0], 'libraryPreview');
+  assert.equal(h.calls[0][1], elements);
+  assert.equal(h.calls[0][2], files);
+  assert.equal(h.calls[0][3].withBackground, true);
+  assert.equal(h.calls[0][3].exportWithDarkMode, false);
+  assert.equal(h.calls[0][3].viewBackgroundColor, '#ffffff');
+  assert.equal(h.posts.length, 1);
+  assert.equal(h.posts[0].event, 'canvas.mermaidPreview');
+  assert.equal(h.posts[0].correlationId, request);
+});
+
+test('Invalid Mermaid previews return correlated errors and never dirty the document', async () => {
+  const h = await harness({ mermaidToElements: async () => { throw new Error('Parse error'); } });
+  for (const source of ['', '   ', 'x'.repeat(100001), 'flowchart TD\n A[broken']) {
+    const request = h.send('canvas.requestMermaidPreview', { source });
+    await h.settle();
+    assert.equal(h.posts.find(message => message.correlationId === request).event, 'bridge.error');
+  }
+  assert.equal(h.calls.length, 0);
+  assert.ok(!h.posts.some(message => message.event === 'document.changed'));
+});
+
+test('Empty Mermaid conversion and failed image export cannot become valid previews', async () => {
+  const empty = await harness({ mermaidToElements: async () => ({ elements: [] }) });
+  empty.send('canvas.requestMermaidPreview', { source: 'flowchart TD' });
+  await empty.settle();
+  assert.equal(empty.posts[0].event, 'bridge.error');
+  assert.equal(empty.calls.length, 0);
+  const failed = await harness({ mermaidToElements: async () => ({ elements: [{ id: 'a' }] }),
+    exportElementsToBlob: async () => ({ blobData: '' }) });
+  failed.send('canvas.requestMermaidPreview', { source: 'flowchart TD\n A-->B' });
+  await failed.settle();
+  assert.equal(failed.posts[0].event, 'bridge.error');
 });
 
 test('Invalid source and stale document never mutate the canvas', async () => {
@@ -350,6 +400,9 @@ test('PDF viewer decodes bytes and inserts in the visible canvas', async () => {
   assert.equal(h.calls[0][2].totalPages, 3);
   assert.equal(h.calls[0][2].x, -10);
 });
+
+
+
 
 test('PDF tiles preserve page order, dimensions and wrapping', async () => {
   const h = await harness();

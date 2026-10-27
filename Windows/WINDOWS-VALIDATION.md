@@ -30,6 +30,7 @@ Do not mark an item complete based only on static review.
 
 ## Native interaction and performance
 
+- [ ] Match macOS features and flows while retaining Windows UI conventions: custom sheets/dialogs place their close control at the upper right and primary actions at the lower right. Check title/action alignment at narrow widths; do not copy the macOS upper-left close-button placement.
 - [ ] Validate English and Chinese IME composition.
 - [ ] Validate mouse, precision touchpad, touch, and pen input.
 - [ ] Validate keyboard shortcuts, clipboard, and drag-and-drop.
@@ -67,6 +68,10 @@ The latter runs without a browser or desktop automation.
 
 - [ ] Confirm More tools remains visible beside the regular tools, overflow picker, and dense picker at each window size.
 - [ ] Insert Mermaid and LaTeX, then save and reopen the document; verify the diagram and formula remain intact.
+- [ ] Mermaid opens an editor/preview sheet: equal columns at regular widths, Input/Preview tabs below 680 DIP content width, monospace editing, a clipboard button inside the editor, Close at the upper right and Add to canvas at the lower right. Check light/dark themes, keyboard focus, Ctrl+Enter, Escape, resizing and short windows. Plain Enter must add a source line.
+- [ ] Type/paste a Mermaid definition: preview after 350 ms without changing the open document, resources, selection, camera, history or dirty state. Check flowcharts and sequence diagrams; syntax errors retain the source and show the error in the preview. Add to canvas stays disabled for empty, pending or failed previews; changing/clearing the source disables it immediately. A late result, including A -> B -> A edits, must not validate a superseded request.
+- [ ] Add a validated diagram once, including from a collaboration canvas: retain existing elements, use the native core insertion/undo path, center the camera without changing zoom, autosave and close only after acknowledgement. During insertion, block repeated clicks, editing and sheet dismissal. A failed insertion leaves the source available; an unconfirmed timeout must block retries until closing and checking the canvas. Close the sheet/window while preview initialization/conversion is pending, then reopen; no stale preview or occupied renderer port should remain.
+- [ ] With Playwright and pngjs available, run `node Windows/scripts/Test-MermaidInsert.cjs`. This headless regression uses the actual bridge/core on independent local origins, including a 1px preview viewport, checks flowchart and sequence PNGs, recovers from a parse error, verifies preview scene/camera isolation and confirms insertion centers the diagram while retaining zoom and existing content.
 - [ ] Enter invalid syntax and verify the dialog retains the input and displays the error without closing.
 - [ ] Insert a multi-page PDF as a viewer; verify paging and persistence after reopening.
 - [ ] Insert PDF pages as images, checking vertical/horizontal layout and pages per column/row.

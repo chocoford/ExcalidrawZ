@@ -21,6 +21,7 @@ public sealed class WebViewCanvasHost : IDisposable
     private LocalCanvasServer? localServer;
     private Uri? trustedOrigin;
     private bool isInitialized;
+    private bool isDisposed;
 
     public WebViewCanvasHost(WebView2 webView)
     {
@@ -33,27 +34,30 @@ public sealed class WebViewCanvasHost : IDisposable
 
     public event EventHandler<Uri>? ExternalNavigationBlocked;
 
-    public async Task InitializeAsync(string contentRoot)
+    public async Task InitializeAsync(string contentRoot, int port = CanvasServerPort)
     {
+        ObjectDisposedException.ThrowIf(isDisposed, this);
         if (isInitialized)
         {
             return;
         }
 
         string fullContentRoot = Path.GetFullPath(contentRoot);
-        localServer = new LocalCanvasServer(fullContentRoot, CanvasServerPort);
+        localServer = new LocalCanvasServer(fullContentRoot, port);
         localServer.Start();
         Uri serverBaseUri = localServer.BaseUri ??
             throw new InvalidOperationException("The local canvas server did not provide an origin.");
         trustedOrigin = serverBaseUri;
 
         await webView.EnsureCoreWebView2Async();
+        ObjectDisposedException.ThrowIf(isDisposed, this);
 
         CoreWebView2 coreWebView = webView.CoreWebView2;
         coreWebView.Settings.IsWebMessageEnabled = true;
         coreWebView.Settings.AreHostObjectsAllowed = false;
         coreWebView.Settings.IsScriptEnabled = true;
         await coreWebView.AddScriptToExecuteOnDocumentCreatedAsync(CanvasBridgeBootstrap.Script);
+        ObjectDisposedException.ThrowIf(isDisposed, this);
 #if !DEBUG
         coreWebView.Settings.AreDevToolsEnabled = false;
 #endif
@@ -117,19 +121,22 @@ public sealed class WebViewCanvasHost : IDisposable
 
     public void Dispose()
     {
-        if (!isInitialized)
+        if (isDisposed)
         {
             return;
         }
-
-        CoreWebView2 coreWebView = webView.CoreWebView2;
-        coreWebView.WebMessageReceived -= OnWebMessageReceived;
-        coreWebView.NavigationStarting -= OnNavigationStarting;
-        coreWebView.NewWindowRequested -= OnNewWindowRequested;
+        isDisposed = true;
+        if (webView.CoreWebView2 is { } coreWebView)
+        {
+            coreWebView.WebMessageReceived -= OnWebMessageReceived;
+            coreWebView.NavigationStarting -= OnNavigationStarting;
+            coreWebView.NewWindowRequested -= OnNewWindowRequested;
+        }
         localServer?.Dispose();
         localServer = null;
         trustedOrigin = null;
         isInitialized = false;
+        GC.SuppressFinalize(this);
     }
 
     private void OnWebMessageReceived(
