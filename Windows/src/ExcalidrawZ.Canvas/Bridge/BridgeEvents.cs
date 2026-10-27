@@ -19,6 +19,7 @@ public static class BridgeEvents
     public const string ContentInserted = "canvas.contentInserted";
     public const string MermaidPreview = "canvas.mermaidPreview";
     public const string RequestMermaidPreview = "canvas.requestMermaidPreview";
+    public const string PdfDropRequested = "canvas.pdfDropRequested";
     public const string CanvasPreferencesChanged = "canvas.preferencesChanged";
     public const string DrawingSettingsChanged = "canvas.drawingSettingsChanged";
     public const string SearchResults = "canvas.searchResults";
@@ -63,6 +64,7 @@ public static class BridgeEvents
         BridgeError,
         ContentInserted,
         MermaidPreview,
+        PdfDropRequested,
         CanvasPreferencesChanged,
         DrawingSettingsChanged,
         SearchResults,

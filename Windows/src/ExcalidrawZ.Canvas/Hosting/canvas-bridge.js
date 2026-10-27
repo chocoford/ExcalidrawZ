@@ -97,6 +97,19 @@
       return;
     }
 
+    if (message.event === "onDropPDF" && coreReady && !isApplyingDocument && !isInsertingContent && canvasContextId()) {
+      const data = message.data;
+      if (!data || typeof data.fileName !== "string" || !data.fileName.trim() || data.fileName.length > 1024 ||
+          typeof data.base64Data !== "string" || !data.base64Data.length || data.base64Data.length > 28000000 ||
+          data.fileSize > 20 * 1024 * 1024 || !Number.isFinite(data.sceneX) || !Number.isFinite(data.sceneY)) {
+        post("bridge.error", { message: "Choose a PDF no larger than 20 MB with a valid canvas drop position." });
+        return;
+      }
+      post("canvas.pdfDropRequested", { contextId: canvasContextId(), fileName: data.fileName,
+        base64: data.base64Data, sceneX: data.sceneX, sceneY: data.sceneY });
+      return;
+    }
+
     if (message.event === "onStateChanged" && hasDocument && !isApplyingDocument) {
       const state = message.data?.data;
       if (state?.dirty || state?.contentDirty || state?.appStateDirty) {
@@ -405,9 +418,11 @@
               !Number.isInteger(payload.totalPages) || payload.totalPages < 1) throw new Error("Invalid PDF data.");
           const bytes = Uint8Array.from(atob(payload.base64), c => c.charCodeAt(0));
           const camera = helper.getCamera() ?? { scrollX: 0, scrollY: 0, zoom: 1 };
+          if (payload.position != null && (!Number.isFinite(payload.position.x) || !Number.isFinite(payload.position.y)))
+            throw new Error("Invalid PDF drop position.");
           await helper.loadPDFViewer(bytes.buffer, {
-            x: -camera.scrollX + window.innerWidth / camera.zoom / 2 - 300,
-            y: -camera.scrollY + window.innerHeight / camera.zoom / 2 - 400,
+            x: payload.position?.x ?? -camera.scrollX + window.innerWidth / camera.zoom / 2 - 300,
+            y: payload.position?.y ?? -camera.scrollY + window.innerHeight / camera.zoom / 2 - 400,
             width: 600, height: 800, totalPages: payload.totalPages,
           });
           break;

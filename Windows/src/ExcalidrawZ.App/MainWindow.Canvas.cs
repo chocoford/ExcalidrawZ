@@ -129,6 +129,9 @@ public sealed partial class MainWindow
             case BridgeEvents.ExportRequested:
                 await ShowDrawingExportAsync();
                 break;
+            case BridgeEvents.PdfDropRequested:
+                await HandlePdfDropAsync(message.Payload);
+                break;
 
             case BridgeEvents.KeyboardAction:
                 if (message.Payload.TryGetProperty("key", out JsonElement keyboardKey) &&

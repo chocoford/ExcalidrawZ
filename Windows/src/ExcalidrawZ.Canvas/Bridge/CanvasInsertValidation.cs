@@ -10,6 +10,11 @@ internal static class CanvasInsertValidation
     public static string? ValidateMermaidPreviewResponse(JsonElement payload)
         => Text(payload, "blobData", 16_000_000) is null ? "The Mermaid preview image is missing or too large." : null;
 
+    public static string? ValidatePdfDrop(JsonElement payload)
+        => Text(payload, "contextId", 2048) is null || Text(payload, "fileName", 1024) is null ||
+            Text(payload, "base64", 28_000_000) is null || !FiniteNumber(payload, "sceneX") || !FiniteNumber(payload, "sceneY")
+            ? "The dropped PDF data, position or canvas context is invalid." : null;
+
     public static string? Validate(JsonElement payload)
     {
         if (Text(payload, "contextId", 2048) is null) return "An insertion requires a canvas contextId.";
@@ -18,13 +23,14 @@ internal static class CanvasInsertValidation
             "mermaid" or "latex" => Text(payload, "source", 100_000) is null
                 ? "Enter an expression of at most 100,000 characters." : null,
             "pdfViewer" => Text(payload, "base64", 28_000_000) is null ||
-                !PositiveNumber(payload, "totalPages", 10_000)
+                !PositiveNumber(payload, "totalPages", 10_000) || !OptionalPosition(payload)
                 ? "The PDF data or page count is invalid." : null,
             "pdfTiles" => ValidatePages(payload),
             "libraryItem" => ValidateLibraryItem(payload),
             _ => "The insertion kind is not supported.",
         };
     }
+
 
     private static string? ValidateLibraryItem(JsonElement payload)
     {
@@ -46,6 +52,9 @@ internal static class CanvasInsertValidation
     private static bool FiniteNumber(JsonElement payload, string key) =>
         payload.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.Number &&
         value.TryGetDouble(out double number) && double.IsFinite(number);
+
+    private static bool OptionalPosition(JsonElement payload) => !payload.TryGetProperty("position", out var position) ||
+        (position.ValueKind == JsonValueKind.Object && FiniteNumber(position, "x") && FiniteNumber(position, "y"));
 
     private static string? ValidatePages(JsonElement payload)
     {

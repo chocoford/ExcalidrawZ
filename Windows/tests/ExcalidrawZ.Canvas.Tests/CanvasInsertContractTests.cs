@@ -87,4 +87,16 @@ public sealed class CanvasInsertContractTests
             BridgeMessage.Create(BridgeEvents.MermaidPreview, new { blobData = "" }, "request"), BridgeDirection.JavaScriptToNative));
     }
 
+    [TestMethod]
+    public void DroppedPdfHasAContextAndFinitePositionAndOnlyTravelsToNative()
+    {
+        var request = BridgeMessage.Create(BridgeEvents.PdfDropRequested,
+            new { contextId = "file-a", fileName = "Document.pdf", base64 = "JVBERg==", sceneX = -12.5, sceneY = 24 });
+        Assert.IsNotNull(BridgeJsonCodec.Serialize(request, BridgeDirection.JavaScriptToNative));
+        Assert.ThrowsExactly<ArgumentException>(() => BridgeJsonCodec.Serialize(request, BridgeDirection.NativeToJavaScript));
+        Assert.ThrowsExactly<ArgumentException>(() => BridgeJsonCodec.Serialize(BridgeMessage.Create(BridgeEvents.PdfDropRequested,
+            new { contextId = "file-a", fileName = "Document.pdf", base64 = "JVBERg==", sceneX = "NaN", sceneY = 24 }), BridgeDirection.JavaScriptToNative));
+        Assert.ThrowsExactly<ArgumentException>(() => BridgeJsonCodec.Serialize(BridgeMessage.Create(BridgeEvents.InsertContent,
+            new { contextId = "file-a", kind = "pdfViewer", base64 = "JVBERg==", totalPages = 1, position = new { x = "bad", y = 0 } }), BridgeDirection.NativeToJavaScript));
+    }
 }

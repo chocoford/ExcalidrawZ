@@ -401,8 +401,40 @@ test('PDF viewer decodes bytes and inserts in the visible canvas', async () => {
   assert.equal(h.calls[0][2].x, -10);
 });
 
+test('Dropping a PDF opens native options with the source and scene position without inserting it', async () => {
+  const h = await harness();
+  h.context.window.webkit.messageHandlers.excalidrawZ.postMessage({ event: 'onDropPDF', data: {
+    fileName: 'Document.pdf', fileSize: 4, base64Data: 'JVBERg==', sceneX: -120.5, sceneY: 240,
+  } });
+  assert.equal(h.calls.length, 0);
+  assert.equal(h.posts.length, 1);
+  assert.equal(h.posts[0].event, 'canvas.pdfDropRequested');
+  assert.equal(h.posts[0].payload.contextId, 'file-a');
+  assert.equal(h.posts[0].payload.sceneX, -120.5);
+  assert.equal(h.posts[0].payload.base64, 'JVBERg==');
+});
 
+test('Malformed or oversized dropped PDFs do not insert content', async () => {
+  const h = await harness();
+  for (const data of [{ sceneX: NaN }, { fileSize: 21 * 1024 * 1024 }, { base64Data: '' }]) {
+    h.context.window.webkit.messageHandlers.excalidrawZ.postMessage({ event: 'onDropPDF', data: {
+      fileName: 'Document.pdf', fileSize: 4, base64Data: 'JVBERg==', sceneX: 10, sceneY: 20, ...data,
+    } });
+  }
+  assert.equal(h.calls.length, 0);
+  assert.equal(h.posts.length, 3);
+  assert.ok(h.posts.every(message => message.event === 'bridge.error'));
+});
 
+test('A confirmed PDF viewer keeps the original canvas drop point', async () => {
+  const h = await harness();
+  h.send('canvas.insertContent', { contextId: 'file-a', kind: 'pdfViewer', base64: 'JVBERg==', totalPages: 3,
+    position: { x: -120.5, y: 240 } });
+  await h.settle();
+  assert.equal(h.calls[0][2].x, -120.5);
+  assert.equal(h.calls[0][2].y, 240);
+  assert.equal(h.posts.find(message => message.event === 'canvas.contentInserted').payload.contextId, 'file-a');
+});
 
 test('PDF tiles preserve page order, dimensions and wrapping', async () => {
   const h = await harness();

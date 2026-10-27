@@ -5,11 +5,6 @@ using ExcalidrawZ.App.Views;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-using Windows.Data.Pdf;
-using Windows.Graphics.Imaging;
-using Windows.Storage;
-using Windows.Storage.Pickers;
-using Windows.Storage.Streams;
 
 namespace ExcalidrawZ.App;
 
@@ -18,6 +13,7 @@ public sealed partial class MainWindow
     private readonly Dictionary<string, TaskCompletionSource<JsonElement>> contentInsertRequests = [];
     private bool isInsertDialogOpen;
     private ContentDialog? mermaidInsertDialog;
+    private ContentDialog? pdfInsertDialog;
 
     private string? CurrentInsertContext => documentSyncSession.LoadedFileId ??
         (currentCollaborationRoom is { } room ? $"room:{room.RoomId}" : null);
@@ -134,87 +130,59 @@ public sealed partial class MainWindow
             changed => input.TextChanged += (_, _) => changed());
     }
 
-    private async Task ShowPdfInsertDialogAsync(string contextId)
+    private async Task ShowPdfInsertDialogAsync(string contextId, PdfInsertSource? source = null)
     {
-        FileOpenPicker picker = new() { SuggestedStartLocation = PickerLocationId.DocumentsLibrary, ViewMode = PickerViewMode.List };
-        picker.FileTypeFilter.Add(".pdf");
-        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
-        StorageFile? file = await picker.PickSingleFileAsync();
-        if (file is null) return;
-        using var stream = await file.OpenReadAsync();
-        if (stream.Size > 20 * 1024 * 1024) throw new InvalidOperationException("Choose a PDF smaller than 20 MB.");
-        var pdf = await PdfDocument.LoadFromStreamAsync(stream);
-        if (pdf.PageCount == 0) throw new InvalidOperationException("The PDF contains no pages.");
-
-        ComboBox mode = new() { Header = "Insert as", HorizontalAlignment = HorizontalAlignment.Stretch };
-        mode.Items.Add("PDF viewer");
-        mode.Items.Add("Tiled page images");
-        mode.SelectedIndex = 0;
-        ComboBox direction = new() { Header = "Layout direction", HorizontalAlignment = HorizontalAlignment.Stretch };
-        direction.Items.Add("Vertical");
-        direction.Items.Add("Horizontal");
-        direction.SelectedIndex = 0;
-        NumberBox wrap = new()
+        if (RootGrid.XamlRoot is not { } xamlRoot) return;
+        PdfInsertView content = new(WinRT.Interop.WindowNative.GetWindowHandle(this), async (payload, token) =>
         {
-            Header = "Pages per column", Minimum = 1, Maximum = 100, Value = Math.Min(pdf.PageCount, 100),
-            SmallChange = 1, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline,
-        };
-        direction.SelectionChanged += (_, _) => wrap.Header = direction.SelectedIndex == 0 ? "Pages per column" : "Pages per row";
-        StackPanel layout = new() { Spacing = 12, Visibility = Visibility.Collapsed };
-        layout.Children.Add(direction);
-        layout.Children.Add(wrap);
-        mode.SelectionChanged += (_, _) => layout.Visibility = mode.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
-        StackPanel options = new() { Spacing = 16 };
-        options.Children.Add(new TextBlock { Text = $"{file.Name}\n{pdf.PageCount} pages", TextWrapping = TextWrapping.Wrap });
-        options.Children.Add(mode);
-        options.Children.Add(layout);
-        await ShowInsertDialogAsync("Insert PDF", options, () => true, async progress =>
-        {
-            JsonObject payload;
-            if (mode.SelectedIndex == 0)
-            {
-                using var reader = new DataReader(stream.GetInputStreamAt(0));
-                await reader.LoadAsync((uint)stream.Size);
-                byte[] bytes = new byte[checked((int)stream.Size)];
-                reader.ReadBytes(bytes);
-                payload = new JsonObject { ["kind"] = "pdfViewer", ["base64"] = Convert.ToBase64String(bytes), ["totalPages"] = pdf.PageCount };
-            }
-            else
-            {
-                if (pdf.PageCount > 100) throw new InvalidOperationException("Tiled insertion supports up to 100 pages. Use PDF viewer for this document.");
-                if (!double.IsFinite(wrap.Value) || wrap.Value != Math.Truncate(wrap.Value))
-                    throw new InvalidOperationException("Enter a whole number of pages per row or column.");
-                JsonArray pages = [];
-                long totalBytes = 0;
-                for (uint index = 0; index < pdf.PageCount; index++)
-                {
-                    progress.Text = $"Rendering page {index + 1} of {pdf.PageCount}...";
-                    using var page = pdf.GetPage(index);
-                    double height = 400 * page.Size.Height / page.Size.Width;
-                    if (!double.IsFinite(height) || height is <= 0 or > 10_000)
-                        throw new InvalidOperationException($"Page {index + 1} has unsupported dimensions.");
-                    using InMemoryRandomAccessStream imageStream = new();
-                    await page.RenderToStreamAsync(imageStream, new PdfPageRenderOptions
-                    {
-                        DestinationWidth = 800, DestinationHeight = (uint)Math.Ceiling(height * 2),
-                        BitmapEncoderId = BitmapEncoder.PngEncoderId, BackgroundColor = Microsoft.UI.Colors.White,
-                    });
-                    totalBytes += (long)imageStream.Size;
-                    if (totalBytes > 32 * 1024 * 1024) throw new InvalidOperationException("The rendered pages exceed 32 MB. Use PDF viewer instead.");
-                    using var reader = new DataReader(imageStream.GetInputStreamAt(0));
-                    await reader.LoadAsync((uint)imageStream.Size);
-                    byte[] bytes = new byte[checked((int)imageStream.Size)];
-                    reader.ReadBytes(bytes);
-                    pages.Add(new JsonObject { ["imageData"] = $"data:image/png;base64,{Convert.ToBase64String(bytes)}", ["width"] = 400, ["height"] = height });
-                }
-                payload = new JsonObject { ["kind"] = "pdfTiles", ["pages"] = pages,
-                    ["direction"] = direction.SelectedIndex == 0 ? "vertical" : "horizontal", ["itemsPerLine"] = (int)wrap.Value };
-            }
-            progress.Text = "Inserting PDF...";
-            await InsertContentAsync(contextId, payload);
+            await InsertContentAsync(contextId, payload, token);
+            ViewModel.StatusText = "PDF inserted";
         });
+        ContentDialog dialog = new()
+        {
+            XamlRoot = xamlRoot, RequestedTheme = RootGrid.ActualTheme, Content = content,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch,
+        };
+        dialog.Resources["ContentDialogMaxWidth"] = 1000d;
+        dialog.Resources["ContentDialogMinWidth"] = 280d;
+        pdfInsertDialog = dialog;
+        void UpdateLayout()
+        {
+            content.Width = Math.Max(232, Math.Min(952, xamlRoot.Size.Width - 112));
+            content.Height = Math.Max(200, Math.Min(640, xamlRoot.Size.Height - 128));
+            content.RefreshPreview();
+        }
+        void RootChanged(XamlRoot sender, XamlRootChangedEventArgs args) => UpdateLayout();
+        UpdateLayout();
+        content.CloseRequested += (_, _) => dialog.Hide();
+        dialog.Closing += (_, args) => { if (content.IsInserting && !isDisposed) args.Cancel = true; };
+        dialog.Closed += (_, _) => content.Cancel();
+        if (source is not null) dialog.Opened += (_, _) => content.LoadSource(source);
+        xamlRoot.Changed += RootChanged;
+        try { await dialog.ShowAsync(); }
+        finally
+        {
+            xamlRoot.Changed -= RootChanged;
+            await content.DisposeAsync();
+            pdfInsertDialog = null;
+        }
     }
 
+    private async Task HandlePdfDropAsync(JsonElement payload)
+    {
+        if (isDisposed || currentPage != MainPage.Canvas || pendingDocumentLoad is not null || isInsertDialogOpen || exportDialog is not null || !ViewModel.IsCanvasReady ||
+            CurrentInsertContext is not { } context || payload.GetProperty("contextId").GetString() != context) return;
+        isInsertDialogOpen = true;
+        try
+        {
+            byte[] bytes = Convert.FromBase64String(payload.GetProperty("base64").GetString()!);
+            PdfInsertSource source = new(payload.GetProperty("fileName").GetString()!, bytes,
+                payload.GetProperty("sceneX").GetDouble(), payload.GetProperty("sceneY").GetDouble());
+            await ShowPdfInsertDialogAsync(context, source);
+        }
+        catch (Exception exception) { if (!isDisposed) ViewModel.StatusText = "Could not open PDF: " + exception.Message; }
+        finally { isInsertDialogOpen = false; }
+    }
     private async Task ShowInsertDialogAsync(string title, FrameworkElement editor, Func<bool> canInsert,
         Func<TextBlock, Task> insert, Action<Action>? watchInput = null)
     {

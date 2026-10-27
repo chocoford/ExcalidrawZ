@@ -134,6 +134,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
         isDisposed = true;
         mermaidInsertDialog?.Hide();
+        pdfInsertDialog?.Hide();
         foreach (var request in contentInsertRequests.Values) request.TrySetCanceled();
         DisposeDrawingExport();
         ClearSidebarDragState();
