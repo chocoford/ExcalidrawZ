@@ -129,6 +129,8 @@
     <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(CanvasValidationScript)&quot; -RootPath &quot;$(CanvasOutputRoot)&quot;" />
     <Copy SourceFiles="$(MSBuildProjectDirectory)\..\..\..\ExcalidrawZ\Resources\MathRendering\mathjax-svg-3.2.2.js;$(MSBuildProjectDirectory)\..\..\..\ExcalidrawZ\Resources\MathRendering\mathjax-svg-3.2.2.LICENSE.txt"
           DestinationFolder="$(CanvasOutputRoot)\native" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\..\..\ExcalidrawZ\Resources\MathRendering\function-plot-1.25.4.js;$(MSBuildProjectDirectory)\..\..\..\ExcalidrawZ\Resources\MathRendering\function-plot-1.25.4.LICENSE;$(MSBuildProjectDirectory)\..\ExcalidrawZ.Canvas\Hosting\math-renderer.js"
+          DestinationFolder="$(CanvasOutputRoot)\native" />
   </Target>
 
   <Target Name="MirrorCanvasContentToPublish" AfterTargets="Publish" Condition="'$(DesignTimeBuild)' != 'true'">
@@ -152,6 +154,8 @@
       SkipUnchangedFiles="false" />
     <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(CanvasPublishValidationScript)&quot; -RootPath &quot;$(CanvasPublishRoot)&quot;" />
     <Copy SourceFiles="$(MSBuildProjectDirectory)\..\..\..\ExcalidrawZ\Resources\MathRendering\mathjax-svg-3.2.2.js;$(MSBuildProjectDirectory)\..\..\..\ExcalidrawZ\Resources\MathRendering\mathjax-svg-3.2.2.LICENSE.txt"
+          DestinationFolder="$(CanvasPublishRoot)\native" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\..\..\ExcalidrawZ\Resources\MathRendering\function-plot-1.25.4.js;$(MSBuildProjectDirectory)\..\..\..\ExcalidrawZ\Resources\MathRendering\function-plot-1.25.4.LICENSE;$(MSBuildProjectDirectory)\..\ExcalidrawZ.Canvas\Hosting\math-renderer.js"
           DestinationFolder="$(CanvasPublishRoot)\native" />
   </Target>
 </Project>

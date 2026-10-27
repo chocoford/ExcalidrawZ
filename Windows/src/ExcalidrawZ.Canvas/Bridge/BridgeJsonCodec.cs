@@ -153,6 +153,10 @@ public static class BridgeJsonCodec
                 ? "A Mermaid preview must include correlationId."
                 : CanvasInsertValidation.ValidateMermaidPreviewResponse(message.Payload),
             BridgeEvents.RequestMermaidPreview => CanvasInsertValidation.ValidateMermaidPreviewRequest(message.Payload),
+            BridgeEvents.RequestMathPreview => CanvasInsertValidation.ValidateMathPreviewRequest(message.Payload),
+            BridgeEvents.MathPreview => message.CorrelationId is null
+                ? "A math preview must include correlationId."
+                : CanvasInsertValidation.ValidateMathPreviewResponse(message.Payload),
             BridgeEvents.PdfDropRequested => CanvasInsertValidation.ValidatePdfDrop(message.Payload),
             BridgeEvents.CanvasPreferencesChanged =>
                 ValidateObjectProperty(message.Payload, "preferences"),

@@ -76,8 +76,46 @@ test('Mermaid inserts through core, acknowledges and schedules autosave', async 
 
 
 
+test('Math preview returns SVG metadata without mutating the drawing', async () => {
+  const h = await harness();
+  const math = { svg: '<svg/>', latex: 'x^2', renderer: 'mathjax', width: 30, height: 20 };
+  let previewRequest;
+  h.context.window.excalidrawZMath = { preview: async request => { previewRequest = request; return { math, blobData: 'eA==' }; } };
+  const id = h.send('canvas.requestMathPreview', { workspace: 'formula', source: 'x^2', color: '#e03131' });
+  await h.settle();
+  assert.equal(previewRequest.color, '#e03131');
+  assert.equal(h.posts.length, 1);
+  assert.equal(h.posts[0].event, 'canvas.mathPreview');
+  assert.equal(h.posts[0].correlationId, id);
+  assert.equal(h.posts[0].payload.math.svg, math.svg);
+  assert.equal(h.calls.length, 0);
+});
 
+test('Math insertion uses the successful preview SVG and centers without zooming', async () => {
+  const h = await harness();
+  const math = { svg: '<svg/>', latex: 'y = x', renderer: 'function-plot', width: 520, height: 520 };
+  let validated;
+  h.context.window.excalidrawZMath = { validateMath: value => { validated = value; } };
+  h.send('canvas.insertContent', { contextId: 'file-a', kind: 'math', math });
+  await h.settle();
+  assert.equal(validated, math);
+  assert.equal(h.calls[0][0], 'latex');
+  assert.equal(h.calls[0][1], math);
+  assert.equal(h.calls[0][2].focus, 'center');
+  assert.equal(h.calls[0][2].captureUpdate, 'IMMEDIATELY');
+  assert.ok(h.posts.some(message => message.event === 'document.changed' && message.payload.contentDirty));
+});
 
+test('Failed math validation cannot insert, acknowledge or dirty the document', async () => {
+  const h = await harness();
+  h.context.window.excalidrawZMath = { validateMath: () => { throw new Error('Invalid math SVG'); } };
+  const id = h.send('canvas.insertContent', { contextId: 'file-a', kind: 'math', math: {} });
+  await h.settle();
+  assert.equal(h.calls.length, 0);
+  assert.equal(h.posts.length, 1);
+  assert.equal(h.posts[0].event, 'bridge.error');
+  assert.equal(h.posts[0].correlationId, id);
+});
 
 test('Mermaid previews convert and export without inserting, dirtying or changing the active scene', async () => {
   const elements = [{ id: 'preview-node', type: 'rectangle' }];

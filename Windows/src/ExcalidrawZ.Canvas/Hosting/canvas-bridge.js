@@ -80,6 +80,7 @@
           "canvas.search",
           "canvas.insertContent",
           "canvas.requestMermaidPreview",
+          "canvas.requestMathPreview",
           "canvas.presentation",
           "images",
         ],
@@ -305,45 +306,23 @@
   const canvasContextId = () => loadedFileId ??
     (location.hash.startsWith("#room=") ? `room:${decodeURIComponent(location.hash.slice(6))}` : null);
 
-  const renderMath = async (latex) => {
+  const mathRenderer = async () => {
+    if (window.excalidrawZMath) return window.excalidrawZMath;
     if (!mathRuntimePromise) {
       mathRuntimePromise = new Promise((resolve, reject) => {
         const script = document.createElement("script");
-        script.src = "/native/mathjax-svg-3.2.2.js";
+        script.src = "/native/math-renderer.js";
         script.onload = resolve;
         script.onerror = () => {
           script.remove();
           mathRuntimePromise = null;
-          reject(new Error("The bundled MathJax runtime could not be loaded."));
+          reject(new Error("The bundled math renderer could not be loaded."));
         };
         document.head.append(script);
       });
     }
     await mathRuntimePromise;
-    const result = window.svg.SVGConverter.tex2svg([latex], false, false, false, true,
-      { display: true, em: 16, ex: 8, containerWidth: 640, lineWidth: 100000, scale: 1 },
-      { enableAssistiveMml: false, enableMenu: false },
-      { loadPackages: ["base", "ams", "autoload", "cases", "color", "empheq",
-        "mathtools", "newcommand", "noundefined", "require"] },
-      { fontCache: "local", internalSpeechTitles: true });
-    const xml = new DOMParser().parseFromString(Array.isArray(result) ? result[0] : result, "image/svg+xml");
-    const error = xml.querySelector("parsererror, [data-mjx-error]");
-    if (error) throw new Error(error.getAttribute("data-mjx-error") || error.textContent || "Invalid LaTeX.");
-    const svg = xml.documentElement;
-    if (svg.nodeName.toLowerCase() !== "svg") throw new Error("MathJax did not produce an SVG.");
-    const pixels = (value) => {
-      const match = String(value).match(/^([0-9]+(?:\.[0-9]+)?)(px|em|ex|pt)?$/i);
-      return match ? Number(match[1]) * ({ em: 16, ex: 8, pt: 4 / 3 }[match[2]] ?? 1) : null;
-    };
-    const width = pixels(svg.getAttribute("width"));
-    const height = pixels(svg.getAttribute("height"));
-    if (width) svg.setAttribute("width", `${width}px`);
-    if (height) svg.setAttribute("height", `${height}px`);
-    svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-    svg.setAttribute("color", "#1e1e1e");
-    svg.setAttribute("fill", "#1e1e1e");
-    return { svg: new XMLSerializer().serializeToString(svg), width, height,
-      latex, renderer: "mathjax" };
+    return window.excalidrawZMath;
   };
 
   const prepareLibraryElements = (source) => {
@@ -407,10 +386,16 @@
           if (payload.kind === "mermaid") {
             await helper.insertFromMermaid(payload.source, { position: "auto", focus: "center" });
           } else {
-            const math = await renderMath(payload.source.trim());
+            const math = await (await mathRenderer()).render({ workspace: "formula", source: payload.source.trim(), color: "#1e1e1e" });
             if (payload.contextId !== canvasContextId()) throw new Error("The target canvas has changed.");
-            await helper.insertMathImage(math, { position: "auto", focus: true });
+            await helper.insertMathImage(math, { position: "auto", focus: "center", captureUpdate: "IMMEDIATELY" });
           }
+          break;
+        }
+        case "math": {
+          (await mathRenderer()).validateMath(payload.math);
+          if (payload.contextId !== canvasContextId()) throw new Error("The target canvas has changed.");
+          await helper.insertMathImage(payload.math, { position: "auto", focus: "center", captureUpdate: "IMMEDIATELY" });
           break;
         }
         case "pdfViewer": {
@@ -483,6 +468,12 @@
 
     try {
       switch (message.event) {
+        case "canvas.requestMathPreview": {
+          const result = await (await mathRenderer()).preview(message.payload);
+          if (!result.blobData || result.blobData.length > 16000000) throw new Error("The math preview is too large.");
+          post("canvas.mathPreview", result, message.messageId);
+          break;
+        }
         case "canvas.requestMermaidPreview": {
           const source = message.payload.source;
           if (typeof source !== "string" || !source.trim() || source.length > 100000) {

@@ -4,6 +4,51 @@ namespace ExcalidrawZ.Canvas.Bridge;
 
 internal static class CanvasInsertValidation
 {
+    public static string? ValidateMathPreviewRequest(JsonElement payload)
+    {
+        if (payload.TryGetProperty("previewBackground", out var background) &&
+            (background.ValueKind != JsonValueKind.String || !Color(background.GetString()))) return "Invalid preview background.";
+        if (payload.TryGetProperty("dark", out var dark) && dark.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return "Invalid preview theme.";
+        if (Text(payload, "workspace", 16) == "formula")
+            return Text(payload, "source", 100_000) is null || !Color(Text(payload, "color", 7)) ? "Enter a LaTeX expression and choose a color." : null;
+        if (Text(payload, "workspace", 16) != "function" || !payload.TryGetProperty("expressions", out var expressions) ||
+            expressions.ValueKind != JsonValueKind.Array || expressions.GetArrayLength() is < 1 or > 32) return "Enter at least one function.";
+        int length = 0;
+        bool hasExpression = false;
+        foreach (var item in expressions.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty("expression", out var expression) ||
+                expression.ValueKind != JsonValueKind.String || expression.GetString()!.Length > 10_000 || !Color(Text(item, "colorHex", 7))) return "Invalid function or color.";
+            length += expression.GetString()!.Length + 1;
+            hasExpression |= !string.IsNullOrWhiteSpace(expression.GetString());
+        }
+        if (!hasExpression || length > 100_001) return "Enter functions of at most 100,000 characters.";
+        foreach (string key in new[] { "xMin", "xMax", "yMin", "yMax" })
+            if (!FiniteNumber(payload, key) || Math.Abs(payload.GetProperty(key).GetDouble()) > 1_000_000) return "Invalid axis bounds.";
+        if (payload.GetProperty("xMin").GetDouble() >= payload.GetProperty("xMax").GetDouble() ||
+            payload.GetProperty("yMin").GetDouble() >= payload.GetProperty("yMax").GetDouble()) return "Each axis minimum must be less than its maximum.";
+        foreach (string key in new[] { "xLabel", "yLabel" })
+            if (!payload.TryGetProperty(key, out var label) || label.ValueKind != JsonValueKind.String || label.GetString()!.Length > 100) return "Invalid axis label.";
+        return !payload.TryGetProperty("showGrid", out var grid) || grid.ValueKind is not (JsonValueKind.True or JsonValueKind.False) ||
+            (payload.TryGetProperty("backgroundColor", out var bg) && bg.ValueKind != JsonValueKind.Null &&
+                (bg.ValueKind != JsonValueKind.String || !Color(bg.GetString()))) ? "Invalid plot settings." : null;
+    }
+
+    public static string? ValidateMathPreviewResponse(JsonElement payload) => Text(payload, "blobData", 16_000_000) is null
+        ? "The math preview image is missing or too large." : ValidateMathImage(payload);
+
+    private static bool Color(string? value)
+    {
+        if (value is not { Length: 7 } || value[0] != '#') return false;
+        for (int index = 1; index < value.Length; index++) if (!Uri.IsHexDigit(value[index])) return false;
+        return true;
+    }
+
+    private static string? ValidateMathImage(JsonElement payload) => !payload.TryGetProperty("math", out var math) || math.ValueKind != JsonValueKind.Object ||
+        Text(math, "svg", 2_000_000) is not { } svg || !svg.TrimStart().StartsWith("<svg", StringComparison.Ordinal) ||
+        Text(math, "latex", 100_000) is null || Text(math, "renderer", 32) is not ("mathjax" or "function-plot") ||
+        !PositiveNumber(math, "width", 100_000) || !PositiveNumber(math, "height", 100_000) ? "The math SVG or metadata is invalid." : null;
+
     public static string? ValidateMermaidPreviewRequest(JsonElement payload)
         => Text(payload, "source", 100_000) is null ? "Enter a Mermaid definition of at most 100,000 characters." : null;
 
@@ -22,6 +67,7 @@ internal static class CanvasInsertValidation
         {
             "mermaid" or "latex" => Text(payload, "source", 100_000) is null
                 ? "Enter an expression of at most 100,000 characters." : null,
+            "math" => ValidateMathImage(payload),
             "pdfViewer" => Text(payload, "base64", 28_000_000) is null ||
                 !PositiveNumber(payload, "totalPages", 10_000) || !OptionalPosition(payload)
                 ? "The PDF data or page count is invalid." : null,
