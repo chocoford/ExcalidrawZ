@@ -173,8 +173,9 @@ public sealed partial class MainWindow
 
     private void CanvasToolMenuItem_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is ToggleMenuFlyoutItem { Tag: string tool })
+        if (sender is ToggleMenuFlyoutItem { Tag: string tool } item)
         {
+            if (tool == "image") item.IsChecked = activeToolbarTool == "image";
             ActivateCanvasTool(tool);
         }
     }
@@ -183,6 +184,13 @@ public sealed partial class MainWindow
     {
         if (canvasHost is null || !ViewModel.IsCanvasReady)
         {
+            return;
+        }
+
+        if (tool == "image")
+        {
+            SetActiveToolbarTool(activeToolbarTool);
+            _ = PickCanvasImagesAsync();
             return;
         }
 

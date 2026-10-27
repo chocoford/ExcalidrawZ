@@ -357,6 +357,59 @@
     return elements;
   };
 
+  const insertImageFiles = async (payload, helper) => {
+    const supported = new Set(["image/png", "image/jpeg", "image/jfif", "image/svg+xml", "image/gif", "image/webp", "image/bmp", "image/x-icon", "image/avif"]);
+    if (!Array.isArray(payload.images) || payload.images.length < 1 || payload.images.length > 20) throw new Error("Choose between 1 and 20 images.");
+    let totalBytes = 0;
+    const files = payload.images.map(image => {
+      if (!image || typeof image.fileName !== "string" || !image.fileName.trim() || image.fileName.length > 1024 ||
+          !supported.has(image.mimeType) || typeof image.base64 !== "string" || !image.base64.length || image.base64.length > 27962028)
+        throw new Error("An image file is invalid or exceeds 20 MB.");
+      const bytes = Uint8Array.from(atob(image.base64), character => character.charCodeAt(0));
+      totalBytes += bytes.length;
+      if (!bytes.length || bytes.length > 20 * 1024 * 1024 || totalBytes > 32 * 1024 * 1024) throw new Error("Choose images no larger than 20 MB each and 32 MB in total.");
+      return new File([bytes], image.fileName, { type: image.mimeType });
+    });
+    const api = helper._api;
+    if (!api?.getAppState || !api?.setActiveTool || !api?.updateScene || !helper.createImage || !helper.insertElements)
+      throw new Error("The canvas is not ready for images.");
+    const state = api.getAppState();
+    const zoom = state.zoom?.value ?? 1;
+    if (!Number.isFinite(zoom) || zoom <= 0) throw new Error("Invalid canvas zoom.");
+    const maxHeight = Math.min(Math.max(state.height - 120, 160), Math.floor(state.height * .5) / zoom);
+    const resources = {};
+    const elements = [];
+    const columns = Math.ceil(Math.sqrt(files.length));
+    const gap = 50 / zoom;
+    let x = 0, y = 0, rowHeight = 0;
+    // Decode every file before changing the scene, so a corrupt file cannot partially insert a batch.
+    for (const file of files) {
+      const image = new Image();
+      const url = URL.createObjectURL(file);
+      try {
+        image.src = url;
+        await image.decode();
+        if (!image.naturalWidth || !image.naturalHeight) throw new Error("The image has no visible dimensions.");
+        const height = Math.min(image.naturalHeight, maxHeight);
+        const width = height * image.naturalWidth / image.naturalHeight;
+        const index = elements.length;
+        const fileId = crypto.randomUUID();
+        resources[fileId] = { id: fileId, mimeType: file.type, dataURL: `data:${file.type};base64,${payload.images[index].base64}`, created: Date.now(), lastRetrieved: Date.now() };
+        elements.push(...helper.createImage({ x, y, width, height, fileId, status: "saved", scale: [1, 1] }));
+        rowHeight = Math.max(rowHeight, height);
+        x += width + gap;
+        if (elements.length % columns === 0) { x = 0; y += rowHeight + gap; rowHeight = 0; }
+      } catch { throw new Error(`The image '${file.name}' could not be decoded.`); }
+      finally { URL.revokeObjectURL(url); }
+    }
+    if (payload.contextId !== canvasContextId()) throw new Error("The target canvas has changed.");
+    // Insert as image elements, including editable PNG/SVG exports; dropping those could replace the whole drawing.
+    const result = await helper.insertElements(elements, { position: "viewport-center", focus: false, files: resources, captureUpdate: "IMMEDIATELY" });
+    if (result?.elementIds?.length !== files.length) throw new Error("The selected images could not be inserted.");
+    api.setActiveTool({ type: state.preferredSelectionTool?.type ?? "selection" });
+    api.updateScene({ appState: { selectedElementIds: Object.fromEntries(result.elementIds.map(id => [id, true])), selectedGroupIds: {}, editingGroupId: null }, captureUpdate: "NEVER" });
+  };
+
   const insertContent = async (payload, helper) => {
     if (isApplyingDocument || isInsertingContent || !payload.contextId || payload.contextId !== canvasContextId()) {
       throw new Error("The target canvas has changed or is busy. Open the insertion dialog again.");
@@ -364,6 +417,10 @@
     isInsertingContent = true;
     try {
       switch (payload.kind) {
+        case "images": {
+          await insertImageFiles(payload, helper);
+          break;
+        }
         case "libraryItem": {
           const elements = prepareLibraryElements(payload.elements);
           let position = "viewport-center";

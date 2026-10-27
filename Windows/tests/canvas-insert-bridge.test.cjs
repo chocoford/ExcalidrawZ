@@ -20,7 +20,7 @@ function keyEvent(type, key, overrides = {}) {
     ...overrides };
 }
 
-async function harness(overrides = {}) {
+async function harness(overrides = {}, globals = {}) {
   const posts = [], calls = [], listeners = {};
   let receive;
   const helper = {
@@ -49,7 +49,7 @@ async function harness(overrides = {}) {
     chrome: { webview: { postMessage: message => posts.push(message), addEventListener: (_, callback) => receive = callback } },
   };
   const context = vm.createContext({ window, location: { hash: '' }, crypto: webcrypto, TextEncoder,
-    queueMicrotask, Uint8Array, atob, console, Element: TestElement });
+    queueMicrotask, Uint8Array, atob, console, Element: TestElement, ...globals });
   vm.runInContext(script, context);
   window.webkit.messageHandlers.excalidrawZ.postMessage({ event: 'onload' });
   const send = (event, payload) => {
@@ -75,6 +75,65 @@ test('Mermaid inserts through core, acknowledges and schedules autosave', async 
 });
 
 
+
+class DecodedImage {
+  naturalWidth = 640;
+  naturalHeight = 480;
+  async decode() {}
+}
+const imageGlobals = { File, URL, Image: DecodedImage };
+const imageSelection = [{ fileName: 'cover.png', mimeType: 'image/png', base64: 'eA==' },
+  { fileName: 'diagram.svg', mimeType: 'image/svg+xml', base64: 'eA==' }];
+
+test('Native image selections insert one decoded batch with resources and select the new images', async () => {
+  const apiCalls = [];
+  const h = await harness({
+    _api: { getAppState: () => ({ height: 800, zoom: { value: 2 }, preferredSelectionTool: { type: 'selection' } }),
+      setActiveTool: value => apiCalls.push(['tool', value]), updateScene: value => apiCalls.push(['scene', value]) },
+    createImage: options => [{ id: webcrypto.randomUUID(), type: 'image', ...options }],
+  }, imageGlobals);
+  const id = h.send('canvas.insertContent', { contextId: 'file-a', kind: 'images', images: imageSelection });
+  await h.settle();
+  const call = h.calls.find(call => call[0] === 'libraryItem');
+  assert.equal(call[1].length, 2);
+  assert.equal(call[1][0].height, 200);
+  assert.ok(Math.abs(call[1][0].width / call[1][0].height - 640 / 480) < 1e-10);
+  assert.ok(call[1][1].x >= call[1][0].x + call[1][0].width + 25);
+  assert.equal(call[2].position, 'viewport-center');
+  assert.equal(call[2].captureUpdate, 'IMMEDIATELY');
+  assert.equal(Object.keys(call[2].files).length, 2);
+  assert.equal(call[2].files[call[1][1].fileId].mimeType, 'image/svg+xml');
+  assert.equal(apiCalls[0][1].type, 'selection');
+  assert.equal(Object.keys(apiCalls[1][1].appState.selectedElementIds).length, 2);
+  assert.equal(h.posts.find(message => message.event === 'canvas.contentInserted').correlationId, id);
+  assert.ok(h.posts.some(message => message.event === 'document.changed' && message.payload.contentDirty));
+});
+
+test('Corrupt image batches never partially insert or change the active tool', async () => {
+  let attempts = 0;
+  const h = await harness({
+    _api: { getAppState: () => ({ height: 800, zoom: { value: 1 } }), setActiveTool: () => assert.fail('Do not change tools.'), updateScene() {} },
+    createImage: options => [{ id: webcrypto.randomUUID(), type: 'image', ...options }],
+  }, { ...imageGlobals, Image: class extends DecodedImage { async decode() { if (++attempts === 2) throw new Error('Invalid image'); } } });
+  const id = h.send('canvas.insertContent', { contextId: 'file-a', kind: 'images', images: imageSelection });
+  await h.settle();
+  assert.equal(h.calls.length, 0);
+  assert.equal(h.posts.length, 1);
+  assert.equal(h.posts[0].event, 'bridge.error');
+  assert.equal(h.posts[0].correlationId, id);
+});
+
+test('Stale and malformed image selections never mutate the canvas', async () => {
+  const h = await harness({}, imageGlobals);
+  for (const payload of [{ contextId: 'file-b', images: imageSelection }, { images: [] },
+    { images: [{ ...imageSelection[0], mimeType: 'application/pdf' }] }, { images: Array(21).fill(imageSelection[0]) }]) {
+    const id = h.send('canvas.insertContent', { contextId: 'file-a', kind: 'images', ...payload });
+    await h.settle();
+    assert.equal(h.posts.find(message => message.correlationId === id).event, 'bridge.error');
+  }
+  assert.equal(h.calls.length, 0);
+  assert.ok(h.posts.every(message => message.event === 'bridge.error'));
+});
 
 test('Math preview returns SVG metadata without mutating the drawing', async () => {
   const h = await harness();

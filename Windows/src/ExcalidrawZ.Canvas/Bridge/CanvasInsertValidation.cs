@@ -68,6 +68,7 @@ internal static class CanvasInsertValidation
             "mermaid" or "latex" => Text(payload, "source", 100_000) is null
                 ? "Enter an expression of at most 100,000 characters." : null,
             "math" => ValidateMathImage(payload),
+            "images" => ValidateImages(payload),
             "pdfViewer" => Text(payload, "base64", 28_000_000) is null ||
                 !PositiveNumber(payload, "totalPages", 10_000) || !OptionalPosition(payload)
                 ? "The PDF data or page count is invalid." : null,
@@ -77,6 +78,20 @@ internal static class CanvasInsertValidation
         };
     }
 
+    private static string? ValidateImages(JsonElement payload)
+    {
+        if (!payload.TryGetProperty("images", out var images) || images.ValueKind != JsonValueKind.Array || images.GetArrayLength() is < 1 or > 20)
+            return "Choose between 1 and 20 images.";
+        long length = 0;
+        foreach (var image in images.EnumerateArray())
+        {
+            if (image.ValueKind != JsonValueKind.Object || Text(image, "fileName", 1024) is null ||
+                Text(image, "mimeType", 32) is not ("image/png" or "image/jpeg" or "image/jfif" or "image/svg+xml" or "image/gif" or "image/webp" or "image/bmp" or "image/x-icon" or "image/avif") ||
+                Text(image, "base64", 27_962_028) is not { } data) return "An image file is invalid or exceeds 20 MB.";
+            length += data.Length;
+        }
+        return length > 44_739_324 ? "The selected images exceed 32 MB." : null;
+    }
 
     private static string? ValidateLibraryItem(JsonElement payload)
     {
