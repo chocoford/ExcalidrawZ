@@ -28,6 +28,9 @@
     <Content Include="Assets\Toolbar\*.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <Content Include="Assets\Toolbar\export.svg;Assets\Toolbar\LICENSE.lucide.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\ExcalidrawIcon\FillHachureIcon.imageset\FillHachureIcon 3x.png">
       <Link>Assets\DrawingSettings\FillHachureIcon.png</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

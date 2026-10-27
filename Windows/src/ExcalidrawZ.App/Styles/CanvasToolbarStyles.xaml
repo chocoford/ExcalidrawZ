@@ -134,6 +134,7 @@
     <Setter Property="Height" Value="30" />
     <Setter Property="MinWidth" Value="34" />
     <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="6" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
     <Setter Property="UseSystemFocusVisuals" Value="True" />
@@ -167,7 +168,7 @@
               x:Name="InteractionFill"
               Margin="1"
               Background="Transparent"
-              CornerRadius="6" />
+              CornerRadius="{TemplateBinding CornerRadius}" />
             <ContentPresenter
               x:Name="IconPresenter"
               Width="18"

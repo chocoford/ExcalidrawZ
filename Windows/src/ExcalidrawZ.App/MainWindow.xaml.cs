@@ -133,6 +133,7 @@ public sealed partial class MainWindow : Window, IDisposable
         }
 
         isDisposed = true;
+        DisposeDrawingExport();
         ClearSidebarDragState();
         StopSidebarReorderAnimations();
         StopTrailingSidebarAnimation();

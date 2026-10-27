@@ -1,0 +1,373 @@
+using System.Text;
+using System.Text.Json;
+using ExcalidrawZ.App.Views;
+using ExcalidrawZ.Canvas.Bridge;
+using ExcalidrawZ.Domain.Documents;
+using ExcalidrawZ.Storage.Documents;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.Foundation;
+using Windows.Storage;
+using Windows.Storage.Pickers;
+using Windows.Storage.Streams;
+
+namespace ExcalidrawZ.App;
+
+public sealed partial class MainWindow
+{
+    private readonly Dictionary<string, TaskCompletionSource<JsonElement>> exportRequests = [];
+    private CancellationTokenSource? exportCancellation;
+    private ContentDialog? exportDialog;
+    private DataTransferManager? exportShareManager;
+    private TypedEventHandler<DataTransferManager, DataRequestedEventArgs>? exportShareHandler;
+
+    private bool CanExportDrawing => !isDisposed && currentPage == MainPage.Canvas &&
+        ViewModel.IsCanvasReady && canvasHost is not null && pendingDocumentLoad is null && CurrentInsertContext is not null;
+
+    private async void CanvasExportButton_Click(object sender, RoutedEventArgs args) => await ShowDrawingExportAsync();
+
+    private async void CanvasExportKeyboardAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (!CanExportDrawing) return;
+        args.Handled = true;
+        await ShowDrawingExportAsync();
+    }
+
+    private bool HandleExportReply(BridgeMessage message)
+    {
+        if (message.CorrelationId is not { } id || !exportRequests.TryGetValue(id, out var completion)) return false;
+        if (message.EventName == BridgeEvents.BridgeError)
+            completion.TrySetException(new InvalidOperationException(message.Payload.GetProperty("message").GetString()));
+        else if (message.EventName == BridgeEvents.DocumentExport) completion.TrySetResult(message.Payload);
+        else return false;
+        return true;
+    }
+
+    private async Task<JsonElement> RequestDrawingExportAsync(string context, object payload, CancellationToken token)
+    {
+        if (!CanExportDrawing || context != CurrentInsertContext) throw new InvalidOperationException("The drawing has changed. Open Export again.");
+        var message = BridgeMessage.Create(BridgeEvents.RequestExport, payload);
+        TaskCompletionSource<JsonElement> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        exportRequests.Add(message.MessageId, completion);
+        try
+        {
+            canvasHost!.Send(message);
+            JsonElement result = await completion.Task.WaitAsync(TimeSpan.FromSeconds(60), token);
+            if (!CanExportDrawing || result.GetProperty("contextId").GetString() != context || context != CurrentInsertContext)
+                throw new InvalidOperationException("The drawing has changed. Open Export again.");
+            return result;
+        }
+        finally { exportRequests.Remove(message.MessageId); }
+    }
+
+    private async Task ShowDrawingExportAsync()
+    {
+        if (!CanExportDrawing || exportDialog is not null || exportCancellation is not null || isInsertDialogOpen ||
+            RootGrid.XamlRoot is not { } xamlRoot || CurrentInsertContext is not { } context) return;
+        using CancellationTokenSource cancellation = new();
+        exportCancellation = cancellation;
+        double width = Math.Max(280, Math.Min(464, xamlRoot.Size.Width - 64));
+        DrawingExportView content = new(ViewModel.DocumentName, currentCollaborationRoom is not null)
+        {
+            Width = width - 48,
+            MaxHeight = Math.Max(200, xamlRoot.Size.Height - 128),
+        };
+        ContentDialog dialog = new()
+        {
+            XamlRoot = xamlRoot, RequestedTheme = RootGrid.ActualTheme, Content = content,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch,
+        };
+        dialog.Resources["ContentDialogMaxWidth"] = 1024d;
+        dialog.Resources["ContentDialogMinWidth"] = 280d;
+        exportDialog = dialog;
+        CanvasExportButton.IsEnabled = false;
+        JsonElement? snapshot = null;
+        byte[]? preparedBytes = null;
+        List<Task> tasks = [];
+        using SemaphoreSlim renderGate = new(1, 1);
+        CancellationTokenSource? renderCancellation = null;
+        bool capturing = false;
+
+        async Task CaptureAsync()
+        {
+            if (capturing || cancellation.IsCancellationRequested) return;
+            capturing = true;
+            content.SetLoading("Preparing drawing...");
+            try
+            {
+                await documentTransitionGate.WaitAsync(cancellation.Token);
+                try
+                {
+                    if (!await FlushCurrentDocumentAsync("export")) throw new IOException("The latest changes could not be saved. Try exporting again.");
+                    var reply = await RequestDrawingExportAsync(context, new { contextId = context, format = "snapshot" }, cancellation.Token);
+                    snapshot = ExcalidrawDocument.Parse(reply.GetProperty("document").GetRawText()).Root;
+                }
+                finally { documentTransitionGate.Release(); }
+                if (!cancellation.IsCancellationRequested) content.SetSnapshot(snapshot.Value);
+            }
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+            catch (Exception exception) { if (!cancellation.IsCancellationRequested) content.ShowError(exception.Message); }
+            finally { capturing = false; }
+        }
+
+        async Task RenderAsync(CancellationTokenSource requestCancellation)
+        {
+            CancellationToken token = requestCancellation.Token;
+            DrawingExportRoute route = content.Route;
+            string format = route == DrawingExportRoute.Pdf ? "svg" : content.Format;
+            string theme = route == DrawingExportRoute.Pdf ? "light" : content.Theme;
+            bool background = route == DrawingExportRoute.Pdf || content.WithBackground;
+            bool editable = route == DrawingExportRoute.Image && content.EmbedScene;
+            int scale = content.ExportScale;
+            DrawingPdfOptions pdfOptions = content.PdfOptions;
+            preparedBytes = null;
+            try
+            {
+                if (route == DrawingExportRoute.Home || snapshot is null) return;
+                if (route == DrawingExportRoute.File)
+                {
+                    preparedBytes = Encoding.UTF8.GetBytes(snapshot.Value.GetRawText());
+                    content.SetReady();
+                    return;
+                }
+                content.SetLoading(route == DrawingExportRoute.Pdf ? "Generating PDF..." : "Preparing preview...");
+                await renderGate.WaitAsync(token);
+                try
+                {
+                    JsonElement result = await RequestDrawingExportAsync(context, new { contextId = context,
+                        document = snapshot.Value, format, theme, withBackground = background, embedScene = editable, scale }, token);
+                    if (route == DrawingExportRoute.Pdf)
+                    {
+                        byte[] pdf = await content.CreatePdfAsync(result.GetProperty("svg").GetString()!, pdfOptions, token);
+                        token.ThrowIfCancellationRequested();
+                        preparedBytes = pdf;
+                        content.SetReady();
+                        try
+                        {
+                            await content.LoadPdfPreviewAsync(pdf, token);
+                            token.ThrowIfCancellationRequested();
+                        }
+                        catch (Exception exception)
+                        {
+                            token.ThrowIfCancellationRequested();
+                            System.Diagnostics.Debug.WriteLine($"PDF preview failed after generation: {exception}");
+                            content.ShowPdfPreviewFailure("The PDF is ready to save, but its preview could not be displayed.");
+                        }
+                    }
+                    else
+                    {
+                        byte[] bytes = format == "svg" ? Encoding.UTF8.GetBytes(result.GetProperty("svg").GetString()!)
+                            : Convert.FromBase64String(result.GetProperty("blobData").GetString()!);
+                        JsonElement preview = format == "png" ? result : await RequestDrawingExportAsync(context,
+                            new { contextId = context, document = snapshot.Value, format = "png", theme,
+                                withBackground = background, embedScene = false, scale = 1 }, token);
+                        BitmapImage image = await DecodeExportPreviewAsync(Convert.FromBase64String(preview.GetProperty("blobData").GetString()!));
+                        token.ThrowIfCancellationRequested();
+                        preparedBytes = bytes;
+                        content.SetReady(image);
+                        if (result.TryGetProperty("scaleClamped", out var clamped) && clamped.ValueKind == JsonValueKind.True)
+                            content.ShowMessage("The image scale was reduced to fit the maximum supported image size.", InfoBarSeverity.Warning);
+                    }
+                }
+                finally { renderGate.Release(); }
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+            catch (Exception exception) { if (!token.IsCancellationRequested) content.ShowError(exception.Message); }
+            finally
+            {
+                if (ReferenceEquals(renderCancellation, requestCancellation)) renderCancellation = null;
+                requestCancellation.Dispose();
+            }
+        }
+
+        void UpdateDialogLayout()
+        {
+            if (isDisposed || cancellation.IsCancellationRequested) return;
+            double routeWidth = Math.Max(280, Math.Min(content.Route == DrawingExportRoute.Pdf ? 1024 : 464, xamlRoot.Size.Width - 64));
+            content.Width = routeWidth - 48;
+            content.MaxHeight = Math.Max(200, xamlRoot.Size.Height - 128);
+            double preferredHeight = content.Route switch
+            {
+                DrawingExportRoute.Image => 620,
+                DrawingExportRoute.File => 380,
+                DrawingExportRoute.Pdf => 680,
+                _ => double.NaN,
+            };
+            content.Height = double.IsNaN(preferredHeight) ? double.NaN : Math.Min(preferredHeight, content.MaxHeight);
+        }
+
+        void RootChanged(XamlRoot sender, XamlRootChangedEventArgs args) => UpdateDialogLayout();
+
+        void QueueRender()
+        {
+            UpdateDialogLayout();
+            renderCancellation?.Cancel();
+            renderCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellation.Token);
+            tasks.Add(RenderAsync(renderCancellation));
+        }
+
+        async Task ExportArchiveAsync()
+        {
+            if (content.IsActionBusy || cancellation.IsCancellationRequested) return;
+            content.SetActionBusy(true);
+            bool reporting = true;
+            try
+            {
+                FolderPicker picker = new() { SuggestedStartLocation = PickerLocationId.DocumentsLibrary, CommitButtonText = "Export archive" };
+                picker.FileTypeFilter.Add("*");
+                WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
+                StorageFolder? folder = await picker.PickSingleFolderAsync();
+                if (folder is null) return;
+                var progress = new Progress<ArchiveExportProgress>(value =>
+                {
+                    if (reporting && !cancellation.IsCancellationRequested) content.UpdateArchiveProgress(value.Completed, value.Total);
+                });
+                ArchiveExportResult result = await LibraryArchiveExporter.ExportAsync(libraryRootPath, folder.Path, progress, cancellation.Token);
+                content.SetReady();
+                content.ShowMessage(result.FailedFiles.Count == 0 ? $"Exported {result.Exported} drawings."
+                    : $"Exported {result.Exported} drawings; {result.FailedFiles.Count} files could not be exported.",
+                    result.FailedFiles.Count == 0 ? InfoBarSeverity.Success : InfoBarSeverity.Warning);
+                ViewModel.StatusText = $"Archive saved to {result.FolderPath}";
+            }
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+            catch (Exception exception) { if (!cancellation.IsCancellationRequested) content.ShowMessage(exception.Message, InfoBarSeverity.Error); }
+            finally
+            {
+                reporting = false;
+                if (!isDisposed && !cancellation.IsCancellationRequested)
+                {
+                    content.EndArchiveProgress();
+                    content.SetActionBusy(false);
+                }
+            }
+        }
+
+        async Task PerformActionAsync(DrawingExportAction action)
+        {
+            if (content.IsActionBusy || cancellation.IsCancellationRequested) return;
+            if (action == DrawingExportAction.Open && content.Route != DrawingExportRoute.Pdf) return;
+            content.SetActionBusy(true);
+            try
+            {
+                if (preparedBytes is null) return;
+                string name = ExportFileName(content.FileName, content.FileExtension);
+                if (action == DrawingExportAction.Save)
+                {
+                    FileSavePicker picker = new() { SuggestedFileName = name, SuggestedStartLocation = PickerLocationId.DocumentsLibrary };
+                    picker.FileTypeChoices.Add(content.Route == DrawingExportRoute.Image ? content.Format.ToUpperInvariant() + " image"
+                        : content.Route == DrawingExportRoute.Pdf ? "PDF document" : "Excalidraw drawing", [content.FileExtension]);
+                    WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
+                    StorageFile? destination = await picker.PickSaveFileAsync();
+                    if (destination is null) return;
+                    if (currentDocumentPath is { } activePath && string.Equals(activePath, destination.Path, StringComparison.OrdinalIgnoreCase))
+                        throw new IOException("Choose a different file name to keep the original drawing unchanged.");
+                    await documentStore.WriteAsync(destination.Path, preparedBytes, cancellation.Token);
+                    content.ShowMessage("Saved.");
+                    ViewModel.StatusText = $"Exported {name}";
+                }
+                else
+                {
+                    string directory = Path.Combine(Path.GetTempPath(), "ExcalidrawZ", "Exports", Guid.NewGuid().ToString("N"));
+                    string path = Path.Combine(directory, name);
+                    await documentStore.WriteAsync(path, preparedBytes, cancellation.Token);
+                    StorageFile file = await StorageFile.GetFileFromPathAsync(path);
+                    bool png = content.Route == DrawingExportRoute.Image && content.Format == "png";
+                    string? text = content.Route == DrawingExportRoute.Image && content.Format == "svg" ? Encoding.UTF8.GetString(preparedBytes) : null;
+                    if (action == DrawingExportAction.Copy)
+                    {
+                        DataPackage data = new() { RequestedOperation = DataPackageOperation.Copy };
+                        SetExportShareData(data, file, png, text);
+                        Clipboard.SetContent(data);
+                        Clipboard.Flush();
+                        content.ShowMessage("Copied.");
+                    }
+                    else if (action == DrawingExportAction.Open)
+                    {
+                        if (!await Windows.System.Launcher.LaunchFileAsync(file))
+                            throw new IOException("Windows could not open the PDF. Save it and choose a PDF app to open it.");
+                    }
+                    else ShowExportShare(file, png, text);
+                }
+            }
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+            catch (Exception exception) { if (!cancellation.IsCancellationRequested) content.ShowMessage(exception.Message, InfoBarSeverity.Error); }
+            finally { if (!isDisposed && !cancellation.IsCancellationRequested) content.SetActionBusy(false); }
+        }
+
+        content.CloseRequested += (_, _) => dialog.Hide();
+        content.OptionsChanged += (_, _) => QueueRender();
+        content.RetryRequested += (_, _) => { if (snapshot is null) tasks.Add(CaptureAsync()); else QueueRender(); };
+        content.ArchiveRequested += (_, _) => tasks.Add(ExportArchiveAsync());
+        content.InviteRequested += (_, _) =>
+        {
+            if (currentCollaborationRoom is not { } room) return;
+            DataPackage data = new(); data.SetText(room.InvitationUrl); Clipboard.SetContent(data);
+            content.ShowMessage("Invitation link copied.");
+        };
+        content.ActionRequested += (_, action) => tasks.Add(PerformActionAsync(action));
+        dialog.Opened += (_, _) => tasks.Add(CaptureAsync());
+        dialog.Closing += (_, args) => { if (content.IsActionBusy && !isDisposed) args.Cancel = true; };
+        dialog.Closed += (_, _) => cancellation.Cancel();
+        xamlRoot.Changed += RootChanged;
+        try { await dialog.ShowAsync(); }
+        catch (Exception exception) { if (!isDisposed) ViewModel.StatusText = $"Export failed: {exception.Message}"; }
+        finally
+        {
+            xamlRoot.Changed -= RootChanged;
+            await cancellation.CancelAsync();
+            await Task.WhenAll(tasks);
+            await content.CloseAsync();
+            exportCancellation = null;
+            exportDialog = null;
+            if (!isDisposed) CanvasExportButton.IsEnabled = ViewModel.IsCanvasReady;
+        }
+    }
+
+    private static string ExportFileName(string name, string extension)
+    {
+        string value = string.Concat(name.Select(character => Path.GetInvalidFileNameChars().Contains(character) ? '_' : character)).Trim().TrimEnd('.');
+        if (value.EndsWith(extension, StringComparison.OrdinalIgnoreCase)) value = value[..^extension.Length];
+        return (string.IsNullOrWhiteSpace(value) ? "Untitled" : value) + extension;
+    }
+
+    private static async Task<BitmapImage> DecodeExportPreviewAsync(byte[] bytes)
+    {
+        using InMemoryRandomAccessStream stream = new();
+        using (DataWriter writer = new(stream.GetOutputStreamAt(0))) { writer.WriteBytes(bytes); await writer.StoreAsync(); writer.DetachStream(); }
+        stream.Seek(0);
+        BitmapImage image = new();
+        await image.SetSourceAsync(stream);
+        return image;
+    }
+
+    private static void SetExportShareData(DataPackage data, StorageFile file, bool png, string? svg)
+    {
+        data.Properties.Title = file.DisplayName;
+        data.SetStorageItems([file]);
+        if (png) data.SetBitmap(RandomAccessStreamReference.CreateFromFile(file));
+        if (svg is not null) data.SetText(svg);
+    }
+
+    private void ShowExportShare(StorageFile file, bool png, string? svg)
+    {
+        nint handle = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        if (exportShareManager is not null && exportShareHandler is not null) exportShareManager.DataRequested -= exportShareHandler;
+        exportShareManager = DataTransferManagerInterop.GetForWindow(handle);
+        exportShareHandler = (_, args) => SetExportShareData(args.Request.Data, file, png, svg);
+        exportShareManager.DataRequested += exportShareHandler;
+        DataTransferManagerInterop.ShowShareUIForWindow(handle);
+    }
+
+    private void DisposeDrawingExport()
+    {
+        exportCancellation?.Cancel();
+        exportDialog?.Hide();
+        foreach (var request in exportRequests.Values) request.TrySetCanceled();
+        if (exportShareManager is not null && exportShareHandler is not null) exportShareManager.DataRequested -= exportShareHandler;
+        exportShareManager = null;
+        exportShareHandler = null;
+    }
+}

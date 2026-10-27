@@ -22,6 +22,7 @@ public sealed partial class MainWindow
         if (HandleContentInsertReply(message)) return;
         if (HandleLibraryPreviewReply(message)) return;
         if (HandlePresentationReply(message)) return;
+        if (HandleExportReply(message)) return;
         switch (message.EventName)
         {
             case BridgeEvents.CanvasReady:
@@ -124,6 +125,9 @@ public sealed partial class MainWindow
 
             case BridgeEvents.SearchRequested:
                 OpenCanvasSearch();
+                break;
+            case BridgeEvents.ExportRequested:
+                await ShowDrawingExportAsync();
                 break;
 
             case BridgeEvents.KeyboardAction:

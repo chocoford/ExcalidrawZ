@@ -15,6 +15,7 @@
         Invoked="CanvasSearchKeyboardAccelerator_Invoked"
         Key="F"
         Modifiers="Control" />
+      <KeyboardAccelerator Invoked="CanvasExportKeyboardAccelerator_Invoked" Key="S" Modifiers="Control,Shift" />
     </Grid.KeyboardAccelerators>
     <Grid
       x:Name="AppTitleBar"
@@ -1280,7 +1281,23 @@
                       <Setter Property="Padding" Value="0" />
                       <Setter Property="CornerRadius" Value="19" />
                     </Style>
+                    <Style BasedOn="{StaticResource CanvasToolbarButtonStyle}" TargetType="AppBarButton">
+                      <Setter Property="Width" Value="38" />
+                      <Setter Property="Height" Value="38" />
+                      <Setter Property="MinWidth" Value="38" />
+                      <Setter Property="MinHeight" Value="38" />
+                      <Setter Property="CornerRadius" Value="19" />
+                    </Style>
                   </StackPanel.Resources>
+                  <Border>
+                    <AppBarButton x:Name="CanvasExportButton" Label="Export" AutomationProperties.Name="Export drawing"
+                      Click="CanvasExportButton_Click" IsEnabled="{x:Bind ViewModel.IsCanvasReady, Mode=OneWay}"
+                      ToolTipService.ToolTip="Export (Ctrl+Shift+S)">
+                      <AppBarButton.Icon>
+                        <BitmapIcon Width="18" Height="18" ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/export.png" />
+                      </AppBarButton.Icon>
+                    </AppBarButton>
+                  </Border>
                   <Border>
                     <AppBarToggleButton
                       x:Name="CanvasPreferencesTabButton"
