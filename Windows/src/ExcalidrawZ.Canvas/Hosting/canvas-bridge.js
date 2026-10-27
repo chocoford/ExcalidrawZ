@@ -70,6 +70,7 @@
           "document.requestSnapshot",
           "document.snapshotStream",
           "document.requestPreview",
+          "document.requestExport",
           "canvas.setTheme",
           "canvas.setTool",
           "canvas.toggleToolLock",
@@ -218,6 +219,13 @@
   };
 
   window.addEventListener("keydown", (event) => {
+    if (coreReady && canvasContextId() && !isApplyingDocument && !event.repeat && !event.isComposing &&
+        (event.ctrlKey || event.metaKey) && event.shiftKey && !event.altKey && event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      post("canvas.exportRequested", {});
+      return;
+    }
     if (coreReady && hasDocument && !event.repeat && !event.isComposing &&
         (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "f") {
       event.preventDefault();
@@ -459,6 +467,50 @@
 
     try {
       switch (message.event) {
+        case "document.requestExport": {
+          const { contextId, format, theme, withBackground, embedScene, scale } = message.payload;
+          const assertExportContext = () => {
+            if (!contextId || contextId !== canvasContextId() || isApplyingDocument) {
+              throw new Error("The drawing has changed or is still loading. Open Export again.");
+            }
+          };
+          assertExportContext();
+          if (format === "snapshot") {
+            const snapshot = await helper.getCurrentFileSnapshot();
+            assertExportContext();
+            const document = JSON.parse(JSON.stringify({
+              ...documentMetadata,
+              type: documentMetadata.type ?? "excalidraw", version: documentMetadata.version ?? 2,
+              source: documentMetadata.source ?? "https://excalidrawz.com",
+              elements: snapshot.elements ?? [], appState: snapshot.appState ?? {}, files: snapshot.files ?? {},
+            }));
+            post("document.export", { contextId, format, document }, message.messageId);
+            break;
+          }
+          if (!["png", "svg"].includes(format) || !["light", "dark"].includes(theme) ||
+              typeof withBackground !== "boolean" || typeof embedScene !== "boolean" ||
+              !Number.isInteger(scale) || scale < 1 || scale > 3 || !Array.isArray(message.payload.document?.elements)) {
+            throw new Error("Invalid drawing export options.");
+          }
+          const document = JSON.parse(JSON.stringify(message.payload.document));
+          const elements = document.elements.filter(element => !element.isDeleted);
+          if (!elements.length) throw new Error("Add something to the drawing before exporting an image.");
+          const files = document.files ?? {};
+          const background = document.appState?.viewBackgroundColor ?? "#ffffff";
+          const result = format === "svg"
+            ? await helper.exportElementsToSvg(elements, files, embedScene, withBackground, theme === "dark", 1, background)
+            : await helper.exportElementsToBlob(elements, files, { exportEmbedScene: embedScene,
+              withBackground, exportWithDarkMode: theme === "dark", exportScale: scale,
+              viewBackgroundColor: background, mimeType: "image/png" });
+          assertExportContext();
+          const content = format === "svg" ? result?.svg : result?.blobData;
+          if (typeof content !== "string" || !content.length || content.length > 64000000) {
+            throw new Error("The exported image is incomplete or too large. Try a smaller scale.");
+          }
+          post("document.export", { ...result, contextId, format }, message.messageId);
+          break;
+        }
+
         case "canvas.requestPresentationFrames": {
           assertPresentationContext(message.payload.contextId);
           const scene = presentationScene(helper);

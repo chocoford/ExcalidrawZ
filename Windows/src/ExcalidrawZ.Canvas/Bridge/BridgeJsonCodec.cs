@@ -142,6 +142,9 @@ public static class BridgeJsonCodec
                 message.CorrelationId is null
                     ? "A document preview must include correlationId."
                     : ValidateStringProperty(message.Payload, "blobData"),
+            BridgeEvents.DocumentExport => message.CorrelationId is null
+                ? "An export response must include correlationId."
+                : CanvasExportValidation.ValidateResponse(message.Payload),
             BridgeEvents.BridgeError => ValidateStringProperty(message.Payload, "message"),
             BridgeEvents.ContentInserted => message.CorrelationId is null
                 ? "An insert acknowledgement must include correlationId."
@@ -154,6 +157,7 @@ public static class BridgeJsonCodec
                 ? "Search results must include correlationId."
                 : ValidateArrayProperty(message.Payload, "results"),
             BridgeEvents.SearchRequested => null,
+            BridgeEvents.ExportRequested => null,
             BridgeEvents.PresentationFrames => message.CorrelationId is null
                 ? "Presentation frames must include correlationId."
                 : ValidateStringProperty(message.Payload, "contextId") ?? ValidatePresentationFrames(message.Payload),
@@ -174,6 +178,7 @@ public static class BridgeJsonCodec
                 ValidateObjectProperty(message.Payload, "document") ??
                 ValidateOptionalBooleanProperty(message.Payload, "fitToElements") ??
                 ValidateTheme(message.Payload),
+            BridgeEvents.RequestExport => CanvasExportValidation.ValidateRequest(message.Payload),
             BridgeEvents.SetTheme => ValidateTheme(message.Payload),
             BridgeEvents.SetTool => ValidateTool(message.Payload),
             BridgeEvents.ToggleToolLock => null,

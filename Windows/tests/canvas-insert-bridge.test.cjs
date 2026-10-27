@@ -196,6 +196,119 @@ test('Library thumbnails use element bounds and never load or modify the active 
   assert.equal(h.calls[1][0], 'viewportPreview');
 });
 
+test('Export snapshots capture live unsaved elements and resources without changing the canvas', async () => {
+  const snapshot = { elements: [{ id: 'latest', type: 'image', fileId: 'asset' }],
+    appState: { viewBackgroundColor: '#fffaee' }, files: { asset: { dataURL: 'data:image/png;base64,eA==' } } };
+  const h = await harness({ getCurrentFileSnapshot: async () => snapshot });
+  h.send('document.open', { document: { elements: [], futureMetadata: { keep: true } }, fileId: 'file-a' });
+  await h.settle(); h.posts.length = 0;
+  const id = h.send('document.requestExport', { contextId: 'file-a', format: 'snapshot' });
+  await h.settle();
+  const result = h.posts.find(message => message.event === 'document.export');
+  assert.equal(result.correlationId, id);
+  assert.equal(result.payload.document.futureMetadata.keep, true);
+  assert.equal(result.payload.document.elements[0].id, 'latest');
+  assert.equal(result.payload.document.files.asset.dataURL, snapshot.files.asset.dataURL);
+  snapshot.elements[0].id = 'changed-again';
+  assert.equal(result.payload.document.elements[0].id, 'latest');
+  assert.equal(h.posts.length, 1);
+  assert.equal(h.calls.length, 0);
+});
+
+const exportDocument = { elements: [{ id: 'shape', type: 'rectangle' }, { id: 'deleted', isDeleted: true }],
+  appState: { viewBackgroundColor: '#fffaee' }, files: { asset: { dataURL: 'data:image/png;base64,eA==' } } };
+const exportOptions = { contextId: 'file-a', format: 'png', theme: 'dark', withBackground: false, embedScene: true, scale: 3, document: exportDocument };
+
+test('PNG export forwards frozen scene, resources, appearance, background, editability and scale to core', async () => {
+  const h = await harness();
+  const original = JSON.stringify(exportDocument);
+  const id = h.send('document.requestExport', exportOptions);
+  await h.settle();
+  const call = h.calls[0];
+  assert.equal(call[1].length, 1);
+  assert.equal(call[1][0].id, 'shape');
+  assert.equal(call[2].asset.dataURL, exportDocument.files.asset.dataURL);
+  assert.equal(call[3].exportEmbedScene, true);
+  assert.equal(call[3].withBackground, false);
+  assert.equal(call[3].exportWithDarkMode, true);
+  assert.equal(call[3].exportScale, 3);
+  assert.equal(call[3].viewBackgroundColor, '#fffaee');
+  assert.equal(JSON.stringify(exportDocument), original);
+  assert.equal(h.posts[0].correlationId, id);
+  assert.equal(h.posts[0].event, 'document.export');
+  assert.equal(h.posts.length, 1);
+});
+
+test('SVG export uses shared core including embedded scene and the frozen background', async () => {
+  const calls = [];
+  const h = await harness({ exportElementsToSvg: async (...args) => { calls.push(args); return { svg: '<svg viewBox="0 0 200 100" />' }; } });
+  h.send('document.requestExport', { ...exportOptions, format: 'svg' });
+  await h.settle();
+  assert.equal(calls[0][0].length, 1);
+  assert.equal(calls[0][2], true);
+  assert.equal(calls[0][3], false);
+  assert.equal(calls[0][4], true);
+  assert.equal(calls[0][5], 1);
+  assert.equal(calls[0][6], '#fffaee');
+  assert.equal(h.posts[0].payload.svg, '<svg viewBox="0 0 200 100" />');
+  assert.equal(h.posts[0].payload.format, 'svg');
+});
+
+test('Invalid, empty and stale export requests never invoke render helpers', async () => {
+  const h = await harness();
+  for (const options of [{ contextId: 'file-b' }, { scale: 0 }, { scale: '3' }, { theme: 'system' },
+    { format: 'html' }, { embedScene: 'true' }, { withBackground: undefined }, { document: { elements: [] } }]) {
+    h.send('document.requestExport', { ...exportOptions, ...options });
+  }
+  await h.settle();
+  assert.equal(h.calls.length, 0);
+  assert.equal(h.posts.length, 8);
+  assert.ok(h.posts.every(message => message.event === 'bridge.error'));
+});
+
+test('Changing files during an export rejects its late result', async () => {
+  let complete;
+  const h = await harness({ exportElementsToBlob: () => new Promise(resolve => complete = resolve) });
+  const id = h.send('document.requestExport', exportOptions);
+  await h.settle();
+  h.send('document.open', { document: { elements: [] }, fileId: 'file-b' });
+  await h.settle();
+  complete({ blobData: 'eA==' });
+  await h.settle();
+  assert.equal(h.posts.find(message => message.correlationId === id).event, 'bridge.error');
+  assert.ok(!h.posts.some(message => message.event === 'document.export'));
+});
+
+test('Changing files while a snapshot is captured rejects its late snapshot', async () => {
+  let complete;
+  const h = await harness({ getCurrentFileSnapshot: () => new Promise(resolve => complete = resolve) });
+  const id = h.send('document.requestExport', { contextId: 'file-a', format: 'snapshot' });
+  h.send('document.open', { document: { elements: [] }, fileId: 'file-b' });
+  await h.settle();
+  complete({ elements: [] });
+  await h.settle();
+  assert.equal(h.posts.find(message => message.correlationId === id).event, 'bridge.error');
+});
+
+test('Oversized and incomplete exported images report correlated errors', async () => {
+  const h = await harness({ exportElementsToBlob: async () => ({ blobData: '' }) });
+  const id = h.send('document.requestExport', exportOptions);
+  await h.settle();
+  assert.equal(h.posts[0].event, 'bridge.error');
+  assert.equal(h.posts[0].correlationId, id);
+});
+
+test('Ctrl+Shift+S in the canvas requests native export without opening the core dialog', async () => {
+  const h = await harness();
+  const key = keyEvent('keydown', 'S', { ctrlKey: true, shiftKey: true });
+  h.listeners.keydown(key);
+  assert.equal(key.defaultPrevented, true);
+  assert.equal(key.propagationStopped, true);
+  assert.equal(h.posts[0].event, 'canvas.exportRequested');
+  h.listeners.keydown(keyEvent('keydown', 's', { ctrlKey: true }));
+  assert.equal(h.posts.length, 1);
+});
+
 test('Core syntax failures return to the dialog without a success or dirty event', async () => {
   const h = await harness({ insertFromMermaid: async () => { throw new Error('Parse error'); } });
   const id = h.send('canvas.insertContent', { contextId: 'file-a', kind: 'mermaid', source: 'invalid' });

@@ -11,6 +11,7 @@ public static class BridgeEvents
     public const string DocumentSnapshotStreamFinished = "document.snapshotStreamFinished";
     public const string DocumentSnapshotStreamFailed = "document.snapshotStreamFailed";
     public const string DocumentPreview = "document.preview";
+    public const string DocumentExport = "document.export";
     public const string ToolChanged = "canvas.toolChanged";
     public const string ToolLockChanged = "canvas.toolLockChanged";
     public const string KeyboardAction = "canvas.keyboardAction";
@@ -20,11 +21,13 @@ public static class BridgeEvents
     public const string DrawingSettingsChanged = "canvas.drawingSettingsChanged";
     public const string SearchResults = "canvas.searchResults";
     public const string SearchRequested = "canvas.searchRequested";
+    public const string ExportRequested = "canvas.exportRequested";
     public const string InsertContent = "canvas.insertContent";
 
     public const string OpenDocument = "document.open";
     public const string RequestSnapshot = "document.requestSnapshot";
     public const string RequestPreview = "document.requestPreview";
+    public const string RequestExport = "document.requestExport";
     public const string SetTheme = "canvas.setTheme";
     public const string SetTool = "canvas.setTool";
     public const string ToggleToolLock = "canvas.toggleToolLock";
@@ -51,6 +54,7 @@ public static class BridgeEvents
         DocumentSnapshotStreamFinished,
         DocumentSnapshotStreamFailed,
         DocumentPreview,
+        DocumentExport,
         ToolChanged,
         ToolLockChanged,
         KeyboardAction,
@@ -60,6 +64,7 @@ public static class BridgeEvents
         DrawingSettingsChanged,
         SearchResults,
         SearchRequested,
+        ExportRequested,
         PresentationFrames,
     };
 
@@ -69,6 +74,7 @@ public static class BridgeEvents
         OpenDocument,
         RequestSnapshot,
         RequestPreview,
+        RequestExport,
         SetTheme,
         SetTool,
         ToggleToolLock,
