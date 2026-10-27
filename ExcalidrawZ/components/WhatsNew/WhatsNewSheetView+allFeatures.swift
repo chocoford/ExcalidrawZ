@@ -18,24 +18,37 @@ import SFSafeSymbols
 extension WhatsNewView {
     @ViewBuilder
     func featuresContent() -> some View {
+        // 2.5.1. Archive this and the 2.5.0 recap separately in a future release.
         WhatsNewFeatureRow(
-            title: .localizable(.whatsNewNativeColorPickerTitle),
-            description: .localizable(.whatsNewNativeColorPickerDescription),
+            title: .localizable(.whatsNewHEIFImagePasteTitle),
+            description: .localizable(.whatsNewHEIFImagePasteDescription),
         ) {
-            Image(systemName: "eyedropper")
+            Image(systemName: "photo.badge.plus")
                 .resizable()
                 .symbolRenderingMode(.hierarchical)
         }
 
-        // Recaps the 2.4.0 release for current users; do not archive with 2.4.1.
+        // Current-release recap: keep the 2.5.0 features visible alongside 2.5.1.
+#if os(macOS)
         WhatsNewFeatureRow(
-            title: .localizable(.whatsNewCloudStorageTitle),
-            description: .localizable(.whatsNewCloudStorageDescription),
+            title: .localizable(.whatsNewViewerTitle),
+            description: .localizable(.whatsNewViewerDescription),
         ) {
-            Image(systemName: "externaldrive.connected.to.line.below")
+            Image(systemName: "macwindow.on.rectangle")
                 .resizable()
                 .symbolRenderingMode(.hierarchical)
         }
+#endif
+
+        WhatsNewFeatureRow(
+            title: .localizable(.whatsNewSelectedImageExportTitle),
+            description: .localizable(.whatsNewSelectedImageExportDescription),
+        ) {
+            Image(systemName: "square.dashed")
+                .resizable()
+                .symbolRenderingMode(.hierarchical)
+        }
+
     }
 
     @ViewBuilder
@@ -47,6 +60,16 @@ extension WhatsNewView {
                         version: Bundle.main.infoDictionary!["CFBundleShortVersionString"] as! String
                     ) {
                         featuresContent()
+                    }
+                    WhatsNewVersionSection(version: "v2.4.1") {
+                        WhatsNewFeatureRow(
+                            title: .localizable(.whatsNewNativeColorPickerTitle),
+                            description: .localizable(.whatsNewNativeColorPickerDescription),
+                        ) {
+                            Image(systemName: "eyedropper")
+                                .resizable()
+                                .symbolRenderingMode(.hierarchical)
+                        }
                     }
                     WhatsNewVersionSection(version: "v2.4.0") {
                         WhatsNewFeatureRow {
