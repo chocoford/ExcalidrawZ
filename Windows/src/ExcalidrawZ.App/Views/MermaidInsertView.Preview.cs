@@ -9,7 +9,6 @@ public sealed partial class MermaidInsertView
 {
     private readonly SemaphoreSlim rendererGate = new(1, 1);
     private readonly TaskCompletionSource rendererReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly Dictionary<string, TaskCompletionSource<JsonElement>> requests = [];
     private WebViewCanvasHost? rendererHost;
     private Task? rendererInitialization;
     private bool rendererTimedOut;
@@ -35,25 +34,18 @@ public sealed partial class MermaidInsertView
             await rendererInitialization.WaitAsync(token);
             token.ThrowIfCancellationRequested();
             BridgeMessage message = BridgeMessage.Create(BridgeEvents.RequestMermaidPreview, new { source });
-            TaskCompletionSource<JsonElement> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            requests.Add(message.MessageId, completion);
-            try
-            {
-                rendererHost!.Send(message);
-                // Finish this conversion before starting another; cancellation only discards its result.
-                JsonElement result = await completion.Task.WaitAsync(TimeSpan.FromSeconds(45), lifetime.Token);
-                token.ThrowIfCancellationRequested();
-                byte[] png = Convert.FromBase64String(result.GetProperty("blobData").GetString()!);
-                using MemoryStream stream = new(png, writable: false);
-                using var randomAccess = stream.AsRandomAccessStream();
-                BitmapImage image = new();
-                await image.SetSourceAsync(randomAccess).AsTask(token);
-                token.ThrowIfCancellationRequested();
-                if (image.PixelWidth == 0 || image.PixelHeight == 0)
-                    throw new InvalidDataException("The Mermaid preview image could not be decoded.");
-                return image;
-            }
-            finally { requests.Remove(message.MessageId); }
+            // Finish this conversion before starting another; cancellation only discards its result.
+            JsonElement result = await rendererHost!.Client.RequestAsync(message, BridgeEvents.MermaidPreview, TimeSpan.FromSeconds(45), lifetime.Token);
+            token.ThrowIfCancellationRequested();
+            byte[] png = Convert.FromBase64String(result.GetProperty("blobData").GetString()!);
+            using MemoryStream stream = new(png, writable: false);
+            using var randomAccess = stream.AsRandomAccessStream();
+            BitmapImage image = new();
+            await image.SetSourceAsync(randomAccess).AsTask(token);
+            token.ThrowIfCancellationRequested();
+            if (image.PixelWidth == 0 || image.PixelHeight == 0)
+                throw new InvalidDataException("The Mermaid preview image could not be decoded.");
+            return image;
         }
         catch (TimeoutException)
         {
@@ -66,15 +58,11 @@ public sealed partial class MermaidInsertView
     private void Renderer_MessageReceived(object? sender, BridgeMessage message)
     {
         if (message.EventName == BridgeEvents.CanvasReady) { rendererReady.TrySetResult(); return; }
-        if (message.CorrelationId is not { } id || !requests.TryGetValue(id, out var completion)) return;
-        if (message.EventName == BridgeEvents.MermaidPreview) completion.TrySetResult(message.Payload);
-        else if (message.EventName == BridgeEvents.BridgeError)
-            completion.TrySetException(new InvalidOperationException(message.Payload.GetProperty("message").GetString()));
     }
 
     private void Renderer_MessageRejected(object? sender, string message)
     {
-        foreach (var completion in requests.Values) completion.TrySetException(new InvalidOperationException(message));
+        rendererHost?.Client.FailPending(new InvalidOperationException(message));
     }
 
     private async Task CloseRendererAsync()
@@ -91,7 +79,6 @@ public sealed partial class MermaidInsertView
             rendererHost.Dispose();
             rendererHost = null;
         }
-        requests.Clear();
         RendererWebView.Close();
         rendererGate.Dispose();
     }

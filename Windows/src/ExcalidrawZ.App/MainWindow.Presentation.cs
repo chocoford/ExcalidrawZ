@@ -13,7 +13,6 @@ public sealed partial class MainWindow
 {
     private readonly PresentationConfigurationStore presentationStore = new(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ExcalidrawZ", "presentation", "configurations.json"));
-    private readonly Dictionary<string, TaskCompletionSource<JsonElement>> presentationRequests = [];
     private readonly Dictionary<string, PresentationConfiguration> editedPresentationConfigurations = [];
     private readonly Dictionary<string, PresentationConfiguration> pendingPresentationConfigurations = [];
     private readonly HashSet<Task> presentationTasks = [];
@@ -126,18 +125,8 @@ public sealed partial class MainWindow
     {
         if (canvasHost is null || isDisposed) throw new OperationCanceledException();
         var message = BridgeMessage.Create(eventName, payload);
-        TaskCompletionSource<JsonElement> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        presentationRequests.Add(message.MessageId, completion);
-        try { canvasHost.Send(message); return await completion.Task.WaitAsync(TimeSpan.FromSeconds(30), token); }
-        finally { presentationRequests.Remove(message.MessageId); }
-    }
-    private bool HandlePresentationReply(BridgeMessage message)
-    {
-        if (message.CorrelationId is not { } id || !presentationRequests.TryGetValue(id, out var completion)) return false;
-        if (message.EventName == BridgeEvents.BridgeError) completion.TrySetException(new InvalidOperationException(message.Payload.GetProperty("message").GetString()));
-        else if (message.EventName is BridgeEvents.PresentationFrames or BridgeEvents.DocumentPreview) completion.TrySetResult(message.Payload);
-        else return false;
-        return true;
+        string responseEvent = eventName == BridgeEvents.RequestPresentationFrames ? BridgeEvents.PresentationFrames : BridgeEvents.DocumentPreview;
+        return await canvasHost.Client.RequestAsync(message, responseEvent, TimeSpan.FromSeconds(30), token);
     }
     private async Task LoadPresentationAsync(string context, string key, long generation, CancellationToken token)
     {

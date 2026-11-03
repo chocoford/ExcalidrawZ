@@ -78,15 +78,7 @@ public sealed partial class MainWindow
                 return;
             long revision = collaborationPreviewRevision;
             BridgeMessage request = BridgeMessage.Create(BridgeEvents.RequestExport, new { contextId = context, format = "snapshot" });
-            TaskCompletionSource<JsonElement> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            exportRequests.Add(request.MessageId, completion);
-            JsonElement reply;
-            try
-            {
-                canvasHost.Send(request);
-                reply = await completion.Task.WaitAsync(BridgeRequestTimeout, token);
-            }
-            finally { exportRequests.Remove(request.MessageId); }
+            JsonElement reply = await canvasHost.Client.RequestAsync(request, BridgeEvents.DocumentExport, BridgeRequestTimeout, token);
             // Keep room identity separate from local-file autosave, including joined rooms without a local file.
             if (isDisposed || !ReferenceEquals(currentCollaborationRoom, room) || CurrentInsertContext != context ||
                 reply.GetProperty("contextId").GetString() != context || !ViewModel.CollaborationRooms.Contains(room)) return;

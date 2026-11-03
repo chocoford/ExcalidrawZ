@@ -9,7 +9,6 @@ namespace ExcalidrawZ.App;
 
 public sealed partial class MainWindow
 {
-    private readonly Dictionary<string, TaskCompletionSource<JsonElement>> contentInsertRequests = [];
     private bool isInsertDialogOpen;
     private ContentDialog? mermaidInsertDialog;
     private ContentDialog? pdfInsertDialog;
@@ -18,35 +17,15 @@ public sealed partial class MainWindow
     private string? CurrentInsertContext => documentSyncSession.LoadedFileId ??
         (currentCollaborationRoom is { } room ? $"room:{room.RoomId}" : null);
 
-    private bool HandleContentInsertReply(BridgeMessage message)
-    {
-        if (message.EventName is not (BridgeEvents.ContentInserted or BridgeEvents.BridgeError) ||
-            message.CorrelationId is not { } id || !contentInsertRequests.TryGetValue(id, out var completion)) return false;
-        if (message.EventName == BridgeEvents.BridgeError)
-            completion.TrySetException(new InvalidOperationException(message.Payload.GetProperty("message").GetString()));
-        else completion.TrySetResult(message.Payload);
-        return true;
-    }
-
     private async Task InsertContentAsync(string contextId, JsonObject payload, CancellationToken cancellationToken = default)
     {
         if (isDisposed || canvasHost is null || !ViewModel.IsCanvasReady || CurrentInsertContext != contextId)
             throw new InvalidOperationException("The target canvas has changed. Open the insertion dialog again.");
         payload["contextId"] = contextId;
         var message = BridgeMessage.Create(BridgeEvents.InsertContent, payload);
-        TaskCompletionSource<JsonElement> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        contentInsertRequests.Add(message.MessageId, completion);
-        try
-        {
-            canvasHost.Send(message);
-            var result = await completion.Task.WaitAsync(TimeSpan.FromMinutes(3), cancellationToken);
-            if (isDisposed || CurrentInsertContext != contextId || result.GetProperty("contextId").GetString() != contextId)
-                throw new InvalidOperationException("The insertion acknowledgement does not match the target canvas.");
-        }
-        finally
-        {
-            contentInsertRequests.Remove(message.MessageId);
-        }
+        var result = await canvasHost.Client.RequestAsync(message, BridgeEvents.ContentInserted, TimeSpan.FromMinutes(3), cancellationToken);
+        if (isDisposed || CurrentInsertContext != contextId || result.GetProperty("contextId").GetString() != contextId)
+            throw new InvalidOperationException("The insertion acknowledgement does not match the target canvas.");
     }
 
     private async void InsertContentMenu_Click(object sender, RoutedEventArgs e)

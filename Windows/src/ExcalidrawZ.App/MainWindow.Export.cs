@@ -18,7 +18,6 @@ namespace ExcalidrawZ.App;
 
 public sealed partial class MainWindow
 {
-    private readonly Dictionary<string, TaskCompletionSource<JsonElement>> exportRequests = [];
     private CancellationTokenSource? exportCancellation;
     private ContentDialog? exportDialog;
     private DataTransferManager? exportShareManager;
@@ -36,31 +35,14 @@ public sealed partial class MainWindow
         await ShowDrawingExportAsync();
     }
 
-    private bool HandleExportReply(BridgeMessage message)
-    {
-        if (message.CorrelationId is not { } id || !exportRequests.TryGetValue(id, out var completion)) return false;
-        if (message.EventName == BridgeEvents.BridgeError)
-            completion.TrySetException(new InvalidOperationException(message.Payload.GetProperty("message").GetString()));
-        else if (message.EventName == BridgeEvents.DocumentExport) completion.TrySetResult(message.Payload);
-        else return false;
-        return true;
-    }
-
     private async Task<JsonElement> RequestDrawingExportAsync(string context, object payload, CancellationToken token)
     {
         if (!CanExportDrawing || context != CurrentInsertContext) throw new InvalidOperationException("The drawing has changed. Open Export again.");
         var message = BridgeMessage.Create(BridgeEvents.RequestExport, payload);
-        TaskCompletionSource<JsonElement> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        exportRequests.Add(message.MessageId, completion);
-        try
-        {
-            canvasHost!.Send(message);
-            JsonElement result = await completion.Task.WaitAsync(TimeSpan.FromSeconds(60), token);
-            if (!CanExportDrawing || result.GetProperty("contextId").GetString() != context || context != CurrentInsertContext)
-                throw new InvalidOperationException("The drawing has changed. Open Export again.");
-            return result;
-        }
-        finally { exportRequests.Remove(message.MessageId); }
+        JsonElement result = await canvasHost!.Client.RequestAsync(message, BridgeEvents.DocumentExport, TimeSpan.FromSeconds(60), token);
+        if (!CanExportDrawing || result.GetProperty("contextId").GetString() != context || context != CurrentInsertContext)
+            throw new InvalidOperationException("The drawing has changed. Open Export again.");
+        return result;
     }
 
     private async Task ShowDrawingExportAsync()
@@ -368,7 +350,6 @@ public sealed partial class MainWindow
     {
         exportCancellation?.Cancel();
         exportDialog?.Hide();
-        foreach (var request in exportRequests.Values) request.TrySetCanceled();
         if (exportShareManager is not null && exportShareHandler is not null) exportShareManager.DataRequested -= exportShareHandler;
         exportShareManager = null;
         exportShareHandler = null;

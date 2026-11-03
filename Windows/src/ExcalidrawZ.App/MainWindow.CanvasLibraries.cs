@@ -19,7 +19,6 @@ public sealed partial class MainWindow
 {
     private readonly CanvasLibraryStore canvasLibraryStore = new(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ExcalidrawZ", "libraries", "collections.json"));
-    private readonly Dictionary<string, TaskCompletionSource<JsonElement>> libraryPreviewRequests = [];
     private readonly HashSet<string> failedLibraryPreviews = [];
     private CancellationTokenSource libraryPreviewCancellation = new();
     private CancellationTokenSource? importLibraryCancellation;
@@ -443,15 +442,6 @@ public sealed partial class MainWindow
         finally { ClearCanvasLibraryDragState(); deferral.Complete(); }
     }
 
-    private bool HandleLibraryPreviewReply(BridgeMessage message)
-    {
-        if (message.CorrelationId is not { } id || !libraryPreviewRequests.TryGetValue(id, out var completion)) return false;
-        if (message.EventName == BridgeEvents.BridgeError) completion.TrySetException(new InvalidOperationException(message.Payload.GetProperty("message").GetString()));
-        else if (message.EventName == BridgeEvents.DocumentPreview) completion.TrySetResult(message.Payload);
-        else return false;
-        return true;
-    }
-
     private void QueueLibraryPreviews()
     {
         if (isDisposed || isGeneratingLibraryPreviews || !ViewModel.IsCanvasReady || canvasHost is null ||
@@ -500,23 +490,16 @@ public sealed partial class MainWindow
         {
             document, theme, fitToElements,
         });
-        TaskCompletionSource<JsonElement> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        libraryPreviewRequests.Add(message.MessageId, completion);
-        try
-        {
-            canvasHost.Send(message);
-            JsonElement preview = await completion.Task.WaitAsync(TimeSpan.FromSeconds(20), token);
-            byte[] bytes = Convert.FromBase64String(preview.GetProperty("blobData").GetString()!);
-            using InMemoryRandomAccessStream stream = new();
-            using (DataWriter writer = new(stream.GetOutputStreamAt(0)))
-            { writer.WriteBytes(bytes); await writer.StoreAsync(); writer.DetachStream(); }
-            stream.Seek(0);
-            BitmapImage image = new() { DecodePixelWidth = decodeWidth };
-            await image.SetSourceAsync(stream);
-            token.ThrowIfCancellationRequested();
-            return image;
-        }
-        finally { libraryPreviewRequests.Remove(message.MessageId); }
+        JsonElement preview = await canvasHost.Client.RequestAsync(message, BridgeEvents.DocumentPreview, TimeSpan.FromSeconds(20), token);
+        byte[] bytes = Convert.FromBase64String(preview.GetProperty("blobData").GetString()!);
+        using InMemoryRandomAccessStream stream = new();
+        using (DataWriter writer = new(stream.GetOutputStreamAt(0)))
+        { writer.WriteBytes(bytes); await writer.StoreAsync(); writer.DetachStream(); }
+        stream.Seek(0);
+        BitmapImage image = new() { DecodePixelWidth = decodeWidth };
+        await image.SetSourceAsync(stream);
+        token.ThrowIfCancellationRequested();
+        return image;
     }
 
     private void RefreshLibraryTheme()

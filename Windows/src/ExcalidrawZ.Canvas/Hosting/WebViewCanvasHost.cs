@@ -33,9 +33,12 @@ public sealed class WebViewCanvasHost : IDisposable
     {
         this.webView = webView ?? throw new ArgumentNullException(nameof(webView));
         this.collaborationPageProvider = collaborationPageProvider;
+        Client = new CanvasClient(Send);
     }
 
     public bool IsCollaborationPage { get; private set; }
+
+    public CanvasClient Client { get; }
 
     public event EventHandler<BridgeMessage>? MessageReceived;
 
@@ -185,6 +188,7 @@ public sealed class WebViewCanvasHost : IDisposable
             return;
         }
         isDisposed = true;
+        Client.Dispose();
         navigationReady?.TrySetCanceled();
         navigationReady = null;
         if (webView.CoreWebView2 is { } coreWebView)
@@ -226,7 +230,7 @@ public sealed class WebViewCanvasHost : IDisposable
             return;
         }
 
-        MessageReceived?.Invoke(this, result.Message);
+        if (!Client.TryHandleReply(result.Message)) MessageReceived?.Invoke(this, result.Message);
         if (result.Message.EventName == BridgeEvents.CanvasReady) navigationReady?.TrySetResult();
     }
 

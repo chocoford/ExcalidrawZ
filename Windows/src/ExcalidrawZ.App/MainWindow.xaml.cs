@@ -153,7 +153,6 @@ public sealed partial class MainWindow : Window, IDisposable
         mermaidInsertDialog?.Hide();
         pdfInsertDialog?.Hide();
         mathInsertDialog?.Hide();
-        foreach (var request in contentInsertRequests.Values) request.TrySetCanceled();
         DisposeDrawingExport();
         ClearSidebarDragState();
         StopSidebarReorderAnimations();

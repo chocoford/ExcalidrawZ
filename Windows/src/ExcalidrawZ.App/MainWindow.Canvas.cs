@@ -19,10 +19,6 @@ public sealed partial class MainWindow
 
     private async void CanvasHost_MessageReceived(object? sender, BridgeMessage message)
     {
-        if (HandleContentInsertReply(message)) return;
-        if (HandleLibraryPreviewReply(message)) return;
-        if (HandlePresentationReply(message)) return;
-        if (HandleExportReply(message)) return;
         switch (message.EventName)
         {
             case BridgeEvents.CanvasReady:
