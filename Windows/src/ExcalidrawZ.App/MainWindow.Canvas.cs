@@ -208,7 +208,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (CanvasKeyboardShortcuts.TryGetTool(key, SettingsViewControl.Preferences.ToolOrder, out string? tool) && tool is not null)
+        if (CanvasKeyboardShortcuts.TryGetTool(key, preferencesService.Preferences.ToolOrder, out string? tool) && tool is not null)
         {
             ActivateCanvasTool(tool);
             return;
@@ -341,7 +341,7 @@ public sealed partial class MainWindow
             Rect = new Windows.Foundation.Rect(0, 0, availableWidth, availableHeight),
         };
         var buttonsByTool = GetCanvasToolButtons().ToDictionary(button => (string)button.Tag);
-        List<AppBarToggleButton> tools = SettingsViewControl.Preferences.ToolOrder
+        List<AppBarToggleButton> tools = preferencesService.Preferences.ToolOrder
             .Select(tool => buttonsByTool[tool]).ToList();
         double lockWidth = ToolLockButton.Width + HorizontalChrome(ToolLockSurface);
         double overflowWidth = ToolbarOverflowButton.Width + HorizontalChrome(ToolbarOverflowSurface);
@@ -350,7 +350,7 @@ public sealed partial class MainWindow
             tools.Select(button => button.Width + button.Margin.Left + button.Margin.Right).ToArray(),
             lockWidth, HorizontalChrome(CanvasToolGroupSurface), overflowWidth, CanvasToolbar.Spacing,
             MoreToolsButton.Width + HorizontalChrome(MoreToolsSurface));
-        string layoutSignature = string.Join('\u001F', SettingsViewControl.Preferences.ToolOrder) +
+        string layoutSignature = string.Join('\u001F', preferencesService.Preferences.ToolOrder) +
             $"\u001E{primaryCount}\u001E{activeToolbarTool}";
         if (string.Equals(appliedCanvasToolbarLayout, layoutSignature, StringComparison.Ordinal))
         {

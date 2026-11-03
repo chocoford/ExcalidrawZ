@@ -302,7 +302,7 @@ public sealed partial class MainWindow
             {
                 if (session.HasChanges)
                 {
-                    SettingsViewControl.SetCustomFileOrders(new[] { session.Order });
+                    preferencesService.SetCustomFileOrders(new[] { session.Order });
                     SetActiveGroup(activeGroupPath);
                     ViewModel.StatusText = "File order updated.";
                 }
@@ -389,7 +389,7 @@ public sealed partial class MainWindow
 
         int insertionIndex = insertBefore ? targetIndex : targetIndex + 1;
         targetOrder.Insert(Math.Clamp(insertionIndex, 0, targetOrder.Count), source);
-        SettingsViewControl.SetCustomFileOrders(
+        preferencesService.SetCustomFileOrders(
             ReferenceEquals(sourceOrder, targetOrder)
                 ? new[] { (IReadOnlyList<string>)targetOrder }
                 : new[]
@@ -452,7 +452,7 @@ public sealed partial class MainWindow
         }
 
         targetOrder.Add(destination);
-        SettingsViewControl.SetCustomFileOrders(new[]
+        preferencesService.SetCustomFileOrders(new[]
         {
             (IReadOnlyList<string>)sourceOrder,
             (IReadOnlyList<string>)targetOrder,

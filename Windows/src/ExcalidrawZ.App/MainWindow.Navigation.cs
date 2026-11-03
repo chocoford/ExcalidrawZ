@@ -139,7 +139,7 @@ public sealed partial class MainWindow
         ToggleMenuFlyoutItem item = new()
         {
             Text = text,
-            IsChecked = SettingsViewControl.Preferences.FileSortField == field,
+            IsChecked = preferencesService.Preferences.FileSortField == field,
         };
         item.Click += (_, _) => ApplyFileSort(field);
         return item;
@@ -149,12 +149,12 @@ public sealed partial class MainWindow
     {
         string normalized = ExcalidrawZ.Domain.Preferences.AppPreferences
             .NormalizeFileSortField(field);
-        if (SettingsViewControl.Preferences.FileSortField == normalized)
+        if (preferencesService.Preferences.FileSortField == normalized)
         {
             return;
         }
 
-        SettingsViewControl.SetFileSortField(normalized);
+        preferencesService.SetFileSortField(normalized);
         RefreshRecentDocumentNavigationItems();
         ViewModel.StatusText = normalized == "name"
             ? "Files sorted by name."

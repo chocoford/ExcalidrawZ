@@ -355,7 +355,7 @@ public sealed partial class MainWindow
                     if (presentationPanelKey == PresentationConfigurationStore.FileKey(document.Path))
                         presentationPanelKey = PresentationConfigurationStore.FileKey(destination);
                 }
-                SettingsViewControl.TransferFileRank(document.Path, destination, append: false);
+                preferencesService.TransferFileRank(document.Path, destination, append: false);
                 ViewModel.RemoveRecentDocument(document.Path);
                 AddOrPromoteRecentDocument(destination);
                 RenameDocumentNavigationItem(document.Path, destination);
@@ -429,7 +429,7 @@ public sealed partial class MainWindow
             await RelocateFileHistoryAsync(document.Path, destination);
             if (updateFileRank)
             {
-                SettingsViewControl.TransferFileRank(document.Path, destination, append: true);
+                preferencesService.TransferFileRank(document.Path, destination, append: true);
             }
             ViewModel.RemoveRecentDocument(document.Path);
             AddOrPromoteRecentDocument(destination);
@@ -485,7 +485,7 @@ public sealed partial class MainWindow
                 RecycleOption.SendToRecycleBin);
             await RemovePresentationAsync(document.Path);
             await RemoveFileHistoryAsync(document.Path);
-            SettingsViewControl.RemoveFileRanksUnder(document.Path);
+            preferencesService.RemoveFileRanksUnder(document.Path);
             ViewModel.RemoveRecentDocument(document.Path);
             await RefreshLinkedDocumentFolderAsync(document.Path);
             RefreshRecentDocumentNavigationItems();
@@ -525,7 +525,7 @@ public sealed partial class MainWindow
             string destination = libraryWorkspace.RenameGroup(group.Path, name);
             await RelocatePresentationAsync(group.Path, destination);
             await RelocateFileHistoryAsync(group.Path, destination);
-            SettingsViewControl.TransferFileRanksUnder(group.Path, destination);
+            preferencesService.TransferFileRanksUnder(group.Path, destination);
             ViewModel.RemoveRecentDocumentsUnder(group.Path);
             AddDocumentsUnder(destination);
             activeGroupPath = IsPathInside(activeGroupPath, group.Path)
@@ -569,7 +569,7 @@ public sealed partial class MainWindow
                 RecycleOption.SendToRecycleBin);
             await RemovePresentationAsync(group.Path);
             await RemoveFileHistoryAsync(group.Path);
-            SettingsViewControl.RemoveFileRanksUnder(group.Path);
+            preferencesService.RemoveFileRanksUnder(group.Path);
             ViewModel.RemoveRecentDocumentsUnder(group.Path);
             if (containsActiveDocument)
             {

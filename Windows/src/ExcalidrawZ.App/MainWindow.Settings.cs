@@ -18,25 +18,25 @@ public sealed partial class MainWindow
 
     private void ApplySettings()
     {
-        RootGrid.RequestedTheme = SettingsViewControl.Preferences.AppTheme switch
+        RootGrid.RequestedTheme = preferencesService.Preferences.AppTheme switch
         {
             "light" => ElementTheme.Light,
             "dark" => ElementTheme.Dark,
             _ => ElementTheme.Default,
         };
 
-        if (appliedCanvasTheme != SettingsViewControl.Preferences.CanvasTheme)
+        if (appliedCanvasTheme != preferencesService.Preferences.CanvasTheme)
         {
-            appliedCanvasTheme = SettingsViewControl.Preferences.CanvasTheme;
+            appliedCanvasTheme = preferencesService.Preferences.CanvasTheme;
             SyncCanvasTheme();
             QueueMissingFileCovers(resetForTheme: true);
             RefreshLibraryTheme();
             QueueFileHistoryRefresh(resetPreviews: true);
             InvalidatePresentation(delayed: true);
         }
-        if (!appliedToolOrder.SequenceEqual(SettingsViewControl.Preferences.ToolOrder))
+        if (!appliedToolOrder.SequenceEqual(preferencesService.Preferences.ToolOrder))
         {
-            appliedToolOrder = SettingsViewControl.Preferences.ToolOrder.ToArray();
+            appliedToolOrder = preferencesService.Preferences.ToolOrder.ToArray();
             ApplyToolbarOrder();
         }
     }
@@ -65,10 +65,10 @@ public sealed partial class MainWindow
         if (CanvasToolGroupSurface.Child is not Microsoft.UI.Xaml.Controls.StackPanel panel) return;
         var buttons = GetCanvasToolButtons().ToDictionary(button => (string)button.Tag);
         foreach (var button in buttons.Values) panel.Children.Remove(button);
-        foreach (string tool in SettingsViewControl.Preferences.ToolOrder)
+        foreach (string tool in preferencesService.Preferences.ToolOrder)
         {
             var button = buttons[tool];
-            int index = Array.IndexOf(SettingsViewControl.Preferences.ToolOrder, tool);
+            int index = Array.IndexOf(preferencesService.Preferences.ToolOrder, tool);
             button.KeyboardAcceleratorTextOverride = index < 10 && tool != "lasso"
                 ? ((index + 1) % 10).ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
             panel.Children.Add(button);
@@ -79,7 +79,7 @@ public sealed partial class MainWindow
     private void RootGrid_ActualThemeChanged(FrameworkElement sender, object args)
     {
         UpdateTipModalChromeTheme();
-        if (SettingsViewControl.Preferences.CanvasTheme == "system")
+        if (preferencesService.Preferences.CanvasTheme == "system")
         {
             SyncCanvasTheme();
             QueueMissingFileCovers(resetForTheme: true);
@@ -98,10 +98,10 @@ public sealed partial class MainWindow
 
         canvasHost.Send(BridgeMessage.Create(
             BridgeEvents.SetTheme,
-            new { theme = SettingsViewControl.Preferences.CanvasTheme }));
+            new { theme = preferencesService.Preferences.CanvasTheme }));
     }
 
-    private string GetEffectiveTheme() => SettingsViewControl.Preferences.CanvasTheme switch
+    private string GetEffectiveTheme() => preferencesService.Preferences.CanvasTheme switch
     {
         "light" => "light",
         "dark" => "dark",

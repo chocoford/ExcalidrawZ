@@ -3,6 +3,7 @@ using ExcalidrawZ.App.ViewModels;
 using ExcalidrawZ.Canvas.Bridge;
 using ExcalidrawZ.Canvas.Hosting;
 using ExcalidrawZ.Storage.Documents;
+using ExcalidrawZ.Storage.Preferences;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -26,6 +27,7 @@ public sealed partial class MainWindow : Window, IDisposable
     private readonly AtomicFileDocumentStore documentStore = new();
     private readonly DefaultLibraryDocumentService defaultLibraryDocuments;
     private readonly LibraryWorkspaceService libraryWorkspace;
+    private readonly PreferencesService preferencesService;
     private readonly string libraryRootPath;
     private readonly string collaborationRoomsPath;
     private readonly string collaborationProfilePath;
@@ -86,7 +88,12 @@ public sealed partial class MainWindow : Window, IDisposable
         defaultLibraryDocuments = new DefaultLibraryDocumentService(documentStore, defaultGroupPath);
         libraryWorkspace = new LibraryWorkspaceService(libraryRootPath);
 
+        preferencesService = new PreferencesService(Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "ExcalidrawZ", "preferences", "settings.json"));
         InitializeComponent();
+        SettingsViewControl.InitializePreferences(preferencesService);
+        preferencesService.Changed += SettingsPage_PreferencesChanged;
         InitializeCanvasLibraries();
         InitializeFileHistory();
         InitializePresentation();
@@ -153,6 +160,8 @@ public sealed partial class MainWindow : Window, IDisposable
         StopTrailingSidebarAnimation();
         CompleteActiveFileCover();
         _ = SettingsViewControl.DisposeAsync().AsTask();
+        preferencesService.Changed -= SettingsPage_PreferencesChanged;
+        _ = preferencesService.DisposeAsync().AsTask();
         systemSettings.ColorValuesChanged -= SystemSettings_ColorValuesChanged;
         RootGrid.Loaded -= RootGrid_Loaded;
         RootGrid.ActualThemeChanged -= RootGrid_ActualThemeChanged;

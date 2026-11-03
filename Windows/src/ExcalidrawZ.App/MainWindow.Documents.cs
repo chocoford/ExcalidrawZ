@@ -107,7 +107,7 @@ public sealed partial class MainWindow
             _ = GetWorkspaceForPath(activeGroupPath);
             CreatedLibraryDocument created = await defaultLibraryDocuments.CreateAsync(
                 activeGroupPath,
-                initialAppState: SettingsViewControl.Preferences.CreateInitialAppState());
+                initialAppState: preferencesService.Preferences.CreateInitialAppState());
             await RefreshLinkedDocumentFolderAsync(created.Path);
 
             if (canvasHost is not null && ViewModel.IsCanvasReady)
@@ -572,13 +572,13 @@ public sealed partial class MainWindow
     private IEnumerable<SidebarDocumentItem> SortGroupDocuments(
         IEnumerable<SidebarDocumentItem> documents)
     {
-        return SettingsViewControl.Preferences.FileSortField switch
+        return preferencesService.Preferences.FileSortField switch
         {
             "name" => documents
                 .OrderBy(document => document.DisplayName, StringComparer.CurrentCultureIgnoreCase)
                 .ThenByDescending(document => File.GetLastWriteTimeUtc(document.Path)),
             "rank" => documents
-                .OrderBy(document => SettingsViewControl.Preferences.FileRanks.TryGetValue(
+                .OrderBy(document => preferencesService.Preferences.FileRanks.TryGetValue(
                     Path.GetFullPath(document.Path),
                     out long rank) ? rank : long.MaxValue)
                 .ThenByDescending(document => File.GetLastWriteTimeUtc(document.Path))

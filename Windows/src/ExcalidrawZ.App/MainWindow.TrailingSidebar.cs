@@ -44,7 +44,7 @@ public sealed partial class MainWindow
     private void InitializeTrailingSidebar()
     {
         trailingSidebarWidth = Math.Clamp(
-            SettingsViewControl.Preferences.TrailingSidebarWidth,
+            preferencesService.Preferences.TrailingSidebarWidth,
             TrailingSidebarMinimumWidth,
             TrailingSidebarMaximumWidth);
         ApplyTrailingSidebarInset(0);
@@ -195,7 +195,7 @@ public sealed partial class MainWindow
 
     private void TrailingSidebarResizeThumb_DragCompleted(object sender, DragCompletedEventArgs e)
     {
-        SettingsViewControl.SetTrailingSidebarWidth(trailingSidebarWidth);
+        preferencesService.SetTrailingSidebarWidth(trailingSidebarWidth);
     }
 
     private static bool TryParseTrailingSidebarTab(string tag, out TrailingSidebarTab tab)
@@ -566,7 +566,7 @@ public sealed partial class MainWindow
     private JsonObject CreateGlobalDrawingSettings()
     {
         JsonObject state = JsonNode.Parse(
-            SettingsViewControl.Preferences.CreateInitialAppState().GetRawText())?.AsObject() ?? new();
+            preferencesService.Preferences.CreateInitialAppState().GetRawText())?.AsObject() ?? new();
         JsonObject settings = AppPreferences.SelectDrawingSettings(state);
         settings.Remove("currentItemStrokeWidth");
         return settings;
