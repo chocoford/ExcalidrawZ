@@ -3,6 +3,7 @@ using ExcalidrawZ.App.ViewModels;
 using ExcalidrawZ.App.Views;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Windows.Storage;
 using Windows.Storage.Pickers;
 using FileSystem = Microsoft.VisualBasic.FileIO.FileSystem;
@@ -590,16 +591,24 @@ public sealed partial class MainWindow
         return result == ContentDialogResult.Primary ? textBox.Text.Trim() : null;
     }
 
-    private async Task<bool> ConfirmDestructiveActionAsync(string title, string message)
+    private async Task<bool> ConfirmDestructiveActionAsync(string title, string message, string actionText = "Move to Recycle Bin")
     {
         ContentDialog dialog = new()
         {
             XamlRoot = RootGrid.XamlRoot,
+            RequestedTheme = RootGrid.ActualTheme,
             Title = title,
             Content = message,
-            PrimaryButtonText = "Move to Recycle Bin",
+            PrimaryButtonText = actionText,
             CloseButtonText = "Cancel",
-            DefaultButton = ContentDialogButton.Close,
+            DefaultButton = ContentDialogButton.None,
+            PrimaryButtonStyle = (Style)Application.Current.Resources["DangerButtonStyle"],
+            CloseButtonStyle = (Style)Application.Current.Resources["DefaultButtonStyle"],
+        };
+        dialog.Opened += (_, _) =>
+        {
+            if (FocusManager.FindLastFocusableElement(dialog) is Button { Name: "CloseButton" } cancelButton)
+                cancelButton.Focus(FocusState.Programmatic);
         };
         return await dialog.ShowAsync() == ContentDialogResult.Primary;
     }

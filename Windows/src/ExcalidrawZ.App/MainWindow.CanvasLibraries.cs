@@ -333,15 +333,8 @@ public sealed partial class MainWindow
         return string.IsNullOrWhiteSpace(safe) ? "Library" : safe;
     }
 
-    private async Task<bool> ConfirmLibraryRemovalAsync(string title, string message)
-    {
-        ContentDialog dialog = new()
-        {
-            XamlRoot = RootGrid.XamlRoot, RequestedTheme = RootGrid.ActualTheme, Title = title, Content = message,
-            PrimaryButtonText = "Remove", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Close,
-        };
-        return await dialog.ShowAsync() == ContentDialogResult.Primary;
-    }
+    private Task<bool> ConfirmLibraryRemovalAsync(string title, string message) =>
+        ConfirmDestructiveActionAsync(title, message, "Remove");
 
     private async Task RemoveAllCanvasLibrariesAsync()
     {

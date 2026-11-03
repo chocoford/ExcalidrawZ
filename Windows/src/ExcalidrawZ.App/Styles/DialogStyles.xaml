@@ -1,0 +1,65 @@
+<ResourceDictionary
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Default">
+      <SolidColorBrush x:Key="DangerButtonBackgroundBrush" Color="{ThemeResource SystemFillColorCritical}" />
+      <SolidColorBrush x:Key="DangerButtonHoverBackgroundBrush" Color="{ThemeResource SystemFillColorCritical}" Opacity="0.9" />
+      <SolidColorBrush x:Key="DangerButtonPressedBackgroundBrush" Color="{ThemeResource SystemFillColorCritical}" Opacity="0.8" />
+      <SolidColorBrush x:Key="DangerButtonBorderBrush" Color="{ThemeResource SystemFillColorCritical}" />
+      <StaticResource x:Key="DangerButtonForegroundBrush" ResourceKey="TextOnAccentFillColorPrimaryBrush" />
+      <StaticResource x:Key="DangerButtonHoverForegroundBrush" ResourceKey="TextOnAccentFillColorPrimaryBrush" />
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="HighContrast">
+      <SolidColorBrush x:Key="DangerButtonBackgroundBrush" Color="{ThemeResource SystemColorButtonFaceColor}" />
+      <SolidColorBrush x:Key="DangerButtonHoverBackgroundBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+      <SolidColorBrush x:Key="DangerButtonPressedBackgroundBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+      <SolidColorBrush x:Key="DangerButtonBorderBrush" Color="{ThemeResource SystemColorButtonTextColor}" />
+      <SolidColorBrush x:Key="DangerButtonForegroundBrush" Color="{ThemeResource SystemColorButtonTextColor}" />
+      <SolidColorBrush x:Key="DangerButtonHoverForegroundBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+  <Style x:Key="DangerButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+    <Setter Property="Background" Value="{ThemeResource DangerButtonBackgroundBrush}" />
+    <Setter Property="Foreground" Value="{ThemeResource DangerButtonForegroundBrush}" />
+    <Setter Property="BorderBrush" Value="{ThemeResource DangerButtonBorderBrush}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <ContentPresenter x:Name="Surface" Background="{TemplateBinding Background}" BackgroundSizing="OuterBorderEdge"
+            Foreground="{TemplateBinding Foreground}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+            CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}" Content="{TemplateBinding Content}"
+            ContentTemplate="{TemplateBinding ContentTemplate}" ContentTransitions="{TemplateBinding ContentTransitions}"
+            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+            AutomationProperties.AccessibilityView="Raw">
+            <ContentPresenter.BackgroundTransition><BrushTransition Duration="0:0:0.083" /></ContentPresenter.BackgroundTransition>
+            <VisualStateManager.VisualStateGroups>
+              <VisualStateGroup x:Name="CommonStates">
+                <VisualState x:Name="Normal" />
+                <VisualState x:Name="PointerOver">
+                  <VisualState.Setters>
+                    <Setter Target="Surface.Background" Value="{ThemeResource DangerButtonHoverBackgroundBrush}" />
+                    <Setter Target="Surface.Foreground" Value="{ThemeResource DangerButtonHoverForegroundBrush}" />
+                  </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Pressed">
+                  <VisualState.Setters>
+                    <Setter Target="Surface.Background" Value="{ThemeResource DangerButtonPressedBackgroundBrush}" />
+                    <Setter Target="Surface.Foreground" Value="{ThemeResource DangerButtonHoverForegroundBrush}" />
+                  </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Disabled">
+                  <VisualState.Setters>
+                    <Setter Target="Surface.Background" Value="{ThemeResource ControlFillColorDisabledBrush}" />
+                    <Setter Target="Surface.Foreground" Value="{ThemeResource TextFillColorDisabledBrush}" />
+                    <Setter Target="Surface.BorderBrush" Value="{ThemeResource ControlStrokeColorDefaultBrush}" />
+                  </VisualState.Setters>
+                </VisualState>
+              </VisualStateGroup>
+            </VisualStateManager.VisualStateGroups>
+          </ContentPresenter>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+</ResourceDictionary>
