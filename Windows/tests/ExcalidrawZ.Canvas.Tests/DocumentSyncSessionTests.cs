@@ -7,6 +7,76 @@ namespace ExcalidrawZ.Canvas.Tests;
 public sealed class DocumentSyncSessionTests
 {
     [TestMethod]
+    public void AppStateOnlySaveCannotMarkPendingDrawingContentAsSaved()
+    {
+        DocumentSyncSession session = new();
+        session.BeginLoad("new-drawing", "open");
+        session.TryConfirmLoad("open", "new-drawing");
+
+        // Drawing content awaits a throttled snapshot; panning then schedules an earlier app-state save.
+        session.MarkChanged("new-drawing", 1, contentDirty: true);
+        session.MarkChanged("new-drawing", 2, contentDirty: false);
+        DocumentSaveTarget viewportSave = session.CaptureSaveTarget("new-drawing")!;
+
+        Assert.IsFalse(session.MarkCommitted(viewportSave, snapshotRevision: null, includesContent: false));
+        Assert.IsTrue(session.IsDirty, "Switching files must still flush the drawing's elements.");
+        Assert.IsTrue(session.IsContentDirty);
+
+        DocumentSaveTarget fullSnapshot = session.CaptureSaveTarget("new-drawing")!;
+        Assert.IsTrue(session.MarkCommitted(fullSnapshot, 2));
+        Assert.IsFalse(session.IsDirty);
+        Assert.IsFalse(session.IsContentDirty);
+    }
+
+    [TestMethod]
+    public void AppStateOnlyChangesCanBeCommittedWithoutAFullSnapshot()
+    {
+        DocumentSyncSession session = new();
+        session.BeginLoad("drawing", "open");
+        session.TryConfirmLoad("open", "drawing");
+        session.MarkChanged("drawing", 1, contentDirty: false);
+        DocumentSaveTarget viewportSave = session.CaptureSaveTarget("drawing")!;
+
+        Assert.IsTrue(session.IsDirty);
+        Assert.IsFalse(session.IsContentDirty);
+        Assert.IsTrue(session.MarkCommitted(viewportSave, snapshotRevision: null, includesContent: false));
+        Assert.IsFalse(session.IsDirty);
+    }
+
+    [TestMethod]
+    public void DrawingChangesArrivingDuringAnAppStateSaveStillRequireAFullSnapshot()
+    {
+        DocumentSyncSession session = new();
+        session.BeginLoad("drawing", "open");
+        session.TryConfirmLoad("open", "drawing");
+        session.MarkChanged("drawing", 1, contentDirty: false);
+        DocumentSaveTarget viewportSave = session.CaptureSaveTarget("drawing")!;
+        session.MarkChanged("drawing", 2, contentDirty: true);
+
+        Assert.IsFalse(session.MarkCommitted(viewportSave, snapshotRevision: null, includesContent: false));
+        Assert.IsTrue(session.IsDirty);
+        Assert.IsTrue(session.IsContentDirty);
+    }
+
+    [TestMethod]
+    public void ConfirmedFileSwitchAndResetClearThePreviousFilesContentDirtyState()
+    {
+        DocumentSyncSession session = new();
+        session.BeginLoad("first", "first-open");
+        session.TryConfirmLoad("first-open", "first");
+        session.MarkChanged("first", 1);
+        session.BeginLoad("second", "second-open");
+        session.TryConfirmLoad("second-open", "second");
+        Assert.IsFalse(session.IsDirty);
+        Assert.IsFalse(session.IsContentDirty);
+
+        session.MarkChanged("second", 1);
+        session.Reset();
+        Assert.IsFalse(session.IsDirty);
+        Assert.IsFalse(session.IsContentDirty);
+    }
+
+    [TestMethod]
     public void ResetAfterAnUnconfirmedSwitchRejectsBothOldSaveTargetsAndLateLoadReplies()
     {
         DocumentSyncSession session = new();

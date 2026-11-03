@@ -86,7 +86,13 @@ public sealed partial class MainWindow
             ? parsedRevision
             : null;
 
-        if (!documentSyncSession.MarkChanged(fileId, revision))
+        bool? contentDirty = ReadOptionalBoolean(message.Payload, "contentDirty");
+        bool? appStateDirty = ReadOptionalBoolean(message.Payload, "appStateDirty");
+        bool hasAppState = message.Payload.TryGetProperty("appState", out JsonElement appState) &&
+            appState.ValueKind is JsonValueKind.Object;
+        // Only explicitly state-only changes may use the cheaper save path.
+        bool shouldPullFullSnapshot = contentDirty != false || appStateDirty != true || !hasAppState;
+        if (!documentSyncSession.MarkChanged(fileId, revision, contentDirty: shouldPullFullSnapshot))
         {
             return;
         }
@@ -95,24 +101,14 @@ public sealed partial class MainWindow
         ViewModel.StatusText = "Unsaved changes";
         MarkCurrentDocumentCoverDirty();
 
-        bool? contentDirty = ReadOptionalBoolean(message.Payload, "contentDirty");
-        bool? appStateDirty = ReadOptionalBoolean(message.Payload, "appStateDirty");
-        bool hasSplitDirtyState = contentDirty is not null || appStateDirty is not null;
-        bool shouldPullFullSnapshot = contentDirty ?? !hasSplitDirtyState;
-        if (shouldPullFullSnapshot)
+        if (shouldPullFullSnapshot || documentSyncSession.IsContentDirty)
         {
             CancelScheduledAppStateAutosave();
             ScheduleDocumentAutosave();
         }
-        else if (appStateDirty == true &&
-            message.Payload.TryGetProperty("appState", out JsonElement appState) &&
-            appState.ValueKind is JsonValueKind.Object)
-        {
-            ScheduleAppStateAutosave(appState.Clone());
-        }
         else
         {
-            ScheduleDocumentAutosave();
+            ScheduleAppStateAutosave(appState.Clone());
         }
     }
 
@@ -482,6 +478,12 @@ public sealed partial class MainWindow
                 return;
             }
 
+            if (documentSyncSession.IsContentDirty)
+            {
+                ScheduleDocumentAutosave();
+                return;
+            }
+
             DocumentSaveTarget? target = documentSyncSession.CaptureSaveTarget(currentDocumentPath);
             if (target is null)
             {
@@ -493,14 +495,14 @@ public sealed partial class MainWindow
             string expectedDiskVersion = currentDocumentDiskVersion ??
                 throw new InvalidOperationException("The current document has no disk version.");
             ExcalidrawDocument merged = baseDocument.WithAppState(appState);
-            if (!documentSyncSession.CanPersist(target))
+            if (!documentSyncSession.CanPersist(target) || documentSyncSession.IsContentDirty)
             {
                 return;
             }
 
             byte[] mergedBytes = Encoding.UTF8.GetBytes(merged.ToJson(writeIndented: false));
             await DocumentFileAccess.EnsureUnchangedAsync(target.Path, expectedDiskVersion);
-            if (!documentSyncSession.CanPersist(target))
+            if (!documentSyncSession.CanPersist(target) || documentSyncSession.IsContentDirty)
             {
                 return;
             }
@@ -512,7 +514,7 @@ public sealed partial class MainWindow
 
             currentDocumentBase = merged;
             currentDocumentDiskVersion = DocumentFileAccess.ComputeVersion(mergedBytes);
-            documentSyncSession.MarkCommitted(target, snapshotRevision: null);
+            documentSyncSession.MarkCommitted(target, snapshotRevision: null, includesContent: false);
             ViewModel.IsDirty = documentSyncSession.IsDirty;
             ViewModel.StatusText = documentSyncSession.IsDirty
                 ? "Unsaved changes"

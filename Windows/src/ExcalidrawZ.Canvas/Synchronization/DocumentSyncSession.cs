@@ -25,6 +25,7 @@ public sealed class DocumentSyncSession
     private long? latestRevision;
     private long changeSequence;
     private bool isDirty;
+    private bool isContentDirty;
 
     public string? LoadedFileId
     {
@@ -44,6 +45,17 @@ public sealed class DocumentSyncSession
             lock (gate)
             {
                 return isDirty;
+            }
+        }
+    }
+
+    public bool IsContentDirty
+    {
+        get
+        {
+            lock (gate)
+            {
+                return isContentDirty;
             }
         }
     }
@@ -77,6 +89,7 @@ public sealed class DocumentSyncSession
             latestRevision = null;
             changeSequence = 0;
             isDirty = false;
+            isContentDirty = false;
             return true;
         }
     }
@@ -92,7 +105,7 @@ public sealed class DocumentSyncSession
         }
     }
 
-    public bool MarkChanged(string? fileId, long? revision)
+    public bool MarkChanged(string? fileId, long? revision, bool contentDirty = true)
     {
         lock (gate)
         {
@@ -109,6 +122,7 @@ public sealed class DocumentSyncSession
             }
             changeSequence++;
             isDirty = true;
+            isContentDirty |= contentDirty;
             return true;
         }
     }
@@ -142,11 +156,18 @@ public sealed class DocumentSyncSession
         }
     }
 
-    public bool MarkCommitted(DocumentSaveTarget target, long? snapshotRevision)
+    public bool MarkCommitted(DocumentSaveTarget target, long? snapshotRevision, bool includesContent = true)
     {
         lock (gate)
         {
             if (!CanPersistLocked(target))
+            {
+                return false;
+            }
+
+            // A viewport/settings save writes the previous persisted elements. It cannot
+            // satisfy a pending content save, even when it captures the latest revision.
+            if (!includesContent && isContentDirty)
             {
                 return false;
             }
@@ -164,6 +185,7 @@ public sealed class DocumentSyncSession
             }
 
             isDirty = false;
+            if (includesContent) isContentDirty = false;
             if (snapshotRevision is not null)
             {
                 latestRevision = Math.Max(latestRevision ?? snapshotRevision.Value, snapshotRevision.Value);
@@ -182,6 +204,7 @@ public sealed class DocumentSyncSession
             latestRevision = null;
             changeSequence = 0;
             isDirty = false;
+            isContentDirty = false;
         }
     }
 
