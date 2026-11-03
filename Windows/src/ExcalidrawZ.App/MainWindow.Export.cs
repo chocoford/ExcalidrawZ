@@ -113,7 +113,7 @@ public sealed partial class MainWindow
             finally { capturing = false; }
         }
 
-        async Task RenderAsync(CancellationTokenSource requestCancellation)
+        async Task RenderAsync(CancellationTokenSource requestCancellation, bool debounceImage)
         {
             CancellationToken token = requestCancellation.Token;
             DrawingExportRoute route = content.Route;
@@ -134,6 +134,9 @@ public sealed partial class MainWindow
                     return;
                 }
                 content.SetLoading(route == DrawingExportRoute.Pdf ? "Generating PDF..." : "Preparing preview...");
+                // Retain the last preview, but disable export actions as soon as its options become stale.
+                if (route == DrawingExportRoute.Image && debounceImage)
+                    await Task.Delay(TimeSpan.FromMilliseconds(300), token);
                 await renderGate.WaitAsync(token);
                 try
                 {
@@ -201,12 +204,12 @@ public sealed partial class MainWindow
 
         void RootChanged(XamlRoot sender, XamlRootChangedEventArgs args) => UpdateDialogLayout();
 
-        void QueueRender()
+        void QueueRender(bool debounceImage = false)
         {
             UpdateDialogLayout();
             renderCancellation?.Cancel();
             renderCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellation.Token);
-            tasks.Add(RenderAsync(renderCancellation));
+            tasks.Add(RenderAsync(renderCancellation, debounceImage));
         }
 
         async Task ExportArchiveAsync()
@@ -298,7 +301,7 @@ public sealed partial class MainWindow
         }
 
         content.CloseRequested += (_, _) => dialog.Hide();
-        content.OptionsChanged += (_, _) => QueueRender();
+        content.OptionsChanged += (_, _) => QueueRender(debounceImage: content.Route == DrawingExportRoute.Image);
         content.RetryRequested += (_, _) => { if (snapshot is null) tasks.Add(CaptureAsync()); else QueueRender(); };
         content.ArchiveRequested += (_, _) => tasks.Add(ExportArchiveAsync());
         content.InviteRequested += (_, _) =>

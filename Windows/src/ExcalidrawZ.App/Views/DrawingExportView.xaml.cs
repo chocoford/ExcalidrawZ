@@ -165,7 +165,11 @@ public sealed partial class DrawingExportView : UserControl
         bool preparingSnapshot = loading && Route == DrawingExportRoute.Home;
         PreparationRing.IsActive = preparingSnapshot;
         PreparationRing.Visibility = preparingSnapshot ? Visibility.Visible : Visibility.Collapsed;
-        ProgressPanel.Visibility = loading && !preparingSnapshot && Route != DrawingExportRoute.Pdf ? Visibility.Visible : Visibility.Collapsed;
+        bool updatingImage = loading && Route == DrawingExportRoute.Image;
+        PreviewProgressRing.IsActive = updatingImage;
+        PreviewProgressRing.Visibility = updatingImage ? Visibility.Visible : Visibility.Collapsed;
+        ProgressPanel.Visibility = loading && !preparingSnapshot && Route is not (DrawingExportRoute.Image or DrawingExportRoute.Pdf)
+            ? Visibility.Visible : Visibility.Collapsed;
     }
 
     public void UpdateArchiveProgress(int completed, int total)

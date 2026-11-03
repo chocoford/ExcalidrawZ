@@ -152,6 +152,9 @@
       Visibility="Collapsed" Opacity="0" IsHitTestVisible="False" IsTabStop="False" AutomationProperties.AccessibilityView="Raw" />
 
     <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+      <ProgressRing x:Name="PreviewProgressRing" Width="16" Height="16" Margin="0,16,0,0"
+        HorizontalAlignment="Left" VerticalAlignment="Center" IsActive="False" Visibility="Collapsed"
+        AutomationProperties.Name="Updating image preview" ToolTipService.ToolTip="Updating preview" />
       <Grid x:Name="SuccessFeedback" ColumnDefinitions="Auto,*" MinHeight="32" Margin="0,16,0,0"
         VerticalAlignment="Center" Visibility="Collapsed" IsHitTestVisible="False">
         <FontIcon FontSize="12" Glyph="&#xE73E;" Margin="0,0,6,0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
