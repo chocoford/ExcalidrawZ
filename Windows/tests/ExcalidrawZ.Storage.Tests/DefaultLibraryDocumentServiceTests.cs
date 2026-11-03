@@ -47,6 +47,20 @@ public sealed class DefaultLibraryDocumentServiceTests
         Assert.AreEqual(System.IO.Path.Combine(groupPath, "Untitled.excalidraw"), created.Path);
     }
 
+    [TestMethod]
+    public async Task CreatesInTheChosenLocalFolderWithoutWritingToTheDefaultGroup()
+    {
+        using TemporaryDirectory library = new();
+        using TemporaryDirectory localFolder = new();
+        DefaultLibraryDocumentService service = new(new AtomicFileDocumentStore(), library.Path);
+
+        CreatedLibraryDocument created = await service.CreateAsync(localFolder.Path);
+
+        Assert.AreEqual(System.IO.Path.Combine(localFolder.Path, "Untitled.excalidraw"), created.Path);
+        Assert.IsTrue(File.Exists(created.Path));
+        Assert.AreEqual(0, Directory.GetFiles(library.Path).Length);
+    }
+
     private sealed class TemporaryDirectory : IDisposable
     {
         public TemporaryDirectory()

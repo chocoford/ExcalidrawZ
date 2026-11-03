@@ -78,6 +78,8 @@ public sealed partial class MainWindow : Window, IDisposable
             "ExcalidrawZ",
             "preferences",
             "linked-storage-placeholder.dismissed");
+        linkedFolderCatalogStore = new LinkedFolderCatalogStore(Path.Combine(
+            Path.GetDirectoryName(linkedStoragePlaceholderDismissedPath)!, "local-folders.json"));
         activeGroupPath = defaultGroupPath;
         defaultLibraryDocuments = new DefaultLibraryDocumentService(documentStore, defaultGroupPath);
         libraryWorkspace = new LibraryWorkspaceService(libraryRootPath);
@@ -93,6 +95,7 @@ public sealed partial class MainWindow : Window, IDisposable
         isLinkedStoragePlaceholderDismissed =
             File.Exists(linkedStoragePlaceholderDismissedPath);
         LoadDefaultLibraryDocuments();
+        RestoreLinkedFolders();
         LoadCollaborationRooms();
         LoadCollaborationProfile();
         UpdateLinkedStorageEmptyState();
@@ -133,6 +136,9 @@ public sealed partial class MainWindow : Window, IDisposable
         }
 
         isDisposed = true;
+        linkedFolderReads.Cancel();
+        linkedFolderReads.Dispose();
+        _ = DisposeLinkedFolderPersistenceAsync();
         mermaidInsertDialog?.Hide();
         pdfInsertDialog?.Hide();
         mathInsertDialog?.Hide();
@@ -180,6 +186,7 @@ public sealed partial class MainWindow : Window, IDisposable
         RootGrid.Loaded -= RootGrid_Loaded;
         SetActiveToolbarTool(activeToolbarTool);
         UpdateCanvasToolbarLayout();
+        _ = RevalidateLinkedFoldersAsync();
 
         try
         {
@@ -286,7 +293,8 @@ public sealed partial class MainWindow : Window, IDisposable
             args.Cancel = true;
             return;
         }
-        if (!documentSyncSession.IsDirty && pendingPresentationConfigurations.Count == 0 && presentationSaveTasks.Count == 0)
+        if (!documentSyncSession.IsDirty && pendingPresentationConfigurations.Count == 0 && presentationSaveTasks.Count == 0 &&
+            !HasPendingLinkedFolderSave)
         {
             return;
         }
@@ -299,7 +307,8 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             bool drawingSaved = await FlushCurrentDocumentAsync("windowClosing");
             bool presentationSaved = await FlushPresentationSettingsAsync();
-            saved = drawingSaved && presentationSaved;
+            bool foldersSaved = await FlushLinkedFolderCatalogAsync();
+            saved = drawingSaved && presentationSaved && foldersSaved;
         }
         finally
         {

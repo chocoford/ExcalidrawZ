@@ -104,9 +104,11 @@ public sealed partial class MainWindow
             InvalidateCurrentDocumentCoverIfNeeded();
 
             ViewModel.StatusText = "Creating new file…";
+            _ = GetWorkspaceForPath(activeGroupPath);
             CreatedLibraryDocument created = await defaultLibraryDocuments.CreateAsync(
                 activeGroupPath,
                 initialAppState: SettingsViewControl.Preferences.CreateInitialAppState());
+            await RefreshLinkedDocumentFolderAsync(created.Path);
 
             if (canvasHost is not null && ViewModel.IsCanvasReady)
             {
@@ -163,7 +165,8 @@ public sealed partial class MainWindow
             if (folder is not null)
             {
                 AddLinkedFolderNavigationItem(folder.Name, folder.Path);
-                ViewModel.StatusText = $"Linked folder: {folder.Name}";
+                if (!await SaveLinkedFolderCatalogAsync()) return;
+                await OpenLinkedFolderAsync(folder.Path);
             }
         }
         catch (Exception exception)
@@ -359,6 +362,7 @@ public sealed partial class MainWindow
         }
 
         MyFilesHeader.IsExpanded = groupNavigationItems.Count > 0;
+        RefreshLinkedFolderNavigationItems();
         SetActiveGroup(activeGroupPath);
         SelectActiveDocumentNavigationItem();
     }
@@ -445,13 +449,14 @@ public sealed partial class MainWindow
     private void SetActiveGroup(string groupPath)
     {
         string fullPath = Path.GetFullPath(groupPath);
-        if (!Directory.Exists(fullPath) || !libraryWorkspace.IsInLibrary(fullPath))
+        if (!Directory.Exists(fullPath) || (!libraryWorkspace.IsInLibrary(fullPath) && FindLinkedFolderRoot(fullPath) is null))
         {
             fullPath = defaultGroupPath;
         }
 
         activeGroupPath = fullPath;
         FileHomeTitleText.Text = Path.GetFileName(activeGroupPath);
+        RefreshLinkedFolderButton.Visibility = FindLinkedFolderRoot(fullPath) is not null ? Visibility.Visible : Visibility.Collapsed;
         ViewModel.SetGroupDocuments(SortGroupDocuments(
             ViewModel.RecentDocuments.Where(document => string.Equals(
                 Path.GetDirectoryName(document.Path),
@@ -491,6 +496,7 @@ public sealed partial class MainWindow
 
     private void AddLinkedFolderNavigationItem(string displayName, string path)
     {
+        path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
         bool alreadyLinked = LinkedStorageHeader.MenuItems
             .OfType<NavigationViewItem>()
             .Select(item => item.DataContext)
@@ -502,20 +508,10 @@ public sealed partial class MainWindow
         }
 
         SidebarLinkedFolderItem linkedFolder = new(displayName, path);
-        NavigationViewItem navigationItem = new()
-        {
-            Content = displayName,
-            DataContext = linkedFolder,
-            Icon = new FontIcon
-            {
-                FontSize = 14,
-                Glyph = "\uE8B7",
-            },
-        };
-        ToolTipService.SetToolTip(navigationItem, path);
-        navigationItem.ContextFlyout = CreateLinkedFolderContextFlyout(linkedFolder);
+        NavigationViewItem navigationItem = CreateLinkedFolderNavigationItem(linkedFolder, isRoot: true);
 
         LinkedStorageHeader.MenuItems.Add(navigationItem);
+        linkedFolderNavigationItems[path] = navigationItem;
         LinkedStorageHeader.IsExpanded = true;
         UpdateLinkedStorageEmptyState();
         RefreshDocumentDisplayLocations();

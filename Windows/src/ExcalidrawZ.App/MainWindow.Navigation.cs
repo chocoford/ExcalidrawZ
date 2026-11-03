@@ -25,6 +25,7 @@ public sealed partial class MainWindow
         NavigationView sender,
         NavigationViewItemInvokedEventArgs args)
     {
+        ++linkedFolderNavigationGeneration;
         if (args.IsSettingsInvoked)
         {
             await OpenSettingsAsync();
@@ -65,11 +66,13 @@ public sealed partial class MainWindow
             return;
         }
 
-        SidebarLinkedFolderItem? linkedFolder = args.InvokedItem as SidebarLinkedFolderItem ??
+        SidebarLinkedFolderItem? linkedFolder =
+            (args.InvokedItemContainer as NavigationViewItem)?.Tag as SidebarLinkedFolderItem ??
+            args.InvokedItem as SidebarLinkedFolderItem ??
             invokedContainer?.DataContext as SidebarLinkedFolderItem;
         if (linkedFolder is not null)
         {
-            ViewModel.StatusText = $"Linked folder: {linkedFolder.DisplayName}";
+            await OpenLinkedFolderAsync(linkedFolder.Path);
             return;
         }
 
@@ -207,6 +210,13 @@ public sealed partial class MainWindow
                 {
                     SetActiveGroup(Path.GetDirectoryName(currentDocumentPath) ?? defaultGroupPath);
                 }
+                else if (currentDocumentPath is not null && FindLinkedFolderRoot(currentDocumentPath) is not null)
+                {
+                    await OpenLinkedFolderAsync(Path.GetDirectoryName(currentDocumentPath)!, flushCanvas: false,
+                        direction: PageTransitionDirection.Backward);
+                    if (currentPage == MainPage.Canvas) TitleBarBackButton.IsEnabled = true;
+                    break;
+                }
                 ViewModel.StatusText = Path.GetFileName(activeGroupPath);
                 ShowPage(MainPage.FileHome, PageTransitionDirection.Backward);
                 break;
@@ -229,6 +239,7 @@ public sealed partial class MainWindow
         MainPage page,
         PageTransitionDirection direction = PageTransitionDirection.Automatic)
     {
+        ++linkedFolderNavigationGeneration;
         MainPage previousPage = currentPage;
         if (previousPage == MainPage.Canvas && page != MainPage.Canvas) InvalidateCurrentDocumentCoverIfNeeded();
         currentPage = page;
@@ -262,6 +273,7 @@ public sealed partial class MainWindow
         ShellNavigationView.SelectedItem = page switch
         {
             MainPage.Home => HomeNavigationItem,
+            MainPage.FileHome when FindLinkedFolderNavigationItem(activeGroupPath) is { } folderItem => folderItem,
             MainPage.FileHome when groupNavigationItems.TryGetValue(
                 activeGroupPath,
                 out NavigationViewItem? groupItem) => groupItem,
@@ -271,6 +283,8 @@ public sealed partial class MainWindow
                     currentDocumentPath,
                 out NavigationViewItem? documentItem) => documentItem,
             MainPage.Canvas when currentCollaborationRoom is not null => CollaborationNavigationItem,
+            MainPage.Canvas when currentDocumentPath is not null &&
+                FindLinkedFolderNavigationItem(Path.GetDirectoryName(currentDocumentPath)!) is { } localItem => localItem,
             MainPage.Canvas when groupNavigationItems.TryGetValue(
                 activeGroupPath,
                 out NavigationViewItem? activeGroupItem) => activeGroupItem,

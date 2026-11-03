@@ -1,0 +1,245 @@
+using ExcalidrawZ.App.ViewModels;
+using ExcalidrawZ.Storage.Documents;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+
+namespace ExcalidrawZ.App;
+
+public sealed partial class MainWindow
+{
+    private readonly Dictionary<string, NavigationViewItem> linkedFolderNavigationItems = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, IReadOnlyList<DrawingBrowserEntry>> linkedFolderEntries = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Task> linkedFolderLoads = new(StringComparer.OrdinalIgnoreCase);
+    private readonly CancellationTokenSource linkedFolderReads = new();
+    private long linkedFolderNavigationGeneration;
+
+    private SidebarLinkedFolderItem? FindLinkedFolderRoot(string path) => LinkedStorageHeader.MenuItems
+        .OfType<NavigationViewItem>().Select(item => item.DataContext).OfType<SidebarLinkedFolderItem>()
+        .Where(folder => IsPathInside(path, folder.Path)).OrderByDescending(folder => folder.Path.Length).FirstOrDefault();
+
+    private NavigationViewItem? FindLinkedFolderNavigationItem(string path) =>
+        linkedFolderNavigationItems.GetValueOrDefault(Path.GetFullPath(path));
+
+    private LibraryWorkspaceService GetWorkspaceForPath(string path)
+    {
+        if (libraryWorkspace.IsInLibrary(path)) return libraryWorkspace;
+        SidebarLinkedFolderItem root = FindLinkedFolderRoot(path) ??
+            throw new InvalidOperationException("The folder is no longer linked to ExcalidrawZ.");
+        if (!Directory.Exists(path)) throw new DirectoryNotFoundException("The local folder is unavailable.");
+        return new LibraryWorkspaceService(root.Path);
+    }
+
+    private async Task OpenLinkedFolderAsync(string path, bool flushCanvas = true,
+        PageTransitionDirection direction = PageTransitionDirection.Automatic)
+    {
+        if (isDisposed) return;
+        string fullPath = Path.GetFullPath(path);
+        long generation = ++linkedFolderNavigationGeneration;
+        try
+        {
+            SidebarLinkedFolderItem root = FindLinkedFolderRoot(fullPath) ??
+                throw new DirectoryNotFoundException("The folder is no longer linked.");
+            if (flushCanvas && currentPage == MainPage.Canvas)
+            {
+                if (!await FlushCurrentDocumentAsync("openLinkedFolder"))
+                {
+                    SelectActiveDocumentNavigationItem();
+                    return;
+                }
+                InvalidateCurrentDocumentCoverIfNeeded();
+            }
+            if (isDisposed || generation != linkedFolderNavigationGeneration) return;
+            ViewModel.StatusText = $"Opening {Path.GetFileName(fullPath)}…";
+            Stack<string> ancestors = new();
+            for (string? parent = Path.GetDirectoryName(fullPath);
+                parent is not null && IsPathInside(parent, root.Path);
+                parent = Path.GetDirectoryName(parent))
+            {
+                if (!linkedFolderEntries.ContainsKey(parent)) ancestors.Push(parent);
+            }
+            while (ancestors.TryPop(out string? ancestor))
+            {
+                await LoadLinkedFolderContentsAsync(ancestor);
+                if (isDisposed || generation != linkedFolderNavigationGeneration) return;
+            }
+            await LoadLinkedFolderContentsAsync(fullPath);
+            if (isDisposed || generation != linkedFolderNavigationGeneration) return;
+            if (FindLinkedFolderRoot(fullPath) is null) return;
+            SetActiveGroup(fullPath);
+            if (FindLinkedFolderNavigationItem(fullPath) is { } item) item.IsExpanded = true;
+            ShowPage(MainPage.FileHome, direction);
+            ViewModel.StatusText = $"{Path.GetFileName(fullPath)} · {ViewModel.GroupDocuments.Count} drawings";
+        }
+        catch (OperationCanceledException) when (isDisposed) { }
+        catch (Exception exception)
+        {
+            if (isDisposed || generation != linkedFolderNavigationGeneration) return;
+            SelectActiveDocumentNavigationItem();
+            await ShowErrorDialogAsync("Couldn’t open the local folder", exception.Message);
+        }
+    }
+
+    private Task LoadLinkedFolderContentsAsync(string path)
+    {
+        if (linkedFolderLoads.TryGetValue(path, out Task? pending)) return pending;
+        TaskCompletionSource completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        linkedFolderLoads.Add(path, completion.Task);
+        _ = CompleteLinkedFolderReadAsync(path, completion);
+        return completion.Task;
+    }
+
+    private async Task CompleteLinkedFolderReadAsync(string path, TaskCompletionSource completion)
+    {
+        try
+        {
+            await ReadLinkedFolderContentsAsync(path);
+            completion.TrySetResult();
+        }
+        catch (OperationCanceledException exception) { completion.TrySetCanceled(exception.CancellationToken); }
+        catch (Exception exception)
+        {
+            if (!isDisposed && FindLinkedFolderRoot(path) is not null)
+            {
+                unavailableLinkedFolders[path] = exception.Message;
+                RefreshLinkedFolderAvailability();
+            }
+            completion.TrySetException(exception);
+        }
+        finally { linkedFolderLoads.Remove(path); }
+    }
+
+    private async Task ReadLinkedFolderContentsAsync(string path)
+    {
+        IReadOnlyList<DrawingBrowserEntry> entries = await DrawingFileBrowser.ReadFolderAsync(path, linkedFolderReads.Token);
+        if (isDisposed || isClosingAfterFlush || FindLinkedFolderRoot(path) is null) return;
+        linkedFolderEntries.TryGetValue(path, out IReadOnlyList<DrawingBrowserEntry>? previous);
+        linkedFolderEntries[path] = entries;
+        unavailableLinkedFolders.Remove(path);
+        HashSet<string> directories = entries.Where(entry => entry.IsDirectory).Select(entry => entry.Path)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (DrawingBrowserEntry removed in previous?.Where(entry => entry.IsDirectory && !directories.Contains(entry.Path)) ?? [])
+            RemoveMissingLinkedFolderIndex(removed.Path);
+        HashSet<string> files = entries.Where(entry => !entry.IsDirectory).Select(entry => entry.Path)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (SidebarDocumentItem missing in ViewModel.RecentDocuments.Where(document =>
+            string.Equals(Path.GetDirectoryName(document.Path), path, StringComparison.OrdinalIgnoreCase) &&
+            !files.Contains(document.Path)).ToArray()) ViewModel.RecentDocuments.Remove(missing);
+
+        foreach (DrawingBrowserEntry entry in entries.Where(entry => !entry.IsDirectory))
+        {
+            SidebarDocumentItem? document = ViewModel.RecentDocuments.FirstOrDefault(document =>
+                string.Equals(document.Path, entry.Path, StringComparison.OrdinalIgnoreCase));
+            if (document is null)
+                ViewModel.RecentDocuments.Add(SidebarDocumentItem.FromPath(entry.Path, GetDocumentDisplayLocation(entry.Path), entry.ModifiedAt));
+            else if (previous?.FirstOrDefault(old => string.Equals(old.Path, entry.Path, StringComparison.OrdinalIgnoreCase))
+                is { } old && old.ModifiedAt != entry.ModifiedAt) document.RefreshAfterSave();
+        }
+        RefreshLinkedFolderNavigationItems();
+        if (string.Equals(path, activeGroupPath, StringComparison.OrdinalIgnoreCase)) SetActiveGroup(path);
+        QueueMissingFileCovers();
+        await SaveLinkedFolderCatalogAsync();
+    }
+
+    private void RefreshLinkedFolderNavigationItems()
+    {
+        foreach (string path in documentNavigationItems.Keys.Where(path => !libraryWorkspace.IsInLibrary(path)).ToArray())
+            documentNavigationItems.Remove(path);
+        linkedFolderNavigationItems.Clear();
+        foreach (NavigationViewItem root in LinkedStorageHeader.MenuItems.OfType<NavigationViewItem>())
+        {
+            if (root.DataContext is SidebarLinkedFolderItem folder) PopulateLinkedFolderNavigationItem(root, folder);
+        }
+        RefreshLinkedFolderAvailability();
+    }
+
+    private void PopulateLinkedFolderNavigationItem(NavigationViewItem item, SidebarLinkedFolderItem folder)
+    {
+        bool wasExpanded = item.IsExpanded;
+        Dictionary<string, NavigationViewItem> previousChildren = item.MenuItems.OfType<NavigationViewItem>()
+            .Where(child => child.Tag is SidebarLinkedFolderItem)
+            .ToDictionary(child => ((SidebarLinkedFolderItem)child.Tag).Path, StringComparer.OrdinalIgnoreCase);
+        linkedFolderNavigationItems[folder.Path] = item;
+        item.MenuItems.Clear();
+        if (!linkedFolderEntries.TryGetValue(folder.Path, out IReadOnlyList<DrawingBrowserEntry>? entries))
+        {
+            item.HasUnrealizedChildren = true;
+            return;
+        }
+        foreach (DrawingBrowserEntry entry in entries.Where(entry => entry.IsDirectory))
+        {
+            SidebarLinkedFolderItem child = new(entry.Name, entry.Path);
+            NavigationViewItem childItem = previousChildren.GetValueOrDefault(entry.Path) ?? CreateLinkedFolderNavigationItem(child);
+            PopulateLinkedFolderNavigationItem(childItem, child);
+            item.MenuItems.Add(childItem);
+        }
+        foreach (SidebarDocumentItem document in SortGroupDocuments(ViewModel.RecentDocuments.Where(document =>
+            string.Equals(Path.GetDirectoryName(document.Path), folder.Path, StringComparison.OrdinalIgnoreCase))))
+        {
+            NavigationViewItem documentItem = CreateDocumentNavigationItem(document);
+            item.MenuItems.Add(documentItem);
+            documentNavigationItems[document.Path] = documentItem;
+        }
+        item.HasUnrealizedChildren = false;
+        item.IsExpanded = wasExpanded || IsPathInside(activeGroupPath, folder.Path);
+    }
+
+    private NavigationViewItem CreateLinkedFolderNavigationItem(SidebarLinkedFolderItem folder, bool isRoot = false)
+    {
+        NavigationViewItem item = new()
+        {
+            Content = folder.DisplayName, DataContext = folder, Tag = folder, HasUnrealizedChildren = true,
+            Icon = new FontIcon { Glyph = "\uE8B7", FontSize = 14 },
+            ContextFlyout = CreateLinkedFolderContextFlyout(folder, isRoot),
+        };
+        ToolTipService.SetToolTip(item, folder.Path);
+        return item;
+    }
+
+    private async void ShellNavigationView_Expanding(NavigationView sender, NavigationViewItemExpandingEventArgs args)
+    {
+        if (isDisposed || args.ExpandingItemContainer is not NavigationViewItem { DataContext: SidebarLinkedFolderItem folder } ||
+            linkedFolderEntries.ContainsKey(folder.Path)) return;
+        try { await LoadLinkedFolderContentsAsync(folder.Path); }
+        catch (OperationCanceledException) when (isDisposed) { }
+        catch (Exception exception) { if (!isDisposed) ViewModel.StatusText = $"Couldn’t read {folder.DisplayName}: {exception.Message}"; }
+    }
+
+    private async void RefreshLinkedFolder_Click(object sender, RoutedEventArgs args) => await OpenLinkedFolderAsync(activeGroupPath);
+
+    private async Task RemoveLinkedFolderAsync(SidebarLinkedFolderItem root)
+    {
+        NavigationViewItem? item = LinkedStorageHeader.MenuItems.OfType<NavigationViewItem>()
+            .FirstOrDefault(item => item.DataContext is SidebarLinkedFolderItem folder &&
+                string.Equals(folder.Path, root.Path, StringComparison.OrdinalIgnoreCase));
+        if (item is null) return;
+        ++linkedFolderNavigationGeneration;
+        LinkedStorageHeader.MenuItems.Remove(item);
+        foreach (string path in linkedFolderEntries.Keys.Where(path => IsPathInside(path, root.Path) && FindLinkedFolderRoot(path) is null).ToArray())
+        {
+            linkedFolderEntries.Remove(path);
+            unavailableLinkedFolders.Remove(path);
+        }
+        unavailableLinkedFolders.Remove(root.Path);
+        bool wasActive = IsPathInside(activeGroupPath, root.Path) && FindLinkedFolderRoot(activeGroupPath) is null;
+        if (wasActive) SetActiveGroup(defaultGroupPath);
+        RefreshRecentDocumentNavigationItems();
+        UpdateLinkedStorageEmptyState();
+        RefreshDocumentDisplayLocations();
+        if (wasActive && currentPage == MainPage.FileHome) ShowPage(MainPage.FileHome);
+        if (await SaveLinkedFolderCatalogAsync()) ViewModel.StatusText = $"Removed linked folder {root.DisplayName}";
+    }
+
+    private void RemoveMissingLinkedFolderIndex(string missingPath)
+    {
+        bool IsRemoved(string path) => IsPathInside(path, missingPath) &&
+            !(FindLinkedFolderRoot(path) is { } root && IsPathInside(root.Path, missingPath));
+        foreach (string path in linkedFolderEntries.Keys.Where(IsRemoved).ToArray())
+        {
+            linkedFolderEntries.Remove(path);
+            unavailableLinkedFolders.Remove(path);
+        }
+        foreach (SidebarDocumentItem document in ViewModel.RecentDocuments.Where(document =>
+            !libraryWorkspace.IsInLibrary(document.Path) && IsRemoved(document.Path)).ToArray())
+            ViewModel.RecentDocuments.Remove(document);
+    }
+}

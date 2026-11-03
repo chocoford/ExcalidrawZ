@@ -171,9 +171,9 @@ public sealed class SidebarDocumentItem : ObservableObject
 
     public long CoverRevision => coverCache.Revision;
 
-    public static SidebarDocumentItem FromPath(string path, string? displayLocation = null)
+    public static SidebarDocumentItem FromPath(string path, string? displayLocation = null, DateTime? modifiedAt = null)
     {
-        DateTime modified = File.GetLastWriteTime(path);
+        DateTime modified = modifiedAt?.ToLocalTime() ?? File.GetLastWriteTime(path);
         string modifiedText = modified == default
             ? "Local drawing"
             : $"Modified {modified:g}";

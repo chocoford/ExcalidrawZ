@@ -61,6 +61,12 @@ public sealed partial class MainWindow
         }
 
         string groupPath = Path.GetFullPath(activeGroupPath);
+        if (FindLinkedFolderRoot(groupPath) is not null && !libraryWorkspace.IsInLibrary(groupPath))
+        {
+            CreateLinkedFolderContextFlyout(new SidebarLinkedFolderItem(Path.GetFileName(groupPath), groupPath))
+                .ShowAt(target);
+            return;
+        }
         if (!Directory.Exists(groupPath) || !libraryWorkspace.IsInLibrary(groupPath))
         {
             SetActiveGroup(defaultGroupPath);
@@ -124,26 +130,33 @@ public sealed partial class MainWindow
         return flyout;
     }
 
-    private MenuFlyout CreateLinkedFolderContextFlyout(SidebarLinkedFolderItem folder)
+    private MenuFlyout CreateLinkedFolderContextFlyout(SidebarLinkedFolderItem folder, bool isRoot = false)
     {
         MenuFlyout flyout = new();
+        flyout.Items.Add(MenuItem("Open", "\uE8A7", async () => await OpenLinkedFolderAsync(folder.Path)));
+        flyout.Items.Add(MenuItem("New file", "\uE70F", async () =>
+        {
+            if (!Directory.Exists(folder.Path))
+            {
+                await ShowErrorDialogAsync("Couldn’t create the file", "The local folder is unavailable.");
+                return;
+            }
+            SetActiveGroup(folder.Path);
+            await CreateNewFileAsync();
+        }));
+        flyout.Items.Add(MenuItem("New folder", "\uE8F4", async () => await ShowCreateGroupDialogAsync(folder.Path)));
+        flyout.Items.Add(CreateImportMenu(folder.Path, folder.Path));
+        flyout.Items.Add(MenuItem("Refresh", "\uE72C", async () => await OpenLinkedFolderAsync(folder.Path)));
+        flyout.Items.Add(new MenuFlyoutSeparator());
         flyout.Items.Add(MenuItem("Open in File Explorer", "\uE8A7", () =>
             RevealInFileExplorer(folder.Path)));
-        flyout.Items.Add(new MenuFlyoutSeparator());
-        flyout.Items.Add(MenuItem("Remove linked folder", "\uE74D", () =>
+        isRoot |= LinkedStorageHeader.MenuItems.OfType<NavigationViewItem>().Any(item =>
+            item.DataContext is SidebarLinkedFolderItem root && string.Equals(root.Path, folder.Path, StringComparison.OrdinalIgnoreCase));
+        if (isRoot)
         {
-            NavigationViewItem? item = LinkedStorageHeader.MenuItems
-                .OfType<NavigationViewItem>()
-                .FirstOrDefault(candidate => candidate.DataContext is SidebarLinkedFolderItem linked &&
-                    string.Equals(linked.Path, folder.Path, StringComparison.OrdinalIgnoreCase));
-            if (item is not null)
-            {
-                LinkedStorageHeader.MenuItems.Remove(item);
-                UpdateLinkedStorageEmptyState();
-                RefreshDocumentDisplayLocations();
-                ViewModel.StatusText = $"Removed linked folder {folder.DisplayName}";
-            }
-        }));
+            flyout.Items.Add(new MenuFlyoutSeparator());
+            flyout.Items.Add(MenuItem("Remove linked folder", "\uE74D", async () => await RemoveLinkedFolderAsync(folder)));
+        }
         return flyout;
     }
 
@@ -176,10 +189,11 @@ public sealed partial class MainWindow
 
     private async Task ShowCreateGroupDialogAsync(string parentPath)
     {
+        bool isLocal = !libraryWorkspace.IsInLibrary(parentPath);
         string suggestedName = GetAvailableGroupName(parentPath);
         string? name = await ShowNameDialogAsync(
-            "Create group",
-            "Group name",
+            isLocal ? "Create folder" : "Create group",
+            isLocal ? "Folder name" : "Group name",
             suggestedName,
             "Create");
         if (name is null)
@@ -189,7 +203,12 @@ public sealed partial class MainWindow
 
         try
         {
-            string groupPath = libraryWorkspace.CreateGroup(parentPath, name);
+            string groupPath = GetWorkspaceForPath(parentPath).CreateGroup(parentPath, name);
+            if (isLocal)
+            {
+                await LoadLinkedFolderContentsAsync(parentPath);
+                await LoadLinkedFolderContentsAsync(groupPath);
+            }
             SetActiveGroup(groupPath);
             RefreshRecentDocumentNavigationItems();
             ShowPage(MainPage.FileHome);
@@ -231,13 +250,14 @@ public sealed partial class MainWindow
                 return;
             }
 
-            IReadOnlyList<string> imported = await libraryWorkspace.ImportAsync(
+            IReadOnlyList<string> imported = await GetWorkspaceForPath(destinationGroupPath).ImportAsync(
                 selection.Select(file => file.Path),
                 destinationGroupPath);
             foreach (string path in imported)
             {
                 AddOrPromoteRecentDocument(path);
             }
+            if (!libraryWorkspace.IsInLibrary(destinationGroupPath)) await LoadLinkedFolderContentsAsync(destinationGroupPath);
             SetActiveGroup(destinationGroupPath);
             RefreshRecentDocumentNavigationItems();
             QueueMissingFileCovers();
@@ -269,13 +289,14 @@ public sealed partial class MainWindow
                 return;
             }
 
-            IReadOnlyList<string> imported = await libraryWorkspace.ImportFolderAsync(
+            IReadOnlyList<string> imported = await GetWorkspaceForPath(destinationParentPath).ImportFolderAsync(
                 folder.Path,
                 destinationParentPath);
             foreach (string path in imported)
             {
                 AddOrPromoteRecentDocument(path);
             }
+            if (!libraryWorkspace.IsInLibrary(destinationParentPath)) await LoadLinkedFolderContentsAsync(destinationParentPath);
             SetActiveGroup(destinationParentPath);
             RefreshRecentDocumentNavigationItems();
             QueueMissingFileCovers();
@@ -320,6 +341,7 @@ public sealed partial class MainWindow
             SettingsViewControl.TransferFileRank(document.Path, destination, append: false);
             ViewModel.RemoveRecentDocument(document.Path);
             AddOrPromoteRecentDocument(destination);
+            await RefreshLinkedDocumentFolderAsync(destination);
             RefreshRecentDocumentNavigationItems();
             if (wasActive)
             {
@@ -344,6 +366,7 @@ public sealed partial class MainWindow
                 : DuplicateExternalFile(document.Path);
             await presentationStore.CopyAsync(document.Path, destination);
             AddOrPromoteRecentDocument(destination);
+            await RefreshLinkedDocumentFolderAsync(destination);
             SetActiveGroup(Path.GetDirectoryName(destination) ?? activeGroupPath);
             RefreshRecentDocumentNavigationItems();
             QueueMissingFileCovers();
@@ -385,6 +408,9 @@ public sealed partial class MainWindow
             }
             ViewModel.RemoveRecentDocument(document.Path);
             AddOrPromoteRecentDocument(destination);
+            await RefreshLinkedDocumentFolderAsync(document.Path);
+            if (!string.Equals(Path.GetDirectoryName(document.Path), Path.GetDirectoryName(destination), StringComparison.OrdinalIgnoreCase))
+                await RefreshLinkedDocumentFolderAsync(destination);
             if (activateDestination)
             {
                 SetActiveGroup(destinationGroupPath);
@@ -436,6 +462,7 @@ public sealed partial class MainWindow
             await RemoveFileHistoryAsync(document.Path);
             SettingsViewControl.RemoveFileRanksUnder(document.Path);
             ViewModel.RemoveRecentDocument(document.Path);
+            await RefreshLinkedDocumentFolderAsync(document.Path);
             RefreshRecentDocumentNavigationItems();
             if (wasActive)
             {

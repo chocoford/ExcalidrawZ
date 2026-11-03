@@ -69,6 +69,22 @@ public sealed class LibraryWorkspaceServiceTests
             "Drawing.excalidraw")));
     }
 
+    [TestMethod]
+    public async Task ImportFolderRejectsCopyingIntoItselfOrItsDescendantBeforeCreatingFiles()
+    {
+        using TemporaryDirectory source = new();
+        string child = System.IO.Path.Combine(source.Path, "Child");
+        Directory.CreateDirectory(child);
+        LibraryWorkspaceService workspace = new(source.Path);
+
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(
+            () => workspace.ImportFolderAsync(source.Path, source.Path));
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(
+            () => workspace.ImportFolderAsync(source.Path, child));
+        Assert.AreEqual(1, Directory.GetDirectories(source.Path, "*", SearchOption.AllDirectories).Length);
+        Assert.AreEqual(0, Directory.GetFiles(source.Path, "*", SearchOption.AllDirectories).Length);
+    }
+
     private sealed class TemporaryDirectory : IDisposable
     {
         public TemporaryDirectory()

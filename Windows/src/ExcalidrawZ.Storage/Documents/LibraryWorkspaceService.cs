@@ -62,6 +62,10 @@ public sealed class LibraryWorkspaceService(string libraryRootPath)
             throw new DirectoryNotFoundException(sourceFolder);
         }
         string destinationParent = RequireLibraryPath(destinationParentPath);
+        if (new LibraryWorkspaceService(sourceFolder).IsInLibrary(destinationParent))
+        {
+            throw new InvalidOperationException("Choose a destination outside the folder being imported.");
+        }
         Directory.CreateDirectory(destinationParent);
         string destinationRoot = FindAvailableDirectoryPath(
             destinationParent,

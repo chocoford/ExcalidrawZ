@@ -343,6 +343,7 @@
       IsSettingsVisible="False"
       DragOver="Sidebar_DragOver"
       Drop="Sidebar_Drop"
+      Expanding="ShellNavigationView_Expanding"
       ItemInvoked="ShellNavigationView_ItemInvoked"
       OpenPaneLength="286"
       PaneClosed="ShellNavigationView_PaneClosed"
@@ -878,6 +879,7 @@
                 </AppBarButton.Flyout>
               </AppBarButton>
               <AppBarButton Click="NewFolderButton_Click" Icon="NewFolder" Label="New folder" />
+              <AppBarButton x:Name="RefreshLinkedFolderButton" Click="RefreshLinkedFolder_Click" Icon="Refresh" Label="Refresh" Visibility="Collapsed" />
             </CommandBar>
 
             <Grid MinHeight="420">
