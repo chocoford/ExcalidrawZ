@@ -48,7 +48,7 @@
           <FontIcon
             FontSize="34"
             Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-            Glyph="&#xE8A5;" />
+            Glyph="{Binding PlaceholderGlyph, ElementName=Root}" />
           <Image
             IsHitTestVisible="False"
             Source="{Binding Document.CoverImage, ElementName=Root}"

@@ -25,6 +25,9 @@ public sealed partial class FileHomeItemView : UserControl
         typeof(FileHomeItemView),
         new PropertyMetadata(string.Empty));
 
+    public static readonly DependencyProperty PlaceholderGlyphProperty = DependencyProperty.Register(
+        nameof(PlaceholderGlyph), typeof(string), typeof(FileHomeItemView), new PropertyMetadata("\uE8A5"));
+
     public FileHomeItemView()
     {
         InitializeComponent();
@@ -46,6 +49,12 @@ public sealed partial class FileHomeItemView : UserControl
     {
         get => (string)GetValue(SubtitleProperty);
         set => SetValue(SubtitleProperty, value);
+    }
+
+    public string PlaceholderGlyph
+    {
+        get => (string)GetValue(PlaceholderGlyphProperty);
+        set => SetValue(PlaceholderGlyphProperty, value);
     }
 
     private void Root_PointerEntered(object sender, PointerRoutedEventArgs e)

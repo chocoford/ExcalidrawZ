@@ -7,7 +7,7 @@ using Windows.Storage.Streams;
 namespace ExcalidrawZ.Canvas.Hosting;
 
 /// <summary>
-/// Owns the trusted local WebView2 origin and the versioned native/JavaScript message channel.
+/// Hosts local drawings and the configured cloud collaboration page with a versioned message channel.
 /// </summary>
 public sealed class WebViewCanvasHost : IDisposable
 {
@@ -18,15 +18,24 @@ public sealed class WebViewCanvasHost : IDisposable
 #endif
 
     private readonly WebView2 webView;
+    private readonly Func<Uri>? collaborationPageProvider;
+    private readonly List<IRandomAccessStream> nativeAssetStreams = [];
+    private string? canvasContentRoot;
     private LocalCanvasServer? localServer;
-    private Uri? trustedOrigin;
+    private Uri? localPage;
+    private string? collaborationProfileScriptId;
     private bool isInitialized;
     private bool isDisposed;
+    private CanvasDocumentNavigation? documentNavigation;
+    private TaskCompletionSource? navigationReady;
 
-    public WebViewCanvasHost(WebView2 webView)
+    public WebViewCanvasHost(WebView2 webView, Func<Uri>? collaborationPageProvider = null)
     {
         this.webView = webView ?? throw new ArgumentNullException(nameof(webView));
+        this.collaborationPageProvider = collaborationPageProvider;
     }
+
+    public bool IsCollaborationPage { get; private set; }
 
     public event EventHandler<BridgeMessage>? MessageReceived;
 
@@ -43,11 +52,12 @@ public sealed class WebViewCanvasHost : IDisposable
         }
 
         string fullContentRoot = Path.GetFullPath(contentRoot);
+        canvasContentRoot = fullContentRoot;
         localServer = new LocalCanvasServer(fullContentRoot, port);
         localServer.Start();
         Uri serverBaseUri = localServer.BaseUri ??
             throw new InvalidOperationException("The local canvas server did not provide an origin.");
-        trustedOrigin = serverBaseUri;
+        localPage = new Uri(serverBaseUri, "index.html");
 
         await webView.EnsureCoreWebView2Async();
         ObjectDisposedException.ThrowIf(isDisposed, this);
@@ -56,6 +66,8 @@ public sealed class WebViewCanvasHost : IDisposable
         coreWebView.Settings.IsWebMessageEnabled = true;
         coreWebView.Settings.AreHostObjectsAllowed = false;
         coreWebView.Settings.IsScriptEnabled = true;
+        coreWebView.AddWebResourceRequestedFilter("*://*/native/*", CoreWebView2WebResourceContext.Script);
+        coreWebView.WebResourceRequested += OnNativeAssetRequested;
         await coreWebView.AddScriptToExecuteOnDocumentCreatedAsync(CanvasBridgeBootstrap.Script);
         ObjectDisposedException.ThrowIf(isDisposed, this);
 #if !DEBUG
@@ -64,10 +76,12 @@ public sealed class WebViewCanvasHost : IDisposable
 
         coreWebView.WebMessageReceived += OnWebMessageReceived;
         coreWebView.NavigationStarting += OnNavigationStarting;
+        coreWebView.NavigationCompleted += OnNavigationCompleted;
         coreWebView.NewWindowRequested += OnNewWindowRequested;
 
         isInitialized = true;
-        webView.Source = new Uri(serverBaseUri, "index.html");
+        documentNavigation = new CanvasDocumentNavigation(localPage);
+        webView.Source = documentNavigation.DocumentUri;
     }
 
     public void Send(BridgeMessage message)
@@ -106,17 +120,62 @@ public sealed class WebViewCanvasHost : IDisposable
 
     public async Task NavigateToRoomAsync(string roomId, string username)
     {
-        if (!isInitialized || trustedOrigin is null)
-        {
-            throw new InvalidOperationException("The canvas host has not been initialized.");
-        }
-
+        EnsureInitialized();
+        Uri page = collaborationPageProvider?.Invoke() ??
+            throw new InvalidOperationException("The collaboration page address is missing from this build’s configuration.");
+        string origin = System.Text.Json.JsonSerializer.Serialize(page.GetLeftPart(UriPartial.Authority));
         string serializedUsername = System.Text.Json.JsonSerializer.Serialize(username);
-        await webView.CoreWebView2.ExecuteScriptAsync(
-            $"localStorage.setItem('excalidraw-collab', JSON.stringify({{ username: {serializedUsername} }}));");
-        webView.Source = new Uri(
-            trustedOrigin,
-            $"index.html#room={Uri.EscapeDataString(roomId).Replace("%2C", ",", StringComparison.OrdinalIgnoreCase)}");
+        RemoveCollaborationProfileScript();
+        collaborationProfileScriptId = await webView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync($$"""
+            if (location.origin === {{origin}}) {
+              let profile = {};
+              try { profile = JSON.parse(localStorage.getItem('excalidraw-collab')) || {}; } catch {}
+              localStorage.setItem('excalidraw-collab', JSON.stringify({ ...profile, username: {{serializedUsername}} }));
+            }
+            """);
+        ObjectDisposedException.ThrowIf(isDisposed, this);
+        await NavigateAsync(page, roomId);
+    }
+
+    public Task NavigateToEditorAsync()
+    {
+        EnsureInitialized();
+        RemoveCollaborationProfileScript();
+        return NavigateAsync(localPage!, roomId: null);
+    }
+
+    private void EnsureInitialized()
+    {
+        ObjectDisposedException.ThrowIf(isDisposed, this);
+        if (!isInitialized || localPage is null)
+            throw new InvalidOperationException("The canvas host has not been initialized.");
+    }
+
+    private void RemoveCollaborationProfileScript()
+    {
+        if (collaborationProfileScriptId is not { } id) return;
+        webView.CoreWebView2.RemoveScriptToExecuteOnDocumentCreated(id);
+        collaborationProfileScriptId = null;
+    }
+
+    private async Task NavigateAsync(Uri page, string? roomId)
+    {
+        navigationReady?.TrySetCanceled();
+        TaskCompletionSource ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        navigationReady = ready;
+        documentNavigation = new CanvasDocumentNavigation(page, roomId);
+        IsCollaborationPage = roomId is not null;
+        try
+        {
+            webView.Source = documentNavigation.DocumentUri;
+            // A successful HTTP navigation alone does not mean the canvas runtime can render or receive tools.
+            await ready.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        }
+        catch (TimeoutException exception)
+        {
+            throw new IOException("The canvas did not finish starting. Try opening it again.", exception);
+        }
+        finally { if (ReferenceEquals(navigationReady, ready)) navigationReady = null; }
     }
 
     public void Dispose()
@@ -126,15 +185,21 @@ public sealed class WebViewCanvasHost : IDisposable
             return;
         }
         isDisposed = true;
+        navigationReady?.TrySetCanceled();
+        navigationReady = null;
         if (webView.CoreWebView2 is { } coreWebView)
         {
+            RemoveCollaborationProfileScript();
+            coreWebView.WebResourceRequested -= OnNativeAssetRequested;
             coreWebView.WebMessageReceived -= OnWebMessageReceived;
             coreWebView.NavigationStarting -= OnNavigationStarting;
+            coreWebView.NavigationCompleted -= OnNavigationCompleted;
             coreWebView.NewWindowRequested -= OnNewWindowRequested;
         }
         localServer?.Dispose();
+        ClearNativeAssetStreams();
         localServer = null;
-        trustedOrigin = null;
+        localPage = null;
         isInitialized = false;
         GC.SuppressFinalize(this);
     }
@@ -148,6 +213,8 @@ public sealed class WebViewCanvasHost : IDisposable
             MessageRejected?.Invoke(this, $"Rejected bridge message from '{args.Source}'.");
             return;
         }
+        // Late messages from the previous editor/room must not release this room's loading state.
+        if (documentNavigation?.MatchesSource(args.Source) != true) return;
 
         BridgeParseResult result = BridgeJsonCodec.Deserialize(
             args.WebMessageAsJson,
@@ -160,6 +227,7 @@ public sealed class WebViewCanvasHost : IDisposable
         }
 
         MessageReceived?.Invoke(this, result.Message);
+        if (result.Message.EventName == BridgeEvents.CanvasReady) navigationReady?.TrySetResult();
     }
 
     private void OnNavigationStarting(
@@ -168,6 +236,7 @@ public sealed class WebViewCanvasHost : IDisposable
     {
         if (IsTrustedOrigin(args.Uri) || string.Equals(args.Uri, "about:blank", StringComparison.Ordinal))
         {
+            if (documentNavigation?.TryStart(args.Uri, args.NavigationId) == true) ClearNativeAssetStreams();
             return;
         }
 
@@ -176,6 +245,44 @@ public sealed class WebViewCanvasHost : IDisposable
         {
             ExternalNavigationBlocked?.Invoke(this, uri);
         }
+    }
+
+    private void OnNativeAssetRequested(CoreWebView2 sender, CoreWebView2WebResourceRequestedEventArgs args)
+    {
+        if (!IsCollaborationPage || canvasContentRoot is null || !IsTrustedOrigin(args.Request.Uri) ||
+            !Uri.TryCreate(args.Request.Uri, UriKind.Absolute, out Uri? uri)) return;
+        string? fileName = uri.AbsolutePath switch
+        {
+            "/native/math-renderer.js" => "math-renderer.js",
+            "/native/mathjax-svg-3.2.2.js" => "mathjax-svg-3.2.2.js",
+            "/native/function-plot-1.25.4.js" => "function-plot-1.25.4.js",
+            _ => null,
+        };
+        if (fileName is null) return;
+        try
+        {
+            // Keep Windows' bundled render helpers available without publishing them to the cloud deployment.
+            IRandomAccessStream stream = File.OpenRead(Path.Combine(canvasContentRoot, "native", fileName)).AsRandomAccessStream();
+            nativeAssetStreams.Add(stream);
+            args.Response = sender.Environment.CreateWebResourceResponse(stream, 200, "OK",
+                "Content-Type: text/javascript; charset=utf-8\r\nCache-Control: no-store\r\n");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            args.Response = sender.Environment.CreateWebResourceResponse(null, 404, "Not Found", "Content-Type: text/plain\r\n");
+        }
+    }
+
+    private void ClearNativeAssetStreams()
+    {
+        foreach (IRandomAccessStream stream in nativeAssetStreams) stream.Dispose();
+        nativeAssetStreams.Clear();
+    }
+
+    private void OnNavigationCompleted(CoreWebView2 sender, CoreWebView2NavigationCompletedEventArgs args)
+    {
+        if (!args.IsSuccess && documentNavigation?.IsCurrent(args.NavigationId) == true)
+            navigationReady?.TrySetException(new IOException($"The canvas page could not load ({args.WebErrorStatus}). Try opening it again."));
     }
 
     private void OnNewWindowRequested(
@@ -191,11 +298,7 @@ public sealed class WebViewCanvasHost : IDisposable
 
     private bool IsTrustedOrigin(string source)
     {
-        return trustedOrigin is not null &&
-            Uri.TryCreate(source, UriKind.Absolute, out Uri? uri) &&
-            string.Equals(uri.Scheme, trustedOrigin.Scheme, StringComparison.Ordinal) &&
-            string.Equals(uri.Host, trustedOrigin.Host, StringComparison.Ordinal) &&
-            uri.Port == trustedOrigin.Port;
+        return documentNavigation?.IsTrustedOrigin(source) == true;
     }
 }
 #endif

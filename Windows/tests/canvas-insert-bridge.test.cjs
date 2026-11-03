@@ -20,7 +20,7 @@ function keyEvent(type, key, overrides = {}) {
     ...overrides };
 }
 
-async function harness(overrides = {}, globals = {}) {
+async function harness(overrides = {}, globals = {}, loadDocument = true) {
   const posts = [], calls = [], listeners = {};
   let receive;
   const helper = {
@@ -58,7 +58,7 @@ async function harness(overrides = {}, globals = {}) {
     return messageId;
   };
   const settle = () => new Promise(resolve => setImmediate(resolve));
-  send('document.open', { document: { elements: [] }, fileId: 'file-a' });
+  if (loadDocument) send('document.open', { document: { elements: [] }, fileId: 'file-a' });
   await settle();
   posts.length = 0;
   return { posts, calls, send, settle, context, listeners };
@@ -72,6 +72,50 @@ test('Mermaid inserts through core, acknowledges and schedules autosave', async 
   assert.equal(h.calls[0][2].focus, 'center');
   assert.equal(h.posts.find(m => m.event === 'canvas.contentInserted').correlationId, id);
   assert.equal(h.posts.find(m => m.event === 'document.changed').payload.fileId, 'file-a');
+});
+
+test('Joined rooms report live content and viewport changes without a local document load', async () => {
+  const room = 'abcdefghijklmnopqrst,abcdefghijklmnopqrstuv';
+  const h = await harness({}, { location: { hash: '#room=' + room } }, false);
+  for (const state of [{ dirty: true, contentDirty: true, revision: 1 },
+    { dirty: true, contentDirty: false, appStateDirty: true, appState: { scrollX: 30 }, revision: 2 }]) {
+    h.context.window.webkit.messageHandlers.excalidrawZ.postMessage({ event: 'onStateChanged', data: { data: state } });
+  }
+  const changes = h.posts.filter(message => message.event === 'document.changed');
+  assert.equal(changes.length, 2);
+  assert.ok(changes.every(message => message.payload.contextId === 'room:' + room && message.payload.fileId === null));
+  assert.equal(changes[1].payload.appState.scrollX, 30);
+});
+
+test('A joined room cover snapshot includes live elements, images and viewport without altering the canvas', async () => {
+  const room = 'abcdefghijklmnopqrst,abcdefghijklmnopqrstuv';
+  const scene = { elements: [{ id: 'remote-image', type: 'image', fileId: 'asset' }],
+    appState: { scrollX: 123, zoom: { value: 1.5 } }, files: { asset: { dataURL: 'data:image/png;base64,eA==' } } };
+  const original = JSON.stringify(scene);
+  const h = await harness({ getCurrentFileSnapshot: async () => scene }, { location: { hash: '#room=' + room } }, false);
+  const id = h.send('document.requestExport', { contextId: 'room:' + room, format: 'snapshot' });
+  await h.settle();
+  const reply = h.posts.find(message => message.correlationId === id);
+  assert.equal(reply.event, 'document.export');
+  assert.equal(reply.payload.document.elements[0].id, 'remote-image');
+  assert.equal(reply.payload.document.appState.scrollX, 123);
+  assert.equal(reply.payload.document.files.asset.dataURL, scene.files.asset.dataURL);
+  assert.equal(JSON.stringify(scene), original);
+  assert.equal(h.calls.length, 0);
+  assert.ok(!h.posts.some(message => message.event === 'document.changed'));
+});
+
+test('Leaving a joined room rejects its in-flight preview snapshot', async () => {
+  let finish;
+  const h = await harness({ getCurrentFileSnapshot: () => new Promise(resolve => finish = resolve) },
+    { location: { hash: '#room=room-a,key-a' } }, false);
+  const id = h.send('document.requestExport', { contextId: 'room:room-a,key-a', format: 'snapshot' });
+  await h.settle();
+  h.context.location.hash = '#room=room-b,key-b';
+  finish({ elements: [{ id: 'wrong-room' }], appState: {}, files: {} });
+  await h.settle();
+  assert.equal(h.posts.find(message => message.correlationId === id).event, 'bridge.error');
+  assert.ok(!h.posts.some(message => message.event === 'document.export'));
 });
 
 test('File load completion waits for the matching core result and two paint frames', async () => {

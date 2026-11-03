@@ -113,10 +113,8 @@ public sealed partial class MainWindow
 
     private void CollaborationNameTextBox_TextChanged(object sender, TextChangedEventArgs e)
     {
-        bool hasDisplayName = !string.IsNullOrWhiteSpace(CollaborationNameTextBox.Text);
-        CreateRoomButton.IsEnabled = hasDisplayName;
-        JoinRoomButton.IsEnabled = hasDisplayName;
-        if (hasDisplayName)
+        UpdateCollaborationActionsState();
+        if (!string.IsNullOrWhiteSpace(CollaborationNameTextBox.Text))
         {
             CollaborationStatusBar.IsOpen = false;
         }
@@ -200,6 +198,8 @@ public sealed partial class MainWindow
                 InvalidateCurrentDocumentCoverIfNeeded();
                 if (currentCollaborationRoom is not null)
                 {
+                    startupDocumentPath = null;
+                    collaborationPreviewDirty = false;
                     ResetCurrentDocumentState();
                     currentCollaborationRoom = null;
                     ViewModel.StatusText = "Collaboration";
@@ -241,6 +241,7 @@ public sealed partial class MainWindow
     {
         ++linkedFolderNavigationGeneration;
         MainPage previousPage = currentPage;
+        if (page != MainPage.Canvas) HideCollaborationLoading();
         if (previousPage == MainPage.Canvas && page != MainPage.Canvas) InvalidateCurrentDocumentCoverIfNeeded();
         currentPage = page;
         if (page != MainPage.Home) HomeSearchBox.IsSuggestionListOpen = false;
@@ -267,6 +268,7 @@ public sealed partial class MainWindow
         CollaborationEntranceStoryboard.Stop();
         if (page == MainPage.Collaboration)
         {
+            UpdateCollaborationActionsState();
             CollaborationEntranceStoryboard.Begin();
         }
 
@@ -293,7 +295,7 @@ public sealed partial class MainWindow
             _ => ShellNavigationView.SelectedItem,
         };
 
-        if (page is MainPage.Home or MainPage.FileHome)
+        if (page is MainPage.Home or MainPage.FileHome or MainPage.Collaboration)
         {
             QueueMissingFileCovers();
         }

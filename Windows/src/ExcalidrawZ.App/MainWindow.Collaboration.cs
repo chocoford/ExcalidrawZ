@@ -3,17 +3,51 @@ using ExcalidrawZ.App.ViewModels;
 using ExcalidrawZ.App.Views;
 using ExcalidrawZ.Domain.Collaboration;
 using ExcalidrawZ.Domain.Documents;
+using ExcalidrawZ.Storage.Documents;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Windows.ApplicationModel.DataTransfer;
-using Windows.Storage;
-using Windows.Storage.Pickers;
 
 namespace ExcalidrawZ.App;
 
 public sealed partial class MainWindow
 {
+    private bool isCreatingCollaborationRoom;
+    private ContentDialog? collaborationSourceDialog;
+    private long collaborationLoadingGeneration;
+
+    private bool IsCollaborationLoading => CollaborationLoadingLayer.Visibility == Visibility.Visible;
+
+    private long ShowCollaborationLoading(CollaborationRoomItem room)
+    {
+        ++collaborationLoadingGeneration;
+        CollaborationLoadingCover.Source = room.PreviewDocument?.CoverImage;
+        CollaborationLoadingText.Text = $"Opening {room.Name}…";
+        CollaborationLoadingRing.IsActive = true;
+        CollaborationLoadingLayer.Visibility = Visibility.Visible;
+        CanvasToolbar.Opacity = 0;
+        CanvasToolbar.IsHitTestVisible = false;
+        CanvasWebView.IsHitTestVisible = false;
+        return collaborationLoadingGeneration;
+    }
+
+    private void HideCollaborationLoading(long? generation = null)
+    {
+        if (!IsCollaborationLoading || generation is { } expected && expected != collaborationLoadingGeneration) return;
+        ++collaborationLoadingGeneration;
+        CollaborationLoadingRing.IsActive = false;
+        CollaborationLoadingLayer.Visibility = Visibility.Collapsed;
+        CollaborationLoadingCover.Source = null;
+        CanvasWebView.Opacity = 1;
+        CanvasWebView.IsHitTestVisible = activeFileOpenTransition is null;
+        if (activeFileOpenTransition is null)
+        {
+            CanvasToolbar.Opacity = 1;
+            CanvasToolbar.IsHitTestVisible = ViewModel.IsCanvasReady;
+        }
+    }
+
     private static readonly JsonSerializerOptions CollaborationRoomJsonOptions = new()
     {
         WriteIndented = true,
@@ -21,36 +55,74 @@ public sealed partial class MainWindow
 
     private async void CreateRoomButton_Click(object sender, RoutedEventArgs e)
     {
+        if (isCreatingCollaborationRoom || isDisposed) return;
+        isCreatingCollaborationRoom = true;
+        try
+        {
+            await ShowCreateCollaborationRoomAsync();
+        }
+        catch (Exception exception)
+        {
+            if (isDisposed) return;
+            CollaborationStatusBar.Title = "Couldn’t create the room";
+            CollaborationStatusBar.Message = exception.Message;
+            CollaborationStatusBar.Severity = InfoBarSeverity.Error;
+            CollaborationStatusBar.IsOpen = true;
+        }
+        finally
+        {
+            isCreatingCollaborationRoom = false;
+        }
+    }
+
+    private async Task ShowCreateCollaborationRoomAsync()
+    {
+        if (RootGrid.XamlRoot is not { } xamlRoot)
+        {
+            return;
+        }
+
+        CreateCollaborationRoomChoiceView choices = new();
         ContentDialog creationKindDialog = new()
         {
-            XamlRoot = RootGrid.XamlRoot,
-            Title = "Create a new room",
-            Content = "Start with a blank canvas or copy an existing drawing into the new room.",
-            PrimaryButtonText = "Blank room",
-            SecondaryButtonText = "From file",
-            CloseButtonText = "Cancel",
-            DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = xamlRoot,
+            RequestedTheme = RootGrid.ActualTheme,
+            Content = choices,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
         };
-        ContentDialogResult creationKind = await creationKindDialog.ShowAsync();
-        if (creationKind == ContentDialogResult.None)
+        creationKindDialog.Resources["ContentDialogMinWidth"] = 280d;
+        creationKindDialog.Resources["ContentDialogMaxWidth"] = 504d;
+        void UpdateChoiceWidth() => choices.Width = Math.Max(232, Math.Min(456, xamlRoot.Size.Width - 112));
+        void RootChanged(XamlRoot sender, XamlRootChangedEventArgs args) => UpdateChoiceWidth();
+        UpdateChoiceWidth();
+        choices.CloseRequested += (_, _) => creationKindDialog.Hide();
+        creationKindDialog.Opened += (_, _) => choices.FocusFirstChoice();
+        xamlRoot.Changed += RootChanged;
+        try
+        {
+            await creationKindDialog.ShowAsync();
+        }
+        finally
+        {
+            xamlRoot.Changed -= RootChanged;
+        }
+
+        if (choices.StartFromFile is not { } startFromFile)
         {
             return;
         }
 
-        string? sourceDocumentPath = creationKind == ContentDialogResult.Secondary
-            ? await PickCollaborationSourceFileAsync()
-            : null;
-        if (creationKind == ContentDialogResult.Secondary && sourceDocumentPath is null)
-        {
-            return;
-        }
-
+        if (isDisposed) return;
         string username = CollaborationNameTextBox.Text.Trim();
+        if (startFromFile)
+        {
+            await ShowCollaborationSourceBrowserAsync(username);
+            return;
+        }
+
         CreateCollaborationRoomDialogContent content = new()
         {
-            RoomName = sourceDocumentPath is not null
-                ? Path.GetFileNameWithoutExtension(sourceDocumentPath)
-                : string.IsNullOrWhiteSpace(username) ? "Untitled" : $"{username}'s Room",
+            RoomName = string.IsNullOrWhiteSpace(username) ? "Untitled" : $"{username}'s Room",
         };
         ContentDialog dialog = new()
         {
@@ -69,16 +141,22 @@ public sealed partial class MainWindow
             return;
         }
 
-        CollaborationRoomLink link = CollaborationRoomLink.Create(content.RoomName);
+        if (!isDisposed) await CreateAndEnterCollaborationRoomAsync(content.RoomName, null, username);
+    }
+
+    private async Task CreateAndEnterCollaborationRoomAsync(string name, string? sourceDocumentPath, string username)
+    {
+        CollaborationRoomLink link = CollaborationRoomLink.Create(name);
         string localDocumentPath = await CreateCollaborationDocumentAsync(sourceDocumentPath);
+        if (isDisposed) return;
         CollaborationRoomItem room = new(
-            content.RoomName,
+            name,
             link.RoomId,
             link.InvitationUrl,
             IsOwner: true,
             DateTimeOffset.UtcNow,
             localDocumentPath);
-        await AddAndEnterRoomAsync(room, username);
+        await AddAndEnterRoomAsync(room, username, seedLocalDocument: sourceDocumentPath is not null);
     }
 
     private async void JoinRoomButton_Click(object sender, RoutedEventArgs e)
@@ -111,16 +189,17 @@ public sealed partial class MainWindow
         await AddAndEnterRoomAsync(room, CollaborationNameTextBox.Text.Trim());
     }
 
-    private async void CollaborationRoomButton_Click(object sender, RoutedEventArgs e)
+    private async void CollaborationRoomItemView_Invoked(object? sender, EventArgs e)
     {
-        if (sender is Button { Tag: CollaborationRoomItem room })
+        if (sender is FileHomeItemView { DataContext: CollaborationRoomItem room })
         {
             await EnterCollaborationRoomAsync(room, CollaborationNameTextBox.Text.Trim());
         }
     }
 
-    private async Task AddAndEnterRoomAsync(CollaborationRoomItem room, string username)
+    private async Task AddAndEnterRoomAsync(CollaborationRoomItem room, string username, bool seedLocalDocument = false)
     {
+        InitializeCollaborationPreview(room);
         CollaborationRoomItem? existing = ViewModel.CollaborationRooms.FirstOrDefault(
             item => string.Equals(item.RoomId, room.RoomId, StringComparison.Ordinal));
         if (existing is not null)
@@ -130,10 +209,10 @@ public sealed partial class MainWindow
         ViewModel.CollaborationRooms.Insert(0, room);
         UpdateCollaborationEmptyState();
         await SaveCollaborationRoomsAsync();
-        await EnterCollaborationRoomAsync(room, username);
+        await EnterCollaborationRoomAsync(room, username, seedLocalDocument);
     }
 
-    private async Task EnterCollaborationRoomAsync(CollaborationRoomItem room, string username)
+    private async Task EnterCollaborationRoomAsync(CollaborationRoomItem room, string username, bool seedLocalDocument = false)
     {
         if (canvasHost is null || !ViewModel.IsCanvasReady)
         {
@@ -144,14 +223,24 @@ public sealed partial class MainWindow
             return;
         }
 
+        MainPage previousPage = currentPage;
+        long loadingGeneration = ShowCollaborationLoading(room);
+        ShowPage(MainPage.Canvas);
         if (!await FlushCurrentDocumentAsync("enterCollaboration"))
         {
+            HideCollaborationLoading(loadingGeneration);
+            ShowPage(previousPage);
             return;
         }
         InvalidateCurrentDocumentCoverIfNeeded();
+        CompleteActiveFileCover();
+        collaborationPreviewDirty = false;
+        CancelFileOpenTransition(activeFileOpenTransition);
         ResetCurrentDocumentState();
         currentCollaborationRoom = room;
-        if (room.LocalDocumentPath is { Length: > 0 } localDocumentPath && File.Exists(localDocumentPath))
+        // Seed a copied drawing only during creation; reopening a room must keep its current cloud scene.
+        startupDocumentPath = null;
+        if (seedLocalDocument && room.LocalDocumentPath is { Length: > 0 } localDocumentPath && File.Exists(localDocumentPath))
         {
             startupDocumentPath = localDocumentPath;
         }
@@ -159,15 +248,24 @@ public sealed partial class MainWindow
         ViewModel.StatusText = $"Joining {room.Name}…";
         ViewModel.IsCanvasReady = false;
         CanvasWebView.Opacity = 0;
+        CanvasWebView.IsHitTestVisible = false;
+        CanvasToolbar.IsHitTestVisible = false;
+        CanvasToolbar.Opacity = 0;
         ShowPage(MainPage.Canvas);
 
         try
         {
             await canvasHost.NavigateToRoomAsync(room.RoomId, username);
         }
+        catch (OperationCanceledException) when (isDisposed) { }
         catch (Exception exception)
         {
+            if (!isDisposed) HideCollaborationLoading(loadingGeneration);
+            if (isDisposed || !ReferenceEquals(currentCollaborationRoom, room)) return;
+            startupDocumentPath = null;
             currentCollaborationRoom = null;
+            CancelFileOpenTransition(activeFileOpenTransition);
+            ResetCurrentDocumentState();
             CanvasWebView.Opacity = 1;
             ViewModel.IsCanvasReady = true;
             ShowPage(MainPage.Collaboration);
@@ -178,19 +276,50 @@ public sealed partial class MainWindow
         }
     }
 
-    private async Task<string?> PickCollaborationSourceFileAsync()
+    private async Task ShowCollaborationSourceBrowserAsync(string username)
     {
-        FileOpenPicker picker = new()
+        if (RootGrid.XamlRoot is not { } xamlRoot || isDisposed) return;
+        IReadOnlyList<DrawingBrowserEntry> libraryEntries = await DrawingFileBrowser.ReadFolderAsync(libraryRootPath);
+        if (isDisposed) return;
+        DrawingBrowserLocation[] groups = libraryEntries.Where(entry => entry.IsDirectory)
+            .OrderBy(entry => !string.Equals(entry.Path, defaultGroupPath, StringComparison.OrdinalIgnoreCase))
+            .Select(entry => new DrawingBrowserLocation(entry.Name, entry.Path)).ToArray();
+        DrawingBrowserLocation[] localFolders = LinkedStorageHeader.MenuItems.OfType<NavigationViewItem>()
+            .Select(item => item.DataContext).OfType<SidebarLinkedFolderItem>()
+            .Select(folder => new DrawingBrowserLocation(folder.DisplayName, folder.Path)).ToArray();
+        using DrawingFileBrowserView content = new(groups, localFolders, async selection =>
         {
-            SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
-            ViewMode = PickerViewMode.List,
+            if (isDisposed) throw new OperationCanceledException();
+            await CreateAndEnterCollaborationRoomAsync(selection.Name, selection.Path, username);
+        });
+        ContentDialog dialog = new()
+        {
+            XamlRoot = xamlRoot,
+            RequestedTheme = RootGrid.ActualTheme,
+            Content = content,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            VerticalContentAlignment = VerticalAlignment.Stretch,
         };
-        picker.FileTypeFilter.Add(".excalidraw");
-        picker.FileTypeFilter.Add(".json");
-        nint windowHandle = WinRT.Interop.WindowNative.GetWindowHandle(this);
-        WinRT.Interop.InitializeWithWindow.Initialize(picker, windowHandle);
-        StorageFile? file = await picker.PickSingleFileAsync();
-        return file?.Path;
+        dialog.Resources["ContentDialogMinWidth"] = 280d;
+        dialog.Resources["ContentDialogMaxWidth"] = 880d;
+        void UpdateLayout()
+        {
+            content.Width = Math.Max(232, Math.Min(832, xamlRoot.Size.Width - 112));
+            content.Height = Math.Max(240, Math.Min(520, xamlRoot.Size.Height - 128));
+        }
+        void RootChanged(XamlRoot sender, XamlRootChangedEventArgs args) => UpdateLayout();
+        UpdateLayout();
+        content.CloseRequested += (_, _) => dialog.Hide();
+        dialog.Closing += (_, args) => { if (content.IsCreating && !isDisposed) args.Cancel = true; };
+        dialog.Opened += async (_, _) => await content.InitializeAsync(defaultGroupPath);
+        xamlRoot.Changed += RootChanged;
+        collaborationSourceDialog = dialog;
+        try { await dialog.ShowAsync(); }
+        finally
+        {
+            xamlRoot.Changed -= RootChanged;
+            collaborationSourceDialog = null;
+        }
     }
 
     private async Task<string> CreateCollaborationDocumentAsync(string? sourcePath)
@@ -230,6 +359,7 @@ public sealed partial class MainWindow
                 {
                     if (CollaborationRoomLink.IsValidRoomId(room.RoomId))
                     {
+                        InitializeCollaborationPreview(room);
                         ViewModel.CollaborationRooms.Add(room);
                     }
                 }
@@ -255,6 +385,18 @@ public sealed partial class MainWindow
         {
             ViewModel.StatusText = "The collaboration profile could not be read.";
         }
+        finally
+        {
+            UpdateCollaborationActionsState();
+        }
+    }
+
+    private void UpdateCollaborationActionsState()
+    {
+        bool hasDisplayName = !string.IsNullOrWhiteSpace(CollaborationNameTextBox.Text);
+        CreateRoomButton.IsEnabled = hasDisplayName;
+        JoinRoomButton.IsEnabled = hasDisplayName;
+        CollaborationRoomsList.IsEnabled = hasDisplayName;
     }
 
     private void SaveCollaborationProfile()
@@ -337,12 +479,11 @@ public sealed partial class MainWindow
         return flyout;
     }
 
-    private void CollaborationRoom_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
+    private void CollaborationRoomItemView_ContextMenuRequested(object? sender, EventArgs args)
     {
-        if (sender is Button { Tag: CollaborationRoomItem room } button)
+        if (sender is FileHomeItemView { DataContext: CollaborationRoomItem room } item)
         {
-            args.Handled = true;
-            CreateCollaborationRoomContextFlyout(room).ShowAt(button);
+            CreateCollaborationRoomContextFlyout(room).ShowAt(item);
         }
     }
 }

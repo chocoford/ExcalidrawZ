@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Text.Json.Serialization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using ExcalidrawZ.Canvas.Synchronization;
 using ExcalidrawZ.Domain.Documents;
@@ -129,6 +130,9 @@ public sealed record CollaborationRoomItem(
     string? LocalDocumentPath = null)
 {
     public string RoleText => IsOwner ? "Owner" : "Joined";
+
+    [JsonIgnore]
+    public SidebarDocumentItem? PreviewDocument { get; set; }
 }
 
 public sealed class SidebarDocumentItem : ObservableObject
@@ -171,7 +175,8 @@ public sealed class SidebarDocumentItem : ObservableObject
 
     public long CoverRevision => coverCache.Revision;
 
-    public static SidebarDocumentItem FromPath(string path, string? displayLocation = null, DateTime? modifiedAt = null)
+    public static SidebarDocumentItem FromPath(string path, string? displayLocation = null, DateTime? modifiedAt = null,
+        string? displayName = null)
     {
         DateTime modified = modifiedAt?.ToLocalTime() ?? File.GetLastWriteTime(path);
         string modifiedText = modified == default
@@ -180,7 +185,7 @@ public sealed class SidebarDocumentItem : ObservableObject
         string? fallbackLocation = System.IO.Path.GetFileName(
             System.IO.Path.GetDirectoryName(path));
         return new SidebarDocumentItem(
-            System.IO.Path.GetFileNameWithoutExtension(path),
+            displayName ?? System.IO.Path.GetFileNameWithoutExtension(path),
             path,
             !string.IsNullOrWhiteSpace(displayLocation)
                 ? displayLocation

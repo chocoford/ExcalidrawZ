@@ -22,6 +22,9 @@ public sealed class LocalCanvasServerTests
             string response = await client.GetStringAsync(server.BaseUri);
 
             Assert.AreEqual("<h1>canvas</h1>", response);
+            CanvasDocumentNavigation room = new(new Uri(server.BaseUri!, "index.html"), "abcdefghijklmnopqrst,abcdefghijklmnopqrstuv");
+            string roomResponse = await client.GetStringAsync(room.DocumentUri);
+            Assert.AreEqual("<h1>canvas</h1>", roomResponse, "Fresh room navigation must serve the same local canvas bundle.");
         }
         finally
         {

@@ -77,6 +77,8 @@ public sealed partial class MainWindow
             return;
         }
 
+        if (currentCollaborationRoom is not null) MarkCollaborationPreviewDirty();
+
         string? fileId = message.Payload.TryGetProperty("fileId", out JsonElement fileIdElement)
             ? fileIdElement.GetString()
             : null;
@@ -317,12 +319,10 @@ public sealed partial class MainWindow
     {
         CancelScheduledAutosave();
         CancelScheduledAppStateAutosave();
-        if (!documentSyncSession.IsDirty)
-        {
-            return true;
-        }
-
-        return await SaveCurrentDocumentAsync(force: true, reason);
+        collaborationPreviewDelay?.Cancel();
+        if (documentSyncSession.IsDirty && !await SaveCurrentDocumentAsync(force: true, reason)) return false;
+        await CacheCurrentCollaborationPreviewAsync();
+        return true;
     }
 
     private async Task LoadDocumentIntoCanvasAsync(string path, ExcalidrawDocument document)

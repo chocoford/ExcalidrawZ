@@ -1,0 +1,71 @@
+<UserControl
+  x:Class="ExcalidrawZ.App.Views.CreateCollaborationRoomChoiceView"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <UserControl.KeyboardAccelerators>
+    <KeyboardAccelerator Key="Escape" Invoked="Cancel_Invoked" />
+  </UserControl.KeyboardAccelerators>
+  <UserControl.Resources>
+    <Style x:Key="RoomChoiceButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Padding" Value="16" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+      <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+    </Style>
+    <Style x:Key="RoomChoiceIconStyle" TargetType="Border">
+      <Setter Property="Width" Value="40" />
+      <Setter Property="Height" Value="40" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Background" Value="{ThemeResource ControlFillColorSecondaryBrush}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+  </UserControl.Resources>
+  <Grid RowDefinitions="Auto,Auto" RowSpacing="24">
+    <Grid ColumnDefinitions="*,32" ColumnSpacing="16">
+      <StackPanel Spacing="6">
+        <TextBlock Text="Create a new room" FontSize="20" FontWeight="SemiBold" TextWrapping="WrapWholeWords" />
+        <TextBlock Text="Choose a starting canvas for your room." TextWrapping="WrapWholeWords"
+          Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+      </StackPanel>
+      <Button Grid.Column="1" Width="32" Height="32" MinWidth="32" Padding="0" VerticalAlignment="Top"
+        Style="{StaticResource SubtleButtonStyle}" Click="Close_Click"
+        AutomationProperties.Name="Close" ToolTipService.ToolTip="Close (Esc)">
+        <FontIcon FontSize="14" Glyph="&#xE711;" />
+      </Button>
+    </Grid>
+    <StackPanel Grid.Row="1" Spacing="8">
+      <Button x:Name="BlankRoomButton" Style="{StaticResource RoomChoiceButtonStyle}" Click="BlankRoom_Click"
+        AutomationProperties.Name="Blank room" AutomationProperties.HelpText="Start with an empty canvas.">
+        <Grid ColumnDefinitions="40,*,12" ColumnSpacing="16">
+          <Border Style="{StaticResource RoomChoiceIconStyle}">
+            <FontIcon FontSize="20" Glyph="&#xE8A5;" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+          </Border>
+          <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+            <TextBlock Text="Blank room" FontWeight="SemiBold" TextWrapping="WrapWholeWords" />
+            <TextBlock Text="Start with an empty canvas." FontSize="12" TextWrapping="WrapWholeWords"
+              Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+          </StackPanel>
+          <FontIcon Grid.Column="2" FontSize="12" Glyph="&#xE76C;" VerticalAlignment="Center"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        </Grid>
+      </Button>
+      <Button Style="{StaticResource RoomChoiceButtonStyle}" Click="FromFile_Click"
+        AutomationProperties.Name="From file" AutomationProperties.HelpText="Copy an existing drawing into a new room.">
+        <Grid ColumnDefinitions="40,*,12" ColumnSpacing="16">
+          <Border Style="{StaticResource RoomChoiceIconStyle}">
+            <FontIcon FontSize="20" Glyph="&#xE8E5;" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+          </Border>
+          <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+            <TextBlock Text="From file" FontWeight="SemiBold" TextWrapping="WrapWholeWords" />
+            <TextBlock Text="Copy an existing drawing into a new room." FontSize="12" TextWrapping="WrapWholeWords"
+              Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+          </StackPanel>
+          <FontIcon Grid.Column="2" FontSize="12" Glyph="&#xE76C;" VerticalAlignment="Center"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        </Grid>
+      </Button>
+    </StackPanel>
+  </Grid>
+</UserControl>

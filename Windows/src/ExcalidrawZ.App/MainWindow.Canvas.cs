@@ -26,6 +26,7 @@ public sealed partial class MainWindow
         switch (message.EventName)
         {
             case BridgeEvents.CanvasReady:
+                long loadingGeneration = collaborationLoadingGeneration;
                 ViewModel.IsCanvasReady = true;
                 InvalidatePresentation(delayed: true);
                 ViewModel.StatusText = "Canvas bridge ready";
@@ -33,8 +34,8 @@ public sealed partial class MainWindow
                 {
                     CanvasWebView.Opacity = 1;
                 }
-                CanvasToolbar.IsHitTestVisible = true;
-                CanvasToolbar.Opacity = 1;
+                CanvasToolbar.IsHitTestVisible = !IsCollaborationLoading;
+                CanvasToolbar.Opacity = IsCollaborationLoading ? 0 : 1;
                 SyncCanvasTheme();
                 QueueLibraryPreviews();
 
@@ -53,6 +54,8 @@ public sealed partial class MainWindow
                     }
                 }
 
+                if (currentCollaborationRoom is not null) MarkCollaborationPreviewDirty();
+                HideCollaborationLoading(loadingGeneration);
                 QueueMissingFileCovers();
                 break;
 

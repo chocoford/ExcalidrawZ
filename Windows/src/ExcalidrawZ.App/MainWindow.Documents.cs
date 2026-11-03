@@ -237,6 +237,22 @@ public sealed partial class MainWindow
             }
             InvalidateCurrentDocumentCoverIfNeeded();
 
+            bool isRoomBackingDocument = currentCollaborationRoom?.LocalDocumentPath is { } backingPath &&
+                string.Equals(fullPath, backingPath, StringComparison.OrdinalIgnoreCase);
+            if (canvasHost.IsCollaborationPage && !isRoomBackingDocument)
+            {
+                // Local files must never be loaded into a connected cloud room.
+                currentCollaborationRoom = null;
+                startupDocumentPath = null;
+                collaborationPreviewDirty = false;
+                CompleteActiveFileCover();
+                ResetCurrentDocumentState();
+                ViewModel.IsCanvasReady = false;
+                fileLoadStarted = true;
+                await canvasHost.NavigateToEditorAsync();
+                if (isDisposed || openGeneration != documentOpenRequestGeneration) return;
+            }
+
             DocumentFileContent fileContent = await DocumentFileAccess.ReadAsync(fullPath);
             string json = System.Text.Encoding.UTF8.GetString(fileContent.Content)
                 .TrimStart('\uFEFF');

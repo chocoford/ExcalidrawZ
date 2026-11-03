@@ -15,7 +15,8 @@ surfaces modeled on the Apple app. It also contains the
 App/Domain/Storage/Canvas boundaries, a versioned bridge, an atomic file
 writer, and contract tests. A document opens the canvas only after the user
 selects or creates it. The canvas uses the project's `ExcalidrawZ-core` bundle
-and is served by the app from loopback rather than loaded from excalidraw.com.
+and ordinary drawings are served by the app from loopback. Collaboration uses
+the separately configured cloud page, matching the Apple client.
 
 The App project is temporarily configured for unpackaged launch so its source
 can be prepared without generating binary MSIX assets on macOS. Moving it onto
@@ -44,6 +45,16 @@ into `CanvasContent` and validates the JavaScript and CSS entry assets, so
 incremental builds cannot mix files from different Excalidraw versions.
 
 Use `-p:Platform=ARM64` for the ARM64 target.
+
+### Private collaboration configuration
+
+Copy `src/ExcalidrawZ.App/Config/Secrets.example.json` to `Secrets.json` in the
+same folder and set `COLLAB_URL` to the deployment's HTTPS collaboration page.
+The private file is ignored by Git and copied to `Config/Secrets.json` in the
+application output/publish directory. Release builds must provide it separately;
+keep the actual address out of source files, tests, and committed configuration.
+Missing configuration leaves ordinary local drawings available and reports an
+error when entering collaboration, without falling back to a local room page.
 
 ## Product Direction
 

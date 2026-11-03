@@ -35,7 +35,7 @@ public sealed partial class MainWindow
         }
 
         string theme = GetEffectiveTheme();
-        foreach (SidebarDocumentItem document in ViewModel.RecentDocuments)
+        foreach (SidebarDocumentItem document in CoverDocuments)
         {
             bool isActiveRequest = activeFileCover is not null &&
                 ReferenceEquals(activeFileCover.Document, document) &&
@@ -84,7 +84,7 @@ public sealed partial class MainWindow
             while (pendingFileCovers.TryDequeue(out FileCoverRequest? request))
             {
                 queuedFileCoverPaths.Remove(request.Document.Path);
-                SidebarDocumentItem? currentDocument = ViewModel.RecentDocuments.FirstOrDefault(
+                SidebarDocumentItem? currentDocument = CoverDocuments.FirstOrDefault(
                     document => string.Equals(document.Path, request.Document.Path, StringComparison.OrdinalIgnoreCase));
                 if (request.Generation != fileCoverGeneration ||
                     currentDocument is null || currentDocument.CoverTheme == request.Theme)
@@ -95,7 +95,7 @@ public sealed partial class MainWindow
                 request = request with { Document = currentDocument, Revision = currentDocument.CoverRevision };
                 try
                 {
-                    string json = await File.ReadAllTextAsync(request.Document.Path);
+                    string json = await File.ReadAllTextAsync(GetCoverSourcePath(request.Document));
                     if (!IsFileCoverCurrent(request)) continue;
                     if (!CanGenerateFileCovers)
                     {
@@ -228,7 +228,7 @@ public sealed partial class MainWindow
 
     private bool IsFileCoverCurrent(FileCoverRequest request) => !isDisposed &&
         request.Generation == fileCoverGeneration && request.Revision == request.Document.CoverRevision &&
-        ViewModel.RecentDocuments.Contains(request.Document);
+        CoverDocuments.Contains(request.Document);
 
     private static void ConfigureCoverDecodeSize(BitmapImage image, System.Text.Json.JsonElement payload)
     {

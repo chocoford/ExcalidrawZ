@@ -1192,34 +1192,37 @@
               HorizontalAlignment="Stretch"
               Spacing="10"
               Visibility="Collapsed">
-              <ListView
+              <GridView
                 x:Name="CollaborationRoomsList"
                 ItemsSource="{x:Bind ViewModel.CollaborationRooms, Mode=OneWay}"
                 SelectionMode="None">
-                <ListView.ItemTemplate>
+                <GridView.ItemContainerTransitions><TransitionCollection /></GridView.ItemContainerTransitions>
+                <GridView.Resources>
+                  <SolidColorBrush x:Key="GridViewItemBackgroundPointerOver" Color="Transparent" />
+                  <SolidColorBrush x:Key="GridViewItemBackgroundPressed" Color="Transparent" />
+                </GridView.Resources>
+                <GridView.ItemContainerStyle>
+                  <Style BasedOn="{StaticResource DefaultGridViewItemStyle}" TargetType="GridViewItem">
+                    <Setter Property="Margin" Value="0" />
+                    <Setter Property="Padding" Value="0" />
+                    <Setter Property="MinHeight" Value="0" />
+                    <Setter Property="MinWidth" Value="0" />
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                  </Style>
+                </GridView.ItemContainerStyle>
+                <GridView.ItemsPanel>
+                  <ItemsPanelTemplate><ItemsWrapGrid ItemHeight="168" ItemWidth="240" Orientation="Horizontal" /></ItemsPanelTemplate>
+                </GridView.ItemsPanel>
+                <GridView.ItemTemplate>
                   <DataTemplate>
-                    <Button
-                      MinWidth="260"
-                      Height="74"
-                      Margin="0,0,8,8"
-                      Padding="14,10"
-                      Click="CollaborationRoomButton_Click"
-                      ContextRequested="CollaborationRoom_ContextRequested"
-                      HorizontalContentAlignment="Stretch"
-                      Style="{StaticResource DefaultButtonStyle}"
-                      Tag="{Binding}">
-                      <Grid ColumnDefinitions="Auto,*,Auto">
-                        <FontIcon FontSize="22" Glyph="&#xE716;" />
-                        <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center">
-                          <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{Binding Name}" />
-                          <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="{Binding RoleText}" />
-                        </StackPanel>
-                        <FontIcon Grid.Column="2" FontSize="12" Glyph="&#xE72A;" />
-                      </Grid>
-                    </Button>
+                    <views:FileHomeItemView Margin="0,0,12,12"
+                      Document="{Binding PreviewDocument}" Subtitle="{Binding RoleText}" PlaceholderGlyph="&#xE716;"
+                      Invoked="CollaborationRoomItemView_Invoked"
+                      ContextMenuRequested="CollaborationRoomItemView_ContextMenuRequested" />
                   </DataTemplate>
-                </ListView.ItemTemplate>
-              </ListView>
+                </GridView.ItemTemplate>
+              </GridView>
             </StackPanel>
             </StackPanel>
           </Grid>
@@ -1261,6 +1264,22 @@
                       x:Name="FileOpenTransitionCover"
                       IsHitTestVisible="False"
                       Stretch="UniformToFill" />
+                  </Border>
+                </Grid>
+
+                <Grid x:Name="CollaborationLoadingLayer" Canvas.ZIndex="3"
+                  Background="{ThemeResource SolidBackgroundFillColorBaseBrush}" Visibility="Collapsed">
+                  <Image x:Name="CollaborationLoadingCover" Stretch="UniformToFill" Opacity="0.3" IsHitTestVisible="False" />
+                  <Border Padding="24,20" CornerRadius="12" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" MaxWidth="360" Margin="24">
+                    <StackPanel Spacing="12" HorizontalAlignment="Center">
+                      <ProgressRing x:Name="CollaborationLoadingRing" Width="32" Height="32" IsActive="False"
+                        AutomationProperties.Name="Loading collaboration canvas" />
+                      <TextBlock x:Name="CollaborationLoadingText" Text="Opening room…" FontSize="14"
+                        TextAlignment="Center" TextTrimming="CharacterEllipsis" MaxLines="1"
+                        AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
                   </Border>
                 </Grid>
 

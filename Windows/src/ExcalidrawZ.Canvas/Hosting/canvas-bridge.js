@@ -111,11 +111,12 @@
       return;
     }
 
-    if (message.event === "onStateChanged" && hasDocument && !isApplyingDocument) {
+    if (message.event === "onStateChanged" && (hasDocument || canvasContextId()?.startsWith("room:")) && !isApplyingDocument) {
       const state = message.data?.data;
       if (state?.dirty || state?.contentDirty || state?.appStateDirty) {
         post("document.changed", {
           fileId: loadedFileId,
+          contextId: canvasContextId(),
           isDirty: true,
           revision: Number.isInteger(state.revision) ? state.revision : null,
           contentDirty: typeof state.contentDirty === "boolean"

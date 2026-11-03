@@ -73,6 +73,8 @@ public sealed partial class MainWindow : Window, IDisposable
             Path.GetDirectoryName(collaborationRoomsPath) ??
                 throw new InvalidOperationException("The collaboration folder is unavailable."),
             "profile.txt");
+        collaborationPreviewStore = new CollaborationPreviewStore(Path.Combine(
+            Path.GetDirectoryName(collaborationRoomsPath)!, "previews"));
         linkedStoragePlaceholderDismissedPath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "ExcalidrawZ",
@@ -136,6 +138,8 @@ public sealed partial class MainWindow : Window, IDisposable
         }
 
         isDisposed = true;
+        HideCollaborationLoading();
+        DisposeCollaborationPreviews();
         linkedFolderReads.Cancel();
         linkedFolderReads.Dispose();
         _ = DisposeLinkedFolderPersistenceAsync();
@@ -164,6 +168,7 @@ public sealed partial class MainWindow : Window, IDisposable
         libraryPreviewCancellation.Cancel();
         libraryPreviewCancellation.Dispose();
         importLibraryCancellation?.Cancel();
+        collaborationSourceDialog?.Hide();
         historyPreviewCancellation.Cancel();
         _ = DisposeFileHistoryAsync();
         _ = DisposePresentationAsync();
@@ -195,7 +200,8 @@ public sealed partial class MainWindow : Window, IDisposable
                 ShowPage(MainPage.Canvas);
             }
 
-            canvasHost = new WebViewCanvasHost(CanvasWebView);
+            canvasHost = new WebViewCanvasHost(CanvasWebView, () => CanvasEndpointConfiguration.Load(
+                Path.Combine(AppContext.BaseDirectory, "Config", "Secrets.json")).RequireCollaborationPage());
             canvasHost.MessageReceived += CanvasHost_MessageReceived;
             canvasHost.MessageRejected += (_, reason) => ViewModel.StatusText = reason;
             canvasHost.ExternalNavigationBlocked += (_, uri) =>
@@ -294,7 +300,7 @@ public sealed partial class MainWindow : Window, IDisposable
             return;
         }
         if (!documentSyncSession.IsDirty && pendingPresentationConfigurations.Count == 0 && presentationSaveTasks.Count == 0 &&
-            !HasPendingLinkedFolderSave)
+            !HasPendingLinkedFolderSave && !HasPendingCollaborationPreview)
         {
             return;
         }
