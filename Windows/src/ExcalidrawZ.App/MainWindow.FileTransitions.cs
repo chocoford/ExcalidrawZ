@@ -12,7 +12,6 @@ public sealed partial class MainWindow
 {
     private static readonly TimeSpan FileOpenConnectedDuration = TimeSpan.FromMilliseconds(280);
     private static readonly TimeSpan FileOpenFallbackHoldDuration = TimeSpan.FromMilliseconds(100);
-    private static readonly TimeSpan FileOpenCoverFadeDuration = TimeSpan.FromMilliseconds(140);
 
     private sealed record FileOpenTransition(
         int Generation,
@@ -71,8 +70,7 @@ public sealed partial class MainWindow
         bool previewMatchesTarget = string.Equals(currentDocumentPath, path, StringComparison.OrdinalIgnoreCase) &&
             string.Equals(documentSyncSession.LoadedFileId, path, StringComparison.OrdinalIgnoreCase);
         FileOpenTransitionCover.Source = previewMatchesTarget ? retainedCanvasPreview ?? document?.CoverImage : document?.CoverImage;
-        // Arm the opaque target cover immediately; an implicit fade-in would expose the old scene.
-        FileOpenTransitionLayer.OpacityTransition = null;
+        // Keep the target preview opaque until the loaded canvas is ready.
         FileOpenTransitionLayer.Opacity = 1;
         FileOpenTransitionLayer.Visibility = Visibility.Visible;
         FileOpenTransitionSurface.Opacity = 1;
@@ -110,12 +108,11 @@ public sealed partial class MainWindow
             }
             catch
             {
-                // Fall through to the cover cross-fade without blocking the open.
+                // Keep the target cover visible without a connected animation.
             }
         }
 
-        // Sidebar and picker opens use a restrained Fluent cross-fade because
-        // there is no on-screen cover geometry to connect from.
+        // Sidebar and picker opens have no on-screen cover geometry to connect from.
         FileOpenTransitionSurface.Opacity = 1;
         CanvasToolbar.Opacity = 1;
     }
@@ -146,24 +143,13 @@ public sealed partial class MainWindow
         if (!string.Equals(documentSyncSession.LoadedFileId, transition.FileId, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("The target drawing has not finished loading.");
 
-        // The target cover stays opaque until this file has acknowledged its painted scene.
+        // The target has acknowledged its painted scene. Remove the preview in one step.
         CanvasWebView.Opacity = 1;
-        CanvasWebView.IsHitTestVisible = true;
-        CanvasToolbar.IsHitTestVisible = true;
-        if (transition.AnimationsEnabled)
-        {
-            FileOpenTransitionLayer.OpacityTransition = new ScalarTransition { Duration = FileOpenCoverFadeDuration };
-            FileOpenTransitionLayer.Opacity = 0;
-            await Task.Delay(FileOpenCoverFadeDuration);
-            if (!IsCurrentFileOpenTransition(transition) || transition.OpenGeneration != documentOpenRequestGeneration)
-            {
-                return;
-            }
-        }
-
         FileOpenTransitionLayer.Visibility = Visibility.Collapsed;
         FileOpenTransitionCover.Source = null;
         activeFileOpenTransition = null;
+        CanvasWebView.IsHitTestVisible = true;
+        CanvasToolbar.IsHitTestVisible = true;
     }
 
     private void CancelFileOpenTransition(FileOpenTransition? transition, bool restoreCanvas = true)
@@ -184,7 +170,6 @@ public sealed partial class MainWindow
 
         fileOpenTransitionGeneration++;
         activeFileOpenTransition = null;
-        FileOpenTransitionLayer.OpacityTransition = null;
         FileOpenTransitionLayer.Opacity = 0;
         FileOpenTransitionLayer.Visibility = Visibility.Collapsed;
         FileOpenTransitionCover.Source = null;
