@@ -525,6 +525,37 @@ test('History previews preserve checkpoint content and never mutate or dirty the
   assert.ok(h.posts.every(message => message.event === 'document.preview'));
 });
 
+test('A file cover can finish refreshing while another drawing is opened without using or modifying its scene', async () => {
+  let finishPreview;
+  const renderedScenes = [];
+  const h = await harness({
+    exportViewportToBlob: scene => {
+      renderedScenes.push(scene);
+      return new Promise(resolve => finishPreview = resolve);
+    },
+  });
+  const saved = { elements: [{ id: 'latest-a', type: 'rectangle', version: 2 }],
+    appState: { scrollX: 150, scrollY: -25, zoom: { value: 1.5 } }, files: {} };
+  const original = JSON.stringify(saved);
+  const preview = h.send('document.requestPreview', { document: saved, theme: 'dark' });
+  await h.settle();
+  const open = h.send('document.open', { fileId: 'file-b', document: { elements: [{ id: 'b' }] } });
+  await h.settle();
+  assert.ok(h.posts.some(message => message.event === 'document.loaded' && message.correlationId === open));
+  finishPreview({ blobData: 'eA==', width: 1200, height: 800 });
+  await h.settle();
+  assert.equal(renderedScenes.length, 1);
+  assert.equal(renderedScenes[0].elements, saved.elements);
+  assert.equal(renderedScenes[0].appState.scrollX, 150);
+  assert.equal(renderedScenes[0].appState.zoom.value, 1.5);
+  assert.equal(JSON.stringify(saved), original);
+  assert.ok(h.posts.some(message => message.event === 'document.preview' && message.correlationId === preview));
+  assert.ok(!h.posts.some(message => message.event === 'document.changed'));
+  h.send('canvas.insertContent', { contextId: 'file-b', kind: 'mermaid', source: 'graph TD; A-->B' });
+  await h.settle();
+  assert.ok(h.posts.some(message => message.event === 'canvas.contentInserted' && message.payload.contextId === 'file-b'));
+});
+
 test('PDF viewer decodes bytes and inserts in the visible canvas', async () => {
   const h = await harness();
   h.send('canvas.insertContent', { contextId: 'file-a', kind: 'pdfViewer', base64: 'JVBERg==', totalPages: 3 });

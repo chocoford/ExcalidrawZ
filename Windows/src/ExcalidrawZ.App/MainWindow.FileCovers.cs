@@ -60,7 +60,8 @@ public sealed partial class MainWindow
     }
 
     private bool CanGenerateFileCovers => !isDisposed && canvasHost is not null &&
-        ViewModel.IsCanvasReady && currentPage != MainPage.Canvas &&
+        // Preview export renders the supplied saved scene offscreen; it is safe while another file is visible.
+        ViewModel.IsCanvasReady &&
         pendingDocumentLoad is null && pendingDocumentSnapshot is null;
 
     private void TryStartNextFileCover()
@@ -171,7 +172,14 @@ public sealed partial class MainWindow
             BitmapImage image = new();
             ConfigureCoverDecodeSize(image, message.Payload);
             await image.SetSourceAsync(stream);
-            if (IsFileCoverCurrent(request)) request.Document.TrySetCover(image, request.Theme, request.Revision);
+            if (IsFileCoverCurrent(request) && request.Document.TrySetCover(image, request.Theme, request.Revision) &&
+                activeFileOpenTransition is { } transition &&
+                IsCurrentFileOpenTransition(transition) && transition.OpenGeneration == documentOpenRequestGeneration &&
+                string.Equals(transition.FileId, request.Document.Path, StringComparison.OrdinalIgnoreCase))
+            {
+                // The transition may have started with the retained older cover while this render was pending.
+                FileOpenTransitionCover.Source = image;
+            }
         }
         catch (Exception)
         {
