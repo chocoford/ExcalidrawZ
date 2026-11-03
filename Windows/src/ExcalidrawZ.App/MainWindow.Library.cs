@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using ExcalidrawZ.App.ViewModels;
 using ExcalidrawZ.App.Views;
+using ExcalidrawZ.Storage.Presentation;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -321,6 +322,7 @@ public sealed partial class MainWindow
             return;
         }
 
+        await documentTransitionGate.WaitAsync();
         try
         {
             bool wasActive = string.Equals(
@@ -333,27 +335,50 @@ public sealed partial class MainWindow
             }
             if (!await FlushPresentationSettingsAsync()) return;
 
-            string destination = libraryWorkspace.IsInLibrary(document.Path)
-                ? libraryWorkspace.RenameFile(document.Path, name)
-                : RenameExternalFile(document.Path, name);
-            await RelocatePresentationAsync(document.Path, destination);
-            await RelocateFileHistoryAsync(document.Path, destination);
-            SettingsViewControl.TransferFileRank(document.Path, destination, append: false);
-            ViewModel.RemoveRecentDocument(document.Path);
-            AddOrPromoteRecentDocument(destination);
+            string destination;
+            if (wasActive) await documentSaveGate.WaitAsync();
+            try
+            {
+                if (wasActive && !string.Equals(documentSyncSession.LoadedPath, document.Path, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Wait for the current drawing to finish loading before renaming it.");
+                destination = libraryWorkspace.IsInLibrary(document.Path)
+                    ? libraryWorkspace.RenameFile(document.Path, name)
+                    : RenameExternalFile(document.Path, name);
+                if (wasActive)
+                {
+                    // Relocate the save destination without reloading the editor's scene or undo history.
+                    if (!documentSyncSession.TryRelocate(document.Path, destination))
+                        throw new InvalidOperationException("The current drawing changed while it was being renamed.");
+                    currentDocumentPath = destination;
+                    ViewModel.DocumentName = currentCollaborationRoom?.Name ?? Path.GetFileNameWithoutExtension(destination);
+                    if (string.Equals(historyPanelPath, document.Path, StringComparison.OrdinalIgnoreCase)) historyPanelPath = destination;
+                    if (presentationPanelKey == PresentationConfigurationStore.FileKey(document.Path))
+                        presentationPanelKey = PresentationConfigurationStore.FileKey(destination);
+                }
+                SettingsViewControl.TransferFileRank(document.Path, destination, append: false);
+                ViewModel.RemoveRecentDocument(document.Path);
+                AddOrPromoteRecentDocument(destination);
+                RenameDocumentNavigationItem(document.Path, destination);
+                await RelocatePresentationAsync(document.Path, destination);
+                await RelocateFileHistoryAsync(document.Path, destination);
+            }
+            finally { if (wasActive) documentSaveGate.Release(); }
             await RefreshLinkedDocumentFolderAsync(destination);
             RefreshRecentDocumentNavigationItems();
             if (wasActive)
             {
-                ResetCurrentDocumentState();
-                await OpenDocumentAsync(destination);
+                QueueFileHistoryRefresh();
+                InvalidatePresentation(delayed: true);
+                if (documentSyncSession.IsDirty) ScheduleDocumentAutosave();
             }
+            QueueMissingFileCovers();
             ViewModel.StatusText = $"Renamed to {Path.GetFileNameWithoutExtension(destination)}";
         }
         catch (Exception exception)
         {
             await ShowErrorDialogAsync("Couldn’t rename the file", exception.Message);
         }
+        finally { documentTransitionGate.Release(); }
     }
 
     private async Task DuplicateDocumentAsync(SidebarDocumentItem document)

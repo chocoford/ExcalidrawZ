@@ -158,27 +158,30 @@ public sealed partial class MainWindow
         Dictionary<string, NavigationViewItem> previousChildren = item.MenuItems.OfType<NavigationViewItem>()
             .Where(child => child.Tag is SidebarLinkedFolderItem)
             .ToDictionary(child => ((SidebarLinkedFolderItem)child.Tag).Path, StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, NavigationViewItem> previousDocuments = GetDocumentNavigationItems(item);
         linkedFolderNavigationItems[folder.Path] = item;
-        item.MenuItems.Clear();
         if (!linkedFolderEntries.TryGetValue(folder.Path, out IReadOnlyList<DrawingBrowserEntry>? entries))
         {
+            UpdateNavigationItems(item.MenuItems, []);
             item.HasUnrealizedChildren = true;
             return;
         }
+        List<NavigationViewItem> children = [];
         foreach (DrawingBrowserEntry entry in entries.Where(entry => entry.IsDirectory))
         {
             SidebarLinkedFolderItem child = new(entry.Name, entry.Path);
             NavigationViewItem childItem = previousChildren.GetValueOrDefault(entry.Path) ?? CreateLinkedFolderNavigationItem(child);
             PopulateLinkedFolderNavigationItem(childItem, child);
-            item.MenuItems.Add(childItem);
+            children.Add(childItem);
         }
         foreach (SidebarDocumentItem document in SortGroupDocuments(ViewModel.RecentDocuments.Where(document =>
             string.Equals(Path.GetDirectoryName(document.Path), folder.Path, StringComparison.OrdinalIgnoreCase))))
         {
-            NavigationViewItem documentItem = CreateDocumentNavigationItem(document);
-            item.MenuItems.Add(documentItem);
+            NavigationViewItem documentItem = ReuseDocumentNavigationItem(document, previousDocuments);
+            children.Add(documentItem);
             documentNavigationItems[document.Path] = documentItem;
         }
+        UpdateNavigationItems(item.MenuItems, children);
         item.HasUnrealizedChildren = false;
         item.IsExpanded = wasExpanded || IsPathInside(activeGroupPath, folder.Path);
     }

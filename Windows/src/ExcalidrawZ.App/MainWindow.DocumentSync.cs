@@ -328,13 +328,15 @@ public sealed partial class MainWindow
     private async Task LoadDocumentIntoCanvasAsync(string path, ExcalidrawDocument document)
     {
         if (isDisposed || canvasHost is null) throw new OperationCanceledException("The canvas is closed.");
+        // Keep the editor session distinct from its path, which can be renamed or reused by another file.
+        string fileId = Guid.NewGuid().ToString("D");
         BridgeMessage message = BridgeMessage.Create(BridgeEvents.OpenDocument, new
         {
             document = document.Root,
             fileName = Path.GetFileName(path),
-            fileId = path,
+            fileId,
         });
-        var request = documentSyncSession.BeginLoad(path, message.MessageId);
+        var request = documentSyncSession.BeginLoad(fileId, message.MessageId, path);
         PendingDocumentLoad pending = new(request.FileId, request.MessageId,
             new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
         pendingDocumentLoad = pending;

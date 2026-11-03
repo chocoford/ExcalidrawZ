@@ -7,6 +7,86 @@ namespace ExcalidrawZ.Canvas.Tests;
 public sealed class DocumentSyncSessionTests
 {
     [TestMethod]
+    public void RenameKeepsTheLoadedSceneIdentityAndDirtyRevisionWhileChangingItsSavePath()
+    {
+        DocumentSyncSession session = new();
+        session.BeginLoad("scene-a", "open", "original.excalidraw");
+        session.TryConfirmLoad("open", "scene-a");
+        session.MarkChanged("scene-a", 7);
+        DocumentSaveTarget oldSave = session.CaptureSaveTarget("original.excalidraw")!;
+
+        Assert.IsTrue(session.TryRelocate("original.excalidraw", "renamed.excalidraw"));
+        Assert.AreEqual("scene-a", session.LoadedFileId, "The live editor must not reload to change a file name.");
+        Assert.AreEqual("renamed.excalidraw", session.LoadedPath);
+        Assert.IsTrue(session.IsDirty);
+        Assert.IsTrue(session.IsContentDirty);
+        Assert.IsNull(session.CaptureSaveTarget("original.excalidraw"));
+        Assert.IsFalse(session.CanPersist(oldSave), "An old save must not recreate the renamed file.");
+        Assert.IsFalse(session.MarkCommitted(oldSave, 7));
+
+        DocumentSaveTarget renamedSave = session.CaptureSaveTarget("renamed.excalidraw")!;
+        Assert.AreEqual("scene-a", renamedSave.FileId);
+        Assert.AreEqual("renamed.excalidraw", renamedSave.Path);
+        Assert.AreEqual(7L, renamedSave.ExpectedRevision);
+        Assert.IsTrue(session.MarkCommitted(renamedSave, 7));
+        Assert.IsFalse(session.IsDirty);
+    }
+
+    [TestMethod]
+    public void EditorChangesAfterRepeatedRenamesStillSaveToTheLatestLocation()
+    {
+        DocumentSyncSession session = new();
+        session.BeginLoad("original", "open");
+        session.TryConfirmLoad("open", "original");
+        session.TryRelocate("original", "second");
+        DocumentSaveTarget secondSave = session.CaptureSaveTarget("second")!;
+        session.TryRelocate("second", "third");
+
+        Assert.IsTrue(session.MarkChanged("original", 10));
+        Assert.IsFalse(session.MarkChanged("third", 11), "A disk path does not replace the editor's live identity.");
+        Assert.IsFalse(session.CanPersist(secondSave));
+        DocumentSaveTarget current = session.CaptureSaveTarget("third")!;
+        Assert.AreEqual("original", current.FileId);
+        Assert.AreEqual(10L, current.ExpectedRevision);
+        Assert.IsTrue(session.MarkCommitted(current, 10));
+    }
+
+    [TestMethod]
+    public void RenameRejectsStalePathsAndPendingDocumentLoads()
+    {
+        DocumentSyncSession session = new();
+        Assert.IsFalse(session.TryRelocate("original", "renamed"));
+        session.BeginLoad("original", "open");
+        session.TryConfirmLoad("open", "original");
+        Assert.IsFalse(session.TryRelocate("another", "renamed"));
+        session.BeginLoad("next", "next-open");
+        Assert.IsFalse(session.TryRelocate("original", "renamed"));
+        session.TryConfirmLoad("next-open", "next");
+        Assert.AreEqual("next", session.LoadedPath);
+        session.Reset();
+        Assert.IsNull(session.LoadedPath);
+    }
+
+    [TestMethod]
+    public void ReusingARenamedFilesOldPathCannotAcceptChangesFromItsPreviousScene()
+    {
+        DocumentSyncSession session = new();
+        session.BeginLoad("scene-a", "open", "original.excalidraw");
+        session.TryConfirmLoad("open", "scene-a");
+        session.TryRelocate("original.excalidraw", "renamed.excalidraw");
+        DocumentSaveTarget renamedSave = session.CaptureSaveTarget("renamed.excalidraw")!;
+
+        session.BeginLoad("scene-b", "new-file", "original.excalidraw");
+        session.TryConfirmLoad("new-file", "scene-b");
+
+        Assert.IsFalse(session.MarkChanged("scene-a", 100));
+        Assert.IsFalse(session.CanPersist(renamedSave));
+        Assert.AreEqual("original.excalidraw", session.LoadedPath);
+        Assert.IsTrue(session.MarkChanged("scene-b", 1));
+        Assert.AreEqual("scene-b", session.CaptureSaveTarget("original.excalidraw")!.FileId);
+    }
+
+    [TestMethod]
     public void AppStateOnlySaveCannotMarkPendingDrawingContentAsSaved()
     {
         DocumentSyncSession session = new();

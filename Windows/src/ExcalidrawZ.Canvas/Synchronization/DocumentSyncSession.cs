@@ -3,7 +3,8 @@ namespace ExcalidrawZ.Canvas.Synchronization;
 public sealed record DocumentLoadRequest(
     string FileId,
     string MessageId,
-    long Generation);
+    long Generation,
+    string Path);
 
 public sealed record DocumentSaveTarget(
     string FileId,
@@ -21,6 +22,7 @@ public sealed class DocumentSyncSession
     private readonly object gate = new();
     private long generation;
     private string? loadedFileId;
+    private string? loadedPath;
     private DocumentLoadRequest? pendingLoad;
     private long? latestRevision;
     private long changeSequence;
@@ -49,6 +51,18 @@ public sealed class DocumentSyncSession
         }
     }
 
+    // The editor's identity stays stable when only the native file name changes.
+    public string? LoadedPath
+    {
+        get
+        {
+            lock (gate)
+            {
+                return loadedPath;
+            }
+        }
+    }
+
     public bool IsContentDirty
     {
         get
@@ -60,15 +74,16 @@ public sealed class DocumentSyncSession
         }
     }
 
-    public DocumentLoadRequest BeginLoad(string fileId, string messageId)
+    public DocumentLoadRequest BeginLoad(string fileId, string messageId, string? path = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fileId);
         ArgumentException.ThrowIfNullOrWhiteSpace(messageId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(path ?? fileId);
 
         lock (gate)
         {
             generation++;
-            pendingLoad = new DocumentLoadRequest(fileId, messageId, generation);
+            pendingLoad = new DocumentLoadRequest(fileId, messageId, generation, path ?? fileId);
             return pendingLoad;
         }
     }
@@ -85,6 +100,7 @@ public sealed class DocumentSyncSession
             }
 
             loadedFileId = pendingLoad.FileId;
+            loadedPath = pendingLoad.Path;
             pendingLoad = null;
             latestRevision = null;
             changeSequence = 0;
@@ -132,7 +148,7 @@ public sealed class DocumentSyncSession
         lock (gate)
         {
             if (pendingLoad is not null || loadedFileId is null || path is null ||
-                !string.Equals(loadedFileId, path, StringComparison.OrdinalIgnoreCase))
+                !string.Equals(loadedPath, path, StringComparison.OrdinalIgnoreCase))
             {
                 return null;
             }
@@ -146,13 +162,25 @@ public sealed class DocumentSyncSession
         }
     }
 
+    public bool TryRelocate(string previousPath, string destination)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(previousPath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(destination);
+        lock (gate)
+        {
+            if (pendingLoad is not null || loadedFileId is null ||
+                !string.Equals(loadedPath, previousPath, StringComparison.OrdinalIgnoreCase)) return false;
+            generation++;
+            loadedPath = destination;
+            return true;
+        }
+    }
+
     public bool CanPersist(DocumentSaveTarget target)
     {
         lock (gate)
         {
-            return pendingLoad is null &&
-                generation == target.Generation &&
-                string.Equals(loadedFileId, target.FileId, StringComparison.OrdinalIgnoreCase);
+            return CanPersistLocked(target);
         }
     }
 
@@ -200,6 +228,7 @@ public sealed class DocumentSyncSession
         {
             generation++;
             loadedFileId = null;
+            loadedPath = null;
             pendingLoad = null;
             latestRevision = null;
             changeSequence = 0;
@@ -212,6 +241,7 @@ public sealed class DocumentSyncSession
     {
         return pendingLoad is null &&
             generation == target.Generation &&
-            string.Equals(loadedFileId, target.FileId, StringComparison.OrdinalIgnoreCase);
+            string.Equals(loadedFileId, target.FileId, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(loadedPath, target.Path, StringComparison.OrdinalIgnoreCase);
     }
 }

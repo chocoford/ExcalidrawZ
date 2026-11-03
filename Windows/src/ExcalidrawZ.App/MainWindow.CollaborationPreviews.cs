@@ -45,7 +45,7 @@ public sealed partial class MainWindow
     }
 
     private bool IsCollaborationPreviewContext(CollaborationRoomItem room) =>
-        documentSyncSession.LoadedFileId is not { } loadedFile ||
+        documentSyncSession.LoadedPath is not { } loadedFile ||
         string.Equals(loadedFile, room.LocalDocumentPath, StringComparison.OrdinalIgnoreCase);
 
     private async Task UpdateCollaborationPreviewAfterDelayAsync(CancellationTokenSource delay)

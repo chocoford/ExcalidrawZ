@@ -202,7 +202,7 @@ public sealed partial class MainWindow
                 fullPath,
                 StringComparison.OrdinalIgnoreCase) &&
                 string.Equals(
-                    documentSyncSession.LoadedFileId,
+                    documentSyncSession.LoadedPath,
                 fullPath,
                 StringComparison.OrdinalIgnoreCase))
             {
@@ -362,7 +362,7 @@ public sealed partial class MainWindow
     {
         ClearSidebarDragState();
         StopSidebarReorderAnimations();
-        MyFilesHeader.MenuItems.Clear();
+        Dictionary<string, NavigationViewItem> existingGroups = new(groupNavigationItems, StringComparer.OrdinalIgnoreCase);
         groupNavigationItems.Clear();
         documentNavigationItems.Clear();
         IEnumerable<string> groupPaths = Directory
@@ -372,10 +372,9 @@ public sealed partial class MainWindow
                 defaultGroupPath,
                 StringComparison.OrdinalIgnoreCase) ? 0 : 1)
             .ThenBy(Path.GetFileName, StringComparer.CurrentCultureIgnoreCase);
-        foreach (string groupPath in groupPaths)
-        {
-            MyFilesHeader.MenuItems.Add(CreateGroupNavigationItem(groupPath));
-        }
+        NavigationViewItem[] groups = groupPaths
+            .Select(groupPath => CreateGroupNavigationItem(groupPath, existingGroups)).ToArray();
+        UpdateNavigationItems(MyFilesHeader.MenuItems, groups);
 
         MyFilesHeader.IsExpanded = groupNavigationItems.Count > 0;
         RefreshLinkedFolderNavigationItems();
@@ -383,30 +382,33 @@ public sealed partial class MainWindow
         SelectActiveDocumentNavigationItem();
     }
 
-    private NavigationViewItem CreateGroupNavigationItem(string groupPath)
+    private NavigationViewItem CreateGroupNavigationItem(
+        string groupPath,
+        Dictionary<string, NavigationViewItem> existingGroups)
     {
         SidebarGroupItem group = CreateSidebarGroup(groupPath);
-        NavigationViewItem item = new()
+        if (!existingGroups.TryGetValue(group.Path, out NavigationViewItem? item))
         {
-            Content = group.DisplayName,
-            DataContext = group,
-            Tag = group,
-            IsExpanded = IsPathInside(activeGroupPath, group.Path),
-            Icon = new FontIcon
+            item = new NavigationViewItem
             {
-                FontSize = 14,
-                Glyph = "\uE8B7",
-            },
-        };
-        item.ContextFlyout = CreateGroupContextFlyout(group);
-        ConfigureGroupNavigationDrop(item);
+                Content = group.DisplayName,
+                DataContext = group,
+                Tag = group,
+                IsExpanded = IsPathInside(activeGroupPath, group.Path),
+                Icon = new FontIcon { FontSize = 14, Glyph = "\uE8B7" },
+                ContextFlyout = CreateGroupContextFlyout(group),
+            };
+            ConfigureGroupNavigationDrop(item);
+        }
         groupNavigationItems[group.Path] = item;
+        Dictionary<string, NavigationViewItem> existingDocuments = GetDocumentNavigationItems(item);
+        List<NavigationViewItem> children = [];
 
         foreach (string childPath in Directory
             .EnumerateDirectories(group.Path, "*", SearchOption.TopDirectoryOnly)
             .OrderBy(Path.GetFileName, StringComparer.CurrentCultureIgnoreCase))
         {
-            item.MenuItems.Add(CreateGroupNavigationItem(childPath));
+            children.Add(CreateGroupNavigationItem(childPath, existingGroups));
         }
 
         foreach (SidebarDocumentItem document in SortGroupDocuments(
@@ -415,12 +417,98 @@ public sealed partial class MainWindow
                 group.Path,
                 StringComparison.OrdinalIgnoreCase))))
         {
-            NavigationViewItem documentItem = CreateDocumentNavigationItem(document);
-            item.MenuItems.Add(documentItem);
+            NavigationViewItem documentItem = ReuseDocumentNavigationItem(document, existingDocuments);
+            children.Add(documentItem);
             documentNavigationItems[document.Path] = documentItem;
         }
 
+        UpdateNavigationItems(item.MenuItems, children);
         return item;
+    }
+
+    private static Dictionary<string, NavigationViewItem> GetDocumentNavigationItems(NavigationViewItem parent) =>
+        parent.MenuItems.OfType<NavigationViewItem>()
+            .Where(item => item.DataContext is SidebarDocumentItem)
+            .ToDictionary(item => ((SidebarDocumentItem)item.DataContext).Path, StringComparer.OrdinalIgnoreCase);
+
+    private static void UpdateNavigationItems(IList<object> items, IReadOnlyList<NavigationViewItem> desired)
+    {
+        HashSet<NavigationViewItem> retained = desired.ToHashSet();
+        for (int index = items.Count - 1; index >= 0; index--)
+        {
+            if (items[index] is not NavigationViewItem row || !retained.Contains(row)) items.RemoveAt(index);
+        }
+        for (int index = 0; index < desired.Count; index++)
+        {
+            NavigationViewItem row = desired[index];
+            if (index < items.Count && ReferenceEquals(items[index], row)) continue;
+            if (items.Contains(row)) items.Remove(row);
+            items.Insert(index, row);
+        }
+    }
+
+    private NavigationViewItem ReuseDocumentNavigationItem(
+        SidebarDocumentItem document,
+        Dictionary<string, NavigationViewItem> existingDocuments)
+    {
+        if (!existingDocuments.TryGetValue(document.Path, out NavigationViewItem? item))
+            return CreateDocumentNavigationItem(document);
+        if (!ReferenceEquals(item.DataContext, document)) UpdateDocumentNavigationItem(item, document);
+        else
+        {
+            ToolTipService.SetToolTip(item, document.DisplayLocation);
+            // Move destinations may change while this row's drawing stays the same.
+            item.ContextFlyout = CreateDocumentContextFlyout(document);
+        }
+        return item;
+    }
+
+    private void UpdateDocumentNavigationItem(NavigationViewItem item, SidebarDocumentItem document)
+    {
+        item.DataContext = document;
+        item.Tag = document;
+        if (item.Content is Grid surface && surface.Children.FirstOrDefault() is TextBlock label)
+            label.Text = document.DisplayName;
+        ToolTipService.SetToolTip(item, document.DisplayLocation);
+        item.ContextFlyout = CreateDocumentContextFlyout(document);
+    }
+
+    private void RenameDocumentNavigationItem(string previousPath, string destination)
+    {
+        SidebarDocumentItem? document = ViewModel.RecentDocuments.FirstOrDefault(item =>
+            string.Equals(item.Path, destination, StringComparison.OrdinalIgnoreCase));
+        if (document is null || !documentNavigationItems.Remove(previousPath, out NavigationViewItem? item)) return;
+        UpdateDocumentNavigationItem(item, document);
+        documentNavigationItems[destination] = item;
+
+        string? directory = Path.GetDirectoryName(destination);
+        NavigationViewItem? parent = directory is null ? null :
+            groupNavigationItems.GetValueOrDefault(directory) ?? FindLinkedFolderNavigationItem(directory);
+        if (parent is null || !parent.MenuItems.Contains(item)) return;
+        SidebarDocumentItem[] ordered = SortGroupDocuments(ViewModel.RecentDocuments.Where(candidate =>
+            string.Equals(Path.GetDirectoryName(candidate.Path), directory, StringComparison.OrdinalIgnoreCase))).ToArray();
+        int firstFile = parent.MenuItems.ToList().FindIndex(child =>
+            child is NavigationViewItem { DataContext: SidebarDocumentItem });
+        int destinationIndex = firstFile + Array.IndexOf(ordered, document);
+        if (parent.MenuItems.IndexOf(item) == destinationIndex) return;
+        // Move the renamed row itself so sorting does not detach all of its siblings.
+        object? selected = ShellNavigationView.SelectedItem;
+        if (ReferenceEquals(selected, item))
+        {
+            // Keep the active row attached; move surrounding rows past it instead.
+            while (parent.MenuItems.IndexOf(item) != destinationIndex)
+            {
+                int currentIndex = parent.MenuItems.IndexOf(item);
+                bool movingDown = currentIndex < destinationIndex;
+                object sibling = parent.MenuItems[currentIndex + (movingDown ? 1 : -1)];
+                parent.MenuItems.Remove(sibling);
+                parent.MenuItems.Insert(currentIndex, sibling);
+            }
+            return;
+        }
+        parent.MenuItems.Remove(item);
+        parent.MenuItems.Insert(destinationIndex, item);
+        if (selected is not null) ShellNavigationView.SelectedItem = selected;
     }
 
     private SidebarGroupItem CreateSidebarGroup(string groupPath)

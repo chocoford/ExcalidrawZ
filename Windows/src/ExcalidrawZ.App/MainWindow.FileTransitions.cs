@@ -68,7 +68,7 @@ public sealed partial class MainWindow
         SidebarDocumentItem? document = ViewModel.RecentDocuments.FirstOrDefault(
             item => string.Equals(item.Path, path, StringComparison.OrdinalIgnoreCase));
         bool previewMatchesTarget = string.Equals(currentDocumentPath, path, StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(documentSyncSession.LoadedFileId, path, StringComparison.OrdinalIgnoreCase);
+            string.Equals(documentSyncSession.LoadedPath, path, StringComparison.OrdinalIgnoreCase);
         FileOpenTransitionCover.Source = previewMatchesTarget ? retainedCanvasPreview ?? document?.CoverImage : document?.CoverImage;
         // Keep the target preview opaque until the loaded canvas is ready.
         FileOpenTransitionLayer.Opacity = 1;
@@ -140,7 +140,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (!string.Equals(documentSyncSession.LoadedFileId, transition.FileId, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(documentSyncSession.LoadedPath, transition.FileId, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("The target drawing has not finished loading.");
 
         // The target has acknowledged its painted scene. Remove the preview in one step.
