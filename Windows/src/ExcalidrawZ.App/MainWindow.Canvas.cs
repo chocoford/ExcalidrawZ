@@ -19,6 +19,56 @@ public sealed partial class MainWindow
 
     private async void CanvasHost_MessageReceived(object? sender, BridgeMessage message)
     {
+        if (isDisposed || FindCanvasSession(sender) is not { } session) return;
+        // Streamed saves and room snapshots belong to their source surface, even
+        // when a different room or local document is currently visible.
+        switch (message.EventName)
+        {
+            case BridgeEvents.CanvasReady:
+                session.IsReady = true;
+                if (session.Room is not null || !ReferenceEquals(activeCanvasSession, session)) return;
+                break;
+            case BridgeEvents.DocumentLoaded:
+                HandleDocumentLoaded(message, session);
+                if (ReferenceEquals(activeCanvasSession, session)) RefreshTrailingSidebarForLoadedDocument();
+                return;
+            case BridgeEvents.DocumentChanged:
+                HandleDocumentChanged(message, session);
+                if (ReferenceEquals(activeCanvasSession, session)) HandlePresentationCanvasChange(message);
+                return;
+            case BridgeEvents.DocumentSnapshot:
+                HandleDirectDocumentSnapshot(message, session);
+                return;
+            case BridgeEvents.DocumentSnapshotStreamStarted:
+                HandleDocumentSnapshotStreamStarted(message, session);
+                return;
+            case BridgeEvents.DocumentSnapshotStreamChunk:
+                HandleDocumentSnapshotStreamChunk(message, session);
+                return;
+            case BridgeEvents.DocumentSnapshotStreamFinished:
+                HandleDocumentSnapshotStreamFinished(message, session);
+                return;
+            case BridgeEvents.DocumentSnapshotStreamFailed:
+                HandleDocumentSnapshotStreamFailed(message, session);
+                return;
+            case BridgeEvents.BridgeError:
+                if (HandleDocumentSyncError(message, session)) return;
+                break;
+            case BridgeEvents.DrawingSettingsChanged:
+                HandleCanvasDrawingSettingsChanged(message, session);
+                return;
+            case BridgeEvents.ToolChanged:
+                if (message.Payload.TryGetProperty("tool", out JsonElement tool))
+                    session.Tool = tool.GetString() ?? "selection";
+                break;
+            case BridgeEvents.ToolLockChanged:
+                if (message.Payload.TryGetProperty("isLocked", out JsonElement locked) &&
+                    locked.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                    session.ToolLocked = locked.GetBoolean();
+                break;
+        }
+        if (!ReferenceEquals(activeCanvasSession, session)) return;
+
         switch (message.EventName)
         {
             case BridgeEvents.CanvasReady:
@@ -59,36 +109,6 @@ public sealed partial class MainWindow
                 await HandleFileCoverAsync(message);
                 break;
 
-            case BridgeEvents.DocumentLoaded:
-                HandleDocumentLoaded(message);
-                RefreshTrailingSidebarForLoadedDocument();
-                break;
-
-            case BridgeEvents.DocumentChanged:
-                HandleDocumentChanged(message);
-                HandlePresentationCanvasChange(message);
-                break;
-
-            case BridgeEvents.DocumentSnapshot:
-                HandleDirectDocumentSnapshot(message);
-                break;
-
-            case BridgeEvents.DocumentSnapshotStreamStarted:
-                HandleDocumentSnapshotStreamStarted(message);
-                break;
-
-            case BridgeEvents.DocumentSnapshotStreamChunk:
-                HandleDocumentSnapshotStreamChunk(message);
-                break;
-
-            case BridgeEvents.DocumentSnapshotStreamFinished:
-                HandleDocumentSnapshotStreamFinished(message);
-                break;
-
-            case BridgeEvents.DocumentSnapshotStreamFailed:
-                HandleDocumentSnapshotStreamFailed(message);
-                break;
-
             case BridgeEvents.ToolChanged:
                 if (message.Payload.TryGetProperty("tool", out JsonElement activeTool))
                 {
@@ -112,10 +132,6 @@ public sealed partial class MainWindow
 
             case BridgeEvents.CanvasPreferencesChanged:
                 HandleCanvasPreferencesChanged(message);
-                break;
-
-            case BridgeEvents.DrawingSettingsChanged:
-                HandleCanvasDrawingSettingsChanged(message);
                 break;
 
             case BridgeEvents.SearchResults:
@@ -142,11 +158,6 @@ public sealed partial class MainWindow
 
             case BridgeEvents.BridgeError:
                 if (HandleFileCoverError(message.CorrelationId))
-                {
-                    break;
-                }
-
-                if (HandleDocumentSyncError(message))
                 {
                     break;
                 }
@@ -242,6 +253,7 @@ public sealed partial class MainWindow
         }
 
         activeToolbarTool = tool;
+        activeCanvasSession.Tool = tool;
         foreach (AppBarToggleButton button in GetCanvasToolButtons())
         {
             bool isActive = string.Equals(

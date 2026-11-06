@@ -205,6 +205,7 @@ public sealed partial class MainWindow
         if (existing is not null)
         {
             ViewModel.CollaborationRooms.Remove(existing);
+            room = existing;
         }
         ViewModel.CollaborationRooms.Insert(0, room);
         UpdateCollaborationEmptyState();
@@ -214,7 +215,8 @@ public sealed partial class MainWindow
 
     private async Task EnterCollaborationRoomAsync(CollaborationRoomItem room, string username, bool seedLocalDocument = false)
     {
-        if (canvasHost is null || !ViewModel.IsCanvasReady)
+        if (isDisposed) return;
+        if (!localCanvasSession.IsReady && collaborationSessions.Count == 0)
         {
             CollaborationStatusBar.Title = "Canvas is still starting";
             CollaborationStatusBar.Message = "Try entering the room again when the canvas is ready.";
@@ -223,57 +225,122 @@ public sealed partial class MainWindow
             return;
         }
 
+        ++documentOpenRequestGeneration;
+        await documentTransitionGate.WaitAsync();
+        CanvasSession? session = null;
+        long? loadingGeneration = null;
         MainPage previousPage = currentPage;
-        long loadingGeneration = ShowCollaborationLoading(room);
-        ShowPage(MainPage.Canvas);
-        if (!await FlushCurrentDocumentAsync("enterCollaboration"))
-        {
-            HideCollaborationLoading(loadingGeneration);
-            ShowPage(previousPage);
-            return;
-        }
-        InvalidateCurrentDocumentCoverIfNeeded();
-        CompleteActiveFileCover();
-        collaborationPreviewDirty = false;
-        CancelFileOpenTransition(activeFileOpenTransition);
-        ResetCurrentDocumentState();
-        currentCollaborationRoom = room;
-        // Seed a copied drawing only during creation; reopening a room must keep its current cloud scene.
-        startupDocumentPath = null;
-        if (seedLocalDocument && room.LocalDocumentPath is { Length: > 0 } localDocumentPath && File.Exists(localDocumentPath))
-        {
-            startupDocumentPath = localDocumentPath;
-        }
-        ViewModel.DocumentName = room.Name;
-        ViewModel.StatusText = $"Joining {room.Name}…";
-        ViewModel.IsCanvasReady = false;
-        CanvasWebView.Opacity = 0;
-        CanvasWebView.IsHitTestVisible = false;
-        CanvasToolbar.IsHitTestVisible = false;
-        CanvasToolbar.Opacity = 0;
-        ShowPage(MainPage.Canvas);
-
         try
         {
-            await canvasHost.NavigateToRoomAsync(room.RoomId, username);
+            if (isDisposed) return;
+            bool canReuse = collaborationSessions.TryGetValue(room.RoomId, out session) &&
+                session.IsReady && !session.IsFaulted;
+            if (!canReuse)
+            {
+                loadingGeneration = ShowCollaborationLoading(room);
+                ShowPage(MainPage.Canvas);
+            }
+            if (!activeCanvasSession.IsFaulted && !await FlushCurrentDocumentAsync("enterCollaboration"))
+            {
+                HideCollaborationLoading(loadingGeneration);
+                ShowPage(previousPage);
+                return;
+            }
+            InvalidateCurrentDocumentCoverIfNeeded();
+            CancelFileOpenTransition(activeFileOpenTransition);
+            startupDocumentPath = null;
+            if (!canReuse)
+            {
+                if (session is not null)
+                {
+                    collaborationSessions.Remove(room.RoomId);
+                    DisposeCanvasSession(session);
+                }
+                WebView2 view = new() { Opacity = 0, IsHitTestVisible = false, IsTabStop = false };
+                CanvasWebViews.Children.Add(view);
+                session = CreateCanvasSession(view, room);
+                collaborationSessions.Add(room.RoomId, session);
+            }
+            ActivateCanvasSession(session!);
+            ShowPage(MainPage.Canvas);
+            CollaborationStatusBar.IsOpen = false;
+            if (canReuse)
+            {
+                // Reuse the live document, connection, viewport and undo history.
+                session!.Host.UpdateCollaborationUsername(username);
+                ViewModel.StatusText = room.Name;
+                CanvasToolbar.Opacity = 1;
+                CanvasToolbar.IsHitTestVisible = true;
+                session.View.Focus(FocusState.Programmatic);
+                return;
+            }
+
+            ViewModel.StatusText = $"Joining {room.Name}…";
+            await session!.Host.InitializeRoomAsync(Path.Combine(AppContext.BaseDirectory, "CanvasContent"), room.RoomId, username);
+            if (isDisposed) return;
+            // Seed a copied drawing only for its initial creation, never on reconnect/reentry.
+            if (seedLocalDocument && room.LocalDocumentPath is { Length: > 0 } path && File.Exists(path))
+            {
+                DocumentFileContent content = await DocumentFileAccess.ReadAsync(path);
+                ExcalidrawDocument document = ExcalidrawDocument.Parse(
+                    System.Text.Encoding.UTF8.GetString(content.Content).TrimStart('\uFEFF'));
+                await LoadDocumentIntoCanvasAsync(path, document);
+                session.DocumentPath = path;
+                session.DocumentBase = document;
+                session.DiskVersion = content.Version;
+            }
+            ActivateCanvasSession(session);
+            RefreshCanvasDrawingSettingsFromDocument();
+            MarkCollaborationPreviewDirty(session);
+            HideCollaborationLoading(loadingGeneration);
+            ViewModel.StatusText = room.Name;
+            if (currentPage == MainPage.Canvas) session.View.Focus(FocusState.Programmatic);
+            QueueMissingFileCovers();
         }
         catch (OperationCanceledException) when (isDisposed) { }
         catch (Exception exception)
         {
-            if (!isDisposed) HideCollaborationLoading(loadingGeneration);
-            if (isDisposed || !ReferenceEquals(currentCollaborationRoom, room)) return;
-            startupDocumentPath = null;
-            currentCollaborationRoom = null;
-            CancelFileOpenTransition(activeFileOpenTransition);
-            ResetCurrentDocumentState();
-            CanvasWebView.Opacity = 1;
-            ViewModel.IsCanvasReady = true;
-            ShowPage(MainPage.Collaboration);
+            if (isDisposed) return;
+            HideCollaborationLoading(loadingGeneration);
+            if (session is not null && collaborationSessions.GetValueOrDefault(room.RoomId) == session)
+            {
+                collaborationSessions.Remove(room.RoomId);
+                if (ReferenceEquals(activeCanvasSession, session)) ActivateCanvasSession(localCanvasSession);
+                DisposeCanvasSession(session);
+            }
+            if (currentPage == MainPage.Canvas) ShowPage(MainPage.Collaboration);
             CollaborationStatusBar.Title = "Couldn’t enter the room";
             CollaborationStatusBar.Message = exception.Message;
             CollaborationStatusBar.Severity = InfoBarSeverity.Error;
             CollaborationStatusBar.IsOpen = true;
         }
+        finally
+        {
+            documentTransitionGate.Release();
+        }
+    }
+
+    private async Task DisconnectCollaborationRoomAsync(CollaborationRoomItem room)
+    {
+        await documentTransitionGate.WaitAsync();
+        try
+        {
+            if (!collaborationSessions.TryGetValue(room.RoomId, out CanvasSession? session)) return;
+            if (!session.IsFaulted)
+            {
+                if (!await SaveCanvasDocumentAsync(session, force: false, "disconnectRoom")) return;
+                await CacheCollaborationPreviewAsync(session);
+            }
+            collaborationSessions.Remove(room.RoomId);
+            if (ReferenceEquals(activeCanvasSession, session))
+            {
+                HideCollaborationLoading();
+                ActivateCanvasSession(localCanvasSession);
+                if (currentPage == MainPage.Canvas) ShowPage(MainPage.Collaboration);
+            }
+            DisposeCanvasSession(session);
+        }
+        finally { documentTransitionGate.Release(); }
     }
 
     private async Task ShowCollaborationSourceBrowserAsync(string username)
@@ -469,9 +536,14 @@ public sealed partial class MainWindow
             Clipboard.SetContent(package);
             ViewModel.StatusText = "Invitation link copied";
         }));
+        MenuFlyoutItem disconnect = MenuItem("Disconnect", "\uE8BB", async () => await DisconnectCollaborationRoomAsync(room));
+        disconnect.IsEnabled = collaborationSessions.ContainsKey(room.RoomId);
+        flyout.Items.Add(disconnect);
         flyout.Items.Add(new MenuFlyoutSeparator());
         flyout.Items.Add(MenuItem("Remove from list", "\uE74D", async () =>
         {
+            await DisconnectCollaborationRoomAsync(room);
+            if (collaborationSessions.ContainsKey(room.RoomId)) return;
             ViewModel.CollaborationRooms.Remove(room);
             UpdateCollaborationEmptyState();
             await SaveCollaborationRoomsAsync();

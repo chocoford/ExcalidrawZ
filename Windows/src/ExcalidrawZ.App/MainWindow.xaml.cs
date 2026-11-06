@@ -37,9 +37,11 @@ public sealed partial class MainWindow : Window, IDisposable
         new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, NavigationViewItem> documentNavigationItems =
         new(StringComparer.OrdinalIgnoreCase);
-    private WebViewCanvasHost? canvasHost;
-    private string? currentDocumentPath;
-    private CollaborationRoomItem? currentCollaborationRoom;
+    private string? currentDocumentPath
+    {
+        get => activeCanvasSession.DocumentPath;
+        set => activeCanvasSession.DocumentPath = value;
+    }
     private string activeGroupPath;
     private string? startupDocumentPath;
     private bool isCreatingDocument;
@@ -92,6 +94,7 @@ public sealed partial class MainWindow : Window, IDisposable
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "ExcalidrawZ", "preferences", "settings.json"));
         InitializeComponent();
+        activeCanvasSession = localCanvasSession = CreateCanvasSession(LocalCanvasWebView);
         SettingsViewControl.InitializePreferences(preferencesService);
         preferencesService.Changed += SettingsPage_PreferencesChanged;
         InitializeCanvasLibraries();
@@ -184,12 +187,8 @@ public sealed partial class MainWindow : Window, IDisposable
         pendingDocumentSnapshot?.Completion.TrySetCanceled();
         documentSyncSession.Reset();
 
-        if (canvasHost is not null)
-        {
-            canvasHost.MessageReceived -= CanvasHost_MessageReceived;
-            canvasHost.Dispose();
-            canvasHost = null;
-        }
+        foreach (CanvasSession session in CanvasSessions.ToArray()) DisposeCanvasSession(session);
+        collaborationSessions.Clear();
 
         GC.SuppressFinalize(this);
     }
@@ -208,15 +207,8 @@ public sealed partial class MainWindow : Window, IDisposable
                 ShowPage(MainPage.Canvas);
             }
 
-            canvasHost = new WebViewCanvasHost(CanvasWebView, () => CanvasEndpointConfiguration.Load(
-                Path.Combine(AppContext.BaseDirectory, "Config", "Secrets.json")).RequireCollaborationPage());
-            canvasHost.MessageReceived += CanvasHost_MessageReceived;
-            canvasHost.MessageRejected += (_, reason) => ViewModel.StatusText = reason;
-            canvasHost.ExternalNavigationBlocked += (_, uri) =>
-                ViewModel.StatusText = $"Blocked external navigation: {uri.Host}";
-
             string contentRoot = Path.Combine(AppContext.BaseDirectory, "CanvasContent");
-            await canvasHost.InitializeAsync(contentRoot);
+            await localCanvasSession.Host.InitializeAsync(contentRoot);
         }
         catch (Exception exception)
         {
@@ -307,7 +299,7 @@ public sealed partial class MainWindow : Window, IDisposable
             args.Cancel = true;
             return;
         }
-        if (!documentSyncSession.IsDirty && pendingPresentationConfigurations.Count == 0 && presentationSaveTasks.Count == 0 &&
+        if (!CanvasSessions.Any(session => session.Sync.IsDirty) && pendingPresentationConfigurations.Count == 0 && presentationSaveTasks.Count == 0 &&
             !HasPendingLinkedFolderSave && !HasPendingCollaborationPreview)
         {
             return;
@@ -319,7 +311,7 @@ public sealed partial class MainWindow : Window, IDisposable
         bool saved;
         try
         {
-            bool drawingSaved = await FlushCurrentDocumentAsync("windowClosing");
+            bool drawingSaved = await FlushCanvasSessionsAsync("windowClosing");
             bool presentationSaved = await FlushPresentationSettingsAsync();
             bool foldersSaved = await FlushLinkedFolderCatalogAsync();
             saved = drawingSaved && presentationSaved && foldersSaved;

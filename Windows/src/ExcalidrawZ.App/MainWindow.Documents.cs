@@ -110,7 +110,7 @@ public sealed partial class MainWindow
                 initialAppState: preferencesService.Preferences.CreateInitialAppState());
             await RefreshLinkedDocumentFolderAsync(created.Path);
 
-            if (canvasHost is not null && ViewModel.IsCanvasReady)
+            if (localCanvasSession.IsReady)
             {
                 await OpenDocumentAsync(created.Path);
                 ViewModel.StatusText = "New file";
@@ -182,7 +182,7 @@ public sealed partial class MainWindow
         if (isDisposed) return;
         string fullPath = Path.GetFullPath(path);
         long openGeneration = ++documentOpenRequestGeneration;
-        if (canvasHost is null || !ViewModel.IsCanvasReady)
+        if (canvasHost is null || !localCanvasSession.IsReady)
         {
             startupDocumentPath = fullPath;
             ShowPage(MainPage.Canvas);
@@ -242,15 +242,9 @@ public sealed partial class MainWindow
             if (canvasHost.IsCollaborationPage && !isRoomBackingDocument)
             {
                 // Local files must never be loaded into a connected cloud room.
-                currentCollaborationRoom = null;
                 startupDocumentPath = null;
-                collaborationPreviewDirty = false;
-                CompleteActiveFileCover();
-                ResetCurrentDocumentState();
-                ViewModel.IsCanvasReady = false;
-                fileLoadStarted = true;
-                await canvasHost.NavigateToEditorAsync();
-                if (isDisposed || openGeneration != documentOpenRequestGeneration) return;
+                ActivateCanvasSession(localCanvasSession);
+                CanvasWebView.IsHitTestVisible = false;
             }
 
             DocumentFileContent fileContent = await DocumentFileAccess.ReadAsync(fullPath);

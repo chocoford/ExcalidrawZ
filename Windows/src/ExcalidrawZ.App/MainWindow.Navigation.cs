@@ -199,9 +199,6 @@ public sealed partial class MainWindow
                 if (currentCollaborationRoom is not null)
                 {
                     startupDocumentPath = null;
-                    collaborationPreviewDirty = false;
-                    ResetCurrentDocumentState();
-                    currentCollaborationRoom = null;
                     ViewModel.StatusText = "Collaboration";
                     ShowPage(MainPage.Collaboration, PageTransitionDirection.Backward);
                     break;

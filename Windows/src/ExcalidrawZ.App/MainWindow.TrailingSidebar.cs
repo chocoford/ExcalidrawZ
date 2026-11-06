@@ -37,8 +37,16 @@ public sealed partial class MainWindow
     private bool isApplyingCanvasPreferences;
     private bool isApplyingCanvasBackgroundColor;
     private bool isApplyingCanvasDrawingSettings;
-    private bool customizeCanvasDrawingSettingsOverride;
-    private JsonObject currentCanvasDrawingSettings = new();
+    private bool customizeCanvasDrawingSettingsOverride
+    {
+        get => activeCanvasSession.CustomizeDrawingSettings;
+        set => activeCanvasSession.CustomizeDrawingSettings = value;
+    }
+    private JsonObject currentCanvasDrawingSettings
+    {
+        get => activeCanvasSession.DrawingSettings;
+        set => activeCanvasSession.DrawingSettings = value;
+    }
     private JsonObject appliedGlobalDrawingSettings = new();
 
     private void InitializeTrailingSidebar()
@@ -509,7 +517,7 @@ public sealed partial class MainWindow
             sendToCanvas: true);
     }
 
-    private void HandleCanvasDrawingSettingsChanged(BridgeMessage message)
+    private void HandleCanvasDrawingSettingsChanged(BridgeMessage message, CanvasSession session)
     {
         if (!message.Payload.TryGetProperty("settings", out JsonElement settings) ||
             settings.ValueKind != JsonValueKind.Object ||
@@ -518,13 +526,14 @@ public sealed partial class MainWindow
             return;
         }
 
-        JsonObject updated = (JsonObject)currentCanvasDrawingSettings.DeepClone();
+        JsonObject updated = (JsonObject)session.DrawingSettings.DeepClone();
         foreach ((string key, JsonNode? value) in AppPreferences.SelectDrawingSettings(settingsObject))
         {
             updated[key] = value?.DeepClone();
         }
         updated.Remove("currentItemStrokeWidth");
-        ApplyCanvasDrawingSettings(updated, sendToCanvas: false);
+        session.DrawingSettings = AppPreferences.SelectDrawingSettings(updated);
+        if (ReferenceEquals(activeCanvasSession, session)) ApplyCanvasDrawingSettingsPresentation();
     }
 
     private void ApplyCanvasDrawingSettings(JsonObject settings, bool sendToCanvas)

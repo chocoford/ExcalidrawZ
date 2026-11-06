@@ -20,7 +20,7 @@ public sealed class CanvasDocumentNavigationTests
     }
 
     [TestMethod]
-    public void ReenteringTheSameRoomAndSwitchingRoomsBothRequireFreshBootstrap()
+    public void NewRoomDocumentsAndReconnectsHaveIndependentBootstrapIdentities()
     {
         CanvasDocumentNavigation first = new(Origin, RoomId);
         CanvasDocumentNavigation reentered = new(Origin, RoomId);

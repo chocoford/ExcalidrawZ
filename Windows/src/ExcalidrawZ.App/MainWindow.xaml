@@ -1238,7 +1238,9 @@
           SizeChanged="CanvasPage_SizeChanged"
           Opacity="0">
               <Grid x:Name="CanvasWorkspace">
-                <controls:WebView2 x:Name="CanvasWebView" />
+                <Grid x:Name="CanvasWebViews">
+                  <controls:WebView2 x:Name="LocalCanvasWebView" />
+                </Grid>
                 <Border
                   x:Name="CanvasLibraryDropTarget"
                   AllowDrop="True"

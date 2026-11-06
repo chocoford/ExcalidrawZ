@@ -1,6 +1,6 @@
 namespace ExcalidrawZ.Canvas.Hosting;
 
-/// <summary>Identifies a full canvas document load, including repeated entries into the same room.</summary>
+/// <summary>Identifies a new canvas document load, including reconnecting a disconnected room.</summary>
 public sealed class CanvasDocumentNavigation
 {
     private ulong? navigationId;

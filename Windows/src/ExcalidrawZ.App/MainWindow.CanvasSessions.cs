@@ -1,0 +1,136 @@
+using ExcalidrawZ.App.ViewModels;
+using ExcalidrawZ.Canvas.Bridge;
+using ExcalidrawZ.Canvas.Hosting;
+using ExcalidrawZ.Canvas.Synchronization;
+using ExcalidrawZ.Domain.Documents;
+using System.Text.Json.Nodes;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+
+namespace ExcalidrawZ.App;
+
+public sealed partial class MainWindow
+{
+    // A surface owns its bridge and native save identity for its entire lifetime.
+    // Hiding it must not navigate, reset the scene, or disconnect its room.
+    private sealed class CanvasSession(WebView2 view, WebViewCanvasHost host, CollaborationRoomItem? room = null)
+    {
+        public WebView2 View { get; } = view;
+        public WebViewCanvasHost Host { get; } = host;
+        public CollaborationRoomItem? Room { get; } = room;
+        public DocumentSyncSession Sync { get; } = new();
+        public string? DocumentPath { get; set; }
+        public ExcalidrawDocument? DocumentBase { get; set; }
+        public string? DiskVersion { get; set; }
+        public PendingDocumentLoad? PendingLoad { get; set; }
+        public PendingDocumentSnapshot? PendingSnapshot { get; set; }
+        public bool IsReady { get; set; }
+        public bool IsFaulted { get; set; }
+        public string Tool { get; set; } = "selection";
+        public bool ToolLocked { get; set; }
+        public JsonObject DrawingSettings { get; set; } = new();
+        public bool CustomizeDrawingSettings { get; set; }
+        public bool PreviewDirty { get; set; }
+        public long PreviewRevision { get; set; }
+        public CancellationTokenSource? PreviewDelay { get; set; }
+        public Task? PreviewTask { get; set; }
+    }
+
+    private CanvasSession localCanvasSession = null!;
+    private CanvasSession activeCanvasSession = null!;
+    private readonly Dictionary<string, CanvasSession> collaborationSessions = new(StringComparer.Ordinal);
+    private WebViewCanvasHost? canvasHost => activeCanvasSession?.Host;
+    private WebView2 CanvasWebView => activeCanvasSession?.View ?? LocalCanvasWebView;
+    private CollaborationRoomItem? currentCollaborationRoom => activeCanvasSession?.Room;
+    private IEnumerable<CanvasSession> CanvasSessions => collaborationSessions.Values.Prepend(localCanvasSession);
+
+    private CanvasSession CreateCanvasSession(WebView2 view, CollaborationRoomItem? room = null)
+    {
+        WebViewCanvasHost host = new(view, () => CanvasEndpointConfiguration.Load(
+            Path.Combine(AppContext.BaseDirectory, "Config", "Secrets.json")).RequireCollaborationPage());
+        CanvasSession session = new(view, host, room) { DrawingSettings = CreateGlobalDrawingSettings() };
+        host.MessageReceived += CanvasHost_MessageReceived;
+        host.MessageRejected += (_, reason) =>
+        {
+            if (ReferenceEquals(activeCanvasSession, session)) ViewModel.StatusText = reason;
+        };
+        host.ExternalNavigationBlocked += (_, uri) =>
+        {
+            if (ReferenceEquals(activeCanvasSession, session)) ViewModel.StatusText = $"Blocked external navigation: {uri.Host}";
+        };
+        host.ProcessFailed += (_, _) =>
+        {
+            session.IsFaulted = true;
+            session.IsReady = false;
+            session.PendingLoad?.Completion.TrySetException(new IOException("The canvas process stopped."));
+            session.PendingSnapshot?.Completion.TrySetException(new IOException("The canvas process stopped."));
+            if (!ReferenceEquals(activeCanvasSession, session)) return;
+            ViewModel.IsCanvasReady = false;
+            if (room is not null)
+            {
+                HideCollaborationLoading();
+                ShowPage(MainPage.Collaboration);
+                CollaborationStatusBar.Title = "Room disconnected";
+                CollaborationStatusBar.Message = "Open the room again to reconnect.";
+                CollaborationStatusBar.Severity = InfoBarSeverity.Error;
+                CollaborationStatusBar.IsOpen = true;
+            }
+        };
+        return session;
+    }
+
+    private CanvasSession? FindCanvasSession(object? host) =>
+        CanvasSessions.FirstOrDefault(session => ReferenceEquals(session.Host, host));
+
+    private void ActivateCanvasSession(CanvasSession session)
+    {
+        if (!ReferenceEquals(activeCanvasSession, session))
+        {
+            CancelScheduledAutosave();
+            CancelScheduledAppStateAutosave();
+            InvalidateCurrentDocumentCoverIfNeeded();
+            CompleteActiveFileCover();
+            activeCanvasSession = session;
+            ResetFileHistorySession();
+            ResetPresentationSession();
+        }
+
+        foreach (CanvasSession surface in CanvasSessions)
+        {
+            bool active = ReferenceEquals(surface, session);
+            // Keep the WebView mounted (and the room connected) while it is hidden.
+            surface.View.Opacity = active ? 1 : 0;
+            surface.View.IsHitTestVisible = active && session.IsReady && !IsCollaborationLoading && activeFileOpenTransition is null;
+            surface.View.IsTabStop = active;
+            Microsoft.UI.Xaml.Controls.Canvas.SetZIndex(surface.View, active ? 1 : 0);
+        }
+        ViewModel.IsCanvasReady = session.IsReady && !session.IsFaulted;
+        ViewModel.IsDirty = session.Sync.IsDirty;
+        ViewModel.DocumentName = session.Room?.Name ??
+            (session.DocumentPath is { } path ? Path.GetFileNameWithoutExtension(path) : "No document");
+        SetActiveToolbarTool(session.Tool);
+        ToolLockButton.IsChecked = session.ToolLocked;
+        ToolLockIcon.Glyph = session.ToolLocked ? "\uE72E" : "\uE785";
+        ApplyToolbarToggleVisual(ToolLockButton, session.ToolLocked);
+        if (ViewModel.IsCanvasReady)
+        {
+            SyncCanvasTheme();
+            ApplyCanvasDrawingSettingsPresentation();
+            RefreshTrailingSidebarForLoadedDocument();
+            RequestCanvasPreferences();
+            if (session.Sync.IsDirty) ScheduleDocumentAutosave();
+        }
+    }
+
+    private void DisposeCanvasSession(CanvasSession session)
+    {
+        session.PreviewDelay?.Cancel();
+        session.PendingLoad?.Completion.TrySetCanceled();
+        session.PendingSnapshot?.Completion.TrySetCanceled();
+        session.Sync.Reset();
+        session.Host.MessageReceived -= CanvasHost_MessageReceived;
+        session.Host.Dispose();
+        session.View.Close();
+        if (!ReferenceEquals(session, localCanvasSession)) CanvasWebViews.Children.Remove(session.View);
+    }
+}

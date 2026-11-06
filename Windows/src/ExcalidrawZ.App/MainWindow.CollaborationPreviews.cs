@@ -11,12 +11,8 @@ public sealed partial class MainWindow
     private readonly CollaborationPreviewStore collaborationPreviewStore;
     private readonly SemaphoreSlim collaborationPreviewGate = new(1, 1);
     private readonly CancellationTokenSource collaborationPreviewLifetime = new();
-    private CancellationTokenSource? collaborationPreviewDelay;
-    private Task? collaborationPreviewTask;
-    private bool collaborationPreviewDirty;
-    private long collaborationPreviewRevision;
-
-    private bool HasPendingCollaborationPreview => collaborationPreviewDirty || collaborationPreviewTask is { IsCompleted: false };
+    private bool HasPendingCollaborationPreview => collaborationSessions.Values.Any(
+        session => session.PreviewDirty || session.PreviewTask is { IsCompleted: false });
 
     private void InitializeCollaborationPreview(CollaborationRoomItem room) =>
         room.PreviewDocument ??= SidebarDocumentItem.FromPath(collaborationPreviewStore.GetPath(room.RoomId),
@@ -33,61 +29,63 @@ public sealed partial class MainWindow
             ?.LocalDocumentPath ?? document.Path;
     }
 
-    private void MarkCollaborationPreviewDirty()
+    private void MarkCollaborationPreviewDirty() => MarkCollaborationPreviewDirty(activeCanvasSession);
+
+    private void MarkCollaborationPreviewDirty(CanvasSession session)
     {
-        if (isDisposed || currentCollaborationRoom is not { } room || !IsCollaborationPreviewContext(room)) return;
-        collaborationPreviewDirty = true;
-        ++collaborationPreviewRevision;
-        collaborationPreviewDelay?.Cancel();
+        if (isDisposed || session.Room is null || session.IsFaulted || !IsRetainedRoomSession(session)) return;
+        session.PreviewDirty = true;
+        ++session.PreviewRevision;
+        session.PreviewDelay?.Cancel();
         CancellationTokenSource delay = CancellationTokenSource.CreateLinkedTokenSource(collaborationPreviewLifetime.Token);
-        collaborationPreviewDelay = delay;
-        collaborationPreviewTask = UpdateCollaborationPreviewAfterDelayAsync(delay);
+        session.PreviewDelay = delay;
+        session.PreviewTask = UpdateCollaborationPreviewAfterDelayAsync(session, delay);
     }
 
-    private bool IsCollaborationPreviewContext(CollaborationRoomItem room) =>
-        documentSyncSession.LoadedPath is not { } loadedFile ||
-        string.Equals(loadedFile, room.LocalDocumentPath, StringComparison.OrdinalIgnoreCase);
+    private bool IsRetainedRoomSession(CanvasSession session) =>
+        session.Room is { } room && collaborationSessions.GetValueOrDefault(room.RoomId) == session;
 
-    private async Task UpdateCollaborationPreviewAfterDelayAsync(CancellationTokenSource delay)
+    private async Task UpdateCollaborationPreviewAfterDelayAsync(CanvasSession session, CancellationTokenSource delay)
     {
         try
         {
             await Task.Delay(TimeSpan.FromMilliseconds(750), delay.Token);
-            await CacheCurrentCollaborationPreviewAsync();
+            if (session.Sync.IsDirty) await SaveCanvasDocumentAsync(session, force: false, "roomChanged");
+            await CacheCollaborationPreviewAsync(session);
         }
         catch (OperationCanceledException) { }
         finally
         {
-            if (ReferenceEquals(collaborationPreviewDelay, delay)) collaborationPreviewDelay = null;
+            if (ReferenceEquals(session.PreviewDelay, delay)) session.PreviewDelay = null;
             delay.Dispose();
         }
     }
 
-    private async Task CacheCurrentCollaborationPreviewAsync()
+    private Task CacheCurrentCollaborationPreviewAsync() => CacheCollaborationPreviewAsync(activeCanvasSession);
+
+    private async Task CacheCollaborationPreviewAsync(CanvasSession session)
     {
-        if (isDisposed || !collaborationPreviewDirty) return;
+        if (isDisposed || !session.PreviewDirty || session.IsFaulted || !IsRetainedRoomSession(session)) return;
         CancellationToken token = collaborationPreviewLifetime.Token;
         bool entered = false;
         try
         {
             await collaborationPreviewGate.WaitAsync(token);
             entered = true;
-            if (isDisposed || !collaborationPreviewDirty || currentCollaborationRoom is not { PreviewDocument: { } cover } room ||
-                !IsCollaborationPreviewContext(room) || !ViewModel.IsCanvasReady || canvasHost is null ||
-                pendingDocumentLoad is not null || CurrentInsertContext is not { } context)
+            if (isDisposed || !session.PreviewDirty || !IsRetainedRoomSession(session) || session.IsFaulted ||
+                session.Room is not { PreviewDocument: { } cover } room || !session.IsReady || session.PendingLoad is not null)
                 return;
-            long revision = collaborationPreviewRevision;
+            string context = session.Sync.LoadedFileId ?? $"room:{room.RoomId}";
+            long revision = session.PreviewRevision;
             BridgeMessage request = BridgeMessage.Create(BridgeEvents.RequestExport, new { contextId = context, format = "snapshot" });
-            JsonElement reply = await canvasHost.Client.RequestAsync(request, BridgeEvents.DocumentExport, BridgeRequestTimeout, token);
-            // Keep room identity separate from local-file autosave, including joined rooms without a local file.
-            if (isDisposed || !ReferenceEquals(currentCollaborationRoom, room) || CurrentInsertContext != context ||
+            JsonElement reply = await session.Host.Client.RequestAsync(request, BridgeEvents.DocumentExport, BridgeRequestTimeout, token);
+            if (isDisposed || !IsRetainedRoomSession(session) ||
                 reply.GetProperty("contextId").GetString() != context || !ViewModel.CollaborationRooms.Contains(room)) return;
             ExcalidrawDocument snapshot = ExcalidrawDocument.Parse(reply.GetProperty("document").GetRawText());
             await collaborationPreviewStore.SaveAsync(room.RoomId, snapshot, token);
-            if (isDisposed) return;
+            if (isDisposed || !IsRetainedRoomSession(session)) return;
             cover.RefreshAfterSave();
-            if (ReferenceEquals(currentCollaborationRoom, room) && revision == collaborationPreviewRevision)
-                collaborationPreviewDirty = false;
+            if (revision == session.PreviewRevision) session.PreviewDirty = false;
             QueueMissingFileCovers();
         }
         catch (OperationCanceledException) { }
@@ -99,9 +97,22 @@ public sealed partial class MainWindow
         finally { if (entered) collaborationPreviewGate.Release(); }
     }
 
+    private async Task<bool> FlushCanvasSessionsAsync(string reason)
+    {
+        if (!await FlushCurrentDocumentAsync(reason)) return false;
+        foreach (CanvasSession session in CanvasSessions.ToArray())
+        {
+            session.PreviewDelay?.Cancel();
+            if (session.IsFaulted || ReferenceEquals(session, activeCanvasSession)) continue;
+            if (!await SaveCanvasDocumentAsync(session, force: false, reason)) return false;
+            await CacheCollaborationPreviewAsync(session);
+        }
+        return true;
+    }
+
     private void DisposeCollaborationPreviews()
     {
-        collaborationPreviewDelay?.Cancel();
+        foreach (CanvasSession session in collaborationSessions.Values) session.PreviewDelay?.Cancel();
         collaborationPreviewLifetime.Cancel();
         collaborationPreviewLifetime.Dispose();
     }

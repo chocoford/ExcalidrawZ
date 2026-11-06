@@ -46,6 +46,8 @@ public sealed class WebViewCanvasHost : IDisposable
 
     public event EventHandler<Uri>? ExternalNavigationBlocked;
 
+    public event EventHandler? ProcessFailed;
+
     public async Task InitializeAsync(string contentRoot, int port = CanvasServerPort)
     {
         ObjectDisposedException.ThrowIf(isDisposed, this);
@@ -55,12 +57,30 @@ public sealed class WebViewCanvasHost : IDisposable
         }
 
         string fullContentRoot = Path.GetFullPath(contentRoot);
-        canvasContentRoot = fullContentRoot;
         localServer = new LocalCanvasServer(fullContentRoot, port);
         localServer.Start();
         Uri serverBaseUri = localServer.BaseUri ??
             throw new InvalidOperationException("The local canvas server did not provide an origin.");
         localPage = new Uri(serverBaseUri, "index.html");
+
+        await InitializeCoreAsync(fullContentRoot);
+        documentNavigation = new CanvasDocumentNavigation(localPage);
+        webView.Source = documentNavigation.DocumentUri;
+    }
+
+    // Room surfaces share the installed assets, but never start another local server
+    // or navigate through the local editor before joining the cloud room.
+    public async Task InitializeRoomAsync(string contentRoot, string roomId, string username)
+    {
+        ObjectDisposedException.ThrowIf(isDisposed, this);
+        await InitializeCoreAsync(Path.GetFullPath(contentRoot));
+        await NavigateToRoomAsync(roomId, username);
+    }
+
+    private async Task InitializeCoreAsync(string contentRoot)
+    {
+        if (isInitialized) return;
+        canvasContentRoot = contentRoot;
 
         await webView.EnsureCoreWebView2Async();
         ObjectDisposedException.ThrowIf(isDisposed, this);
@@ -81,10 +101,9 @@ public sealed class WebViewCanvasHost : IDisposable
         coreWebView.NavigationStarting += OnNavigationStarting;
         coreWebView.NavigationCompleted += OnNavigationCompleted;
         coreWebView.NewWindowRequested += OnNewWindowRequested;
+        coreWebView.ProcessFailed += OnProcessFailed;
 
         isInitialized = true;
-        documentNavigation = new CanvasDocumentNavigation(localPage);
-        webView.Source = documentNavigation.DocumentUri;
     }
 
     public void Send(BridgeMessage message)
@@ -143,6 +162,7 @@ public sealed class WebViewCanvasHost : IDisposable
     public Task NavigateToEditorAsync()
     {
         EnsureInitialized();
+        if (localPage is null) throw new InvalidOperationException("This surface hosts a collaboration room.");
         RemoveCollaborationProfileScript();
         return NavigateAsync(localPage!, roomId: null);
     }
@@ -150,7 +170,7 @@ public sealed class WebViewCanvasHost : IDisposable
     private void EnsureInitialized()
     {
         ObjectDisposedException.ThrowIf(isDisposed, this);
-        if (!isInitialized || localPage is null)
+        if (!isInitialized)
             throw new InvalidOperationException("The canvas host has not been initialized.");
     }
 
@@ -206,6 +226,7 @@ public sealed class WebViewCanvasHost : IDisposable
             coreWebView.NavigationStarting -= OnNavigationStarting;
             coreWebView.NavigationCompleted -= OnNavigationCompleted;
             coreWebView.NewWindowRequested -= OnNewWindowRequested;
+            coreWebView.ProcessFailed -= OnProcessFailed;
         }
         localServer?.Dispose();
         ClearNativeAssetStreams();
@@ -294,6 +315,16 @@ public sealed class WebViewCanvasHost : IDisposable
     {
         if (!args.IsSuccess && documentNavigation?.IsCurrent(args.NavigationId) == true)
             navigationReady?.TrySetException(new IOException($"The canvas page could not load ({args.WebErrorStatus}). Try opening it again."));
+    }
+
+    private void OnProcessFailed(CoreWebView2 sender, CoreWebView2ProcessFailedEventArgs args)
+    {
+        if (args.ProcessFailedKind is not (CoreWebView2ProcessFailedKind.BrowserProcessExited or
+            CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.FrameRenderProcessExited)) return;
+        IOException error = new("The canvas process stopped. Open the room again to reconnect.");
+        navigationReady?.TrySetException(error);
+        Client.FailPending(error);
+        ProcessFailed?.Invoke(this, EventArgs.Empty);
     }
 
     private void OnNewWindowRequested(

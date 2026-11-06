@@ -90,6 +90,27 @@ test('Updating a retained room profile preserves its seeded document and live sc
   assert.ok(!h.posts.some(message => ['canvas.ready', 'document.loaded', 'document.changed'].includes(message.event)));
 });
 
+test('Retained room runtimes keep their snapshots and edits isolated', async () => {
+  const rooms = await Promise.all(['a', 'b'].map(async name => {
+    const h = await harness({ getCurrentFileSnapshot: async () => ({
+      elements: [{ id: name }], appState: { scrollX: name === 'a' ? 10 : 20 }, files: {},
+    }) }, { location: { hash: `#room=room-${name},key-${name}` } }, false);
+    return { h, name, contextId: `room:room-${name},key-${name}` };
+  }));
+  for (const { h, contextId, name } of rooms) {
+    const id = h.send('document.requestExport', { contextId, format: 'snapshot' });
+    await h.settle();
+    const result = h.posts.find(message => message.correlationId === id);
+    assert.equal(result.payload.contextId, contextId);
+    assert.equal(result.payload.document.elements[0].id, name);
+  }
+  rooms[0].h.context.window.webkit.messageHandlers.excalidrawZ.postMessage({
+    event: 'onStateChanged', data: { data: { dirty: true, contentDirty: true, revision: 2 } },
+  });
+  assert.equal(rooms[0].h.posts.find(message => message.event === 'document.changed').payload.contextId, rooms[0].contextId);
+  assert.ok(!rooms[1].h.posts.some(message => message.event === 'document.changed'));
+});
+
 test('Invalid profile updates fail without invoking the room helper', async () => {
   let updates = 0;
   const h = await harness({ setExcalidrawCollabInfo: async () => updates++ });
