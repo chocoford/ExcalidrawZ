@@ -154,6 +154,13 @@ public sealed class WebViewCanvasHost : IDisposable
             throw new InvalidOperationException("The canvas host has not been initialized.");
     }
 
+    public void UpdateCollaborationUsername(string username)
+    {
+        EnsureInitialized();
+        if (IsCollaborationPage)
+            Send(BridgeMessage.Create(BridgeEvents.SetCollaborationProfile, new { username }));
+    }
+
     private void RemoveCollaborationProfileScript()
     {
         if (collaborationProfileScriptId is not { } id) return;

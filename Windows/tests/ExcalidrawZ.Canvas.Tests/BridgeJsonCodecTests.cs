@@ -7,6 +7,28 @@ namespace ExcalidrawZ.Canvas.Tests;
 public sealed class BridgeJsonCodecTests
 {
     [TestMethod]
+    public void CollaborationProfileUsesAValidatedNativeCommand()
+    {
+        BridgeMessage command = BridgeMessage.Create(BridgeEvents.SetCollaborationProfile,
+            new { username = "A \"quoted\" name 雪" });
+        string json = BridgeJsonCodec.Serialize(command, BridgeDirection.NativeToJavaScript);
+        BridgeParseResult result = BridgeJsonCodec.Deserialize(json, BridgeDirection.NativeToJavaScript);
+        Assert.IsTrue(result.IsSuccess);
+        Assert.AreEqual("A \"quoted\" name 雪", result.Message!.Payload.GetProperty("username").GetString());
+        Assert.IsFalse(BridgeJsonCodec.Deserialize(json, BridgeDirection.JavaScriptToNative).IsSuccess);
+    }
+
+    [TestMethod]
+    public void CollaborationProfileRejectsMissingAndEmptyNames()
+    {
+        foreach (object payload in new object[] { new { }, new { username = " " }, new { username = 123 } })
+        {
+            BridgeMessage command = BridgeMessage.Create(BridgeEvents.SetCollaborationProfile, payload);
+            Assert.ThrowsExactly<ArgumentException>(() => BridgeJsonCodec.Serialize(command, BridgeDirection.NativeToJavaScript));
+        }
+    }
+
+    [TestMethod]
     public async Task DeserializeAcceptsVersionedFixture()
     {
         string fixturePath = Path.Combine(

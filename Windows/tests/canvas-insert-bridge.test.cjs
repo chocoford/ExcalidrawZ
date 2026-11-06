@@ -64,6 +64,43 @@ async function harness(overrides = {}, globals = {}, loadDocument = true) {
   return { posts, calls, send, settle, context, listeners };
 }
 
+test('Updating a retained room profile preserves its seeded document and live scene', async () => {
+  let loads = 0, stored = JSON.stringify({ username: 'Before', color: 'purple' });
+  const scene = { elements: [{ id: 'live-edit' }], appState: { scrollX: 123 }, files: {} };
+  const profiles = [];
+  const h = await harness({
+    loadFileBuffer: async (_, fileId, requestId) => { loads++; return { fileId, requestId }; },
+    setExcalidrawCollabInfo: async profile => profiles.push(profile),
+    getCurrentFileSnapshot: async () => scene,
+  }, { location: { hash: '#room=room-a,key-a' } });
+  h.context.window.localStorage = { getItem: () => stored, setItem: (_, value) => stored = value };
+  const username = 'A "quoted" name 雪';
+  h.send('canvas.setCollaborationProfile', { username });
+  await h.settle();
+  assert.equal(profiles[0].username, username);
+  assert.equal(JSON.parse(stored).color, 'purple');
+  assert.equal(JSON.parse(stored).username, username);
+  assert.equal(loads, 1);
+  const id = h.send('document.requestExport', { contextId: 'file-a', format: 'snapshot' });
+  await h.settle();
+  const result = h.posts.find(message => message.correlationId === id);
+  assert.equal(result.event, 'document.export');
+  assert.equal(result.payload.document.elements[0].id, 'live-edit');
+  assert.equal(result.payload.document.appState.scrollX, 123);
+  assert.ok(!h.posts.some(message => ['canvas.ready', 'document.loaded', 'document.changed'].includes(message.event)));
+});
+
+test('Invalid profile updates fail without invoking the room helper', async () => {
+  let updates = 0;
+  const h = await harness({ setExcalidrawCollabInfo: async () => updates++ });
+  for (const username of ['', ' ', 123]) {
+    const id = h.send('canvas.setCollaborationProfile', { username });
+    await h.settle();
+    assert.equal(h.posts.find(message => message.correlationId === id).event, 'bridge.error');
+  }
+  assert.equal(updates, 0);
+});
+
 test('Mermaid inserts through core, acknowledges and schedules autosave', async () => {
   const h = await harness();
   const id = h.send('canvas.insertContent', { contextId: 'file-a', kind: 'mermaid', source: 'graph TD; A-->B' });

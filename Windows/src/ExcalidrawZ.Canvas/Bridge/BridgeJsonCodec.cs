@@ -189,6 +189,7 @@ public static class BridgeJsonCodec
                 ValidateTheme(message.Payload),
             BridgeEvents.RequestExport => CanvasExportValidation.ValidateRequest(message.Payload),
             BridgeEvents.SetTheme => ValidateTheme(message.Payload),
+            BridgeEvents.SetCollaborationProfile => ValidateStringProperty(message.Payload, "username"),
             BridgeEvents.SetTool => ValidateTool(message.Payload),
             BridgeEvents.ToggleToolLock => null,
             BridgeEvents.PerformKeyboardAction => ValidateForwardedKeyboardAction(message.Payload),

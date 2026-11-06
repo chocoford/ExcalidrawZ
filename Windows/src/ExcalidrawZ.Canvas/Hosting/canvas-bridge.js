@@ -745,6 +745,19 @@
           break;
         }
 
+        case "canvas.setCollaborationProfile": {
+          const username = message.payload.username;
+          if (typeof username !== "string" || !username.trim()) {
+            throw new Error("The collaboration display name must not be empty.");
+          }
+          const profile = { username };
+          let previous = {};
+          try { previous = JSON.parse(window.localStorage.getItem("excalidraw-collab")) || {}; } catch {}
+          window.localStorage.setItem("excalidraw-collab", JSON.stringify({ ...previous, ...profile }));
+          await helper.setExcalidrawCollabInfo(profile);
+          break;
+        }
+
         case "canvas.setTool": {
           const tool = message.payload.tool;
           const action = toolbarActions[tool];

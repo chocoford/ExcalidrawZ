@@ -34,6 +34,7 @@ public static class BridgeEvents
     public const string RequestPreview = "document.requestPreview";
     public const string RequestExport = "document.requestExport";
     public const string SetTheme = "canvas.setTheme";
+    public const string SetCollaborationProfile = "canvas.setCollaborationProfile";
     public const string SetTool = "canvas.setTool";
     public const string ToggleToolLock = "canvas.toggleToolLock";
     public const string PerformKeyboardAction = "canvas.performKeyboardAction";
@@ -84,6 +85,7 @@ public static class BridgeEvents
         RequestPreview,
         RequestExport,
         SetTheme,
+        SetCollaborationProfile,
         SetTool,
         ToggleToolLock,
         PerformKeyboardAction,
