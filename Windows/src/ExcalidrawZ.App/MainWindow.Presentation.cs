@@ -25,7 +25,8 @@ public sealed partial class MainWindow
     private bool presentationReady;
     private string? presentationBackground;
     private PresentationWindow? presentationWindow;
-    private bool IsPresentationVisible => currentPage == MainPage.Canvas && isTrailingSidebarOpen && activeTrailingSidebarTab == TrailingSidebarTab.Presentation;
+    private bool IsPresentationVisible => subscriptionEntitlements.CanUsePresentation && currentPage == MainPage.Canvas &&
+        isTrailingSidebarOpen && activeTrailingSidebarTab == TrailingSidebarTab.Presentation;
     private string? PresentationStorageKey => currentDocumentPath is { } path ? PresentationConfigurationStore.FileKey(path)
         : currentCollaborationRoom is { } room ? PresentationConfigurationStore.RoomKey(room.RoomId) : null;
 
@@ -33,7 +34,7 @@ public sealed partial class MainWindow
     {
         CanvasPresentationPanel.ConfigurationChanged += (_, configuration) =>
         {
-            if (isDisposed || presentationPanelKey is not { } key) return;
+            if (isDisposed || !subscriptionEntitlements.CanUsePresentation || presentationPanelKey is not { } key) return;
             editedPresentationConfigurations[key] = configuration;
             TrackPresentationTask(SavePresentationAsync(key, configuration), isSave: true);
             UpdatePresentationHeader();
@@ -76,7 +77,7 @@ public sealed partial class MainWindow
     private void UpdatePresentationHeader()
     {
         var visible = CanvasPresentationPanel.Slides.Where(item => !item.Page.IsHidden).ToArray();
-        PresentationStartHeaderButton.IsEnabled = !isDisposed && pendingDocumentLoad is null && presentationReady &&
+        PresentationStartHeaderButton.IsEnabled = subscriptionEntitlements.CanUsePresentation && !isDisposed && pendingDocumentLoad is null && presentationReady &&
             presentationPanelContext == CurrentInsertContext && visible.Length > 0 && visible.All(item => item.Preview is not null && item.PreviewKey == item.Theme + item.Frame.RenderKey);
     }
     private void InvalidatePresentation(bool delayed = false)
@@ -124,13 +125,15 @@ public sealed partial class MainWindow
     private async Task<JsonElement> RequestPresentationAsync(string eventName, object payload, CancellationToken token)
     {
         if (canvasHost is null || isDisposed) throw new OperationCanceledException();
+        if (!subscriptionEntitlements.CanUsePresentation) throw new InvalidOperationException("Presentation requires Starter or above.");
         var message = BridgeMessage.Create(eventName, payload);
         string responseEvent = eventName == BridgeEvents.RequestPresentationFrames ? BridgeEvents.PresentationFrames : BridgeEvents.DocumentPreview;
         return await canvasHost.Client.RequestAsync(message, responseEvent, TimeSpan.FromSeconds(30), token);
     }
     private async Task LoadPresentationAsync(string context, string key, long generation, CancellationToken token)
     {
-        bool IsCurrent() => !isDisposed && !token.IsCancellationRequested && generation == presentationGeneration && context == CurrentInsertContext && pendingDocumentLoad is null;
+        bool IsCurrent() => subscriptionEntitlements.CanUsePresentation && !isDisposed && !token.IsCancellationRequested &&
+            generation == presentationGeneration && context == CurrentInsertContext && pendingDocumentLoad is null;
         try
         {
             string theme = GetEffectiveTheme();
@@ -178,8 +181,9 @@ public sealed partial class MainWindow
         presentationBackground = null;
         if (!isDisposed) CanvasPresentationPanel.Clear(currentDocumentPath is not null || currentCollaborationRoom is not null);
     }
-    private void PresentationStartHeaderButton_Click(object sender, RoutedEventArgs args)
+    private async void PresentationStartHeaderButton_Click(object sender, RoutedEventArgs args)
     {
+        if (!await RequirePresentationAccessAsync()) return;
         UpdatePresentationHeader();
         if (!PresentationStartHeaderButton.IsEnabled) return;
         var slides = CanvasPresentationPanel.Slides.Where(item => !item.Page.IsHidden && item.Preview is not null)

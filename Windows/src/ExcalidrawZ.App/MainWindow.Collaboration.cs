@@ -59,6 +59,7 @@ public sealed partial class MainWindow
         isCreatingCollaborationRoom = true;
         try
         {
+            if (!await RequireRoomRegistrationAccessAsync()) return;
             await ShowCreateCollaborationRoomAsync();
         }
         catch (Exception exception)
@@ -146,6 +147,7 @@ public sealed partial class MainWindow
 
     private async Task CreateAndEnterCollaborationRoomAsync(string name, string? sourceDocumentPath, string username)
     {
+        if (isDisposed || !await RequireRoomRegistrationAccessAsync()) return;
         CollaborationRoomLink link = CollaborationRoomLink.Create(name);
         string localDocumentPath = await CreateCollaborationDocumentAsync(sourceDocumentPath);
         if (isDisposed) return;
@@ -156,11 +158,13 @@ public sealed partial class MainWindow
             IsOwner: true,
             DateTimeOffset.UtcNow,
             localDocumentPath);
-        await AddAndEnterRoomAsync(room, username, seedLocalDocument: sourceDocumentPath is not null);
+        if (!await AddAndEnterRoomAsync(room, username, seedLocalDocument: sourceDocumentPath is not null))
+            File.Delete(localDocumentPath);
     }
 
     private async void JoinRoomButton_Click(object sender, RoutedEventArgs e)
     {
+        if (isDisposed || !await RequireRoomRegistrationAccessAsync()) return;
         JoinCollaborationRoomDialogContent content = new();
         ContentDialog dialog = new()
         {
@@ -197,20 +201,29 @@ public sealed partial class MainWindow
         }
     }
 
-    private async Task AddAndEnterRoomAsync(CollaborationRoomItem room, string username, bool seedLocalDocument = false)
+    private async Task<bool> AddAndEnterRoomAsync(CollaborationRoomItem room, string username, bool seedLocalDocument = false)
     {
-        InitializeCollaborationPreview(room);
-        CollaborationRoomItem? existing = ViewModel.CollaborationRooms.FirstOrDefault(
-            item => string.Equals(item.RoomId, room.RoomId, StringComparison.Ordinal));
-        if (existing is not null)
+        // Recheck admission at the mutation boundary, including callbacks from
+        // the source browser and joins that were already open when the list changed.
+        await collaborationRoomAdmissionGate.WaitAsync();
+        try
         {
-            ViewModel.CollaborationRooms.Remove(existing);
-            room = existing;
+            if (isDisposed || !await RequireRoomRegistrationAccessAsync(room.RoomId)) return false;
+            InitializeCollaborationPreview(room);
+            CollaborationRoomItem? existing = ViewModel.CollaborationRooms.FirstOrDefault(
+                item => string.Equals(item.RoomId, room.RoomId, StringComparison.Ordinal));
+            if (existing is not null)
+            {
+                ViewModel.CollaborationRooms.Remove(existing);
+                room = existing;
+            }
+            ViewModel.CollaborationRooms.Insert(0, room);
+            UpdateCollaborationEmptyState();
+            await SaveCollaborationRoomsAsync();
         }
-        ViewModel.CollaborationRooms.Insert(0, room);
-        UpdateCollaborationEmptyState();
-        await SaveCollaborationRoomsAsync();
+        finally { collaborationRoomAdmissionGate.Release(); }
         await EnterCollaborationRoomAsync(room, username, seedLocalDocument);
+        return true;
     }
 
     private async Task EnterCollaborationRoomAsync(CollaborationRoomItem room, string username, bool seedLocalDocument = false)
@@ -233,6 +246,7 @@ public sealed partial class MainWindow
         try
         {
             if (isDisposed) return;
+            if (!await RequireRoomConnectionAccessAsync(room.RoomId)) return;
             bool canReuse = collaborationSessions.TryGetValue(room.RoomId, out session) &&
                 session.IsReady && !session.IsFaulted;
             if (!canReuse)
@@ -376,7 +390,7 @@ public sealed partial class MainWindow
         }
         void RootChanged(XamlRoot sender, XamlRootChangedEventArgs args) => UpdateLayout();
         UpdateLayout();
-        content.CloseRequested += (_, _) => dialog.Hide();
+        content.CloseRequested += (_, _) => DispatcherQueue.TryEnqueue(() => dialog.Hide());
         dialog.Closing += (_, args) => { if (content.IsCreating && !isDisposed) args.Cancel = true; };
         dialog.Opened += async (_, _) => await content.InitializeAsync(defaultGroupPath);
         xamlRoot.Changed += RootChanged;
@@ -386,6 +400,11 @@ public sealed partial class MainWindow
         {
             xamlRoot.Changed -= RootChanged;
             collaborationSourceDialog = null;
+        }
+        if (pendingSubscriptionUpgradeReason is { } reason)
+        {
+            pendingSubscriptionUpgradeReason = null;
+            await ShowSubscriptionUpgradeAsync(reason);
         }
     }
 

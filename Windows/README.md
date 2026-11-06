@@ -56,6 +56,32 @@ keep the actual address out of source files, tests, and committed configuration.
 Missing configuration leaves ordinary local drawings available and reports an
 error when entering collaboration, without falling back to a local room page.
 
+### Subscription access
+
+Windows currently uses Free access until a verified subscription provider is
+connected. Free permits one saved collaboration room and one connected room.
+Creating or joining another saved room opens an upgrade prompt; connecting a
+different saved room requires disconnecting the current room first. Reopening
+the retained room reuses its connection without consuming another slot. Existing
+room records above the limit remain available and are never removed automatically.
+
+Presentation requires Starter or above, matching macOS. Free users see an
+introduction in the inspector and a native plan prompt instead of slide controls;
+the underlying presentation requests and playback entry also enforce access.
+PDF export, libraries, local drawings and file history retain their existing access.
+The shared policy includes the Apple plan tiers, legacy room memberships,
+optimized MCP and Max AI model requirements. AI/MCP themselves remain unavailable
+on Windows. Buying, restoring and validating subscriptions are not integrated in
+this build; the prompt explains this and offers no checkout action. Local settings
+and Debug builds do not grant paid access.
+
+Manual validation: try creating/joining a second room, reenter a retained room,
+disconnect and open a different existing room, and remove a saved room before
+adding another. Restore a list containing several rooms and confirm none are
+deleted. Open Presentation from both a local file and a room: the Free inspector
+must show its introduction without requesting slide previews, and its plan prompt
+must support Escape, the upper-right close button, narrow windows and both themes.
+
 ## Product Direction
 
 The Windows app should preserve the main ExcalidrawZ product model:

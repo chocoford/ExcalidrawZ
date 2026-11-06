@@ -180,6 +180,7 @@ public sealed partial class MainWindow : Window, IDisposable
         libraryPreviewCancellation.Dispose();
         importLibraryCancellation?.Cancel();
         collaborationSourceDialog?.Hide();
+        subscriptionUpgradeDialog?.Hide();
         historyPreviewCancellation.Cancel();
         _ = DisposeFileHistoryAsync();
         _ = DisposePresentationAsync();

@@ -145,7 +145,9 @@ public sealed partial class MainWindow
             ? Visibility.Visible : Visibility.Collapsed;
         CanvasHistoryPanel.Visibility = activeTrailingSidebarTab == TrailingSidebarTab.History
             ? Visibility.Visible : Visibility.Collapsed;
-        CanvasPresentationPanel.Visibility = activeTrailingSidebarTab == TrailingSidebarTab.Presentation
+        CanvasPresentationPanel.Visibility = activeTrailingSidebarTab == TrailingSidebarTab.Presentation && subscriptionEntitlements.CanUsePresentation
+            ? Visibility.Visible : Visibility.Collapsed;
+        PresentationUpgradePanel.Visibility = activeTrailingSidebarTab == TrailingSidebarTab.Presentation && !subscriptionEntitlements.CanUsePresentation
             ? Visibility.Visible : Visibility.Collapsed;
         bool unavailable = activeTrailingSidebarTab is not
             (TrailingSidebarTab.Preferences or TrailingSidebarTab.Search or TrailingSidebarTab.Library or TrailingSidebarTab.History or TrailingSidebarTab.Presentation);
@@ -166,7 +168,7 @@ public sealed partial class MainWindow
 
         LibraryOptionsHeaderButton.Visibility = activeTrailingSidebarTab == TrailingSidebarTab.Library
             ? Visibility.Visible : Visibility.Collapsed;
-        PresentationStartHeaderButton.Visibility = activeTrailingSidebarTab == TrailingSidebarTab.Presentation
+        PresentationStartHeaderButton.Visibility = activeTrailingSidebarTab == TrailingSidebarTab.Presentation && subscriptionEntitlements.CanUsePresentation
             ? Visibility.Visible : Visibility.Collapsed;
         AiChatIslandHeaderButton.Visibility = activeTrailingSidebarTab == TrailingSidebarTab.AiChat
             ? Visibility.Visible : Visibility.Collapsed;

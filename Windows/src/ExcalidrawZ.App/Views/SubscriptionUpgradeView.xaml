@@ -1,0 +1,44 @@
+<UserControl
+  x:Class="ExcalidrawZ.App.Views.SubscriptionUpgradeView"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <UserControl.KeyboardAccelerators>
+    <KeyboardAccelerator Key="Escape" Invoked="Close_Invoked" />
+  </UserControl.KeyboardAccelerators>
+  <Grid RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="24">
+    <Grid ColumnDefinitions="*,32" ColumnSpacing="16">
+      <StackPanel Spacing="8">
+        <TextBlock Text="Free plan" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        <TextBlock x:Name="ReasonTitle" FontSize="24" FontWeight="SemiBold" TextWrapping="WrapWholeWords" />
+      </StackPanel>
+      <Button Grid.Column="1" Width="32" Height="32" MinWidth="32" Padding="0" VerticalAlignment="Top"
+        Style="{StaticResource SubtleButtonStyle}" Click="Close_Click"
+        AutomationProperties.Name="Close" ToolTipService.ToolTip="Close (Esc)">
+        <FontIcon FontSize="14" Glyph="&#xE711;" />
+      </Button>
+    </Grid>
+    <TextBlock x:Name="ReasonDescription" Grid.Row="1" TextWrapping="WrapWholeWords"
+      Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+    <Border Grid.Row="2" Padding="20" CornerRadius="8" BorderThickness="1"
+      Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+      <StackPanel Spacing="16">
+        <TextBlock Text="Starter and above" FontSize="18" FontWeight="SemiBold" />
+        <Grid ColumnDefinitions="20,*" ColumnSpacing="12">
+          <FontIcon Glyph="&#xE73E;" FontSize="14" VerticalAlignment="Top" Margin="0,3,0,0"
+            Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+          <TextBlock Grid.Column="1" Text="Unlimited saved and connected collaboration rooms" TextWrapping="WrapWholeWords" />
+        </Grid>
+        <Grid ColumnDefinitions="20,*" ColumnSpacing="12">
+          <FontIcon Glyph="&#xE73E;" FontSize="14" VerticalAlignment="Top" Margin="0,3,0,0"
+            Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+          <TextBlock Grid.Column="1" Text="Presentation with slide transitions and speaker notes" TextWrapping="WrapWholeWords" />
+        </Grid>
+      </StackPanel>
+    </Border>
+    <StackPanel Grid.Row="3" Spacing="16">
+      <TextBlock Text="Purchases and restoring subscriptions are not available in this Windows build yet."
+        FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="WrapWholeWords" />
+      <Button x:Name="DoneButton" Content="Got it" HorizontalAlignment="Right" MinWidth="96" Click="Close_Click" />
+    </StackPanel>
+  </Grid>
+</UserControl>
