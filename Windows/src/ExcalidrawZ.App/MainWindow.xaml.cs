@@ -102,6 +102,7 @@ public sealed partial class MainWindow : Window, IDisposable
         InitializeFileHistory();
         InitializePresentation();
         InitializeTrailingSidebar();
+        InitializeWindowMenu();
         SettingsViewControl.CaptureDrawingSettings = CaptureCurrentDrawingSettings;
         ApplySettings();
         systemSettings.ColorValuesChanged += SystemSettings_ColorValuesChanged;
@@ -149,6 +150,7 @@ public sealed partial class MainWindow : Window, IDisposable
         }
 
         isDisposed = true;
+        DisposeTitleBarInput();
         HideCollaborationLoading();
         DisposeCollaborationPreviews();
         linkedFolderReads.Cancel();
@@ -199,6 +201,8 @@ public sealed partial class MainWindow : Window, IDisposable
     private async void RootGrid_Loaded(object sender, RoutedEventArgs e)
     {
         RootGrid.Loaded -= RootGrid_Loaded;
+        UpdateWindowHeader();
+        QueueTitleBarRegions();
         SetActiveToolbarTool(activeToolbarTool);
         UpdateCanvasToolbarLayout();
         _ = RevalidateLinkedFoldersAsync();
@@ -223,8 +227,9 @@ public sealed partial class MainWindow : Window, IDisposable
     {
         if (args.PropertyName is nameof(MainWindowViewModel.WindowTitle))
         {
-            Title = ViewModel.WindowTitle;
+            UpdateWindowHeader();
         }
+        UpdateWindowMenuState();
     }
 
     private void RootGrid_Tapped(object sender, TappedRoutedEventArgs args)

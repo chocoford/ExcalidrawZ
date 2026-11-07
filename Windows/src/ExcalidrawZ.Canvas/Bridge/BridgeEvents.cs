@@ -27,6 +27,7 @@ public static class BridgeEvents
     public const string SearchResults = "canvas.searchResults";
     public const string SearchRequested = "canvas.searchRequested";
     public const string ExportRequested = "canvas.exportRequested";
+    public const string WindowCommandRequested = "canvas.windowCommandRequested";
     public const string InsertContent = "canvas.insertContent";
 
     public const string OpenDocument = "document.open";
@@ -38,6 +39,7 @@ public static class BridgeEvents
     public const string SetTool = "canvas.setTool";
     public const string ToggleToolLock = "canvas.toggleToolLock";
     public const string PerformKeyboardAction = "canvas.performKeyboardAction";
+    public const string PerformCanvasCommand = "canvas.performCommand";
     public const string RequestCanvasPreferences = "canvas.requestPreferences";
     public const string SetCanvasPreferences = "canvas.setPreferences";
     public const string SetDrawingSettings = "canvas.setDrawingSettings";
@@ -74,6 +76,7 @@ public static class BridgeEvents
         SearchResults,
         SearchRequested,
         ExportRequested,
+        WindowCommandRequested,
         PresentationFrames,
     };
 
@@ -89,6 +92,7 @@ public static class BridgeEvents
         SetTool,
         ToggleToolLock,
         PerformKeyboardAction,
+        PerformCanvasCommand,
         InsertContent,
         RequestMermaidPreview,
         RequestMathPreview,

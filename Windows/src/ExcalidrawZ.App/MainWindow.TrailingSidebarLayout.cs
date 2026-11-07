@@ -56,7 +56,6 @@ public sealed partial class MainWindow
         trailingSidebarInset = inset;
         // Resize the actual WebView viewport; never translate or scale its parent.
         CanvasWorkspace.Margin = new Thickness(0, 0, inset, 0);
-        CanvasToolbarHost.Margin = new Thickness(0, 0, inset, 0);
         TrailingSidebarPane.Width = trailingSidebarWidth;
         TrailingSidebarPaneTranslation.X = trailingSidebarWidth - inset;
         QueueCanvasToolbarLayout();

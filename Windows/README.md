@@ -46,6 +46,31 @@ incremental builds cannot mix files from different Excalidraw versions.
 
 Use `-p:Platform=ARM64` for the ARM64 target.
 
+### Window menu and toolbar
+
+The window has one top row: Back and the application menus on the left, drawing
+tools in the remaining middle area, and native caption buttons on the right.
+The top row omits filenames; the taskbar window title retains the current file.
+A dedicated blank area remains
+available for dragging the window. Menu commands reuse the existing document,
+editing and view flows. The menu contains only File, Edit, View and Help. File
+retains basic new/open/recent/save/close/exit commands; Edit retains undo/redo and
+selection actions; View retains actual size and fit drawing. Insertion, export,
+inspector tabs, folder management, settings and collaboration navigation use their
+existing toolbar, sidebar or contextual entry points instead of menu duplicates.
+Canvas editing and view actions use the shared core helpers;
+Ctrl+N/O/S/W inside the WebView request native file actions rather than browser
+file commands. Commands that require a drawing remain disabled while it loads.
+
+Manually verify Alt access keys, both menu and canvas keyboard actions, window
+dragging and caption buttons, and resizing at 100%, 150% and 200% display scaling.
+The menu scrolls horizontally at narrow widths while reserving caption-button
+space and the compact active-tool picker. Verify that Back, every visible drawing
+tool, overflow and insert menus remain clickable without dragging the window.
+Opening either sidebar must leave the top toolbar in place. Confirm that opening
+a file cannot send an edit to the preceding drawing, and that navigation between
+Home, files, settings and rooms updates the header's interactive regions.
+
 ### Private collaboration configuration
 
 Copy `src/ExcalidrawZ.App/Config/Secrets.example.json` to `Secrets.json` in the

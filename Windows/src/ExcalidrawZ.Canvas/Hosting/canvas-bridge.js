@@ -235,6 +235,15 @@
   };
 
   window.addEventListener("keydown", (event) => {
+    if (coreReady && !event.defaultPrevented && !event.repeat && !event.isComposing &&
+        (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey) {
+      const command = { n: "new-file", o: "open-file", s: "save-file", w: "close-file" }[event.key.toLowerCase()];
+      if (command) {
+        event.preventDefault(); event.stopImmediatePropagation();
+        post("canvas.windowCommandRequested", { command });
+        return;
+      }
+    }
     if (coreReady && canvasContextId() && !isApplyingDocument && !event.repeat && !event.isComposing &&
         (event.ctrlKey || event.metaKey) && event.shiftKey && !event.altKey && event.key.toLowerCase() === "s") {
       event.preventDefault();
@@ -742,6 +751,41 @@
             throw new Error("The requested canvas theme is invalid.");
           }
           helper.toggleColorTheme(theme);
+          break;
+        }
+
+        case "canvas.performCommand": {
+          if (isApplyingDocument || isInsertingContent || !canvasContextId() || message.payload.contextId !== canvasContextId())
+            throw new Error("The target canvas has changed or is still loading.");
+          switch (message.payload.command) {
+            case "undo": await helper.undo(); break;
+            case "redo": await helper.redo(); break;
+            case "delete-selection": helper.toggleToolbarAction("Backspace"); break;
+            case "select-all": {
+              const api = helper._api;
+              if (!api?.getSceneElements || !api?.updateScene) throw new Error("The canvas is not ready for selection.");
+              const state = api.getAppState?.() ?? {};
+              if (state.viewModeEnabled || state.selectedLinearElement?.isEditing)
+                throw new Error("Selection is unavailable in the current editing mode.");
+              api.updateScene({ appState: { selectedElementIds: Object.fromEntries(api.getSceneElements()
+                .filter(element => !element.isDeleted && !element.locked && !(element.type === "text" && element.containerId))
+                .map(element => [element.id, true])), selectedGroupIds: {}, editingGroupId: null, selectedLinearElement: null } });
+              break;
+            }
+            case "zoom-fit": await helper.zoomToFit({}); break;
+            case "zoom-reset": await helper.zoomTo(1); break;
+            case "zoom-in":
+            case "zoom-out": {
+              const camera = await helper.getCamera();
+              if (isApplyingDocument || message.payload.contextId !== canvasContextId())
+                throw new Error("The target canvas has changed or is still loading.");
+              const zoom = Number(camera?.zoom?.value ?? camera?.zoom);
+              if (!Number.isFinite(zoom) || zoom <= 0) throw new Error("The canvas camera is not ready.");
+              await helper.zoomTo(Math.max(0.1, Math.min(30, zoom * (message.payload.command === "zoom-in" ? 1.25 : 0.8))));
+              break;
+            }
+            default: throw new Error("The requested canvas command is not supported.");
+          }
           break;
         }
 

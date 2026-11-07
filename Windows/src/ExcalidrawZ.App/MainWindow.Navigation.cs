@@ -184,7 +184,9 @@ public sealed partial class MainWindow
         ShowPage(MainPage.Settings, PageTransitionDirection.Forward);
     }
 
-    private async void TitleBarBackButton_Click(object sender, RoutedEventArgs e)
+    private async void TitleBarBackButton_Click(object sender, RoutedEventArgs e) => await NavigateBackAsync();
+
+    private async Task NavigateBackAsync()
     {
         switch (currentPage)
         {
@@ -241,6 +243,8 @@ public sealed partial class MainWindow
         if (page != MainPage.Canvas) HideCollaborationLoading();
         if (previousPage == MainPage.Canvas && page != MainPage.Canvas) InvalidateCurrentDocumentCoverIfNeeded();
         currentPage = page;
+        UpdateWindowHeader();
+        UpdateWindowMenuState();
         if (page != MainPage.Home) HomeSearchBox.IsSuggestionListOpen = false;
         if (page != MainPage.Canvas) CompleteTrailingSidebarAnimation();
         PreparePageVisibility(previousPage, page);

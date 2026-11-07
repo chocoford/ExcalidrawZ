@@ -196,6 +196,7 @@ public sealed partial class MainWindow
     {
         if (historyActionRunning) return;
         historyActionRunning = true;
+        UpdateWindowMenuState();
         detail.SetBusy(true);
         try
         {
@@ -206,13 +207,19 @@ public sealed partial class MainWindow
             QueueFileHistoryRefresh();
         }
         catch (Exception exception) { if (!isDisposed) detail.ShowError(exception.Message); }
-        finally { historyActionRunning = false; if (!isDisposed) detail.SetBusy(false); }
+        finally
+        {
+            historyActionRunning = false;
+            UpdateWindowMenuState();
+            if (!isDisposed) detail.SetBusy(false);
+        }
     }
 
     private async Task RestoreFileCheckpointAsync(DocumentSaveTarget target, FileHistoryItem item, FileHistoryDetailView detail, Flyout flyout)
     {
         if (historyActionRunning) return;
         historyActionRunning = true;
+        UpdateWindowMenuState();
         detail.SetBusy(true);
         await documentTransitionGate.WaitAsync();
         bool canvasWasInteractive = CanvasWebView.IsHitTestVisible;
@@ -288,6 +295,7 @@ public sealed partial class MainWindow
                 detail.SetBusy(false);
             }
             historyActionRunning = false;
+            UpdateWindowMenuState();
             documentTransitionGate.Release();
         }
     }

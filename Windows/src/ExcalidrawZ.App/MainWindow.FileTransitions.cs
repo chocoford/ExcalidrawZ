@@ -150,6 +150,7 @@ public sealed partial class MainWindow
         activeFileOpenTransition = null;
         CanvasWebView.IsHitTestVisible = true;
         CanvasToolbar.IsHitTestVisible = true;
+        UpdateWindowMenuState();
     }
 
     private void CancelFileOpenTransition(FileOpenTransition? transition, bool restoreCanvas = true)

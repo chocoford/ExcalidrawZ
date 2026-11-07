@@ -64,6 +64,96 @@ async function harness(overrides = {}, globals = {}, loadDocument = true) {
   return { posts, calls, send, settle, context, listeners };
 }
 
+test('Native edit menu commands use the same core undo, redo and delete actions', async () => {
+  const actions = [];
+  const h = await harness({ undo: () => actions.push('undo'), redo: () => actions.push('redo'),
+    toggleToolbarAction: key => actions.push(key) });
+  for (const command of ['undo', 'redo', 'delete-selection']) {
+    h.send('canvas.performCommand', { contextId: 'file-a', command }); await h.settle();
+  }
+  assert.deepEqual(actions, ['undo', 'redo', 'Backspace']);
+  assert.ok(!h.posts.some(message => ['bridge.error', 'document.loaded', 'document.changed'].includes(message.event)));
+});
+
+test('Select all excludes deleted, locked and bound text and leaves scene elements unchanged', async () => {
+  const scene = [{ id: 'shape', type: 'rectangle' }, { id: 'locked', locked: true }, { id: 'deleted', isDeleted: true },
+    { id: 'label', type: 'text', containerId: 'shape' }, { id: 'text', type: 'text' }];
+  const before = JSON.stringify(scene), updates = [];
+  let viewModeEnabled = false;
+  const h = await harness({ _api: { getSceneElements: () => scene, getAppState: () => ({ viewModeEnabled }), updateScene: value => updates.push(value) } });
+  h.send('canvas.performCommand', { contextId: 'file-a', command: 'select-all' }); await h.settle();
+  assert.deepEqual(Object.keys(updates[0].appState.selectedElementIds), ['shape', 'text']);
+  assert.equal(updates[0].appState.editingGroupId, null);
+  assert.equal(JSON.stringify(scene), before);
+  viewModeEnabled = true;
+  const id = h.send('canvas.performCommand', { contextId: 'file-a', command: 'select-all' }); await h.settle();
+  assert.equal(h.posts.find(message => message.correlationId === id).event, 'bridge.error');
+  assert.equal(updates.length, 1);
+});
+
+test('View menu zoom commands use the live camera and core viewport helpers', async () => {
+  const zooms = [], fits = [];
+  let zoom = 2;
+  const h = await harness({ getCamera: () => ({ zoom }), zoomTo: value => zooms.push(value), zoomToFit: value => fits.push(value) });
+  for (const command of ['zoom-in', 'zoom-out', 'zoom-reset', 'zoom-fit']) {
+    h.send('canvas.performCommand', { contextId: 'file-a', command }); await h.settle();
+  }
+  assert.deepEqual(zooms, [2.5, 1.6, 1]); assert.equal(fits.length, 1);
+  zoom = { value: 30 };
+  h.send('canvas.performCommand', { contextId: 'file-a', command: 'zoom-in' }); await h.settle();
+  assert.equal(zooms.at(-1), 30);
+  zoom = 0.1;
+  h.send('canvas.performCommand', { contextId: 'file-a', command: 'zoom-out' }); await h.settle();
+  assert.equal(zooms.at(-1), 0.1);
+});
+
+test('Stale, unsupported and loading menu commands cannot edit another drawing', async () => {
+  const actions = [];
+  const h = await harness({ undo: () => actions.push('undo') });
+  for (const payload of [{ contextId: 'file-b', command: 'undo' }, { contextId: 'file-a', command: 'eval' }]) {
+    const id = h.send('canvas.performCommand', payload); await h.settle();
+    assert.equal(h.posts.find(message => message.correlationId === id).event, 'bridge.error');
+  }
+  let finish;
+  h.context.window.excalidrawZHelper.loadFileBuffer = (_, fileId, requestId) => new Promise(resolve => finish = () => resolve({ fileId, requestId }));
+  h.send('document.open', { document: { elements: [] }, fileId: 'file-b' });
+  const id = h.send('canvas.performCommand', { contextId: 'file-a', command: 'undo' }); await h.settle();
+  assert.equal(h.posts.find(message => message.correlationId === id).event, 'bridge.error');
+  assert.equal(actions.length, 0);
+  finish(); await h.settle();
+  h.send('canvas.performCommand', { contextId: 'file-b', command: 'undo' }); await h.settle();
+  assert.deepEqual(actions, ['undo']);
+});
+
+test('Changing drawings while reading the camera prevents a late menu zoom', async () => {
+  let finish;
+  const zooms = [];
+  const h = await harness({ getCamera: () => new Promise(resolve => finish = resolve), zoomTo: value => zooms.push(value) });
+  const id = h.send('canvas.performCommand', { contextId: 'file-a', command: 'zoom-in' }); await h.settle();
+  h.send('document.open', { document: { elements: [] }, fileId: 'file-b' }); await h.settle();
+  finish({ zoom: 2 }); await h.settle();
+  assert.equal(h.posts.find(message => message.correlationId === id).event, 'bridge.error');
+  assert.equal(zooms.length, 0);
+});
+
+test('File shortcuts inside WebView request native window actions and preserve export and editing keys', async () => {
+  const h = await harness();
+  for (const [key, command] of [['n', 'new-file'], ['o', 'open-file'], ['s', 'save-file'], ['w', 'close-file']]) {
+    const event = keyEvent('keydown', key, { ctrlKey: true }); h.listeners.keydown(event);
+    assert.ok(event.defaultPrevented);
+    assert.equal(h.posts.at(-1).event, 'canvas.windowCommandRequested');
+    assert.equal(h.posts.at(-1).payload.command, command);
+  }
+  for (const key of ['c', 'v', 'z']) {
+    const event = keyEvent('keydown', key, { ctrlKey: true }); h.listeners.keydown(event);
+    assert.equal(event.defaultPrevented, false);
+  }
+  const exportEvent = keyEvent('keydown', 's', { ctrlKey: true, shiftKey: true }); h.listeners.keydown(exportEvent);
+  assert.equal(h.posts.at(-1).event, 'canvas.exportRequested');
+  const composing = keyEvent('keydown', 'n', { ctrlKey: true, isComposing: true }); h.listeners.keydown(composing);
+  assert.equal(composing.defaultPrevented, false);
+});
+
 test('Updating a retained room profile preserves its seeded document and live scene', async () => {
   let loads = 0, stored = JSON.stringify({ username: 'Before', color: 'purple' });
   const scene = { elements: [{ id: 'live-edit' }], appState: { scrollX: 123 }, files: {} };
@@ -591,7 +681,9 @@ test('Ctrl+Shift+S in the canvas requests native export without opening the core
   assert.equal(key.propagationStopped, true);
   assert.equal(h.posts[0].event, 'canvas.exportRequested');
   h.listeners.keydown(keyEvent('keydown', 's', { ctrlKey: true }));
-  assert.equal(h.posts.length, 1);
+  assert.equal(h.posts.length, 2);
+  assert.equal(h.posts[1].event, 'canvas.windowCommandRequested');
+  assert.equal(h.posts[1].payload.command, 'save-file');
 });
 
 test('Core syntax failures return to the dialog without a success or dirty event', async () => {

@@ -15,7 +15,9 @@ namespace ExcalidrawZ.App;
 
 public sealed partial class MainWindow
 {
-    private async void OpenButton_Click(object sender, RoutedEventArgs e)
+    private async void OpenButton_Click(object sender, RoutedEventArgs e) => await PickAndOpenDocumentAsync();
+
+    private async Task PickAndOpenDocumentAsync()
     {
         try
         {

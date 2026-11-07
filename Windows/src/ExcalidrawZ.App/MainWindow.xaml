@@ -5,7 +5,7 @@
   xmlns:controls="using:Microsoft.UI.Xaml.Controls"
   xmlns:views="using:ExcalidrawZ.App.Views">
 
-  <Grid x:Name="RootGrid" Background="Transparent" RowDefinitions="40,*" KeyboardAcceleratorPlacementMode="Hidden">
+  <Grid x:Name="RootGrid" Background="Transparent" RowDefinitions="44,*" KeyboardAcceleratorPlacementMode="Hidden">
     <Grid.KeyboardAccelerators>
       <KeyboardAccelerator
         Invoked="NewFileKeyboardAccelerator_Invoked"
@@ -16,16 +16,15 @@
         Key="F"
         Modifiers="Control" />
       <KeyboardAccelerator Invoked="CanvasExportKeyboardAccelerator_Invoked" Key="S" Modifiers="Control,Shift" />
+      <KeyboardAccelerator Invoked="WindowMenuKeyboardAccelerator_Invoked" Key="O" Modifiers="Control" />
+      <KeyboardAccelerator Invoked="WindowMenuKeyboardAccelerator_Invoked" Key="S" Modifiers="Control" />
+      <KeyboardAccelerator Invoked="WindowMenuKeyboardAccelerator_Invoked" Key="W" Modifiers="Control" />
     </Grid.KeyboardAccelerators>
-    <Grid
-      x:Name="AppTitleBar"
-      Grid.Row="0"
-      Padding="0,0,148,0"
-      Background="Transparent"
-      ColumnDefinitions="Auto,Auto,8,*">
+    <Grid x:Name="AppTitleBar" Grid.Row="0" Padding="8,0,148,0" Background="Transparent"
+      ColumnDefinitions="Auto,Auto,*,64" SizeChanged="AppTitleBar_SizeChanged">
+      <StackPanel x:Name="TitleBarNavigation" Orientation="Horizontal" VerticalAlignment="Center">
       <Button
         x:Name="TitleBarBackButton"
-        Grid.Column="0"
         Width="36"
         Height="32"
         MinWidth="36"
@@ -47,27 +46,22 @@
         </Button.KeyboardAccelerators>
         <FontIcon FontSize="12" Glyph="&#xE72B;" />
       </Button>
-
-      <StackPanel
-        x:Name="AppIdentityPanel"
-        Grid.Column="1"
-        Orientation="Horizontal"
-        VerticalAlignment="Center">
-        <Image
-          Width="16"
-          Height="16"
-          Margin="0,0,7,0"
-          Source="ms-appx:///Assets/AppIcon.png" />
-        <TextBlock
-          x:Name="AppTitleText"
-          MaxWidth="180"
-          VerticalAlignment="Center"
-          Style="{StaticResource CaptionTextBlockStyle}"
-          Text="ExcalidrawZ"
-          TextTrimming="CharacterEllipsis" />
+        <Image x:Name="TitleBarAppIcon" Width="16" Height="16" Margin="4,0,8,0"
+          Source="ms-appx:///Assets/AppIcon.png" IsHitTestVisible="False">
+          <Image.RenderTransform>
+            <TranslateTransform X="1" />
+          </Image.RenderTransform>
+        </Image>
       </StackPanel>
+      <ScrollViewer x:Name="AppMenuHost" Grid.Column="1" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
+        HorizontalScrollMode="Auto" VerticalScrollMode="Disabled" VerticalAlignment="Center" SizeChanged="AppMenuHost_SizeChanged">
+        <MenuBar x:Name="AppMenuBar" FontSize="12" Background="Transparent" Padding="0" />
+      </ScrollViewer>
+      <TextBlock x:Name="AppTitleText" Grid.Column="2" Margin="12,0" MaxWidth="180" Text="ExcalidrawZ"
+        VerticalAlignment="Center" HorizontalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}"
+        TextTrimming="CharacterEllipsis" IsHitTestVisible="False" />
 
-      <Grid x:Name="CanvasToolbarHost" Grid.Column="3" SizeChanged="CanvasToolbarHost_SizeChanged">
+      <Grid x:Name="CanvasToolbarHost" Grid.Column="2" Margin="12,0" SizeChanged="CanvasToolbarHost_SizeChanged">
       <StackPanel
         x:Name="CanvasToolbar"
         Height="34"
@@ -76,6 +70,7 @@
         Opacity="0.36"
         Orientation="Horizontal"
         Spacing="7"
+        SizeChanged="TitleBarControl_SizeChanged"
         VerticalAlignment="Center"
         Visibility="Collapsed">
         <StackPanel.OpacityTransition>

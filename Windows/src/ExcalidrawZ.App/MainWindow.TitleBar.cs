@@ -1,0 +1,106 @@
+using Microsoft.UI.Input;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml;
+using Windows.Foundation;
+using Windows.Graphics;
+
+namespace ExcalidrawZ.App;
+
+public sealed partial class MainWindow
+{
+    private XamlRoot? titleBarXamlRoot;
+    private InputNonClientPointerSource? titleBarInput;
+    private bool titleBarRegionsQueued;
+
+    private void AppTitleBar_SizeChanged(object sender, SizeChangedEventArgs args) => QueueTitleBarRegions();
+    private void AppMenuHost_SizeChanged(object sender, SizeChangedEventArgs args) => QueueTitleBarRegions();
+    private void TitleBarControl_SizeChanged(object sender, SizeChangedEventArgs args) => QueueTitleBarRegions();
+    private void TitleBarRoot_Changed(XamlRoot sender, XamlRootChangedEventArgs args) => QueueTitleBarRegions();
+
+    private void QueueTitleBarRegions()
+    {
+        if (isDisposed || titleBarRegionsQueued || AppTitleBar?.IsLoaded != true) return;
+        titleBarRegionsQueued = true;
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            titleBarRegionsQueued = false;
+            if (isDisposed || AppTitleBar.XamlRoot is not { } root) return;
+            if (!ReferenceEquals(titleBarXamlRoot, root))
+            {
+                if (titleBarXamlRoot is not null) titleBarXamlRoot.Changed -= TitleBarRoot_Changed;
+                titleBarXamlRoot = root;
+                root.Changed += TitleBarRoot_Changed;
+            }
+            double scale = root.RasterizationScale;
+            double left = AppWindow.TitleBar.LeftInset / scale;
+            double right = AppWindow.TitleBar.RightInset / scale;
+            AppTitleBar.Padding = new(8 + left, 0, 8 + right, 0);
+
+            bool canvas = currentPage == MainPage.Canvas;
+            double usableWidth = Math.Max(0, AppTitleBar.ActualWidth - AppTitleBar.Padding.Left - AppTitleBar.Padding.Right);
+            double dragWidth = AppTitleBar.ColumnDefinitions[3].Width.Value;
+            double toolbarMargins = CanvasToolbarHost.Margin.Left + CanvasToolbarHost.Margin.Right;
+            // Even narrow windows retain the active-tool picker, menus and a drag area.
+            AppMenuHost.MaxWidth = Math.Max(0, usableWidth - TitleBarNavigation.ActualWidth - dragWidth -
+                (canvas ? TitleBarToolbarMinimumWidth() + toolbarMargins + 8 : 0));
+            AppTitleBar.UpdateLayout();
+            UpdateCanvasToolbarLayout();
+            AppTitleBar.UpdateLayout();
+
+            Rect titleBounds = AppTitleBar.TransformToVisual(RootGrid).TransformBounds(
+                new Rect(AppTitleBar.Padding.Left, 0, usableWidth, AppTitleBar.ActualHeight));
+            List<RectInt32> regions = [];
+            AddTitleBarPassthrough(regions, TitleBarBackButton, scale, titleBounds);
+            AddTitleBarPassthrough(regions, AppMenuHost, scale, titleBounds);
+            if (canvas) AddTitleBarPassthrough(regions, CanvasToolbar, scale, titleBounds, CanvasToolbarHost);
+            titleBarInput ??= InputNonClientPointerSource.GetForWindowId(AppWindow.Id);
+            titleBarInput.SetRegionRects(NonClientRegionKind.Passthrough, regions.ToArray());
+        });
+    }
+
+    private double TitleBarToolbarMinimumWidth() =>
+        ToolLockButton.Width + HorizontalChrome(ToolLockSurface) + HorizontalChrome(CanvasToolGroupSurface) +
+        DenseToolPickerButton.Width +
+        MoreToolsButton.Width + HorizontalChrome(MoreToolsSurface) + CanvasToolbar.Spacing * 2;
+
+    private void AddTitleBarPassthrough(List<RectInt32> regions, FrameworkElement element, double scale,
+        Rect titleBounds, FrameworkElement? clipOwner = null)
+    {
+        if (element.Visibility != Visibility.Visible || element.ActualWidth <= 0 || element.ActualHeight <= 0) return;
+        Rect bounds = element.TransformToVisual(RootGrid).TransformBounds(new Rect(0, 0, element.ActualWidth, element.ActualHeight));
+        double left = Math.Max(bounds.Left, titleBounds.Left), top = Math.Max(bounds.Top, titleBounds.Top);
+        double right = Math.Min(bounds.Right, titleBounds.Right), bottom = Math.Min(bounds.Bottom, titleBounds.Bottom);
+        if (clipOwner is not null)
+        {
+            Rect clip = clipOwner.TransformToVisual(RootGrid).TransformBounds(new Rect(0, 0, clipOwner.ActualWidth, clipOwner.ActualHeight));
+            left = Math.Max(left, clip.Left); top = Math.Max(top, clip.Top);
+            right = Math.Min(right, clip.Right); bottom = Math.Min(bottom, clip.Bottom);
+        }
+        if (right <= left || bottom <= top) return;
+        int x = (int)Math.Floor(left * scale), y = (int)Math.Floor(top * scale);
+        regions.Add(new(x, y, (int)Math.Ceiling(right * scale) - x, (int)Math.Ceiling(bottom * scale) - y));
+    }
+
+    private void UpdateWindowHeader()
+    {
+        bool canvas = currentPage == MainPage.Canvas;
+        AppTitleText.Text = currentPage switch
+        {
+            MainPage.Canvas => string.Empty,
+            MainPage.FileHome => Path.GetFileName(activeGroupPath),
+            MainPage.Collaboration => "Collaboration",
+            MainPage.Settings => "Settings",
+            _ => "ExcalidrawZ",
+        };
+        AppTitleText.Visibility = canvas ? Visibility.Collapsed : Visibility.Visible;
+        Title = canvas ? ViewModel.WindowTitle : "ExcalidrawZ";
+        QueueTitleBarRegions();
+    }
+
+    private void DisposeTitleBarInput()
+    {
+        if (titleBarXamlRoot is not null) titleBarXamlRoot.Changed -= TitleBarRoot_Changed;
+        titleBarXamlRoot = null;
+        titleBarInput = null;
+    }
+}

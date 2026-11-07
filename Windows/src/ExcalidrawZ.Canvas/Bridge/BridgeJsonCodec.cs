@@ -167,6 +167,9 @@ public static class BridgeJsonCodec
                 : ValidateArrayProperty(message.Payload, "results"),
             BridgeEvents.SearchRequested => null,
             BridgeEvents.ExportRequested => null,
+            BridgeEvents.WindowCommandRequested => message.Payload.TryGetProperty("command", out JsonElement windowCommand) &&
+                windowCommand.ValueKind == JsonValueKind.String && CanvasMenuCommands.IsWindowCommand(windowCommand.GetString())
+                ? null : "The requested window command is not supported.",
             BridgeEvents.PresentationFrames => message.CorrelationId is null
                 ? "Presentation frames must include correlationId."
                 : ValidateStringProperty(message.Payload, "contextId") ?? ValidatePresentationFrames(message.Payload),
@@ -193,6 +196,9 @@ public static class BridgeJsonCodec
             BridgeEvents.SetTool => ValidateTool(message.Payload),
             BridgeEvents.ToggleToolLock => null,
             BridgeEvents.PerformKeyboardAction => ValidateForwardedKeyboardAction(message.Payload),
+            BridgeEvents.PerformCanvasCommand => ValidateStringProperty(message.Payload, "contextId") ??
+                (message.Payload.TryGetProperty("command", out JsonElement canvasCommand) && canvasCommand.ValueKind == JsonValueKind.String &&
+                 CanvasMenuCommands.IsSupported(canvasCommand.GetString()) ? null : "The requested canvas command is not supported."),
             BridgeEvents.RequestCanvasPreferences => null,
             BridgeEvents.SetCanvasPreferences =>
                 ValidateObjectProperty(message.Payload, "preferences"),

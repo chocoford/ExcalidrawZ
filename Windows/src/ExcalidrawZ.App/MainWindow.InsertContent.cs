@@ -30,8 +30,12 @@ public sealed partial class MainWindow
 
     private async void InsertContentMenu_Click(object sender, RoutedEventArgs e)
     {
-        if (isInsertDialogOpen || exportDialog is not null || sender is not MenuFlyoutItem { Tag: string kind } ||
-            !ViewModel.IsCanvasReady || CurrentInsertContext is not { } contextId) return;
+        if (sender is MenuFlyoutItem { Tag: string kind }) await ShowInsertContentAsync(kind);
+    }
+
+    private async Task ShowInsertContentAsync(string kind)
+    {
+        if (!CanUseCanvasMenuCommands || CurrentInsertContext is not { } contextId) return;
         isInsertDialogOpen = true;
         try
         {

@@ -144,6 +144,10 @@ public sealed partial class MainWindow
             case BridgeEvents.ExportRequested:
                 await ShowDrawingExportAsync();
                 break;
+            case BridgeEvents.WindowCommandRequested:
+                string command = message.Payload.GetProperty("command").GetString()!;
+                await RunMenuActionAsync(command, () => ExecuteWindowCommandAsync(command));
+                break;
             case BridgeEvents.PdfDropRequested:
                 await HandlePdfDropAsync(message.Payload);
                 break;
@@ -304,6 +308,7 @@ public sealed partial class MainWindow
     private void CanvasToolbarHost_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         QueueCanvasToolbarLayout();
+        QueueTitleBarRegions();
     }
 
     private void QueueCanvasToolbarLayout()
@@ -404,6 +409,7 @@ public sealed partial class MainWindow
             : Visibility.Collapsed;
         ConfigureToolMenu(ToolbarOverflowButton, overflowTools);
         appliedCanvasToolbarLayout = layoutSignature;
+        QueueTitleBarRegions();
     }
 
     private static double HorizontalChrome(Border? border) => border is null
