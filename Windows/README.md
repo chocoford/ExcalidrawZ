@@ -107,6 +107,9 @@ retain them. It does not enable AI, submit prompts or
 create conversations. Check that its full content can scroll in a narrow or short
 inspector, and that light, dark and high-contrast colors remain readable.
 
+My Files file, group and library-root menus omit File Explorer reveal actions.
+Files and folders in linked local storage retain their existing reveal commands.
+
 The self-rendered plan sheet follows the macOS feature showcase, Starter/Pro/Max
 cards, monthly/yearly comparison and Max 3x/10x selector, with its close button at
 the upper right. Reference USD prices come from the macOS source catalog, not a

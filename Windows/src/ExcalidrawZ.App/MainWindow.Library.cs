@@ -45,9 +45,12 @@ public sealed partial class MainWindow
         moveMenu.IsEnabled = moveMenu.Items.Count > 0;
         flyout.Items.Add(moveMenu);
 
-        flyout.Items.Add(new MenuFlyoutSeparator());
-        flyout.Items.Add(MenuItem("Show in File Explorer", "\uE8B7", () =>
-            RevealInFileExplorer(document.Path)));
+        if (!libraryWorkspace.IsInLibrary(document.Path))
+        {
+            flyout.Items.Add(new MenuFlyoutSeparator());
+            flyout.Items.Add(MenuItem("Show in File Explorer", "\uE8B7", () =>
+                RevealInFileExplorer(document.Path)));
+        }
         flyout.Items.Add(new MenuFlyoutSeparator());
         flyout.Items.Add(MenuItem("Move to Recycle Bin", "\uE74D", async () =>
             await DeleteDocumentAsync(document)));
@@ -102,8 +105,6 @@ public sealed partial class MainWindow
             await RenameGroupAsync(group));
         rename.IsEnabled = !group.IsDefault;
         flyout.Items.Add(rename);
-        flyout.Items.Add(MenuItem("Show in File Explorer", "\uE8B7", () =>
-            RevealInFileExplorer(group.Path)));
         flyout.Items.Add(new MenuFlyoutSeparator());
         MenuFlyoutItem delete = MenuItem("Move to Recycle Bin", "\uE74D", async () =>
             await DeleteGroupAsync(group));
@@ -118,8 +119,6 @@ public sealed partial class MainWindow
         flyout.Items.Add(MenuItem("Create group", "\uE8F4", async () =>
             await ShowCreateGroupDialogAsync(libraryRootPath)));
         flyout.Items.Add(CreateImportMenu(defaultGroupPath, libraryRootPath));
-        flyout.Items.Add(MenuItem("Show library in File Explorer", "\uE8B7", () =>
-            RevealInFileExplorer(libraryRootPath)));
         return flyout;
     }
 
