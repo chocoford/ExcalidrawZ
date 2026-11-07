@@ -1,0 +1,180 @@
+<UserControl
+  x:Class="ExcalidrawZ.App.Views.AIChatWelcomeView"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:media="using:Microsoft.UI.Xaml.Media">
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Default">
+          <SolidColorBrush x:Key="WelcomeCardBrush" Color="#66FFFFFF" />
+          <SolidColorBrush x:Key="WelcomeLineBrush" Color="#24FFFFFF" />
+          <SolidColorBrush x:Key="WelcomeBlueBrush" Color="#0078D4" />
+          <SolidColorBrush x:Key="WelcomePinkBrush" Color="#CE378A" />
+          <SolidColorBrush x:Key="WelcomePurpleBrush" Color="#8554CE" />
+          <SolidColorBrush x:Key="WelcomeOrangeBrush" Color="#BA650B" />
+          <SolidColorBrush x:Key="WelcomeBlueTint" Color="#260078D4" />
+          <SolidColorBrush x:Key="WelcomePinkTint" Color="#26CE378A" />
+          <SolidColorBrush x:Key="WelcomePurpleTint" Color="#268554CE" />
+          <SolidColorBrush x:Key="WelcomeOrangeTint" Color="#26BA650B" />
+          <LinearGradientBrush x:Key="WelcomeTopBrush" StartPoint="0,0" EndPoint="0.5,1">
+            <GradientStop Offset="0" Color="#476BCAFF" /><GradientStop Offset="0.22" Color="#248FA1FF" /><GradientStop Offset="0.45" Color="#008FA1FF" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="WelcomeBottomBrush" StartPoint="0.5,0" EndPoint="1,1">
+            <GradientStop Offset="0.56" Color="#00D885FF" /><GradientStop Offset="0.78" Color="#24D885FF" /><GradientStop Offset="1" Color="#47FF7ACA" />
+          </LinearGradientBrush>
+          <media:RadialGradientBrush x:Key="WelcomeGlowBrush">
+            <GradientStop Offset="0" Color="#668D91F5" /><GradientStop Offset="0.45" Color="#38B96DEA" /><GradientStop Offset="1" Color="#00EA74C5" />
+          </media:RadialGradientBrush>
+          <LinearGradientBrush x:Key="WelcomeSymbolBrush" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Offset="0" Color="{ThemeResource SystemAccentColor}" /><GradientStop Offset="0.5" Color="#A76BE0" /><GradientStop Offset="1" Color="#DF66AE" />
+          </LinearGradientBrush>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="WelcomeCardBrush" Color="#0FFFFFFF" />
+          <SolidColorBrush x:Key="WelcomeLineBrush" Color="#24FFFFFF" />
+          <SolidColorBrush x:Key="WelcomeBlueBrush" Color="#70BCFF" />
+          <SolidColorBrush x:Key="WelcomePinkBrush" Color="#F58BC9" />
+          <SolidColorBrush x:Key="WelcomePurpleBrush" Color="#BE9BFF" />
+          <SolidColorBrush x:Key="WelcomeOrangeBrush" Color="#FFBD75" />
+          <SolidColorBrush x:Key="WelcomeBlueTint" Color="#2670BCFF" />
+          <SolidColorBrush x:Key="WelcomePinkTint" Color="#26F58BC9" />
+          <SolidColorBrush x:Key="WelcomePurpleTint" Color="#26BE9BFF" />
+          <SolidColorBrush x:Key="WelcomeOrangeTint" Color="#26FFBD75" />
+          <LinearGradientBrush x:Key="WelcomeTopBrush" StartPoint="0,0" EndPoint="0.5,1">
+            <GradientStop Offset="0" Color="#476BCAFF" /><GradientStop Offset="0.22" Color="#248FA1FF" /><GradientStop Offset="0.45" Color="#008FA1FF" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="WelcomeBottomBrush" StartPoint="0.5,0" EndPoint="1,1">
+            <GradientStop Offset="0.56" Color="#00D885FF" /><GradientStop Offset="0.78" Color="#24D885FF" /><GradientStop Offset="1" Color="#47FF7ACA" />
+          </LinearGradientBrush>
+          <media:RadialGradientBrush x:Key="WelcomeGlowBrush">
+            <GradientStop Offset="0" Color="#668D91F5" /><GradientStop Offset="0.45" Color="#38B96DEA" /><GradientStop Offset="1" Color="#00EA74C5" />
+          </media:RadialGradientBrush>
+          <LinearGradientBrush x:Key="WelcomeSymbolBrush" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Offset="0" Color="{ThemeResource SystemAccentColor}" /><GradientStop Offset="0.5" Color="#A76BE0" /><GradientStop Offset="1" Color="#DF66AE" />
+          </LinearGradientBrush>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="HighContrast">
+          <SolidColorBrush x:Key="WelcomeCardBrush" Color="{ThemeResource SystemColorWindowColor}" />
+          <SolidColorBrush x:Key="WelcomeLineBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+          <SolidColorBrush x:Key="WelcomeBlueBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+          <SolidColorBrush x:Key="WelcomePinkBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+          <SolidColorBrush x:Key="WelcomePurpleBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+          <SolidColorBrush x:Key="WelcomeOrangeBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+          <SolidColorBrush x:Key="WelcomeBlueTint" Color="{ThemeResource SystemColorWindowColor}" />
+          <SolidColorBrush x:Key="WelcomePinkTint" Color="{ThemeResource SystemColorWindowColor}" />
+          <SolidColorBrush x:Key="WelcomePurpleTint" Color="{ThemeResource SystemColorWindowColor}" />
+          <SolidColorBrush x:Key="WelcomeOrangeTint" Color="{ThemeResource SystemColorWindowColor}" />
+          <SolidColorBrush x:Key="WelcomeTopBrush" Color="Transparent" />
+          <SolidColorBrush x:Key="WelcomeBottomBrush" Color="Transparent" />
+          <SolidColorBrush x:Key="WelcomeGlowBrush" Color="Transparent" />
+          <SolidColorBrush x:Key="WelcomeSymbolBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+      <Style x:Key="WelcomeFeatureStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource WelcomeCardBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource WelcomeLineBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="36" />
+        <Setter Property="Padding" Value="16,12" />
+      </Style>
+      <Style x:Key="WelcomeFeatureTitleStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="TextWrapping" Value="WrapWholeWords" />
+      </Style>
+      <Style x:Key="WelcomeFeatureDescriptionStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="LineHeight" Value="16" />
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        <Setter Property="TextWrapping" Value="WrapWholeWords" />
+      </Style>
+    </ResourceDictionary>
+  </UserControl.Resources>
+  <Grid>
+    <Border Background="{ThemeResource WelcomeTopBrush}" IsHitTestVisible="False" />
+    <Border Background="{ThemeResource WelcomeBottomBrush}" IsHitTestVisible="False" />
+    <ScrollViewer x:Name="WelcomeScroll" Background="Transparent" HorizontalContentAlignment="Stretch"
+      HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+      <Grid MinHeight="{Binding ViewportHeight, ElementName=WelcomeScroll}">
+        <StackPanel MaxWidth="400" Margin="16,28,16,24" VerticalAlignment="Center" HorizontalAlignment="Stretch">
+          <Grid Width="82" Height="82" HorizontalAlignment="Center" Margin="0,0,0,14"
+            AutomationProperties.Name="AI" AutomationProperties.AccessibilityView="Content">
+            <Border Background="{ThemeResource WelcomeGlowBrush}" CornerRadius="41" />
+            <Border Width="64" Height="64" CornerRadius="32" Background="{ThemeResource WelcomeCardBrush}"
+              BorderBrush="{ThemeResource WelcomeLineBrush}" BorderThickness="1">
+              <PathIcon Width="28" Height="28" HorizontalAlignment="Center" VerticalAlignment="Center"
+                Foreground="{ThemeResource WelcomeSymbolBrush}"
+                Data="M12,2 L15,9 L22,12 L15,15 L12,22 L9,15 L2,12 L9,9 Z M23,1 L24,4 L27,5 L24,6 L23,9 L22,6 L19,5 L22,4 Z"
+                AutomationProperties.AccessibilityView="Raw" />
+            </Border>
+          </Grid>
+          <StackPanel Spacing="6" Margin="12,0">
+            <TextBlock Text="AI ON EXCALIDRAWZ" FontSize="12" FontWeight="SemiBold" CharacterSpacing="140"
+              Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextAlignment="Center" TextWrapping="WrapWholeWords" />
+            <TextBlock Text="Welcome" FontSize="24" FontWeight="SemiBold" CharacterSpacing="-12" TextAlignment="Center" />
+            <TextBlock Text="Ask, edit, generate." FontSize="14" TextAlignment="Center" TextWrapping="WrapWholeWords"
+              Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+          </StackPanel>
+          <Grid Margin="0,18" ColumnDefinitions="*,Auto,*" ColumnSpacing="10" IsHitTestVisible="False">
+            <Border Height="1" VerticalAlignment="Center" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+            <Viewbox Grid.Column="1" Width="12" Height="12" Margin="8" AutomationProperties.AccessibilityView="Raw">
+              <PathIcon Width="24" Height="24"
+                Data="M12,2 L15,9 L22,12 L15,15 L12,22 L9,15 L2,12 L9,9 Z"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </Viewbox>
+            <Border Grid.Column="2" Height="1" VerticalAlignment="Center" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+          </Grid>
+          <Button Content="Coming soon" IsEnabled="False" MinHeight="44" CornerRadius="22" Margin="0,0,0,20"
+            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Style="{StaticResource AccentButtonStyle}" />
+          <StackPanel Spacing="10">
+            <Border Style="{StaticResource WelcomeFeatureStyle}">
+              <Grid ColumnDefinitions="32,*" ColumnSpacing="12">
+                <Border Width="32" Height="32" CornerRadius="16" VerticalAlignment="Center" Background="{ThemeResource WelcomeBlueTint}">
+                  <SymbolIcon Symbol="Edit" Width="16" Height="16" Foreground="{ThemeResource WelcomeBlueBrush}" />
+                </Border>
+                <StackPanel Grid.Column="1" Spacing="2">
+                  <TextBlock Text="Edit your canvas" Style="{StaticResource WelcomeFeatureTitleStyle}" />
+                  <TextBlock Text="Adjust elements, position shapes, or restyle existing drawings." Style="{StaticResource WelcomeFeatureDescriptionStyle}" />
+                </StackPanel>
+              </Grid>
+            </Border>
+            <Border Style="{StaticResource WelcomeFeatureStyle}">
+              <Grid ColumnDefinitions="32,*" ColumnSpacing="12">
+                <Border Width="32" Height="32" CornerRadius="16" VerticalAlignment="Center" Background="{ThemeResource WelcomePinkTint}">
+                  <SymbolIcon Symbol="Pictures" Width="16" Height="16" Foreground="{ThemeResource WelcomePinkBrush}" />
+                </Border>
+                <StackPanel Grid.Column="1" Spacing="2">
+                  <TextBlock Text="Read what you've drawn" Style="{StaticResource WelcomeFeatureTitleStyle}" />
+                  <TextBlock Text="Snapshot the canvas so the AI can reason about it visually." Style="{StaticResource WelcomeFeatureDescriptionStyle}" />
+                </StackPanel>
+              </Grid>
+            </Border>
+            <Border Style="{StaticResource WelcomeFeatureStyle}">
+              <Grid ColumnDefinitions="32,*" ColumnSpacing="12">
+                <Border Width="32" Height="32" CornerRadius="16" VerticalAlignment="Center" Background="{ThemeResource WelcomePurpleTint}">
+                  <SymbolIcon Symbol="Library" Width="16" Height="16" Foreground="{ThemeResource WelcomePurpleBrush}" />
+                </Border>
+                <StackPanel Grid.Column="1" Spacing="2">
+                  <TextBlock Text="Browse files &amp; libraries" Style="{StaticResource WelcomeFeatureTitleStyle}" />
+                  <TextBlock Text="Find prior work and pull in library items — with your permission." Style="{StaticResource WelcomeFeatureDescriptionStyle}" />
+                </StackPanel>
+              </Grid>
+            </Border>
+            <Border Style="{StaticResource WelcomeFeatureStyle}">
+              <Grid ColumnDefinitions="32,*" ColumnSpacing="12">
+                <Border Width="32" Height="32" CornerRadius="16" VerticalAlignment="Center" Background="{ThemeResource WelcomeOrangeTint}">
+                  <SymbolIcon Symbol="Undo" Width="16" Height="16" Foreground="{ThemeResource WelcomeOrangeBrush}" />
+                </Border>
+                <StackPanel Grid.Column="1" Spacing="2">
+                  <TextBlock Text="Revert any turn" Style="{StaticResource WelcomeFeatureTitleStyle}" />
+                  <TextBlock Text="Every AI edit is checkpointed — roll back instantly if you don't like it." Style="{StaticResource WelcomeFeatureDescriptionStyle}" />
+                </StackPanel>
+              </Grid>
+            </Border>
+          </StackPanel>
+        </StackPanel>
+      </Grid>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

@@ -1399,8 +1399,10 @@
                   Background="Transparent"
                   DragCompleted="TrailingSidebarResizeThumb_DragCompleted"
                   DragDelta="TrailingSidebarResizeThumb_DragDelta" />
-                <Grid RowDefinitions="40,*">
+                <Grid RowDefinitions="Auto,*">
                   <Grid
+                    x:Name="TrailingSidebarHeader"
+                    Height="40"
                     Padding="8,0"
                     BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
                     BorderThickness="0,0,0,1"
@@ -1509,25 +1511,9 @@
                     <views:CanvasLibraryPanel x:Name="CanvasLibrariesPanel" Visibility="Collapsed" />
                     <views:FileHistoryPanel x:Name="CanvasHistoryPanel" Visibility="Collapsed" />
                     <views:PresentationPanel x:Name="CanvasPresentationPanel" Visibility="Collapsed" />
-                    <ScrollViewer x:Name="PresentationUpgradePanel" Visibility="Collapsed"
-                      HorizontalContentAlignment="Stretch" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                      <StackPanel Spacing="20" Padding="24,40,24,24" MaxWidth="360" HorizontalAlignment="Stretch">
-                        <Border Width="56" Height="56" CornerRadius="16" HorizontalAlignment="Left"
-                          Background="{ThemeResource AccentFillColorDefaultBrush}">
-                          <FontIcon Glyph="&#xE768;" FontSize="24" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
-                        </Border>
-                        <StackPanel Spacing="8">
-                          <TextBlock Text="Present your drawings" FontSize="24" FontWeight="SemiBold" TextWrapping="WrapWholeWords" />
-                          <TextBlock Text="Turn frames into slides, add transitions and speaker notes, and present in a dedicated window."
-                            TextWrapping="WrapWholeWords" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        </StackPanel>
-                        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
-                        <StackPanel Spacing="12">
-                          <TextBlock Text="Included with Starter and above" FontWeight="SemiBold" TextWrapping="WrapWholeWords" />
-                          <Button Content="View plan" HorizontalAlignment="Left" Click="PresentationUpgradeButton_Click" />
-                        </StackPanel>
-                      </StackPanel>
-                    </ScrollViewer>
+                    <views:AIChatWelcomeView x:Name="CanvasAiChatWelcomePanel" Visibility="Collapsed" />
+                    <views:PresentationWelcomeView x:Name="PresentationUpgradePanel" Visibility="Collapsed"
+                      UpgradeRequested="PresentationWelcome_UpgradeRequested" />
                     <ScrollViewer
                       x:Name="CanvasPreferencesPanel"
                       HorizontalContentAlignment="Stretch"
@@ -1847,10 +1833,6 @@
                       </ListView>
                     </Grid>
 
-                    <StackPanel x:Name="TrailingSidebarUnavailablePanel" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" Spacing="12" Visibility="Collapsed">
-                      <FontIcon x:Name="TrailingSidebarUnavailableIcon" HorizontalAlignment="Center" FontSize="36" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="&#xE783;" />
-                      <TextBlock x:Name="TrailingSidebarUnavailableText" MaxWidth="260" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="This inspector is not available on Windows yet." TextAlignment="Center" TextWrapping="WrapWholeWords" />
-                    </StackPanel>
                   </Grid>
                 </Grid>
                 </Grid>

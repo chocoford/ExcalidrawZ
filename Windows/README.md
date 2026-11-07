@@ -83,22 +83,29 @@ error when entering collaboration, without falling back to a local room page.
 
 ### Subscription access
 
-The first Windows release is Free-only. Settings and gated features can open the
-plan sheet, but the purchase button remains disabled and reads "Coming soon" for
-every plan and billing period. Buying, restoring and validating subscriptions are
-not integrated. The entitlement source remains Free in Release and Debug; local
-preferences and configuration cannot grant paid access.
+The first Windows release is Free-only. Settings and gated features can
+open the plan sheet, but its purchase button remains disabled and reads
+"Coming soon" for every plan and billing period. Buying, restoring and validating
+subscriptions are not integrated. The entitlement source remains Free in Release
+and Debug; local preferences and configuration cannot grant paid access.
 
 Free permits one saved collaboration room and one connected room. Reaching a
 limit opens the plan sheet. Remove a saved room to add another, or disconnect the
-current room to connect a different saved room without exceeding the limit.
+current room to connect a different existing room without exceeding the limit.
 Reopening a retained room consumes no additional slot. Existing room records
 above the limit remain available and are never removed automatically.
 
-Presentation requires Starter or above, matching macOS. Free users see an
-introduction and a plan prompt; presentation requests and playback enforce the
-same access. AI/MCP are unavailable. PDF export, libraries, local drawings and
-file history retain their existing access.
+Presentation remains gated in this release. Its inspector introduces the feature
+with the centered macOS welcome layout, stacked-slide icon and subtle gradient.
+"Unlock Presentation" opens the plan sheet; presentation requests and playback entry also enforce
+access. AI/MCP are unavailable. PDF export,
+libraries, local drawings and file history retain their existing access.
+The AI Chat inspector uses the macOS welcome layout and four capability cards,
+with a disabled "Coming soon" button and no normal inspector header or redundant
+availability caption. Welcome states omit inspector headers; content inspectors
+retain them. It does not enable AI, submit prompts or
+create conversations. Check that its full content can scroll in a narrow or short
+inspector, and that light, dark and high-contrast colors remain readable.
 
 The self-rendered plan sheet follows the macOS feature showcase, Starter/Pro/Max
 cards, monthly/yearly comparison and Max 3x/10x selector, with its close button at
@@ -110,11 +117,10 @@ Manual validation: open plans from Settings, a second-room attempt and the
 Presentation inspector. Change plans, billing periods and Max variants: purchase
 must always remain disabled with "Coming soon", and Free restrictions must remain
 after closing the sheet. Verify prices, annual totals and feature comparisons;
-check Escape, the upper-right close button, both themes, high contrast, reduced
-motion and narrow windows. Reenter retained rooms, disconnect before opening a
-different saved room, and remove a saved room before adding another. Restore
-several room records and confirm none are deleted. Presentation must never
-request slides or start playback.
+check Escape, the upper-right close button, both themes and narrow windows.
+Reenter retained rooms, disconnect before opening a different saved room, and
+remove a saved room before adding another. Restore several room records and
+confirm none are deleted. Presentation must never request slides or start playback.
 
 ## Product Direction
 

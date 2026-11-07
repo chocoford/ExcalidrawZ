@@ -80,7 +80,7 @@ public sealed partial class MainWindow
         }
     }
 
-    private async void PresentationUpgradeButton_Click(object sender, RoutedEventArgs args) =>
+    private async void PresentationWelcome_UpgradeRequested(object? sender, EventArgs args) =>
         await ShowSubscriptionUpgradeAsync(SubscriptionUpgradeReason.Presentation);
 
     private async void SettingsView_SubscriptionPlansRequested(object? sender, EventArgs args) =>

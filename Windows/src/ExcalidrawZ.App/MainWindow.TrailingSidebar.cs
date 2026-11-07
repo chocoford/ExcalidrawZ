@@ -126,6 +126,10 @@ public sealed partial class MainWindow
     private void UpdateTrailingSidebarPresentation()
     {
         bool isOpen = isTrailingSidebarOpen;
+        bool showingWelcome = activeTrailingSidebarTab == TrailingSidebarTab.AiChat ||
+            activeTrailingSidebarTab == TrailingSidebarTab.Presentation && !subscriptionEntitlements.CanUsePresentation;
+        TrailingSidebarHeader.Visibility = showingWelcome
+            ? Visibility.Collapsed : Visibility.Visible;
         CanvasPreferencesTabButton.IsChecked = isOpen && activeTrailingSidebarTab == TrailingSidebarTab.Preferences;
         CanvasSearchTabButton.IsChecked = isOpen && activeTrailingSidebarTab == TrailingSidebarTab.Search;
         CanvasLibraryTabButton.IsChecked = isOpen && activeTrailingSidebarTab == TrailingSidebarTab.Library;
@@ -149,20 +153,17 @@ public sealed partial class MainWindow
             ? Visibility.Visible : Visibility.Collapsed;
         PresentationUpgradePanel.Visibility = activeTrailingSidebarTab == TrailingSidebarTab.Presentation && !subscriptionEntitlements.CanUsePresentation
             ? Visibility.Visible : Visibility.Collapsed;
-        bool unavailable = activeTrailingSidebarTab is not
-            (TrailingSidebarTab.Preferences or TrailingSidebarTab.Search or TrailingSidebarTab.Library or TrailingSidebarTab.History or TrailingSidebarTab.Presentation);
-        TrailingSidebarUnavailablePanel.Visibility = unavailable
+        CanvasAiChatWelcomePanel.Visibility = activeTrailingSidebarTab == TrailingSidebarTab.AiChat
             ? Visibility.Visible : Visibility.Collapsed;
 
-        (TrailingSidebarTitle.Text, TrailingSidebarUnavailableIcon.Glyph,
-            TrailingSidebarUnavailableText.Text) = activeTrailingSidebarTab switch
+        TrailingSidebarTitle.Text = activeTrailingSidebarTab switch
         {
-            TrailingSidebarTab.Preferences => ("Canvas preferences", "\uE713", string.Empty),
-            TrailingSidebarTab.Search => ("Search", "\uE721", string.Empty),
-            TrailingSidebarTab.Library => ("Libraries", "\uE8F1", string.Empty),
-            TrailingSidebarTab.History => ("File history", "\uE81C", string.Empty),
-            TrailingSidebarTab.Presentation => ("Presentation", "\uE768", string.Empty),
-            TrailingSidebarTab.AiChat => ("AI Chat", "\uE945", "AI Chat is not available on Windows yet."),
+            TrailingSidebarTab.Preferences => "Canvas preferences",
+            TrailingSidebarTab.Search => "Search",
+            TrailingSidebarTab.Library => "Libraries",
+            TrailingSidebarTab.History => "File history",
+            TrailingSidebarTab.Presentation => "Presentation",
+            TrailingSidebarTab.AiChat => "AI Chat",
             _ => throw new ArgumentOutOfRangeException(),
         };
 
