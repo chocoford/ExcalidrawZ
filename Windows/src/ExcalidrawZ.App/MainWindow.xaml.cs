@@ -96,6 +96,7 @@ public sealed partial class MainWindow : Window, IDisposable
         InitializeComponent();
         activeCanvasSession = localCanvasSession = CreateCanvasSession(LocalCanvasWebView);
         SettingsViewControl.InitializePreferences(preferencesService);
+        SettingsViewControl.SubscriptionPlansRequested += SettingsView_SubscriptionPlansRequested;
         preferencesService.Changed += SettingsPage_PreferencesChanged;
         InitializeCanvasLibraries();
         InitializeFileHistory();
@@ -162,6 +163,7 @@ public sealed partial class MainWindow : Window, IDisposable
         StopTrailingSidebarAnimation();
         CompleteActiveFileCover();
         _ = SettingsViewControl.DisposeAsync().AsTask();
+        SettingsViewControl.SubscriptionPlansRequested -= SettingsView_SubscriptionPlansRequested;
         preferencesService.Changed -= SettingsPage_PreferencesChanged;
         _ = preferencesService.DisposeAsync().AsTask();
         systemSettings.ColorValuesChanged -= SystemSettings_ColorValuesChanged;

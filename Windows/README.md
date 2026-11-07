@@ -58,29 +58,38 @@ error when entering collaboration, without falling back to a local room page.
 
 ### Subscription access
 
-Windows currently uses Free access until a verified subscription provider is
-connected. Free permits one saved collaboration room and one connected room.
-Creating or joining another saved room opens an upgrade prompt; connecting a
-different saved room requires disconnecting the current room first. Reopening
-the retained room reuses its connection without consuming another slot. Existing
-room records above the limit remain available and are never removed automatically.
+The first Windows release is Free-only. Settings and gated features can open the
+plan sheet, but the purchase button remains disabled and reads "Coming soon" for
+every plan and billing period. Buying, restoring and validating subscriptions are
+not integrated. The entitlement source remains Free in Release and Debug; local
+preferences and configuration cannot grant paid access.
+
+Free permits one saved collaboration room and one connected room. Reaching a
+limit opens the plan sheet. Remove a saved room to add another, or disconnect the
+current room to connect a different saved room without exceeding the limit.
+Reopening a retained room consumes no additional slot. Existing room records
+above the limit remain available and are never removed automatically.
 
 Presentation requires Starter or above, matching macOS. Free users see an
-introduction in the inspector and a native plan prompt instead of slide controls;
-the underlying presentation requests and playback entry also enforce access.
-PDF export, libraries, local drawings and file history retain their existing access.
-The shared policy includes the Apple plan tiers, legacy room memberships,
-optimized MCP and Max AI model requirements. AI/MCP themselves remain unavailable
-on Windows. Buying, restoring and validating subscriptions are not integrated in
-this build; the prompt explains this and offers no checkout action. Local settings
-and Debug builds do not grant paid access.
+introduction and a plan prompt; presentation requests and playback enforce the
+same access. AI/MCP are unavailable. PDF export, libraries, local drawings and
+file history retain their existing access.
 
-Manual validation: try creating/joining a second room, reenter a retained room,
-disconnect and open a different existing room, and remove a saved room before
-adding another. Restore a list containing several rooms and confirm none are
-deleted. Open Presentation from both a local file and a room: the Free inspector
-must show its introduction without requesting slide previews, and its plan prompt
-must support Escape, the upper-right close button, narrow windows and both themes.
+The self-rendered plan sheet follows the macOS feature showcase, Starter/Pro/Max
+cards, monthly/yearly comparison and Max 3x/10x selector, with its close button at
+the upper right. Reference USD prices come from the macOS source catalog, not a
+Windows storefront quote. Selecting a plan does not change a user's entitlement;
+paid access requires a purchase channel and verified entitlement provider.
+
+Manual validation: open plans from Settings, a second-room attempt and the
+Presentation inspector. Change plans, billing periods and Max variants: purchase
+must always remain disabled with "Coming soon", and Free restrictions must remain
+after closing the sheet. Verify prices, annual totals and feature comparisons;
+check Escape, the upper-right close button, both themes, high contrast, reduced
+motion and narrow windows. Reenter retained rooms, disconnect before opening a
+different saved room, and remove a saved room before adding another. Restore
+several room records and confirm none are deleted. Presentation must never
+request slides or start playback.
 
 ## Product Direction
 

@@ -29,6 +29,7 @@ public sealed partial class SettingsView : UserControl, IAsyncDisposable
 
     private AppPreferences Preferences => preferencesService.Preferences;
     public Func<JsonObject?>? CaptureDrawingSettings { get; set; }
+    public event EventHandler? SubscriptionPlansRequested;
 
     public SettingsView()
     {
@@ -93,6 +94,9 @@ public sealed partial class SettingsView : UserControl, IAsyncDisposable
 
     private void BuildHome()
     {
+        var plan = Section("Plan");
+        Row(plan, "Free", "Compare Starter, Pro and Max plans.",
+            Command("View plans", () => SubscriptionPlansRequested?.Invoke(this, EventArgs.Empty)));
         StackPanel list = new() { Spacing = 4 };
         foreach (var category in Categories)
         {
