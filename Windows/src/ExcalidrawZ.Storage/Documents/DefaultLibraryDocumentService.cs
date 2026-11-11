@@ -27,12 +27,21 @@ public sealed class DefaultLibraryDocumentService(
             ? defaultGroupPath
             : Path.GetFullPath(groupPath);
         Directory.CreateDirectory(destinationGroupPath);
-        string destinationPath = FindAvailablePath(destinationGroupPath);
         ExcalidrawDocument document = ExcalidrawDocument.CreateEmpty();
         if (initialAppState is JsonElement appState)
         {
             document = document.WithAppState(appState);
         }
+        return await CreateFromDocumentAsync(document, destinationGroupPath, cancellationToken);
+    }
+
+    public async Task<CreatedLibraryDocument> CreateFromDocumentAsync(
+        ExcalidrawDocument document, string? groupPath = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        string destinationGroupPath = Path.GetFullPath(groupPath ?? defaultGroupPath);
+        Directory.CreateDirectory(destinationGroupPath);
+        string destinationPath = FindAvailablePath(destinationGroupPath);
         await documentStore.WriteAsync(
             destinationPath,
             Encoding.UTF8.GetBytes(document.ToJson(writeIndented: true)),

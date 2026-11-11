@@ -362,7 +362,7 @@
                     <FontIcon Glyph="&#xE70F;" />
                   </MenuFlyoutItem.Icon>
                 </MenuFlyoutItem>
-                <MenuFlyoutItem IsEnabled="False" Text="New file from clipboard">
+                <MenuFlyoutItem Click="NewFileFromClipboard_Click" Text="New file from clipboard">
                   <MenuFlyoutItem.Icon>
                     <FontIcon Glyph="&#xE77F;" />
                   </MenuFlyoutItem.Icon>
