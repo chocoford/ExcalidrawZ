@@ -1,0 +1,245 @@
+using System.Text.Json.Nodes;
+using ExcalidrawZ.App.Views;
+using ExcalidrawZ.Canvas.Bridge;
+using ExcalidrawZ.Domain.Documents;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Windows.Graphics;
+
+namespace ExcalidrawZ.App;
+
+public sealed partial class AuxiliaryCanvasWindow
+{
+    private ScreenAnnotationToolbar? annotationToolbar;
+    private ScreenAnnotationSessionOptions? annotationOptions;
+    private bool annotationBusy;
+    private bool annotationCloseRequested;
+    private Image? frozenBackground;
+    private Border? annotationRegionOutline;
+    private RectInt32 annotationDisplayBounds;
+    private DesktopCapture? frozenCapture;
+    private string annotationSaveStage = "Preparing to save";
+    internal bool IsAnnotationFrozen => frozenCapture is not null;
+    internal CancellationToken AnnotationCancellation => cancellation.Token;
+    internal RectInt32? AnnotationCaptureRegion => annotationOptions?.CaptureRegion;
+    internal ScreenAnnotationViewportArea? AnnotationExportArea => AnnotationCaptureRegion is { } area
+        ? ScreenAnnotationViewportArea.FromPixels(area.X, area.Y, area.Width, area.Height,
+            annotationDisplayBounds.Width, annotationDisplayBounds.Height, CanvasWidth, CanvasHeight) : null;
+
+    internal void EnableScreenAnnotation(RectInt32 bounds, ScreenAnnotationSessionOptions options)
+    {
+        annotationOptions = options;
+        annotationDisplayBounds = bounds;
+        root.RequestedTheme = options.Theme;
+        var renderArea = options.CaptureRegion;
+        // Keep the startup/save renderer's one-pixel region inside the clipped canvas,
+        // including when a tiny selection is far from the monitor's top-left corner.
+        annotationPresentation = new ScreenAnnotationPresentation(NativeHandle,
+            renderArea is { } r ? r.X + r.Width / 2 : 0, renderArea is { } s ? s.Y + s.Height / 2 : 0);
+        SystemBackdrop = new ScreenAnnotationBackdrop();
+        root.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        view.DefaultBackgroundColor = Microsoft.UI.Colors.Transparent;
+        // WinUI also paints a theme brush behind WebView2's composition bridge. Scope its
+        // resource overrides to this control; an alpha-zero browser background alone is insufficient.
+        view.Resources["BrushForThemeBackgroundColor"] = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        view.Resources["BrushForThemeBackgroundColor_HC"] = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        frozenBackground = new Image { Stretch = Stretch.Fill, IsHitTestVisible = false };
+        Grid.SetRow(frozenBackground, 1); root.Children.Insert(0, frozenBackground);
+        if (options.CaptureRegion is not null)
+        {
+            annotationRegionOutline = new Border { BorderBrush = new SolidColorBrush(Microsoft.UI.Colors.White),
+                BorderThickness = new Thickness(1), IsHitTestVisible = false,
+                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+            Grid.SetRow(annotationRegionOutline, 1); Microsoft.UI.Xaml.Controls.Canvas.SetZIndex(annotationRegionOutline, 1);
+            root.Children.Add(annotationRegionOutline);
+        }
+        if (AppWindow.Presenter is OverlappedPresenter presenter)
+        {
+            presenter.SetBorderAndTitleBar(false, false);
+            presenter.IsResizable = false; presenter.IsMaximizable = false; presenter.IsMinimizable = false;
+            presenter.IsAlwaysOnTop = true;
+        }
+        AppWindow.MoveAndResize(bounds);
+        root.RowDefinitions[0].Height = new GridLength(0);
+        toolbar.Visibility = Visibility.Collapsed;
+        view.IsHitTestVisible = false;
+        annotationToolbar = new(toolOrder, options.Preferences, options.Placement) { Visibility = Visibility.Collapsed };
+        annotationToolbar.ToolRequested += (_, tool) => ActivateTool(tool);
+        annotationToolbar.LockRequested += (_, _) =>
+        {
+            if (!annotationBusy) host.Send(BridgeMessage.Create(BridgeEvents.ToggleToolLock, new { }));
+            view.Focus(FocusState.Programmatic);
+        };
+        annotationToolbar.CloseRequested += (_, _) => Close();
+        annotationToolbar.RestoreCanvasFocus += (_, _) => { if (!closed && !annotationBusy) view.Focus(FocusState.Programmatic); };
+        annotationToolbar.SaveRequested += (_, _) => SaveAnnotation();
+        annotationToolbar.FreezeRequested += (_, _) =>
+        {
+            // ToggleButton clicks change IsChecked before the capture has succeeded.
+            annotationToolbar.SetFrozen(frozenCapture is not null);
+            _ = RunAnnotationActionAsync(frozenCapture is null ? "Freezing screen…" : "Resuming live screen…", ToggleAnnotationFreezeAsync);
+        };
+        annotationToolbar.ClearRequested += (_, _) => _ = RunAnnotationActionAsync("Clearing annotations…", async () =>
+        {
+            await UpdateAnnotationAsync("clear"); return "Annotations cleared";
+        });
+        annotationToolbar.PreferencesChanged += (_, value) => _ = PersistAnnotationAsync(() => options.PreferencesChangedAsync(value));
+        annotationToolbar.PlacementChanged += (_, value) => _ = PersistAnnotationAsync(() => options.PlacementChangedAsync(value));
+        Grid.SetRow(annotationToolbar, 1); Microsoft.UI.Xaml.Controls.Canvas.SetZIndex(annotationToolbar, 10); root.Children.Add(annotationToolbar);
+        InitializeAnnotationSelection();
+        root.SizeChanged += (_, _) => { annotationToolbar.UpdateViewport(); UpdateAnnotationRegion(); };
+        view.SizeChanged += (_, _) => UpdateAnnotationRegion();
+        KeyboardAccelerator escape = new() { Key = Windows.System.VirtualKey.Escape };
+        escape.Invoked += (_, args) => { args.Handled = true;
+            if (annotationSelectionPanel?.CloseOpenFlyout() != true && !annotationToolbar.CloseOpenFlyout()) Close();
+        }; root.KeyboardAccelerators.Add(escape);
+    }
+
+    private void UpdateAnnotationRegion()
+    {
+        if (CanvasWidth <= 0 || CanvasHeight <= 0 || AnnotationExportArea is not { } area) return;
+        Windows.Foundation.Rect rectangle = new(area.X, area.Y, area.Width, area.Height);
+        view.Clip = new RectangleGeometry { Rect = rectangle };
+        frozenBackground!.Clip = new RectangleGeometry { Rect = rectangle };
+        annotationRegionOutline!.Width = area.Width; annotationRegionOutline.Height = area.Height;
+        annotationRegionOutline.Margin = new Thickness(area.X, area.Y, 0, 0);
+    }
+
+    private void SaveAnnotation()
+    {
+        if (annotationToolbar is null || annotationOptions is null) return;
+        var preferences = annotationToolbar.Preferences;
+        _ = RunAnnotationActionAsync("Saving annotation…", () => SaveAndCloseAnnotationAsync(preferences));
+    }
+
+    internal async Task<string?> SaveAndCloseAnnotationAsync(ExcalidrawZ.Domain.Preferences.ScreenAnnotationPreferences preferences)
+    {
+        SetAnnotationSaveStage("Preparing to save");
+        CancellationToken token = cancellation.Token;
+        annotationPresentation!.Conceal();
+        try
+        {
+            // Capture can temporarily exclude the overlay from remote/screen-capture output.
+            // Keep it concealed through encoding and persistence so restoring capture affinity
+            // cannot expose the annotation again just before its successful close.
+            await ScreenCaptureService.WaitForDesktopAsync();
+            token.ThrowIfCancellationRequested();
+            string? result = await annotationOptions!.SaveAsync(preferences);
+            RecordAnnotationSaveEvent(result is null ? "Save canceled" : "Save completed");
+            // Null means the native save picker was canceled. Errors propagate to the toolbar.
+            if (result is not null && !closed)
+            {
+                annotationCloseRequested = true;
+                RecordAnnotationSaveEvent("Close requested");
+                try { Close(); }
+                catch { annotationCloseRequested = false; throw; }
+                RecordAnnotationSaveEvent(closed ? "Close returned: closed" : "Close returned: pending");
+            }
+            return null;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            RecordAnnotationSaveEvent("Save failed", exception);
+            string detail = string.IsNullOrWhiteSpace(exception.Message) ? exception.GetType().Name : exception.Message;
+            throw new IOException($"{annotationSaveStage} failed. {detail} (0x{exception.HResult:X8})", exception);
+        }
+        finally
+        {
+            if (!closed && !annotationCloseRequested) annotationPresentation.Reveal();
+        }
+    }
+
+    internal void SetAnnotationSaveStage(string stage)
+    {
+        annotationSaveStage = stage;
+        RecordAnnotationSaveEvent(stage);
+    }
+
+    internal void RecordAnnotationSaveEvent(string stage, Exception? error = null)
+    {
+#if DEBUG
+        try
+        {
+            // Development diagnostics contain stages/errors only, never drawing or clipboard data.
+            string line = $"{DateTimeOffset.UtcNow:O} {contextId} {stage}\n";
+            if (error is not null) line += error + "\n";
+            File.AppendAllText(Path.Combine(AppContext.BaseDirectory, "annotation-save.log"), line);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        { System.Diagnostics.Debug.WriteLine(exception.Message); }
+#endif
+    }
+
+    private async Task RunAnnotationActionAsync(string message, Func<Task<string?>> action)
+    {
+        if (closed || annotationBusy || !hasLoadedDocument || annotationToolbar is null) return;
+        annotationBusy = true; annotationToolbar.SetBusy(true, message); view.IsHitTestVisible = false;
+        HideAnnotationSelection();
+        string? result = null; bool error = false;
+        try { result = await action(); }
+        catch (Exception exception) { result = exception.Message; error = true; }
+        finally
+        {
+            annotationBusy = false;
+            if (!closed && !annotationCloseRequested)
+            {
+                annotationToolbar.SetBusy(false);
+                if (error && result is not null) annotationToolbar.ShowStatus(result, error: true);
+                view.IsHitTestVisible = true; view.Focus(FocusState.Programmatic);
+                if (annotationSelection is { } current) UpdateAnnotationSelection(current);
+            }
+        }
+    }
+
+    private async Task PersistAnnotationAsync(Func<Task> savePreferences)
+    {
+        try { await savePreferences(); }
+        catch (Exception exception) { if (!closed) annotationToolbar?.ShowStatus(exception.Message, error: true); }
+    }
+
+    private async Task UpdateAnnotationAsync(string action, JsonObject? document = null)
+    {
+        await host.Client.RequestAsync(BridgeMessage.Create(BridgeEvents.UpdateScreenAnnotation, new { contextId, action, document }),
+            BridgeEvents.ScreenAnnotationUpdated, TimeSpan.FromSeconds(30), cancellation.Token);
+    }
+
+    internal async Task<string?> ToggleAnnotationFreezeAsync()
+    {
+        if (frozenCapture is not null)
+        {
+            frozenBackground!.Source = null;
+            frozenCapture = null;
+            annotationToolbar!.SetFrozen(false);
+            return "Live screen";
+        }
+        CancellationToken token = cancellation.Token;
+        DesktopCapture captured = await annotationOptions!.CaptureAsync(token);
+        var image = await DecodeAnnotationBackgroundAsync(captured.Png, token);
+        token.ThrowIfCancellationRequested();
+        // A separate native background leaves the drawing, camera and undo history untouched.
+        frozenBackground!.Source = image;
+        frozenCapture = captured;
+        annotationToolbar!.SetFrozen(true);
+        return "Screen frozen";
+    }
+
+    internal Task<DesktopCapture> CaptureAnnotationBackgroundAsync(CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        return frozenCapture is { } captured ? Task.FromResult(captured) : annotationOptions!.CaptureAsync(token);
+    }
+
+    private static async Task<ImageSource> DecodeAnnotationBackgroundAsync(byte[] bytes, CancellationToken token)
+    {
+        using Windows.Storage.Streams.InMemoryRandomAccessStream stream = new();
+        using (var writer = new Windows.Storage.Streams.DataWriter(stream.GetOutputStreamAt(0)))
+        { writer.WriteBytes(bytes); await writer.StoreAsync().AsTask(token); writer.DetachStream(); }
+        stream.Seek(0);
+        Microsoft.UI.Xaml.Media.Imaging.BitmapImage image = new();
+        await image.SetSourceAsync(stream).AsTask(token);
+        return image;
+    }
+}

@@ -64,6 +64,239 @@ async function harness(overrides = {}, globals = {}, loadDocument = true) {
   return { posts, calls, send, settle, context, listeners };
 }
 
+test('Annotation chrome and defaults never affect ordinary drawings or proposals', async () => {
+  const h = await harness({ prepareCanvas: () => { throw new Error('Unexpected annotation preparation'); } },
+    { document: { createElement: () => { throw new Error('Unexpected annotation stylesheet'); } } });
+  assert.equal(h.calls.length, 0);
+  h.send('document.open', { document: { elements: [] }, fileId: 'proposal' }); await h.settle();
+  assert.ok(h.posts.some(message => message.event === 'document.loaded'));
+  assert.ok(!h.posts.some(message => message.event === 'bridge.error'));
+});
+
+const annotationScene = () => ({ elements: [],
+  appState: { scrollX: 0, scrollY: 0, zoom: { value: 0.75 }, viewBackgroundColor: 'transparent' }, files: {} });
+
+async function annotationSelectionHarness(elements) {
+  let notify = () => {}, state = { selectedElementIds: {}, scrollX: 10, scrollY: 20, zoom: { value: 2 } };
+  const patches = [], defaults = [];
+  const h = await harness({
+    _api: { _excalidrawZ: { applyFileScene: async () => ({ elementCount: 0 }) },
+      onChange: callback => { notify = callback; }, getSceneElements: () => elements, getAppState: () => state,
+      updateScene: change => { defaults.push(change); Object.assign(state, change.appState); notify(); },
+      mutateElement: (element, updates, informMutation) => {
+        assert.equal(informMutation, false); assert.ok(!elements.includes(element), 'Never mutate live elements before history capture');
+        Object.assign(element, updates);
+      } },
+    _getCommonBounds: () => [100, 200, 180, 260],
+    createElements: input => input.map(element => ({ type: 'text', text: element.label?.text ?? element.text ?? '',
+      x: element.x ?? 0, y: element.y ?? 0, width: 100, height: (element.label?.fontSize ?? element.fontSize ?? 20) * 1.2, lineHeight: 1.2 })),
+    getElementsByIds: ids => elements.filter(element => ids.includes(element.id)),
+    replaceAllElements: (next, options) => { patches.push({ elements: next, options }); elements.splice(0, elements.length, ...next); notify(); },
+    toggleColorTheme: async () => {}, prepareCanvas: async () => {},
+  }, { location: { hash: '', search: '?screenAnnotation=1' },
+    document: { createElement: () => ({}), head: { appendChild() {} } }, requestAnimationFrame: queueMicrotask }, false);
+  h.send('document.open', { document: annotationScene(), fileId: 'annotation' }); await h.settle();
+  return { ...h, patches, defaults, elements, state,
+    async select(ids) { state.selectedElementIds = Object.fromEntries(ids.map(id => [id, true])); notify(); await h.settle();
+      return h.posts.filter(message => message.event === 'canvas.annotationSelectionChanged').at(-1).payload; },
+    async changed() { notify(); await h.settle(); return h.posts.filter(message => message.event === 'canvas.annotationSelectionChanged').at(-1).payload; },
+  };
+}
+
+test('Annotation HUD follows selection, bound text, viewport and pointer interactions', async () => {
+  const h = await annotationSelectionHarness([
+    { id: 'box', type: 'rectangle', strokeWidth: 2, opacity: 80, boundElements: [{ type: 'text', id: 'label' }] },
+    { id: 'label', type: 'text', fontSize: 28, fontFamily: 8, textAlign: 'right' },
+  ]);
+  const selection = await h.select(['box']);
+  assert.equal(selection.kind, 'shapeWithText');
+  assert.deepEqual(JSON.parse(JSON.stringify(selection.bounds)), { x: 220, y: 440, width: 160, height: 120 });
+  assert.equal(selection.settings.currentItemFontSize, 28);
+  assert.deepEqual([...selection.boundTextIds], ['label']);
+  h.listeners.pointerdown({ button: 0 });
+  assert.equal(h.posts.at(-1).payload.isInteracting, true);
+  h.listeners.pointerup({ button: 0 }); await h.settle();
+  assert.equal(h.posts.at(-1).payload.isInteracting, false);
+  h.state.zoom.value = 1;
+  const moved = await h.changed();
+  assert.equal(moved.bounds.x, 110); assert.equal(moved.selectionKey, selection.selectionKey);
+  const wheel = keyEvent('wheel'); h.listeners.wheel(wheel);
+  assert.equal(wheel.defaultPrevented, true); assert.equal(wheel.propagationStopped, true);
+  assert.equal((await h.select([])).bounds, null);
+});
+
+test('Annotation properties update selected shapes and bound text with undo capture without restyling unrelated elements', async () => {
+  const h = await annotationSelectionHarness([
+    { id: 'box', type: 'rectangle', strokeWidth: 2, strokeColor: '#111111', boundElements: [{ type: 'text', id: 'label' }] },
+    { id: 'label', type: 'text', fontSize: 20, strokeColor: '#222222' },
+    { id: 'other', type: 'ellipse', strokeWidth: 1 },
+  ]);
+  const selection = await h.select(['box']);
+  const id = h.send('canvas.setAnnotationProperties', { ...selection,
+    settings: { currentItemStrokeColor: '#e03131', currentItemFontSize: 36, currentItemRoundness: 'round' } });
+  await h.settle();
+  assert.equal(h.posts.find(message => message.correlationId === id).event, 'canvas.annotationPropertiesApplied');
+  assert.equal(h.elements[0].strokeColor, '#e03131');
+  assert.equal(h.elements[1].strokeColor, '#222222');
+  assert.equal(h.elements[1].fontSize, 36); assert.equal(h.elements[0].fontSize, undefined);
+  assert.equal(h.elements[2].strokeWidth, 1);
+  assert.equal(h.patches[0].options.captureUpdate, 'IMMEDIATELY');
+  assert.equal(h.defaults[0].captureUpdate, 'NEVER');
+});
+
+test('Annotation rejects stale popover edits even after selecting the same element again', async () => {
+  const h = await annotationSelectionHarness([{ id: 'box', type: 'rectangle', strokeWidth: 2 }, { id: 'other', type: 'ellipse' }]);
+  const old = await h.select(['box']);
+  // Both selection changes happen before the coalesced HUD publication frame.
+  h.state.selectedElementIds = { other: true }; const switching = h.changed();
+  h.state.selectedElementIds = { box: true }; const current = await h.changed(); await switching;
+  assert.notEqual(current.selectionKey, old.selectionKey);
+  const id = h.send('canvas.setAnnotationProperties', { ...old, settings: { currentItemOpacity: 0 } });
+  await h.settle();
+  assert.equal(h.posts.find(message => message.correlationId === id).event, 'bridge.error');
+  assert.equal(h.patches.length, 0); assert.equal(h.defaults.length, 0);
+});
+
+test('Annotation keeps macOS freedraw widths and pressure options and preserves null arrowheads', async () => {
+  const h = await annotationSelectionHarness([
+    { id: 'ink', type: 'freedraw', strokeWidth: 0.5, strokeOptions: { thinning: 0.6 } },
+    { id: 'arrow', type: 'arrow', x: 0, y: 0, width: 100, height: 80, angle: 0, points: [[0,0],[100,80]], strokeWidth: 2, endArrowhead: 'arrow' },
+  ]);
+  let selection = await h.select(['ink']);
+  assert.equal(selection.kind, 'freedraw'); assert.equal(selection.settings.currentItemStrokeWidthKey, 'thin');
+  h.send('canvas.setAnnotationProperties', { ...selection, settings: { currentItemStrokeWidthKey: 'bold', currentItemStrokeVariability: 'variable' } });
+  await h.settle(); assert.equal(h.elements[0].strokeWidth, 2);
+  assert.equal(h.elements[0].strokeOptions.thinning, 0.6); assert.equal(h.elements[0].strokeOptions.variability, 'variable');
+  selection = await h.select(['arrow']);
+  h.send('canvas.setAnnotationProperties', { ...selection, settings: { currentItemArrowType: 'elbow', currentItemEndArrowhead: null } });
+  await h.settle(); assert.equal(h.elements[1].endArrowhead, null);
+  assert.equal(h.elements[1].elbowed, true);
+  assert.equal(h.patches.at(-1).options.captureUpdate, 'IMMEDIATELY');
+});
+
+test('Annotation reveals only after the live transparent scene, defaults and two paint frames are ready', async () => {
+  const styles = [], order = [], frames = [];
+  let finishLoad, finishPrepare;
+  const h = await harness({
+    loadFileBuffer: () => { throw new Error('The annotation must not query the pending media database.'); },
+    _api: { _excalidrawZ: { applyFileScene: scene => {
+      assert.equal(Object.keys(scene.files).length, 0);
+      assert.equal(scene.elements.length, 0);
+      assert.equal(scene.appState.zoom.value, 0.75);
+      return new Promise(resolve => finishLoad = () => { order.push('scene-loaded'); resolve({ elementCount: 0 }); });
+    } } },
+    toggleColorTheme: async theme => order.push(theme),
+    applyUserSettings: async settings => { assert.equal(settings.currentItemStrokeColor, '#e03131'); order.push('defaults'); },
+    prepareCanvas: options => {
+      assert.equal(options.transparent, true);
+      assert.equal(options.clearHistory, true);
+      assert.equal(options.activeTool, 'laser');
+      assert.equal(options.appState.gridModeEnabled, false);
+      assert.equal(options.appState.viewModeEnabled, false);
+      assert.equal(options.appState.zenModeEnabled, true);
+      return new Promise(resolve => finishPrepare = resolve);
+    },
+  }, {
+    location: { hash: '', search: '?screenAnnotation=1&canvasSession=example' },
+    document: { createElement: () => ({}), head: { appendChild: style => styles.push(style.textContent) } },
+    requestAnimationFrame: callback => frames.push(callback),
+  }, false);
+  assert.equal(styles.length, 1);
+  for (const selector of ['.App-menu_top__left', '.App-bottom-bar', '.layer-ui__wrapper__footer'])
+    assert.ok(styles[0].includes(selector));
+  assert.match(styles[0], /display: none !important/);
+  const id = h.send('document.open', { document: annotationScene(), fileId: 'annotation' });
+  await h.settle();
+  assert.equal(finishPrepare, undefined);
+  finishLoad(); await h.settle();
+  assert.deepEqual(order, ['scene-loaded', 'light', 'defaults']);
+  assert.equal(frames.length, 0);
+  assert.equal(h.posts.length, 0);
+  finishPrepare(); await h.settle();
+  assert.equal(frames.length, 1);
+  frames.shift()(); await h.settle();
+  assert.equal(h.posts.length, 0);
+  frames.shift()(); await h.settle();
+  assert.equal(h.posts.find(message => message.correlationId === id).event, 'document.loaded');
+});
+
+test('Annotation installs its chrome rules when document-created bootstrap precedes the head', async () => {
+  const styles = [], document = { createElement: () => ({}), head: null };
+  let onReady;
+  document.addEventListener = (name, callback, options) => {
+    assert.equal(name, 'DOMContentLoaded'); assert.equal(options.once, true); onReady = callback;
+  };
+  await harness({}, { document, location: { hash: '', search: '?screenAnnotation=1' } }, false);
+  assert.equal(styles.length, 0);
+  document.head = { appendChild: style => styles.push(style) }; onReady();
+  assert.equal(styles.length, 1);
+});
+
+test('Failed annotation preparation cannot acknowledge a blank or incomplete canvas', async () => {
+  const h = await harness({ _api: { _excalidrawZ: { applyFileScene: async () => ({ elementCount: 1 }) } },
+    toggleColorTheme: () => {}, prepareCanvas: async () => { throw new Error('Preparation failed'); } }, {
+    location: { hash: '', search: '?screenAnnotation=1' },
+    document: { createElement: () => ({}), head: { appendChild() {} } },
+  }, false);
+  const id = h.send('document.open', { document: annotationScene(), fileId: 'annotation' }); await h.settle();
+  assert.equal(h.posts.find(message => message.correlationId === id).event, 'bridge.error');
+  assert.ok(!h.posts.some(message => message.event === 'document.loaded'));
+});
+
+test('Live annotation rejects persisted or malformed scenes before changing the canvas', async () => {
+  let mutations = 0;
+  const h = await harness({ _api: { _excalidrawZ: { applyFileScene: () => mutations++ } } }, {
+    location: { hash: '', search: '?screenAnnotation=1' },
+    document: { createElement: () => ({}), head: { appendChild() {} } },
+  }, false);
+  for (const change of [scene => scene.elements = null, scene => scene.elements.push({type:'image'}),
+    scene => scene.files.screenshot = { dataURL:'data:image/png;base64,eA==' }]) {
+    const scene = annotationScene(); change(scene);
+    const id = h.send('document.open', { document: scene, fileId: 'annotation' }); await h.settle();
+    assert.equal(h.posts.find(message => message.correlationId === id).event, 'bridge.error');
+  }
+  assert.equal(mutations, 0);
+});
+
+test('Annotation clear works without a screenshot and preserves camera and undo capture policy', async () => {
+  let elements = [], state = {scrollX:123, zoom:{value:0.75}}, lastUpdate;
+  const api = { getSceneElements:()=>elements, getAppState:()=>state, getFiles:()=>annotationScene().files,
+    _excalidrawZ:{applyFileScene:async scene=>{elements=scene.elements;return{elementCount:elements.length};}},
+    updateScene: update=>{lastUpdate=update;elements=update.elements;state={...state,...update.appState};} };
+  const h = await harness({_api:api, toggleColorTheme:()=>{}, prepareCanvas:()=>{}}, {
+    location:{hash:'',search:'?screenAnnotation=1'}, document:{createElement:()=>({}),head:{appendChild(){}}},
+  },false);
+  h.send('document.open',{document:annotationScene(),fileId:'annotation'});await h.settle();
+  elements.push({id:'mark',type:'rectangle'});
+  const id=h.send('canvas.updateScreenAnnotation',{contextId:'annotation',action:'clear'});await h.settle();
+  assert.equal(h.posts.find(message=>message.correlationId===id).event,'canvas.screenAnnotationUpdated');
+  assert.deepEqual(Array.from(elements,element=>element.id),[]);
+  assert.equal(state.scrollX,123);assert.equal(state.zoom.value,0.75);
+  assert.equal(lastUpdate.captureUpdate,'IMMEDIATELY');
+  const stale=h.send('canvas.updateScreenAnnotation',{contextId:'another-file',action:'clear'});await h.settle();
+  assert.equal(h.posts.find(message=>message.correlationId===stale).event,'bridge.error');
+});
+
+test('Background transitions cannot replace live annotations through the bridge', async () => {
+  let elements=[], mutations=0;
+  const api={getSceneElements:()=>elements,
+    _excalidrawZ:{applyFileScene:async scene=>{mutations++;elements=scene.elements;return{elementCount:0};}}};
+  const h=await harness({_api:api,toggleColorTheme:()=>{},prepareCanvas:()=>{}},{
+    location:{hash:'',search:'?screenAnnotation=1'},document:{createElement:()=>({}),head:{appendChild(){}}},
+  },false);
+  h.send('document.open',{document:annotationScene(),fileId:'annotation'});await h.settle();
+  const mark={id:'mark',type:'text',text:'Keep me'};elements.push(mark);
+  const id=h.send('canvas.updateScreenAnnotation',{contextId:'annotation',action:'background',document:{}});await h.settle();
+  assert.equal(h.posts.find(message=>message.correlationId===id).event,'bridge.error');
+  assert.equal(mutations,1);assert.equal(elements[0],mark);
+});
+
+test('Annotation commands cannot change an ordinary document', async () => {
+  const h=await harness();
+  const id=h.send('canvas.updateScreenAnnotation',{contextId:'file-a',action:'clear'});await h.settle();
+  assert.equal(h.posts.find(message=>message.correlationId===id).event,'bridge.error');assert.equal(h.calls.length,0);
+});
+
 test('Native edit menu commands use the same core undo, redo and delete actions', async () => {
   const actions = [];
   const h = await harness({ undo: () => actions.push('undo'), redo: () => actions.push('redo'),

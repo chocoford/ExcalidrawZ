@@ -102,6 +102,17 @@ public static class BridgeJsonCodec
         return message.EventName switch
         {
             BridgeEvents.CanvasReady => ValidateArrayProperty(message.Payload, "capabilities"),
+            BridgeEvents.AnnotationSelectionChanged => ValidateStringProperty(message.Payload, "contextId") ??
+                (Input.AnnotationSelection.Parse(message.Payload) is null ? "Invalid annotation selection." : null),
+            BridgeEvents.SetAnnotationProperties => ValidateStringProperty(message.Payload, "contextId") ??
+                ValidateStringProperty(message.Payload, "selectionKey") ?? ValidateArrayProperty(message.Payload, "elementIds") ??
+                ValidateObjectProperty(message.Payload, "settings"),
+            BridgeEvents.AnnotationPropertiesApplied => ValidateStringProperty(message.Payload, "contextId"),
+            BridgeEvents.UpdateScreenAnnotation => ValidateStringProperty(message.Payload, "contextId") ??
+                (message.Payload.TryGetProperty("action", out var annotationAction) && annotationAction.ValueKind == JsonValueKind.String &&
+                 annotationAction.GetString() is "clear" ? null : "Choose a supported annotation action."),
+            BridgeEvents.ScreenAnnotationUpdated => message.CorrelationId is null ? "Annotation updates require correlationId." :
+                ValidateStringProperty(message.Payload, "contextId"),
             BridgeEvents.DocumentLoaded =>
                 message.CorrelationId is null
                     ? "A document load acknowledgement must include correlationId."

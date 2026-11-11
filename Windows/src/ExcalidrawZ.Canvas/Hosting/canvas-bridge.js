@@ -1,6 +1,26 @@
 (() => {
   const protocolVersion = 1;
   const sceneKeys = new Set(["elements", "appState", "files"]);
+  const isScreenAnnotation = /(?:^\?|&)screenAnnotation=1(?:&|$)/.test(location.search ?? "");
+  if (isScreenAnnotation) {
+    // Match the macOS annotation surface; ordinary drawings and proposals keep their UI.
+    const hideEditorChrome = () => {
+      const style = document.createElement("style");
+      style.textContent = `
+        .excalidraw .App-menu_top,
+        .excalidraw .App-menu_top__left,
+        .excalidraw .App-menu_top__right,
+        .excalidraw .App-menu__left,
+        .excalidraw .App-bottom-bar,
+        .excalidraw .layer-ui__wrapper__top-right,
+        .excalidraw .layer-ui__wrapper__footer,
+        .excalidraw .welcome-screen-center { display: none !important; }
+      `;
+      document.head.appendChild(style);
+    };
+    if (document.head) hideEditorChrome();
+    else document.addEventListener("DOMContentLoaded", hideEditorChrome, { once: true });
+  }
   let coreReady = false;
   let hasDocument = false;
   let isApplyingDocument = false;
@@ -56,6 +76,201 @@
 
   systemThemeQuery.addEventListener("change", applySystemTheme);
 
+  // Annotation properties belong to a stable selection, not the current-item defaults.
+  // Subscribe to the core scene so keyboard selection, undo and camera changes also move the HUD.
+  let annotationTracking = false, annotationPointerDown = false, annotationSelectionRevision = 0;
+  let annotationSelectionIdentity = "", annotationSelectionSignature = "", annotationSelectionFrame = false;
+  const annotationPropertyKeys = ["strokeColor", "backgroundColor", "fillStyle", "strokeWidthKey", "strokeVariability",
+    "strokeStyle", "roughness", "opacity", "fontFamily", "fontSize", "textAlign", "roundness", "arrowType", "startArrowhead", "endArrowhead"];
+  const annotationStateKey = key => `currentItem${key[0].toUpperCase()}${key.slice(1)}`;
+  const annotationElements = helper => {
+    const ids = helper._api.getAppState().selectedElementIds ?? {};
+    return helper._api.getSceneElements().filter(element => !element.isDeleted && ids[element.id]);
+  };
+  const annotationSelection = helper => {
+    const state = helper._api.getAppState(), elements = annotationElements(helper);
+    const ids = elements.map(element => element.id).sort();
+    const boundIds = [...new Set(elements.flatMap(element => (element.boundElements ?? [])
+      .filter(bound => bound.type === "text").map(bound => bound.id)))].sort();
+    const identity = JSON.stringify([loadedFileId, ids, boundIds]);
+    if (identity !== annotationSelectionIdentity) {
+      annotationSelectionIdentity = identity;
+      annotationSelectionRevision++;
+    }
+    const mapKind = element => ["rectangle", "diamond", "ellipse", "line"].includes(element.type) ? "shape"
+      : ["text", "freedraw", "arrow"].includes(element.type) ? element.type : "media";
+    const kinds = new Set(elements.map(mapKind));
+    let kind = kinds.size === 1 ? [...kinds][0] : "mixed";
+    if (boundIds.length) kind = kind === "shape" ? "shapeWithText" : kind === "arrow" ? "arrowWithText"
+      : kind === "text" ? "text" : "mixedWithText";
+    const first = elements[0], settings = {};
+    if (first) {
+      for (const key of ["strokeColor", "backgroundColor", "fillStyle", "strokeStyle", "roughness", "opacity"])
+        if (first[key] !== undefined) settings[annotationStateKey(key)] = first[key];
+      const width = first.strokeWidth * (first.type === "freedraw" ? 2 : 1);
+      settings.currentItemStrokeWidthKey = width <= 1 ? "thin" : width >= 4 ? "bold" : "medium";
+      settings.currentItemStrokeVariability = first.strokeOptions?.variability ?? "constant";
+      settings.currentItemRoundness = first.roundness ? "round" : "sharp";
+      if (first.type === "arrow") {
+        settings.currentItemArrowType = first.elbowed ? "elbow" : first.roundness ? "round" : "sharp";
+        settings.currentItemStartArrowhead = first.startArrowhead ?? null;
+        settings.currentItemEndArrowhead = first.endArrowhead ?? null;
+      }
+      const text = helper._api.getSceneElements().find(element => !element.isDeleted && boundIds.includes(element.id))
+        ?? elements.find(element => element.type === "text");
+      if (text) for (const key of ["fontFamily", "fontSize", "textAlign"])
+        if (text[key] !== undefined) settings[annotationStateKey(key)] = text[key];
+    }
+    let bounds = null;
+    if (elements.length) {
+      const common = helper._getCommonBounds(elements);
+      const zoom = state.zoom?.value ?? 1;
+      const [x, y, right, bottom] = common;
+      if ([x, y, right, bottom, zoom, state.scrollX, state.scrollY].every(Number.isFinite))
+        bounds = { x: (x + state.scrollX) * zoom, y: (y + state.scrollY) * zoom,
+          width: Math.max(0, right - x) * zoom, height: Math.max(0, bottom - y) * zoom };
+    }
+    return { contextId: loadedFileId, selectionKey: `${loadedFileId}:${annotationSelectionRevision}`, elementIds: ids,
+      boundTextIds: boundIds, kind, settings, bounds,
+      isInteracting: !!(annotationPointerDown || state.newElement || state.multiElement || state.resizingElement ||
+        state.selectionElement || state.isResizing || state.isRotating || state.editingTextElement || state.selectedLinearElement?.isEditing) };
+  };
+  const publishAnnotationSelection = () => {
+    if (!isScreenAnnotation || !hasDocument || isApplyingDocument || !annotationTracking) return;
+    const selection = annotationSelection(window.excalidrawZHelper);
+    const signature = JSON.stringify(selection);
+    if (signature !== annotationSelectionSignature) {
+      annotationSelectionSignature = signature;
+      post("canvas.annotationSelectionChanged", selection);
+    }
+  };
+  const queueAnnotationSelection = () => {
+    if (annotationSelectionFrame) return;
+    annotationSelectionFrame = true;
+    requestAnimationFrame(() => { annotationSelectionFrame = false; publishAnnotationSelection(); });
+  };
+  const trackAnnotationSelection = helper => {
+    if (annotationTracking || typeof helper._api?.onChange !== "function") return;
+    annotationTracking = true;
+    helper._api.onChange(() => {
+      // Invalidate a popover even when A → B → A selection changes share one paint frame.
+      annotationSelection(helper);
+      queueAnnotationSelection();
+    });
+    window.addEventListener("pointerdown", event => {
+      if (event.button !== 0) return;
+      annotationPointerDown = true; publishAnnotationSelection();
+    }, true);
+    const finish = () => {
+      annotationPointerDown = false;
+      requestAnimationFrame(() => requestAnimationFrame(publishAnnotationSelection));
+    };
+    window.addEventListener("pointerup", finish, true);
+    window.addEventListener("pointercancel", finish, true);
+    window.addEventListener("blur", finish);
+    window.addEventListener("keyup", event => { if (event.key === "Escape") finish(); }, true);
+    // A screen annotation remains anchored to the captured desktop, as on macOS.
+    window.addEventListener("wheel", event => { event.preventDefault(); event.stopImmediatePropagation(); }, { capture: true, passive: false });
+    queueAnnotationSelection();
+  };
+
+  const applyAnnotationProperties = (helper, payload) => {
+    if (!isScreenAnnotation || !hasDocument || isApplyingDocument || isInsertingContent || payload.contextId !== loadedFileId)
+      throw new Error("The annotation canvas has changed or is still loading.");
+    const selection = annotationSelection(helper);
+    if (selection.isInteracting || payload.selectionKey !== selection.selectionKey ||
+        JSON.stringify(payload.elementIds?.slice().sort()) !== JSON.stringify(selection.elementIds))
+      throw new Error("The annotation selection has changed. Select its properties again.");
+    const changes = payload.settings;
+    if (!changes || typeof changes !== "object" || Array.isArray(changes)) throw new Error("Invalid annotation properties.");
+    const has = key => Object.hasOwn(changes, annotationStateKey(key));
+    const get = key => changes[annotationStateKey(key)];
+    for (const key of Object.keys(changes))
+      if (!annotationPropertyKeys.some(property => annotationStateKey(property) === key)) throw new Error("Unsupported annotation property.");
+    // Stage detached elements before committing. The bundled helper.updateElements mutates
+    // the live scene before scheduling history capture, which loses the property undo step.
+    const bound = new Set(selection.boundTextIds);
+    const patches = helper.getElementsByIds([...new Set([...selection.elementIds, ...bound])]).map(element => {
+      const updates = {};
+      if (!bound.has(element.id)) {
+        for (const key of ["strokeColor", "backgroundColor", "fillStyle", "strokeStyle", "roughness", "opacity"])
+          if (has(key)) updates[key] = get(key);
+        if (has("strokeWidthKey")) {
+          const width = { thin: 1, medium: 2, bold: 4 }[get("strokeWidthKey")];
+          if (!width) throw new Error("Invalid annotation stroke width.");
+          updates.strokeWidth = element.type === "freedraw" ? width / 2 : width;
+        }
+        if (element.type === "freedraw" && has("strokeVariability"))
+          updates.strokeOptions = { ...element.strokeOptions, variability: get("strokeVariability") };
+      }
+      if (element.type === "text") for (const key of ["fontFamily", "fontSize", "textAlign"])
+        if (has(key)) updates[key] = get(key);
+      if (has("roundness") && element.type !== "freedraw" && element.type !== "text")
+        updates.roundness = get("roundness") === "round" ? { type: element.type === "rectangle" ? 3 : 2 } : null;
+      if (element.type === "arrow") for (const key of ["startArrowhead", "endArrowhead"])
+        if (has(key)) updates[key] = get(key);
+      if (element.type === "arrow" && has("arrowType")) {
+        const type = get("arrowType");
+        if (!["sharp", "round", "elbow"].includes(type)) throw new Error("Invalid annotation arrow type.");
+        updates.elbowed = type === "elbow";
+        updates.roundness = type === "round" ? { type: 2 } : null;
+        if (type === "elbow" || element.elbowed) {
+          const center = [element.x + element.width / 2, element.y + element.height / 2];
+          const point = p => {
+            const x = element.x + p[0] - center[0], y = element.y + p[1] - center[1];
+            return [center[0] + x * Math.cos(element.angle) - y * Math.sin(element.angle),
+              center[1] + x * Math.sin(element.angle) + y * Math.cos(element.angle)];
+          };
+          const start = point(element.points[0]), end = point(element.points.at(-1));
+          Object.assign(updates, { x: start[0], y: start[1], angle: 0,
+            points: [[0, 0], [end[0] - start[0], end[1] - start[1]]], fixedSegments: null });
+        }
+      }
+      return Object.keys(updates).length ? { id: element.id, updates } : null;
+    }).filter(Boolean);
+    const byId = new Map(patches.map(patch => [patch.id, patch.updates]));
+    const elements = (helper._api.getSceneElementsIncludingDeleted?.() ?? helper._api.getSceneElements()).map(element => {
+      const updates = byId.get(element.id);
+      if (!updates) return element;
+      const copy = JSON.parse(JSON.stringify(element));
+      // Use core mutation and scene restoration for elbow routing and binding repair.
+      helper._api.mutateElement(copy, updates, false);
+      return copy;
+    });
+    // The bundled property helper changes font metadata without remeasuring glyphs. Reuse
+    // the core's element converter to lay out text and its container before the single commit.
+    for (const { id, updates } of patches) {
+      const textIndex = elements.findIndex(element => element.id === id && element.type === "text");
+      if (textIndex < 0 || !["fontSize", "fontFamily", "textAlign"].some(key => Object.hasOwn(updates, key))) continue;
+      const text = elements[textIndex], source = text.originalText ?? text.text ?? "";
+      const containerIndex = elements.findIndex(element => element.id === text.containerId && !element.isDeleted);
+      const container = elements[containerIndex];
+      const input = container ? { ...container, boundElements: [], label: { ...text, text: source } }
+        : { ...text, text: source, width: text.autoResize === false ? text.width : undefined, height: undefined };
+      const converted = helper.createElements([input], { regenerateIds: false });
+      const measured = converted.find(element => element.type === "text");
+      if (!measured) throw new Error("The selected text could not be laid out.");
+      const metrics = Object.fromEntries(["width", "height", "text", "lineHeight"].map(key => [key, measured[key]]));
+      if (container) Object.assign(metrics, { x: measured.x, y: measured.y });
+      else if (text.autoResize !== false && Object.hasOwn(updates, "fontSize")) {
+        const shift = (text.width - measured.width) * (text.textAlign === "center" ? 0.5 : text.textAlign === "right" ? 1 : 0);
+        Object.assign(metrics, { x: text.x + shift, y: text.y + (text.height - measured.height) / 2 });
+      }
+      helper._api.mutateElement(text, metrics, false);
+      if (container) {
+        const measuredContainer = converted.find(element => element.id === container.id);
+        if (measuredContainer && (container.width !== measuredContainer.width || container.height !== measuredContainer.height)) {
+          const copy = JSON.parse(JSON.stringify(container));
+          helper._api.mutateElement(copy, { width: measuredContainer.width, height: measuredContainer.height }, false);
+          elements[containerIndex] = copy;
+        }
+      }
+    }
+    helper._api.updateScene({ appState: changes, captureUpdate: "NEVER" });
+    if (patches.length) helper.replaceAllElements(elements, { captureUpdate: "IMMEDIATELY" });
+    queueAnnotationSelection();
+  };
+
   const handleCoreMessage = (message) => {
     if (!message || typeof message !== "object") {
       return;
@@ -82,6 +297,7 @@
           "canvas.requestMermaidPreview",
           "canvas.requestMathPreview",
           "canvas.presentation",
+          ...(isScreenAnnotation ? ["canvas.annotationProperties"] : []),
           "images",
         ],
       });
@@ -306,6 +522,26 @@
     // Native document-load timeouts handle a renderer that never resumes painting.
     requestAnimationFrame(() => requestAnimationFrame(resolve));
   });
+
+  const loadScreenAnnotation = async (helper, document, fileId, requestId) => {
+    if (!Array.isArray(document.elements) || document.elements.length || Object.keys(document.files ?? {}).length)
+      throw new Error("A live annotation session must start with an empty transparent canvas.");
+    const api = helper._api;
+    if (typeof api?._excalidrawZ?.applyFileScene !== "function")
+      throw new Error("The screen annotation canvas is not ready.");
+
+    // loadFileBuffer always queries the optional IndexedDB media cache, even for fully embedded images.
+    // That connection can still be null at canvas.ready. The live annotation scene needs no cache.
+    // Use the same core scene-application API directly, preserving the native viewport.
+    const release = helper._beginStateChangeSuppression?.();
+    try {
+      const result = await api._excalidrawZ.applyFileScene({
+        elements: [], appState: document.appState ?? {}, files: {},
+      });
+      helper.currentFileId = fileId;
+      return { ...result, fileId, requestId };
+    } finally { release?.(); }
+  };
 
   const canvasContextId = () => loadedFileId ??
     (location.hash.startsWith("#room=") ? `room:${decodeURIComponent(location.hash.slice(6))}` : null);
@@ -634,6 +870,32 @@
           break;
         }
 
+        case "canvas.updateScreenAnnotation": {
+          const { contextId, action } = message.payload;
+          if (!isScreenAnnotation || !hasDocument || isApplyingDocument || isInsertingContent || contextId !== loadedFileId)
+            throw new Error("The annotation canvas has changed or is still loading.");
+          const api = helper._api;
+          isApplyingDocument = true;
+          try {
+            if (action !== "clear") throw new Error("The annotation action is not supported.");
+              api.updateScene({ elements: [], appState: { selectedElementIds: {}, selectedGroupIds: {},
+                editingGroupId: null, editingTextElement: null, selectedLinearElement: null, newElement: null, multiElement: null },
+                captureUpdate: "IMMEDIATELY" });
+            await waitForCanvasPaint();
+            post("canvas.screenAnnotationUpdated", { contextId }, message.messageId);
+          } finally {
+            isApplyingDocument = false;
+            queueAnnotationSelection();
+          }
+          break;
+        }
+
+        case "canvas.setAnnotationProperties": {
+          applyAnnotationProperties(helper, message.payload);
+          post("canvas.annotationPropertiesApplied", { contextId: loadedFileId }, message.messageId);
+          break;
+        }
+
         case "document.open": {
           if (isInsertingContent) throw new Error("Wait for the current insertion to finish before opening another document.");
           const document = message.payload.document;
@@ -646,12 +908,9 @@
           }
 
           isApplyingDocument = true;
-          const bytes = new TextEncoder().encode(JSON.stringify(document));
-          const result = await helper.loadFileBuffer(
-            bytes,
-            fileId,
-            message.messageId,
-          );
+          const result = isScreenAnnotation
+            ? await loadScreenAnnotation(helper, document, fileId, message.messageId)
+            : await helper.loadFileBuffer(new TextEncoder().encode(JSON.stringify(document)), fileId, message.messageId);
           if (
             !result ||
             result.fileId !== fileId ||
@@ -662,6 +921,17 @@
           documentMetadata = retainMetadata(document);
           loadedFileId = fileId;
           hasDocument = true;
+          if (isScreenAnnotation) {
+            // Complete preparation before acknowledging the scene, so native can reveal it atomically.
+            await helper.toggleColorTheme("light");
+            await helper.applyUserSettings({
+              currentItemStrokeColor: "#e03131", currentItemStrokeWidthKey: "medium", currentItemStrokeWidth: 2,
+            });
+            await helper.prepareCanvas({ clearHistory: true, transparent: true, activeTool: "laser", appState: {
+              gridModeEnabled: false, zenModeEnabled: true, viewModeEnabled: false, showWelcomeScreen: false,
+            } });
+            trackAnnotationSelection(helper);
+          }
           await waitForCanvasPaint();
           post("document.loaded", {
             fileId,
@@ -671,6 +941,7 @@
           }, message.messageId);
           queueMicrotask(() => {
             isApplyingDocument = false;
+            if (isScreenAnnotation && annotationTracking) queueAnnotationSelection();
           });
           break;
         }

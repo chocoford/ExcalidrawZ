@@ -13,6 +13,11 @@ public sealed class AppPreferences
 
     public string AppTheme { get; set; } = "system";
     public string CanvasTheme { get; set; } = "system";
+    public bool AnnotationShortcutEnabled { get; set; } = true;
+    public uint AnnotationShortcutModifiers { get; set; } = 3;
+    public uint AnnotationShortcutKey { get; set; } = 65;
+    public ScreenAnnotationPreferences AnnotationSave { get; set; } = new();
+    public Dictionary<string, ScreenAnnotationToolbarPlacement> AnnotationToolbarPlacements { get; set; } = new(StringComparer.Ordinal);
     public string FileSortField { get; set; } = "updatedAt";
     public double TrailingSidebarWidth { get; set; } = 350;
     public Dictionary<string, long> FileRanks { get; set; } = new(StringComparer.OrdinalIgnoreCase);
@@ -23,6 +28,13 @@ public sealed class AppPreferences
     {
         AppTheme = NormalizeTheme(AppTheme);
         CanvasTheme = NormalizeTheme(CanvasTheme);
+        AnnotationShortcutModifiers &= 15;
+        if (AnnotationShortcutKey is 0 or > 255) AnnotationShortcutKey = 65;
+        AnnotationSave ??= new();
+        AnnotationSave.Normalize();
+        AnnotationToolbarPlacements = (AnnotationToolbarPlacements ?? []).Where(pair =>
+            pair.Key.Length <= 100 && pair.Value is { IsValid: true }).Take(20)
+            .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
         FileSortField = NormalizeFileSortField(FileSortField);
         TrailingSidebarWidth = double.IsFinite(TrailingSidebarWidth)
             ? Math.Clamp(TrailingSidebarWidth, 280, 400)

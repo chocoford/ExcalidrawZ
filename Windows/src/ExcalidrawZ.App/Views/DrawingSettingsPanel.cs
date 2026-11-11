@@ -14,11 +14,16 @@ public sealed class DrawingSettingsPanel : UserControl
 {
     private readonly StackPanel panel = new() { Spacing = 20 };
     private JsonObject settings = new();
+    private readonly string? property;
 
     public event EventHandler<DrawingSettingsChangedEventArgs>? SettingsChanged;
 
-    public DrawingSettingsPanel()
+    public DrawingSettingsPanel() : this(null) { }
+
+    internal DrawingSettingsPanel(string? property)
     {
+        this.property = property;
+        if (property is not null) panel.Spacing = 12;
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
         Content = panel;
         Rebuild();
@@ -35,10 +40,16 @@ public sealed class DrawingSettingsPanel : UserControl
     private void Rebuild()
     {
         panel.Children.Clear();
+        if (property is "startArrowhead" or "endArrowhead")
+        {
+            panel.Children.Add(ArrowheadChoices("currentItem" + char.ToUpperInvariant(property[0]) + property[1..],
+                property == "startArrowhead" ? "none" : "arrow", property == "startArrowhead", _ => { }));
+            return;
+        }
         StackPanel? fillSection = null;
-        AddField("Stroke", ColorOptions("currentItemStrokeColor", "#1e1e1e",
+        AddField("Stroke", () => ColorOptions("currentItemStrokeColor", "#1e1e1e",
             ["#1e1e1e", "#e03131", "#2f9e44", "#1971c2", "#f08c00"]));
-        AddField("Background", ColorOptions("currentItemBackgroundColor", "transparent",
+        AddField("Background", () => ColorOptions("currentItemBackgroundColor", "transparent",
             ["transparent", "#ffc9c9", "#b2f2bb", "#a5d8ff", "#ffec99"], () =>
             {
                 if (fillSection is not null)
@@ -47,36 +58,37 @@ public sealed class DrawingSettingsPanel : UserControl
                         ? Visibility.Collapsed : Visibility.Visible;
                 }
             }));
-        AddField("Font family", Options("currentItemFontFamily", "5",
+        AddField("Font family", () => Options("currentItemFontFamily", "5",
             [("5", "Hand-drawn", "font-hand"), ("6", "Normal", "font-normal"), ("8", "Code", "font-code")],
             numeric: true));
-        AddField("Font size", Options("currentItemFontSize", "20",
-            [("16", "Small", "S"), ("20", "Medium", "M"), ("28", "Large", "L"), ("36", "Extra large", "XL")],
+        AddField("Font size", () => Options("currentItemFontSize", "20",
+            property is null ? [("16", "Small", "S"), ("20", "Medium", "M"), ("28", "Large", "L"), ("36", "Extra large", "XL")]
+                : [("16", "16", "16"), ("20", "20", "20"), ("28", "28", "28"), ("36", "36", "36")],
             numeric: true));
-        AddField("Text alignment", Options("currentItemTextAlign", "left",
+        AddField("Text alignment", () => Options("currentItemTextAlign", "left",
             [("left", "Left", "align-left"), ("center", "Center", "align-center"), ("right", "Right", "align-right")]));
-        fillSection = AddField("Fill", Options("currentItemFillStyle", "solid",
+        fillSection = AddField("Fill", () => Options("currentItemFillStyle", "solid",
             [("hachure", "Hachure", "fill-hachure"), ("cross-hatch", "Cross-hatch", "fill-cross"), ("solid", "Solid", "fill-solid")]));
-        fillSection.Visibility = Value("currentItemBackgroundColor", "transparent") == "transparent"
+        fillSection.Visibility = property is null && Value("currentItemBackgroundColor", "transparent") == "transparent"
             ? Visibility.Collapsed : Visibility.Visible;
-        AddField("Stroke width", Options("currentItemStrokeWidthKey", "medium",
+        AddField("Stroke width", () => Options("currentItemStrokeWidthKey", "medium",
             [("thin", "Thin", "width-thin"), ("medium", "Medium", "width-medium"), ("bold", "Bold", "width-bold")]));
-        AddField("Pressure", Options("currentItemStrokeVariability", "constant",
+        AddField("Pressure", () => Options("currentItemStrokeVariability", "constant",
             [("constant", "Constant", "pressure-constant"), ("variable", "Variable", "pressure-variable")]));
-        AddField("Stroke style", Options("currentItemStrokeStyle", "solid",
+        AddField("Stroke style", () => Options("currentItemStrokeStyle", "solid",
             [("solid", "Solid", "stroke-solid"), ("dashed", "Dashed", "stroke-dashed"), ("dotted", "Dotted", "stroke-dotted")]));
-        AddField("Sloppiness", Options("currentItemRoughness", "1",
+        AddField("Sloppiness", () => Options("currentItemRoughness", "1",
             [("0", "Architect", "rough-0"), ("1", "Artist", "rough-1"), ("2", "Cartoonist", "rough-2")],
             numeric: true));
-        AddField("Edges", Options("currentItemRoundness", "round",
+        AddField("Edges", () => Options("currentItemRoundness", "round",
             [("sharp", "Sharp", "edge-sharp"), ("round", "Round", "edge-round")]));
-        AddField("Arrow type", Options("currentItemArrowType", "sharp",
+        AddField("Arrow type", () => Options("currentItemArrowType", "sharp",
             [("sharp", "Sharp", "arrow-sharp"), ("round", "Round", "arrow-round"), ("elbow", "Elbow", "arrow-elbow")]));
 
         StackPanel heads = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
         heads.Children.Add(ArrowheadButton("currentItemStartArrowhead", "none", reverse: true));
         heads.Children.Add(ArrowheadButton("currentItemEndArrowhead", "arrow", reverse: false));
-        AddField("Arrowheads", heads);
+        AddField("Arrowheads", () => heads);
 
         StackPanel opacity = new() { Spacing = 4 };
         Slider slider = new()
@@ -103,19 +115,33 @@ public sealed class DrawingSettingsPanel : UserControl
             HorizontalAlignment = HorizontalAlignment.Right,
         });
         opacity.Children.Add(limits);
-        AddField("Opacity", opacity);
+        if (property is not null)
+        {
+            opacity.Width = 220;
+            TextBlock valueLabel = new() { Text = Math.Round(slider.Value).ToString(CultureInfo.InvariantCulture), HorizontalAlignment = HorizontalAlignment.Right };
+            limits.Children.Clear(); limits.Children.Add(valueLabel);
+            slider.ValueChanged += (_, args) => valueLabel.Text = Math.Round(args.NewValue).ToString(CultureInfo.InvariantCulture);
+        }
+        AddField("Opacity", () => opacity);
     }
 
-    private StackPanel AddField(string title, UIElement content)
+    private StackPanel AddField(string title, Func<UIElement> content)
     {
         StackPanel field = new() { Spacing = 8 };
-        field.Children.Add(new TextBlock
+        string? key = title switch
+        {
+            "Stroke" => "strokeColor", "Background" => "backgroundColor", "Font family" => "fontFamily", "Font size" => "fontSize",
+            "Text alignment" => "textAlign", "Fill" => "fillStyle", "Stroke width" => "strokeWidthKey", "Pressure" => "strokeVariability",
+            "Stroke style" => "strokeStyle", "Sloppiness" => "roughness", "Edges" => "roundness", "Arrow type" => "arrowType", "Opacity" => "opacity", _ => null,
+        };
+        if (property is not null && property != key && !(key == "opacity" && property is "strokeColor" or "backgroundColor")) return field;
+        if (property is null) field.Children.Add(new TextBlock
         {
             Text = title,
             FontSize = 13,
             FontWeight = Microsoft.UI.Text.FontWeights.Medium,
         });
-        field.Children.Add(content);
+        field.Children.Add(content());
         panel.Children.Add(field);
         return field;
     }
@@ -241,6 +267,22 @@ public sealed class DrawingSettingsPanel : UserControl
 
     private Button ArrowheadButton(string key, string fallback, bool reverse)
     {
+        Button button = new()
+        {
+            Style = Resource<Style>("DrawingColorButtonStyle"),
+            Content = ArrowheadIcon(Value(key, fallback), reverse),
+        };
+        string title = reverse ? "Start arrowhead" : "End arrowhead";
+        AutomationProperties.SetName(button, title);
+        ToolTipService.SetToolTip(button, title);
+        Flyout flyout = new();
+        flyout.Content = ArrowheadChoices(key, fallback, reverse, id => { button.Content = ArrowheadIcon(id, reverse); flyout.Hide(); });
+        button.Flyout = flyout;
+        return button;
+    }
+
+    private Grid ArrowheadChoices(string key, string fallback, bool reverse, Action<string> selectedValue)
+    {
         (string Id, string Label)[] options =
         [
             ("none", "None"), ("arrow", "Arrow"), ("bar", "Bar"),
@@ -256,14 +298,6 @@ public sealed class DrawingSettingsPanel : UserControl
         {
             selected = fallback;
         }
-        Button button = new()
-        {
-            Style = Resource<Style>("DrawingColorButtonStyle"),
-            Content = Icon(selected),
-        };
-        string title = reverse ? "Start arrowhead" : "End arrowhead";
-        AutomationProperties.SetName(button, title);
-        ToolTipService.SetToolTip(button, title);
         Grid choices = new() { ColumnSpacing = 8, RowSpacing = 8 };
         for (int index = 0; index < 5; index++)
         {
@@ -273,7 +307,6 @@ public sealed class DrawingSettingsPanel : UserControl
         {
             choices.RowDefinitions.Add(new() { Height = GridLength.Auto });
         }
-        Flyout flyout = new() { Content = choices };
         List<ToggleButton> toggles = [];
         for (int index = 0; index < options.Length; index++)
         {
@@ -281,7 +314,7 @@ public sealed class DrawingSettingsPanel : UserControl
             ToggleButton toggle = new()
             {
                 Style = Resource<Style>("DrawingOptionStyle"),
-                Content = Icon(id),
+                Content = ArrowheadIcon(id, reverse),
                 IsChecked = selected == id,
                 Tag = id,
             };
@@ -292,30 +325,28 @@ public sealed class DrawingSettingsPanel : UserControl
             toggle.Click += (_, _) =>
             {
                 settings[key] = id == "none" ? null : JsonValue.Create(id);
-                button.Content = Icon(id);
                 foreach (ToggleButton other in toggles)
                 {
                     other.IsChecked = ReferenceEquals(other, toggle);
                 }
                 NotifyChanged();
-                flyout.Hide();
+                selectedValue(id);
             };
             toggles.Add(toggle);
             choices.Children.Add(toggle);
         }
-        button.Flyout = flyout;
-        return button;
+        return choices;
+    }
 
-        UIElement Icon(string id)
+    internal static UIElement ArrowheadIcon(string id, bool reverse)
+    {
+        UIElement icon = DrawingIcon($"head-{id}");
+        if (reverse)
         {
-            UIElement icon = DrawingIcon($"head-{id}");
-            if (reverse)
-            {
-                icon.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
-                icon.RenderTransform = new ScaleTransform { ScaleX = -1 };
-            }
-            return icon;
+            icon.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
+            icon.RenderTransform = new ScaleTransform { ScaleX = -1 };
         }
+        return icon;
     }
 
     private void NotifyChanged() =>
@@ -323,16 +354,16 @@ public sealed class DrawingSettingsPanel : UserControl
 
     private static T Resource<T>(string key) => (T)Application.Current.Resources[key];
 
-    private static UIElement DrawingIcon(string id)
+    internal static UIElement DrawingIcon(string id)
     {
-        if (id is "S" or "M" or "L" or "XL")
+        if (id is "S" or "M" or "L" or "XL" or "16" or "20" or "28" or "36")
         {
             return new TextBlock { Text = id, FontSize = 13 };
         }
         return (UIElement)Resource<DataTemplate>($"DrawingIcon.{id}").LoadContent();
     }
 
-    private static Grid ColorSwatch(string color)
+    internal static Grid ColorSwatch(string color)
     {
         Grid swatch = new() { Width = 20, Height = 20 };
         if (ParseColor(color) is Windows.UI.Color value)

@@ -29,6 +29,7 @@ public sealed partial class SettingsView : UserControl, IAsyncDisposable
 
     private AppPreferences Preferences => preferencesService.Preferences;
     public Func<JsonObject?>? CaptureDrawingSettings { get; set; }
+    public Func<Task>? RecordAnnotationShortcut { get; set; }
     public event EventHandler? SubscriptionPlansRequested;
 
     public SettingsView()

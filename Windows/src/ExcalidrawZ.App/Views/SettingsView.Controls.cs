@@ -129,8 +129,10 @@ public sealed partial class SettingsView
         Row(folders, "Folder structure", "Windows currently uses the tree structure.",
             Choice([("disclosure", "Disclosure groups"), ("tree", "Tree structure")], "tree"));
         var shortcuts = Section("Keyboard shortcuts");
-        Row(shortcuts, "Screen annotation", "Screen annotation is not available on Windows yet.",
-            Command("Record shortcut", null));
+        Row(shortcuts, "Screen annotation", Preferences.AnnotationShortcutEnabled ? "A global shortcut can start or close screen annotation." : "Global shortcut is disabled.",
+            Command("Record shortcut", () => { if (RecordAnnotationShortcut is { } record) _ = record(); }));
+        Row(shortcuts, "Disable screen annotation shortcut", "The Tools menu remains available.",
+            Command("Disable", () => { Preferences.AnnotationShortcutEnabled = false; SavePreferences(); }));
         var help = Section("Help");
         Row(help, "Feature tips", "Contextual feature tips are not available on Windows yet.",
             Command("Reset feature tips", null, "\uE777"));

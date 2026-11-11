@@ -13,6 +13,7 @@ public sealed partial class MainWindow
     private void SettingsPage_PreferencesChanged(object? sender, EventArgs e)
     {
         ApplySettings();
+        InitializeAnnotationShortcut();
         RefreshCanvasDrawingSettingsForGlobalPreferences();
     }
 

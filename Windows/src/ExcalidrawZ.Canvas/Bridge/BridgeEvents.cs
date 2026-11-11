@@ -49,6 +49,11 @@ public static class BridgeEvents
     public const string RequestPresentationFrames = "canvas.requestPresentationFrames";
     public const string PresentationFrames = "canvas.presentationFrames";
     public const string RequestPresentationPreview = "canvas.requestPresentationPreview";
+    public const string UpdateScreenAnnotation = "canvas.updateScreenAnnotation";
+    public const string ScreenAnnotationUpdated = "canvas.screenAnnotationUpdated";
+    public const string AnnotationSelectionChanged = "canvas.annotationSelectionChanged";
+    public const string SetAnnotationProperties = "canvas.setAnnotationProperties";
+    public const string AnnotationPropertiesApplied = "canvas.annotationPropertiesApplied";
 
     internal static readonly ISet<string> JavaScriptToNativeEvents = new HashSet<string>(
         StringComparer.Ordinal)
@@ -78,6 +83,9 @@ public static class BridgeEvents
         ExportRequested,
         WindowCommandRequested,
         PresentationFrames,
+        ScreenAnnotationUpdated,
+        AnnotationSelectionChanged,
+        AnnotationPropertiesApplied,
     };
 
     internal static readonly ISet<string> NativeToJavaScriptEvents = new HashSet<string>(
@@ -104,5 +112,7 @@ public static class BridgeEvents
         ClearSearch,
         RequestPresentationFrames,
         RequestPresentationPreview,
+        UpdateScreenAnnotation,
+        SetAnnotationProperties,
     };
 }

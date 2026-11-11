@@ -26,7 +26,7 @@ public sealed partial class MainWindow
         file.Items.Add(MenuAction("Save", () => ExecuteWindowCommandAsync("save-file"), "Ctrl+S", () => CanUseCanvasMenuCommands));
         file.Items.Add(MenuAction("Close drawing", () => ExecuteWindowCommandAsync("close-file"), "Ctrl+W", () => currentPage == MainPage.Canvas && TitleBarBackButton.IsEnabled));
         file.Items.Add(new MenuFlyoutSeparator());
-        file.Items.Add(MenuAction("Exit", () => { Close(); return Task.CompletedTask; }, "Alt+F4"));
+        file.Items.Add(MenuAction("Exit", RequestWindowCloseAsync, "Alt+F4"));
 
         MenuBarItem edit = AddMenu("Edit", "E");
         edit.Items.Add(CanvasCommandMenu("Undo", "undo", "Ctrl+Z"));
@@ -39,6 +39,9 @@ public sealed partial class MainWindow
         view.Items.Add(CanvasCommandMenu("Actual size", "zoom-reset"));
         view.Items.Add(CanvasCommandMenu("Fit drawing", "zoom-fit", "Shift+1"));
 
+        MenuBarItem tools = AddMenu("Tools", "T");
+        tools.Items.Add(MenuAction("Annotate screen", () => StartScreenAnnotationAsync(region: false)));
+        tools.Items.Add(MenuAction("Annotate screen region…", () => StartScreenAnnotationAsync(region: true)));
         MenuBarItem help = AddMenu("Help", "H");
         help.Items.Add(MenuAction("What’s New", () => ShowTipDialogAsync(null, new Views.WhatsNewView(), maxWidth: 780)));
         help.Items.Add(new MenuFlyoutSeparator());

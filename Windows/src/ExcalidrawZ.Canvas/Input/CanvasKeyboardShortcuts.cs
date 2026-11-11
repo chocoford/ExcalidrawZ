@@ -42,6 +42,14 @@ public static class CanvasKeyboardShortcuts
     public static bool TryGetTool(string key, out string? tool)
         => TryGetTool(key, OrderedTools, out tool);
 
+    public static IReadOnlyList<string> GetScreenAnnotationTools(IReadOnlyList<string> orderedTools)
+    {
+        ArgumentNullException.ThrowIfNull(orderedTools);
+        // Match ScreenAnnotationController on macOS, retaining the user's tool order.
+        return orderedTools.Where(tool => OrderedTools.Contains(tool) &&
+            tool is not ("image" or "frame" or "embeddable" or "magicframe")).Distinct(StringComparer.Ordinal).ToArray();
+    }
+
     public static bool TryGetTool(string key, IReadOnlyList<string> orderedTools, out string? tool)
     {
         ArgumentNullException.ThrowIfNull(key);

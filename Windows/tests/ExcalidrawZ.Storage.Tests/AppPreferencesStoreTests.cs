@@ -36,6 +36,8 @@ public sealed class AppPreferencesStoreTests
             FileRanks = new Dictionary<string, long> { [Path.Combine(directory, "Drawing.excalidraw")] = 3 },
             DrawingDefaults = new JsonObject { ["currentItemStrokeColor"] = "#ff0000", ["currentItemEndArrowhead"] = null },
             ToolOrder = ["text", "rectangle"],
+            AnnotationSave = new() { Destination = "clipboard", Format = "jpeg", Quality = "compact" },
+            AnnotationToolbarPlacements = new() { ["display-1"] = new(0.6, 0.7) },
         };
         await store.SaveAsync(preferences);
         AppPreferences restored = store.Load();
@@ -45,6 +47,10 @@ public sealed class AppPreferencesStoreTests
         Assert.AreEqual(392, restored.TrailingSidebarWidth);
         Assert.AreEqual(3, restored.FileRanks[Path.Combine(directory, "Drawing.excalidraw")]);
         Assert.AreEqual("text", restored.ToolOrder[0]);
+        Assert.AreEqual("clipboard", restored.AnnotationSave.Destination);
+        Assert.AreEqual("jpeg", restored.AnnotationSave.Format);
+        Assert.AreEqual("compact", restored.AnnotationSave.Quality);
+        Assert.AreEqual(new ScreenAnnotationToolbarPlacement(0.6, 0.7), restored.AnnotationToolbarPlacements["display-1"]);
         Assert.AreEqual("#ff0000", restored.DrawingDefaults["currentItemStrokeColor"]!.GetValue<string>());
         Assert.IsTrue(restored.DrawingDefaults.ContainsKey("currentItemEndArrowhead"));
         Assert.IsNull(restored.DrawingDefaults["currentItemEndArrowhead"]);
