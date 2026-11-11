@@ -15,7 +15,7 @@ with an 8-DIP safety allowance. There are no window-width or sidebar thresholds.
 
 | Category | Windows content | Operational status |
 | --- | --- | --- |
-| General | Separate app and Excalidraw appearance, folder structure, screen annotation shortcut, feature tips, updates | Both appearance preferences persist and apply independently. The other controls state their current Windows limitations. |
+| General | Separate app and Excalidraw appearance, folder structure, screen annotation shortcut, feature tips, updates | Both appearance preferences persist and apply independently. The screen annotation shortcut can be recorded or disabled. Other controls state their current Windows limitations. |
 | Excalidraw | Toolbar order, reset, capture current drawing settings, default stroke/background, width, variability, style, fill, sloppiness, opacity, fonts, alignment, edges, arrows and arrowheads | Persisted. Toolbar order drives primary tools, overflow menus and numeric shortcuts. Drawing defaults are written only into new files. |
 | Media | Media library and unused-media cleanup | Unavailable until Windows has a media index. Existing embedded media are not counted as an empty library. |
 | Backups | Dated backup records, export, reveal location and delete | Unavailable until the Windows backup store and recovery workflow exist. |
@@ -30,7 +30,7 @@ with an 8-DIP safety allowance. There are no window-width or sidebar thresholds.
 - iCloud/CloudKit and Spotlight indexing are Apple-specific and are not offered on Windows.
 - Apple Pencil and the iOS-only What's New settings route are not macOS settings categories.
 - macOS debug-only sidebar/inspector layout experiments are not Windows options.
-- Screen annotation and Sparkle update controls have no Windows implementation yet.
+- Screen annotation uses a live transparent desktop overlay and an opaque native toolbar with contextual selected-element properties. Freeze/Resume preserves marks and undo history. Existing-drawing insertion and save-area selection remain differences. Sparkle is not used on Windows.
 - Image inversion is not an option in the current macOS Excalidraw settings view.
 
 ## Validation

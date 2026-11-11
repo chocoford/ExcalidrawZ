@@ -13,6 +13,7 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        if (TryStartAnnotationDiagnostic()) return;
         string? startupDocumentPath = Environment.GetCommandLineArgs()
             .Skip(1)
             .FirstOrDefault(File.Exists);
