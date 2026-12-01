@@ -110935,6 +110935,30 @@
         }
       }
     },
+    "settingsBackupsIOSAutomaticMessage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "A backup is saved once a day while you use the app." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "使用 App 时，每天自动备份一次。" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "使用 App 時，每天自動備份一次。" } }
+      }
+    },
+    "settingsBackupsIOSEmpty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No backups yet" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "暂无备份" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "尚無備份" } }
+      }
+    },
+    "settingsBackupsIOSLastSuccessful": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Last Backup" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "上次备份" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "上次備份" } }
+      }
+    },
     "settingsBackupsLockedPreviewMessage": {
       "extractionState": "manual",
       "localizations": {

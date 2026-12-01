@@ -74,6 +74,7 @@ struct ExcalidrawZApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 #elseif os(iOS)
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+    @Environment(\.scenePhase) private var scenePhase
 #endif
         
 #if os(macOS) && !APP_STORE
@@ -295,6 +296,11 @@ struct ExcalidrawZApp: App {
         }
         // prevent window being open by urls.
         .handlesExternalEvents(matching: ["*"])
+#if os(iOS)
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            IOSBackupCoordinator.shared.scenePhaseChanged(phase)
+        }
+#endif
 #if os(macOS) && !APP_STORE
         .commands {
             CommandGroup(after: .appInfo) {
