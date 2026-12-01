@@ -919,15 +919,15 @@ final class FileCoverCacheCoordinator {
                     if let checkpoint = object as? FileCheckpoint {
                         mediaHydrationFileObjectID = checkpoint.file?.objectID
                         let content = try await checkpoint.loadContent()
-                        excalidrawFile = try ExcalidrawFile(
-                            data: content,
+                        excalidrawFile = try await FileCheckpointContentDecoder.shared.decode(
+                            content,
                             id: checkpointSource.cacheID
                         )
                     } else if let checkpoint = object as? LocalFileCheckpoint,
                               let content = checkpoint.content {
                         mediaHydrationFileObjectID = nil
-                        excalidrawFile = try ExcalidrawFile(
-                            data: content,
+                        excalidrawFile = try await FileCheckpointContentDecoder.shared.decode(
+                            content,
                             id: checkpointSource.cacheID
                         )
                     } else {
@@ -1078,11 +1078,14 @@ final class FileCoverCacheCoordinator {
         colorScheme: ColorScheme,
         coordinator: ExcalidrawCanvasView.Coordinator
     ) async throws -> Data {
-        var exportFile = excalidrawFile
-        if exportFile.content != nil {
-            try exportFile.updateContentFilesFromFiles()
-        }
-        let sceneData = try exportFile.content ?? JSONEncoder().encode(exportFile)
+        let sceneData = try await Task.detached(priority: Task.currentPriority) {
+            var exportFile = excalidrawFile
+            if exportFile.content != nil {
+                try exportFile.updateContentFilesFromFiles()
+            }
+            return try exportFile.content ?? JSONEncoder().encode(exportFile)
+        }.value
+        try Task.checkCancellation()
         return try await coordinator.exportViewportPreviewPNGData(
             sceneData: sceneData,
             colorScheme: colorScheme

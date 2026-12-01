@@ -33,4 +33,20 @@ extension LocalFileCheckpoint: FileCheckpointRepresentable {
     }
     var fileID: String? { nil }
 }
+
+/// Serializes full checkpoint decoding away from the main actor.
+actor FileCheckpointContentDecoder {
+    static let shared = FileCheckpointContentDecoder()
+
+    func decode(_ content: Data, id: String? = nil) throws -> ExcalidrawFile {
+        try Task.checkCancellation()
+        return try ExcalidrawFile(data: content, id: id)
+    }
+
+    func visibleElementCount(in content: Data) throws -> Int {
+        try decode(content).elements.reduce(into: 0) { count, element in
+            if !element.isDeleted { count += 1 }
+        }
+    }
+}
  
