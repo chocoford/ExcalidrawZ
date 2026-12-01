@@ -27,7 +27,7 @@ final class DropboxOAuthAuthenticator: NSObject, DropboxAuthenticating {
     init(
         configuration: DropboxConfiguration,
         credentialStore: DropboxCredentialStore = DropboxCredentialStore(),
-        urlSession: URLSession = .shared
+        urlSession: URLSession = DropboxConfiguration.metadataSession
     ) {
         self.configuration = configuration
         self.credentialStore = credentialStore

@@ -21,7 +21,7 @@ actor DropboxCloudStorageSession: CloudStorageSession {
         account: CloudStorageAccount,
         tokenProvider: any DropboxAccessTokenProviding,
         configuration: DropboxConfiguration,
-        urlSession: URLSession = .shared
+        urlSession: URLSession? = nil
     ) {
         self.account = account
         self.client = DropboxAPIClient(
