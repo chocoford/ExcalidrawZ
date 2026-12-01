@@ -496,7 +496,7 @@ final class FileCoverCacheCoordinator {
         )
     }
 
-    private func refreshCoverIfTracked(
+    func refreshCoverIfTracked(
         for activeFile: FileState.ActiveFile,
         priority: Priority
     ) {
@@ -505,6 +505,8 @@ final class FileCoverCacheCoordinator {
             colorScheme: currentColorScheme
         ) as String
         guard requestedKeys.contains(cacheKey) else { return }
+        // The in-flight local cover can use the file as soon as its download finishes.
+        if case .localFile = activeFile, inFlightKeys.contains(cacheKey) { return }
         refreshCover(for: activeFile, priority: priority)
     }
 
@@ -1110,7 +1112,7 @@ final class FileCoverCacheCoordinator {
 
     private func loadLocalFileForPreview(at url: URL) async throws -> ExcalidrawFile {
         try await LocalFolder.withSecurityScopedAccessToContainingFolder(for: url) {
-            try await FileCoordinator.shared.downloadFile(url: url)
+            try await FileSyncCoordinator.shared.downloadFileWithActiveSecurityScope(url)
             return try ExcalidrawFile(contentsOf: url)
         }
     }

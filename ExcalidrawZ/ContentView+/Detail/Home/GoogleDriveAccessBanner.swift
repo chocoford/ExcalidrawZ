@@ -6,6 +6,8 @@
 import SwiftUI
 
 struct GoogleDriveAccessBanner: View {
+    static let dismissalKey = "googleDriveAccessHintDismissed.v1"
+
     let folder: CloudStorageFolderReference
     let onDismiss: () -> Void
 

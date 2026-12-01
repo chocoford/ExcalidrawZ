@@ -20,5 +20,8 @@ struct LocalFolderItemCount<Content: View>: View {
             .onReceive(NotificationCenter.default.publisher(for: .linkedFolderContentsDidChange)) { notification in
                 if LinkedFolderIndexState.affects(notification, folderURL: folder?.url) { revision += 1 }
             }
+            .onReceive(NotificationCenter.default.publisher(for: .localFolderAvailabilityDidChange)) { notification in
+                if let folder, notification.object as? NSManagedObjectID == folder.objectID { revision += 1 }
+            }
     }
 }

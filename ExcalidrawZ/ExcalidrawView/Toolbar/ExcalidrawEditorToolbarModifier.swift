@@ -200,9 +200,10 @@ struct ExcalidrawEditorToolbarModifier: ViewModifier {
         ToolbarItemGroup(placement: .topBarLeading) {
             sharedNavigationToolbarContent()
         }
+
         groupHomeTitleToolbarContent(placement: .topBarLeading)
 
-        if lockedContentState.activeFileLockState != .locked {
+        if fileState.currentActiveFile != nil, lockedContentState.activeFileLockState != .locked {
             if usesCompactIOSBottomToolbar {
                 CompactExcalidrawBottomToolbarContent()
             } else {
@@ -293,6 +294,10 @@ struct ExcalidrawEditorToolbarModifier: ViewModifier {
         .lineLimit(1)
         .truncationMode(.middle)
         .frame(maxWidth: 240, alignment: .leading)
+#if os(iOS)
+        // Keep the leading toolbar item at its natural width, up to the truncation limit.
+        .fixedSize(horizontal: true, vertical: false)
+#endif
         .help(path ?? title)
     }
 
@@ -741,7 +746,17 @@ struct ExcalidrawEditorToolbarModifier: ViewModifier {
                 }
                 return "/" + components.reversed().joined(separator: "/")
             case .localFolder(let folder):
+#if os(iOS)
+                var components: [String] = []
+                var current: LocalFolder? = folder
+                while let ancestor = current {
+                    components.append(ancestor.name ?? String(localizable: .generalUntitled))
+                    current = ancestor.parent
+                }
+                return components.reversed().joined(separator: " / ")
+#else
                 return folder.url?.filePath
+#endif
             case .cloudStorageFolder(let folder):
                 let path = CloudStorageDocumentStore.shared.folderPath(for: folder)
                 return "/" + path.map(\.name).joined(separator: "/")

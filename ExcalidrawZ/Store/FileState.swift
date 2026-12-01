@@ -89,7 +89,7 @@ final class FileState {
                           !folder.isDeleted else {
                         return .failure(LocalFolderPathError(message: String(localizable: .generalUnknown)))
                     }
-                    return folder.checkPathExists()
+                    return folder.checkPathExists(allowPendingDownload: true)
                 } catch {
                     return .failure(LocalFolderPathError(message: error.localizedDescription))
                 }

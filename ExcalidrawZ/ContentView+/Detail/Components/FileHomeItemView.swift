@@ -642,10 +642,8 @@ private struct FileHomeItemContentView: View {
                                     EmptyView()
                                     // ExcalidrawIconView().frame(height: 8)
                                 case .localFile:
-                                    FileICloudStatusIndicator(file: file) {
-                                        Image(systemSymbol: .externaldrive)
-                                    }
-                                    .controlSize(.mini)
+                                    FileICloudStatusIndicator(file: file)
+                                        .controlSize(.mini)
                                 case .temporaryFile:
                                     Image(systemSymbol: .clock)
                                 case .collaborationFile:

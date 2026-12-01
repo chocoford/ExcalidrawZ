@@ -46,6 +46,9 @@ struct LocalFolderFileHomeView: View {
     var body: some View {
         LocalFilesProvider(folder: folder, sortField: sortField) { files, updateFlags in
             FileHomeView(folder: folder, files: files)
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    LocalFolderAvailabilityIndicator(folder: folder, showsDownloadButton: true)
+                }
         }
     }
 }
@@ -102,6 +105,7 @@ struct FileHomeView<HomeGroup: ExcalidrawGroup>: View {
     
     
 #if os(iOS)
+    @Environment(AppPreference.self) private var appPreference
     @State private var editMode: EditMode = .inactive
 #endif
     
@@ -130,6 +134,20 @@ struct FileHomeView<HomeGroup: ExcalidrawGroup>: View {
                 .contentShape(Rectangle())
                 .onTapGesture {}
         }
+#if os(iOS)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if fileState.currentActiveFile == nil,
+                   fileState.currentActiveGroup == futureActiveGroup(group) {
+                    if appPreference.sidebarLayout == .sidebar, canCreateInFolder {
+                        NewGroupButton(parentID: group.objectID)
+                            .labelStyle(.iconOnly)
+                    }
+                    folderActions()
+                }
+            }
+        }
+#endif
     }
     
     let fileItemWidth: CGFloat = 240
@@ -197,8 +215,15 @@ struct FileHomeView<HomeGroup: ExcalidrawGroup>: View {
     private func containerHeader() -> some View {
         VStack(spacing: 30) {
 #if os(iOS)
-            quickActions()
+            if showsInlineCreationActions {
+                HStack(spacing: 10) {
+                    NewFileButton(usesFileHomeOpenTransition: true)
+                    NewGroupButton(parentID: group.objectID)
+                    Spacer()
+                }
+                .modernButtonStyle(style: .glass, size: .regular, shape: .capsule)
                 .padding(.horizontal, 30)
+            }
 #endif
             if !childGroups.isEmpty {
                 childFolderGrid()
@@ -209,61 +234,41 @@ struct FileHomeView<HomeGroup: ExcalidrawGroup>: View {
     }
     
     private var fileGridHeaderSpacing: CGFloat {
-#if os(macOS)
-        childGroups.isEmpty ? 0 : 30
-#else
-        30
+#if os(iOS)
+        if showsInlineCreationActions { return 30 }
 #endif
+        return childGroups.isEmpty ? 0 : 30
     }
 
 #if os(iOS)
-    private func actionsMenu() -> some View {
-        FileHomeGroupActionsMenu(group: group) {
-            withAnimation(.smooth) {
-                editMode = .active
-            }
-        }
-        .modernButtonStyle(style: .glass, size: .regular, shape: .circle)
-        .labelStyle(.iconOnly)
-        .fixedSize()
+    private var canCreateInFolder: Bool {
+        (group as? Group)?.groupType != .trash
+    }
+
+    private var showsInlineCreationActions: Bool {
+        appPreference.sidebarLayout == .floatingBar && canCreateInFolder
     }
 
     @ViewBuilder
-    private func quickActions() -> some View {
-        if #available(iOS 26.0, *) {
-            GlassEffectContainer(spacing: 10) {
-                quickActionsContent()
-            }
-        } else {
-            quickActionsContent()
-        }
-    }
-
-    private func quickActionsContent() -> some View {
-        HStack(spacing: 10) {
-            if (group as? Group)?.groupType != .trash {
-                NewFileButton(usesFileHomeOpenTransition: true)
-                NewGroupButton(parentID: group.objectID)
-            }
-
-            if editMode == .active {
-                Button {
-                    withAnimation(.smooth) {
-                        editMode = .inactive
-                    }
-                    fileState.resetSelections()
-                } label: {
-                    Image(systemSymbol: .checkmark)
-                        .padding(6)
+    private func folderActions() -> some View {
+        if editMode.isEditing {
+            Button {
+                withAnimation(.smooth) {
+                    editMode = .inactive
                 }
-                .modernButtonStyle(style: .glassProminent, size: .regular, shape: .circle)
-            } else {
-                actionsMenu()
+                fileState.resetSelections()
+            } label: {
+                Label(.localizable(.generalButtonDone), systemSymbol: .checkmark)
+                    .labelStyle(.iconOnly)
             }
-
-            Spacer()
+            .modernButtonStyle(style: .glassProminent, size: .regular, shape: .circle)
+        } else {
+            FileHomeGroupActionsMenu(group: group) {
+                withAnimation(.smooth) {
+                    editMode = .active
+                }
+            }
         }
-        .modernButtonStyle(style: .glass, size: .regular, shape: .capsule)
     }
 #endif
 
@@ -328,7 +333,7 @@ struct FileHomeView<HomeGroup: ExcalidrawGroup>: View {
     }
 }
 
-/// Shared by the macOS toolbar and the iOS file-home action row.
+/// Folder actions used by the file-home toolbar.
 struct FileHomeGroupActionsMenu<HomeGroup: ExcalidrawGroup>: View {
     let group: HomeGroup
     var onSelect: (() -> Void)? = nil
@@ -387,9 +392,6 @@ struct FileHomeGroupActionsMenu<HomeGroup: ExcalidrawGroup>: View {
 
     private var menuLabel: some View {
         Label(.localizable(.generalButtonMore), systemSymbol: .ellipsis)
-#if os(iOS)
-            .padding(6)
-#endif
     }
 }
 

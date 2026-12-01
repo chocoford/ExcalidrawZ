@@ -266,6 +266,10 @@ actor LinkedFolderIndex {
                             Task { await self?.progress(id, generation: generation, entries: batch) }
                         })
                         return ScanResult(scope: scope, contents: contents, missing: false)
+                    } catch is LinkedFolderScanner.PendingDownload {
+                        // Refresh the folder's availability without replacing its cached entries.
+                        let contents = LinkedFolderScanner.Result(unreadableDirectories: [scope.url])
+                        return ScanResult(scope: scope, contents: contents, missing: false)
                     } catch {
                         let error = error as NSError
                         let missing = error.domain == NSCocoaErrorDomain

@@ -149,7 +149,7 @@ class FileStatusService {
         statusBoxes[fileID] = box
 
         subscriptions[fileID] = ObservationSubscription(initial: false) { [weak box] in
-            box?.status
+            box?.status.syncStatus
         } onChange: { [weak self] _ in
             self?.refreshSyncState()
         }
@@ -172,7 +172,13 @@ class FileStatusService {
                 defaultStatus = .default
         }
         
-        return statusBox(fileID: file.id, defaultStatus: defaultStatus)
+        let statusID: String
+        if case .localFile(let url) = file {
+            statusID = url.standardizedFileURL.absoluteString
+        } else {
+            statusID = file.id
+        }
+        return statusBox(fileID: statusID, defaultStatus: defaultStatus)
     }
     
     // MARK: - Update Methods

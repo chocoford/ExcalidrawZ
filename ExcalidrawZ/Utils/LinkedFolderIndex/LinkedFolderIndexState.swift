@@ -43,7 +43,7 @@ actor LinkedFolderDirectoryLoader {
                     guard !cancellation.isCancelled,
                           let folder = try context.existingObject(with: folderID) as? LocalFolder,
                           !folder.isDeleted else { return nil }
-                    return try folder.withSecurityScopedURL { url in
+                    return try folder.withDirectoryAccess { url in
                         let result = try LinkedFolderScanner.scan(url, recursively: false, isCancelled: { cancellation.isCancelled })
                         return result.unreadableDirectories.isEmpty ? result.files : nil
                     }
@@ -62,11 +62,38 @@ actor LinkedFolderDirectoryLoader {
                     guard !cancellation.isCancelled,
                           let folder = try context.existingObject(with: folderID) as? LocalFolder,
                           !folder.isDeleted else { return nil }
-                    return try folder.withSecurityScopedURL { url in
+                    return try folder.withDirectoryAccess { url in
                         try LinkedFolderScanner.immediateItemCount(at: url) { cancellation.isCancelled }
                     }
                 }
             } onCancel: { cancellation.cancel() }
+        }
+    }
+
+    func downloadStatus(for folderID: NSManagedObjectID, requestDownload: Bool = false) async throws
+        -> (status: ICloudFileStatus, url: URL) {
+        let context = self.context
+        return try await context.perform {
+            defer { context.reset() }
+            guard let folder = try context.existingObject(with: folderID) as? LocalFolder,
+                  !folder.isDeleted else { throw AppError.fileError(.notFound) }
+            func status(at url: URL) throws -> (ICloudFileStatus, URL) {
+                let status = try LinkedFolderScanner.downloadStatus(at: url)
+                if requestDownload, status == .notDownloaded || status == .outdated {
+                    try FileManager.default.startDownloadingUbiquitousItem(at: url)
+                    return (.downloading(progress: nil), url)
+                }
+                return (status, url)
+            }
+            do {
+                return try folder.withSecurityScopedURL(actions: status)
+            } catch {
+                // Some iCloud placeholders expose metadata at the saved URL
+                // before the bookmark can be reopened. The provider still
+                // checks access if the user requests a download.
+                guard let url = folder.url, folder.pendingDownloadAtSavedLocation != nil else { throw error }
+                return try status(at: url)
+            }
         }
     }
 

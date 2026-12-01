@@ -16,6 +16,7 @@ struct CompactBrowseRootView: View {
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(FileState.self) private var fileState
     @State private var cloudStorageConnections = CloudStorageConnectionStore.shared
+    @AppStorage(LinkedStorageRootOrder.storageKey) private var savedRootOrder = ""
 
     @FetchRequest
     private var groups: FetchedResults<Group>
@@ -26,37 +27,12 @@ struct CompactBrowseRootView: View {
     )
     private var trashedFiles: FetchedResults<File>
 
-    init(sortField: ExcalidrawFileSortField = .updatedAt) {
-        // Sort descriptors for groups
-        let groupSortDescriptors: [SortDescriptor<Group>] = {
-            switch sortField {
-                case .updatedAt:
-                    [
-                        SortDescriptor(\.type, order: .forward),
-                        SortDescriptor(\.createdAt, order: .reverse),
-                    ]
-                case .name:
-                    [
-                        SortDescriptor(\.type, order: .forward),
-                        SortDescriptor(\.name, order: .forward),
-                        SortDescriptor(\.updatedAt, order: .reverse),
-                        SortDescriptor(\.createdAt, order: .reverse),
-                    ]
-                case .rank:
-                    [
-                        SortDescriptor(\.type, order: .forward),
-                        SortDescriptor(\.rank, order: .forward),
-                        SortDescriptor(\.createdAt, order: .reverse),
-                    ]
-            }
-        }()
-
+    init() {
         self._groups = FetchRequest(
-            sortDescriptors: groupSortDescriptors,
+            sortDescriptors: SidebarGroupOrder.sortDescriptors(isTopLevel: true),
             predicate: NSPredicate(format: "parent = nil"),
             animation: .smooth
         )
-
     }
 
     var body: some View {
@@ -132,48 +108,57 @@ struct CompactBrowseRootView: View {
             // Linked Storage Section
             expandableSection(isExpanded: $isLocalSectionExpanded) {
                 LocalFoldersProvider { folders in
-                    ForEach(folders) { folder in
-                        NavigationLink(value: folder.objectID) {
-                            Label {
-                                Text(folder.name ?? String(localizable: .generalUntitled))
-                            } icon: {
-                                Image(systemSymbol: .folderFill)
-                                    .foregroundStyle(.gray)
-                            }
-                        }
-                        .modifier(
-                            LocalFolderContextMenuModifier(
-                                folder: folder,
-                                canExpand: false,
-                                showsSwipeActions: true
-                            )
-                        )
-                    }
-
-                    ForEach(cloudStorageLocations) { location in
-                        let rootFolder = CloudStorageFolderReference.root(of: location)
-                        NavigationLink(value: rootFolder) {
-                            Label {
-                                Text(location.displayName)
-                            } icon: {
-                                CloudStorageProviderIcon(
-                                    providerID: location.providerID,
-                                    size: 20,
-                                    accountDisplayName: cloudStorageConnections
-                                        .account(for: location)?
-                                        .displayName
+                    let roots = LinkedStorageRoot.ordered(
+                        LinkedStorageRoot.defaults(localFolders: Array(folders), connections: cloudStorageConnections),
+                        savedOrder: savedRootOrder
+                    )
+                    ForEach(roots) { root in
+                        switch root {
+                            case .local(let folder):
+                                NavigationLink(value: folder.objectID) {
+                                    HStack {
+                                        Label {
+                                            Text(folder.name ?? String(localizable: .generalUntitled))
+                                        } icon: {
+                                            Image(systemSymbol: .folderFill)
+                                                .foregroundStyle(.gray)
+                                        }
+                                        Spacer()
+                                        LocalFolderAvailabilityIndicator(folder: folder)
+                                    }
+                                }
+                                .modifier(
+                                    LocalFolderContextMenuModifier(
+                                        folder: folder,
+                                        canExpand: false,
+                                        showsSwipeActions: true
+                                    )
                                 )
-                            }
+                            case .cloud(let location):
+                                let rootFolder = CloudStorageFolderReference.root(of: location)
+                                NavigationLink(value: rootFolder) {
+                                    Label {
+                                        Text(location.displayName)
+                                    } icon: {
+                                        CloudStorageProviderIcon(
+                                            providerID: location.providerID,
+                                            size: 20,
+                                            accountDisplayName: cloudStorageConnections
+                                                .account(for: location)?
+                                                .displayName
+                                        )
+                                    }
+                                }
+                                .modifier(
+                                    CloudStorageLocationActionsModifier(
+                                        location: location,
+                                        showsSwipeActions: true
+                                    )
+                                )
                         }
-                        .modifier(
-                            CloudStorageLocationActionsModifier(
-                                location: location,
-                                showsSwipeActions: true
-                            )
-                        )
                     }
 
-                    if folders.isEmpty, cloudStorageLocations.isEmpty {
+                    if roots.isEmpty {
                         LinkedStorageAddMenu { isLoading in
                             if isLoading {
                                 ProgressView()
@@ -211,18 +196,12 @@ struct CompactBrowseRootView: View {
         }
     }
 
-    private var cloudStorageLocations: [CloudStorageLocation] {
-        cloudStorageConnections.locations.sorted {
-            $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending
-        }
+    private var displayedGroups: [Group] {
+        groups
+            .filter { $0.groupType != .trash || !trashedFiles.isEmpty }
+            .sorted { $0.groupType < $1.groupType }
     }
 
-    private var displayedGroups: [Group] {
-        groups.filter {
-            $0.groupType != .trash || !trashedFiles.isEmpty
-        }
-    }
-    
     @ViewBuilder
     private func navigationDestination(_ objectID: NSManagedObjectID) -> some View {
         ZStack {

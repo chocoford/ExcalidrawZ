@@ -270,19 +270,19 @@ struct LocalFileRowMenuItems: View {
                         
                     } else if fileStatus?.iCloudStatus == .downloaded {
                         AsyncButton {
-                            try await FileCoordinator.shared.evictLocalCopy(of: firstFile)
+                            try await FileSyncCoordinator.shared.evictLocalCopy(of: firstFile)
                         } label: {
                             Label(
                                 "Remove download",
                                 systemSymbol: .xmarkCircle
                             )
                         }
-                    } else if fileStatus?.iCloudStatus == .outdated {
+                    } else if fileStatus?.iCloudStatus == .notDownloaded || fileStatus?.iCloudStatus == .outdated {
                         AsyncButton {
-                            try await FileCoordinator.shared.downloadFile(url: firstFile)
+                            try await FileSyncCoordinator.shared.downloadFile(firstFile)
                         } label: {
                             Label(
-                                "Download",
+                                .localizable(.generalButtonDownload),
                                 systemSymbol: .icloudAndArrowDown
                             )
                         }

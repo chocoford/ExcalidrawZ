@@ -14,6 +14,39 @@ enum LinkedFolderScanner {
         var unreadableDirectories: [URL] = []
     }
 
+    struct PendingDownload: LocalizedError {
+        let status: ICloudFileStatus
+
+        var errorDescription: String? {
+            String(localizable: status == .notDownloaded ? .fileStatusDescriptionNeedsDownload : .cloudStorageStatusDownloading)
+        }
+    }
+
+    static func downloadStatus(at url: URL) throws -> ICloudFileStatus {
+        var url = url
+        url.removeAllCachedResourceValues()
+        let values = try url.resourceValues(forKeys: [
+            .isUbiquitousItemKey, .ubiquitousItemIsDownloadingKey, .ubiquitousItemDownloadingStatusKey,
+        ])
+        guard values.isUbiquitousItem == true else { return .local }
+        if values.ubiquitousItemIsDownloading == true { return .downloading(progress: nil) }
+        switch values.ubiquitousItemDownloadingStatus {
+            case .notDownloaded: return .notDownloaded
+            case .downloaded: return .outdated
+            default: return .downloaded
+        }
+    }
+
+    static func pendingDownload(at url: URL) -> PendingDownload? {
+        guard let status = try? downloadStatus(at: url),
+              status == .notDownloaded || status.isInProgress else { return nil }
+        return PendingDownload(status: status)
+    }
+
+    static func checkForPendingDownload(at url: URL) throws {
+        if let pending = pendingDownload(at: url) { throw pending }
+    }
+
     static func isDrawing(_ url: URL) -> Bool {
         url.pathExtension == "excalidraw"
             || (["png", "svg"].contains(url.pathExtension)
@@ -57,6 +90,7 @@ enum LinkedFolderScanner {
 
     static func immediateDirectories(at url: URL, retryIfEmpty: Bool = true,
                                      isCancelled: () -> Bool = { Task.isCancelled }) throws -> [URL] {
+        try checkForPendingDownload(at: url)
         var failure: Error?
         guard let enumerator = FileManager.default.enumerator(
             at: url, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
@@ -73,7 +107,11 @@ enum LinkedFolderScanner {
                 if values.isDirectory == true, values.isSymbolicLink != true { directories.append(child) }
             }
         }
-        if let failure { throw failure }
+        if let failure {
+            try checkForPendingDownload(at: url)
+            throw failure
+        }
+        if inspected == 0 { try checkForPendingDownload(at: url) }
 #if os(iOS)
         if inspected == 0, retryIfEmpty {
             return try immediateDirectories(at: url, retryIfEmpty: false, isCancelled: isCancelled)
@@ -83,6 +121,7 @@ enum LinkedFolderScanner {
     }
 
     static func immediateItemCount(at url: URL, isCancelled: () -> Bool = { Task.isCancelled }) throws -> Int {
+        try checkForPendingDownload(at: url)
         var failure: Error?
         guard let enumerator = FileManager.default.enumerator(
             at: url, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
@@ -98,6 +137,7 @@ enum LinkedFolderScanner {
             }
         }
         if let failure { throw failure }
+        if count == 0 { try checkForPendingDownload(at: url) }
         return count
     }
 
@@ -106,21 +146,22 @@ enum LinkedFolderScanner {
                      onBatch: (([Entry]) -> Void)? = nil,
                      isCancelled: () -> Bool = { Task.isCancelled }) throws -> Result {
         if isCancelled() { throw CancellationError() }
-#if os(iOS)
-        let providerValues = try? url.resourceValues(forKeys: [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey])
-        if providerValues?.isUbiquitousItem == true, providerValues?.ubiquitousItemDownloadingStatus == .notDownloaded {
-            try? FileManager.default.startDownloadingUbiquitousItem(at: url)
-            throw CocoaError(.fileReadUnknown)
-        }
-#endif
+        try checkForPendingDownload(at: url)
         // URL resource values may cache the old type after a move/deletion.
         // A fresh stat of the path is necessary before reconciling that scope.
-        let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+        let attributes: [FileAttributeKey: Any]
+        do {
+            attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+        } catch {
+            try checkForPendingDownload(at: url)
+            throw error
+        }
         if attributes[.type] as? FileAttributeType == .typeSymbolicLink { return Result() }
         if attributes[.type] as? FileAttributeType != .typeDirectory {
             return Result(files: try entry(at: url).map { [$0] } ?? [])
         }
         var result = Result()
+        let canContainCloudOnlyDirectories = recursively && (try? downloadStatus(at: url))?.isICloudFile == true
         var batch: [Entry] = []
         var inspected = 0
         var lastBatchAt = Date()
@@ -143,11 +184,15 @@ enum LinkedFolderScanner {
                 lastBatchAt = Date()
             }
             autoreleasepool {
-                let values = try? file.resourceValues(forKeys: [.isSymbolicLinkKey])
+                let values = try? file.resourceValues(forKeys: [.isSymbolicLinkKey, .isDirectoryKey])
                 if values?.isSymbolicLink == true {
                     // DirectoryEnumerator already does not follow symlinks.
                     // skipDescendants() here would skip the *next* directory.
                     return
+                } else if canContainCloudOnlyDirectories, values?.isDirectory == true,
+                          pendingDownload(at: file) != nil {
+                    result.unreadableDirectories.append(file)
+                    enumerator.skipDescendants()
                 } else if isDrawing(file) {
                     do {
                         if let entry = try entry(at: file) {
@@ -161,6 +206,7 @@ enum LinkedFolderScanner {
                 }
             }
         }
+        if inspected == 0 { try checkForPendingDownload(at: url) }
 #if os(iOS)
         if inspected == 0, result.unreadableDirectories.isEmpty, retryIfEmpty {
             return try scan(url, recursively: recursively, retryIfEmpty: false, onBatch: onBatch, isCancelled: isCancelled)

@@ -64,7 +64,6 @@ struct CompactBrowserCollectionView<Folder: Identifiable, FolderContent: View>: 
 
 struct CompactBrowserContentView<HomeGroup: ExcalidrawGroup>: View {
     @Environment(\.isPresented) private var isPresented
-    @Environment(\.scenePhase) private var scenePhase
     @Environment(FileState.self) private var fileState
     
     
@@ -79,10 +78,7 @@ struct CompactBrowserContentView<HomeGroup: ExcalidrawGroup>: View {
         self.title = group.name ?? String(localizable: .generalUntitled)
         self.files = files.map {.file($0)}
         self._childGroups = FetchRequest<Group>(
-            sortDescriptors: [
-                 NSSortDescriptor(keyPath: \Group.rank, ascending: true),
-                 NSSortDescriptor(keyPath: \Group.type, ascending: true),
-            ],
+            sortDescriptors: SidebarGroupOrder.sortDescriptors(isTopLevel: false),
             predicate: group.groupType == .trash
                 ? NSPredicate(value: false)
                 : NSPredicate(format: "parent == %@", group)
@@ -111,43 +107,6 @@ struct CompactBrowserContentView<HomeGroup: ExcalidrawGroup>: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(fileState.currentActiveFile != nil)
-        .watch(value: fileState.currentActiveFile) { activeFile in
-            Task {
-                if activeFile == nil {
-                    await setLocalFilesMonitoringLevel(
-                        files: files,
-                        level: .visible
-                    )
-                } else {
-                    await setLocalFilesMonitoringLevel(
-                        files: files,
-                        level: .never
-                    )
-                }
-            }
-        }
-        .watch(value: scenePhase) { newValue in
-            Task {
-                if newValue == .active {
-                    await setLocalFilesMonitoringLevel(
-                        files: files,
-                        level: .visible
-                    )
-                } else if scenePhase != .active, newValue == .background {
-                    await setLocalFilesMonitoringLevel(
-                        files: files,
-                        level: .never
-                    )
-                }
-            }
-        }
-        .task(id: files) {
-            // Everytime calls
-            await setLocalFilesMonitoringLevel(
-                files: files,
-                level: fileState.currentActiveFile != nil ? .never : .visible
-            )
-        }
         .onAppear {
             if let group = group as? Group {
                 fileState.currentActiveGroup = .group(group)
@@ -155,26 +114,6 @@ struct CompactBrowserContentView<HomeGroup: ExcalidrawGroup>: View {
                 fileState.currentActiveGroup = .localFolder(folder)
             }
         }
-        .onDisappear {
-            // remove visible monitoring
-            Task {
-                await setLocalFilesMonitoringLevel(files: files, level: .never)
-            }
-        }
-    }
-    
-    
-    private func setLocalFilesMonitoringLevel(
-        files: [FileState.ActiveFile],
-        level: FileMonitoringLevel
-    ) async {
-        await FileSyncCoordinator.shared.setFilesMonitoringLevel(
-            files.compactMap {
-                if case .localFile(let url) = $0 { return url }
-                return nil
-            },
-            level: level
-        )
     }
 }
 
@@ -233,6 +172,9 @@ struct CompactLocalFolderBrowserView: View {
                 group: folder,
                 files: files
             )
+            .safeAreaInset(edge: .top, spacing: 0) {
+                LocalFolderAvailabilityIndicator(folder: folder, showsDownloadButton: true)
+            }
         }
     }
 }

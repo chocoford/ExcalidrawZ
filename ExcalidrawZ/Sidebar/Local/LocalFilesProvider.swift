@@ -63,6 +63,17 @@ struct LocalFilesProvider<Content: View>: View {
     @State private var didLoadInitialCache = false
     @State private var loadTask: Task<Void, Never>?
     @State private var loadGeneration = UUID()
+#if os(iOS)
+    @State private var statusBrowserID = UUID()
+
+    private var visibleFilesForStatus: Set<URL> {
+        guard scenePhase == .active else { return [] }
+        if case .localFile(let activeURL) = fileState.currentActiveFile {
+            return Set(files.filter { !$0.hasSameFileSystemPath(as: activeURL) })
+        }
+        return Set(files)
+    }
+#endif
     
 #if canImport(AppKit)
     @State private var window: NSWindow?
@@ -101,6 +112,16 @@ struct LocalFilesProvider<Content: View>: View {
                 }
             }
 #elseif os(iOS)
+            .task(id: visibleFilesForStatus) {
+                await FileSyncCoordinator.shared.setVisibleFiles(visibleFilesForStatus, browserID: statusBrowserID)
+            }
+            .onDisappear {
+                let browserID = statusBrowserID
+                statusBrowserID = UUID()
+                Task {
+                    await FileSyncCoordinator.shared.setVisibleFiles([], browserID: browserID)
+                }
+            }
             .watch(value: scenePhase) { newValue in
                 if newValue == .active {
                     getFolderContents()
@@ -191,6 +212,9 @@ struct LocalFilesProvider<Content: View>: View {
                     LocalFilesProviderCache.setFiles(files, for: key)
                 }
                 updateFlags = Dictionary(listed.map { ($0, Date()) }, uniquingKeysWith: { first, _ in first })
+            } catch let pending as LinkedFolderScanner.PendingDownload {
+                guard !Task.isCancelled, loadGeneration == generation else { return }
+                LocalFolderDownloadState.shared.notePending(pending.status, for: folderID)
             } catch {
                 guard !Task.isCancelled, loadGeneration == generation else { return }
                 alertToast(error)
