@@ -194,9 +194,7 @@ struct AIChatView: View {
             Text(localizable: .aiChatClearChatConfimationDialogMessage)
         }
 #if os(iOS)
-        .sheet(isPresented: $isAISettingsSheetPresented) {
-            SettingsSheetContent()
-        }
+        .modifier(SettingsSheetModifier(isPresented: $isAISettingsSheetPresented))
 #endif
         .background {
             debugPublishProbe

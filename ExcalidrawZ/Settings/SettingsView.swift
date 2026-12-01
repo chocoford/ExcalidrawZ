@@ -25,9 +25,11 @@ struct SettingsView: View {
     @State private var selection: Route?
 
 #if os(iOS)
+    private let onUpgrade: @MainActor (Store.ReachPaywallReason) -> Void
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
 
-    init(usesRegularWidth: Bool) {
+    init(usesRegularWidth: Bool, onUpgrade: @escaping @MainActor (Store.ReachPaywallReason) -> Void) {
+        self.onUpgrade = onUpgrade
         let initialSelection = SettingsRouter.shared.pendingRoute ?? (usesRegularWidth ? .general : nil)
         _selection = State(initialValue: initialSelection)
     }
@@ -65,13 +67,6 @@ struct SettingsView: View {
         AIChatAvailability.isAvailable
     }
 
-    private func presentPaywallFromCompactIOSSettings() {
-        dismiss()
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 350_000_000)
-            Store.shared.togglePaywall(reason: .manaully)
-        }
-    }
 #endif
     
     private func content() -> AnyView {
@@ -181,7 +176,7 @@ struct SettingsView: View {
             if showsCompactIOSCreditsButton {
                 ToolbarItem(placement: .topBarTrailing) {
                     AICreditsToolbarButton {
-                        presentPaywallFromCompactIOSSettings()
+                        onUpgrade(.manaully)
                     }
                 }
             }
@@ -221,7 +216,11 @@ struct SettingsView: View {
             case .cloudStorage:
                 CloudStorageSettingsView()
             case .ai:
+#if os(iOS)
+                AISettingsView(onUpgrade: onUpgrade)
+#else
                 AISettingsView()
+#endif
 #if os(macOS)
             case .fonts:
                 FontsSettingsView()

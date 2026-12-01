@@ -33,9 +33,7 @@ struct SettingsViewButton: View {
             } label: {
                 Label(.localizable(.settingsName), systemSymbol: .gear)
             }
-            .sheet(isPresented: $isSettingsPresented) {
-                SettingsSheetContent()
-            }
+            .modifier(SettingsSheetModifier(isPresented: $isSettingsPresented))
 #endif
         }
     }
@@ -54,9 +52,7 @@ struct SettingsSheetPresentationModifier: ViewModifier {
                 guard requestID > 0 else { return }
                 isSettingsPresented = true
             }
-            .sheet(isPresented: $isSettingsPresented) {
-                SettingsSheetContent()
-            }
+            .modifier(SettingsSheetModifier(isPresented: $isSettingsPresented))
 #else
         content
 #endif
@@ -65,15 +61,37 @@ struct SettingsSheetPresentationModifier: ViewModifier {
 }
 
 #if os(iOS)
-struct SettingsSheetContent: View {
+struct SettingsSheetModifier: ViewModifier {
+    @Binding var isPresented: Bool
+    @State private var pendingUpgradeReason: Store.ReachPaywallReason?
+
+    func body(content: Content) -> some View {
+        content.sheet(isPresented: $isPresented, onDismiss: presentPendingUpgrade) {
+            SettingsSheetContent { reason in
+                pendingUpgradeReason = reason
+                isPresented = false
+            }
+        }
+    }
+
+    private func presentPendingUpgrade() {
+        guard let reason = pendingUpgradeReason else { return }
+        pendingUpgradeReason = nil
+        Store.shared.togglePaywall(reason: reason)
+    }
+}
+
+private struct SettingsSheetContent: View {
     @Environment(\.containerHorizontalSizeClass) private var containerHorizontalSizeClass
+
+    let onUpgrade: @MainActor (Store.ReachPaywallReason) -> Void
 
     private var usesRegularWidth: Bool { containerHorizontalSizeClass == .regular }
 
     var body: some View {
         if #available(iOS 18.0, *), UIDevice.current.userInterfaceIdiom == .pad {
             settings
-                .frame(idealWidth: 800, maxWidth: 800, idealHeight: 560, maxHeight: 560)
+                .frame(idealWidth: 880, maxWidth: 880, idealHeight: 620, maxHeight: 620)
                 .presentationSizing(.fitted)
         } else {
             settings
@@ -81,7 +99,7 @@ struct SettingsSheetContent: View {
     }
 
     private var settings: some View {
-        SettingsView(usesRegularWidth: usesRegularWidth)
+        SettingsView(usesRegularWidth: usesRegularWidth, onUpgrade: onUpgrade)
             .presentationContentInteraction(.scrolls)
             .swiftyAlert()
     }
