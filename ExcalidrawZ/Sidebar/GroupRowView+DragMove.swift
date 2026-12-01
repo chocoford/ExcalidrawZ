@@ -436,10 +436,10 @@ struct GroupRowDropModifier: ViewModifier {
         let groupID = group.objectID
         
         do {
-            let fileID = try await PersistenceController.shared.fileRepository.createFileFromURL(
+            guard let fileID = try await fileState.createLibraryFileFromTemporaryFile(
                 url,
                 groupObjectID: groupID
-            )
+            ) else { return false }
             
             await MainActor.run {
                 guard case let group as Group = viewContext.object(with: groupID) else { return }

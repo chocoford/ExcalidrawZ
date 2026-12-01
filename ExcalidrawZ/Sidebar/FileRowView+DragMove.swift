@@ -460,10 +460,10 @@ struct FileRowDragDropModifier<DraggableFile: DragMovableFile>: ViewModifier {
         let groupID = group.objectID
         Task.detached {
             do {
-                let fileID = try await PersistenceController.shared.fileRepository.createFileFromURL(
+                guard let fileID = try await fileState.createLibraryFileFromTemporaryFile(
                     url,
                     groupObjectID: groupID
-                )
+                ) else { return }
 
                 await MainActor.run {
                     withAnimation {

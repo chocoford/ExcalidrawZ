@@ -420,16 +420,19 @@ struct LocalFolderDropModifier: ViewModifier {
         let folderID = folder.objectID
         let context = PersistenceController.shared.container.newBackgroundContext()
         do {
+            guard await fileState.flushActiveTemporaryFileBeforeTransfer([url]) else {
+                return false
+            }
             let mapping = try await LocalFileUtils.moveLocalFiles(
                 [url],
                 to: folderID,
                 context: context
             )
+            guard let newURL = mapping[url] else { return false }
             localFolderState.publishMovedItems(mapping)
 
             await MainActor.run {
-                if let newURL = mapping[url],
-                   fileState.currentActiveFile == .temporaryFile(url) ||
+                if fileState.currentActiveFile == .temporaryFile(url) ||
                     fileState.currentActiveGroup == .temporary && fileState.temporaryFiles == [url] {
                     fileState.setActiveFile(.localFile(newURL))
                 } else {

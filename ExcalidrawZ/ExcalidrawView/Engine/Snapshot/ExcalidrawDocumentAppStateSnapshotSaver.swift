@@ -94,7 +94,7 @@ final class ExcalidrawDocumentAppStateSnapshotSaver: @unchecked Sendable {
             ) else {
                 return
             }
-            await FileState.saveCapturedAppStateOnlyUpdate(
+            try await FileState.saveCapturedAppStateOnlyUpdate(
                 target,
                 content: contentWithAppState
             )
@@ -206,7 +206,7 @@ final class ExcalidrawDocumentAppStateSnapshotSaver: @unchecked Sendable {
                 clear()
                 return true
             }
-            await FileState.saveCapturedAppStateOnlyUpdate(
+            try await FileState.saveCapturedAppStateOnlyUpdate(
                 target,
                 content: contentWithAppState
             )

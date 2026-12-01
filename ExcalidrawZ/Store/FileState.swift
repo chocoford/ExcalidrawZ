@@ -412,7 +412,8 @@ final class FileState {
             case localFile(
                 url: URL,
                 newCheckpoint: Bool,
-                suppressCheckpoint: Bool
+                suppressCheckpoint: Bool,
+                openInPlaceAccessStore: OpenInPlaceAccessStore?
             )
             case collaborationFile(
                 objectURI: URL,
@@ -438,7 +439,7 @@ final class FileState {
                 switch self {
                     case .libraryFile(_, let fileName, _, _):
                         fileName
-                    case .localFile(let url, _, _):
+                    case .localFile(let url, _, _, _):
                         url.deletingPathExtension().lastPathComponent
                     case .collaborationFile(_, let fileName, _):
                         fileName
@@ -475,6 +476,8 @@ final class FileState {
 
     @MainActor
     private var activeFileChangeGeneration = 0
+    @ObservationIgnored @MainActor
+    private var temporaryFileFlushes: [String: Task<Bool, Never>] = [:]
     @MainActor
     private var pendingActiveFileOpenDurationOverrides: [String: TimeInterval] = [:]
     @MainActor
@@ -670,6 +673,16 @@ final class FileState {
 
             case .localFile(let url), .temporaryFile(let url):
                 let suppressCheckpoint = automaticCheckpointWritesSuppressed
+                let accessStore: OpenInPlaceAccessStore?
+#if os(iOS)
+                if case .temporaryFile = activeFile {
+                    accessStore = openInPlaceAccessStore
+                } else {
+                    accessStore = nil
+                }
+#else
+                accessStore = nil
+#endif
                 return CapturedCanvasSaveTarget(
                     id: activeFile.id,
                     kind: .localFile(
@@ -677,7 +690,8 @@ final class FileState {
                         newCheckpoint: suppressCheckpoint
                             ? false
                             : forceNewCheckpoint || shouldCreateUserCheckpoint(for: activeFile),
-                        suppressCheckpoint: suppressCheckpoint
+                        suppressCheckpoint: suppressCheckpoint,
+                        openInPlaceAccessStore: accessStore
                     )
                 )
 
@@ -744,22 +758,34 @@ final class FileState {
             from: previousFile,
             to: file
         )
+        guard generation == activeFileChangeGeneration else { return false }
 
         if let previousFile,
            let saveTarget = capturedCanvasSaveTarget(for: previousFile) {
             let coordinator = canvasCoordinator(for: previousFile)
-            if file == nil {
-                isFinalizingActiveFileClose = true
+            let waitsForDocumentSave: Bool = if case .localFile(_, _, _, .some) = saveTarget.kind {
+                true
+            } else {
+                false
+            }
+            if file == nil || waitsForDocumentSave {
+                if file == nil { isFinalizingActiveFileClose = true }
                 defer {
-                    isFinalizingActiveFileClose = false
+                    if file == nil { isFinalizingActiveFileClose = false }
                 }
 
-                await coordinator?.documentSyncController.flushPendingDirtySnapshotToCapturedTarget(
-                    reason: "activeFileClose",
-                    expectedFileID: previousFile.id,
-                    target: saveTarget,
-                    forceCurrentAppState: true
-                )
+                if waitsForDocumentSave, let coordinator {
+                    guard await flushTemporaryFileBeforeLeaving(saveTarget, coordinator: coordinator) else {
+                        return false
+                    }
+                } else {
+                    await coordinator?.documentSyncController.flushPendingDirtySnapshotToCapturedTarget(
+                        reason: "activeFileClose",
+                        expectedFileID: previousFile.id,
+                        target: saveTarget,
+                        forceCurrentAppState: true
+                    )
+                }
                 await FileCoverCacheCoordinator.shared.cacheCurrentViewportPreview(
                     for: previousFile
                 )
@@ -919,6 +945,53 @@ final class FileState {
     }
 
     @MainActor
+    private func flushTemporaryFileBeforeLeaving(
+        _ target: CapturedCanvasSaveTarget,
+        coordinator: ExcalidrawCore
+    ) async -> Bool {
+        if let temporaryFileFlush = temporaryFileFlushes[target.id] {
+            return await temporaryFileFlush.value
+        }
+        let task = Task {
+            await coordinator.documentSyncController.flushPendingDirtySnapshotToCapturedTarget(
+                reason: "temporaryFileWillChange",
+                expectedFileID: target.id,
+                target: target,
+                forceCurrentAppState: true
+            )
+        }
+        temporaryFileFlushes[target.id] = task
+        defer { temporaryFileFlushes.removeValue(forKey: target.id) }
+        return await task.value
+    }
+
+    @MainActor
+    func flushActiveTemporaryFileBeforeTransfer(_ urls: [URL]) async -> Bool {
+        guard let currentActiveFile,
+              case .temporaryFile(let url) = currentActiveFile,
+              urls.contains(where: { $0.standardizedFileURL == url.standardizedFileURL }),
+              let target = capturedCanvasSaveTarget(for: currentActiveFile),
+              let coordinator = canvasCoordinator(for: currentActiveFile) else {
+            return true
+        }
+        return await flushTemporaryFileBeforeLeaving(target, coordinator: coordinator)
+    }
+
+    @MainActor
+    func createLibraryFileFromTemporaryFile(
+        _ url: URL,
+        groupObjectID: NSManagedObjectID
+    ) async throws -> NSManagedObjectID? {
+        guard await flushActiveTemporaryFileBeforeTransfer([url]) else { return nil }
+        let content = try await readTemporaryFileContent(at: url)
+        return try await PersistenceController.shared.fileRepository.createFileFromURL(
+            url,
+            groupObjectID: groupObjectID,
+            content: content
+        )
+    }
+
+    @MainActor
     private func prepareActiveFileCloseTransitionIfNeeded(
         from previousFile: ActiveFile?,
         to nextFile: ActiveFile?
@@ -996,20 +1069,8 @@ final class FileState {
 
     @MainActor
     func prepareOpenInPlaceAccess(to url: URL) async throws {
-        let key = url.standardizedFileURL
-        let wasRegistered = temporaryFiles.contains {
-            $0.standardizedFileURL == key
-        }
+        try await openInPlaceAccessStore.prepareAccess(to: url)
         registerTemporaryFile(url)
-
-        do {
-            try await openInPlaceAccessStore.prepareAccess(to: url)
-        } catch {
-            if !wasRegistered {
-                temporaryFiles.removeAll { $0.standardizedFileURL == key }
-            }
-            throw error
-        }
     }
 
     @MainActor
@@ -1437,6 +1498,15 @@ final class FileState {
     }
 
     @MainActor
+    func waitForPendingCanvasWrites(for fileID: String) async {
+        if let writes = pendingCanvasWrites[fileID] {
+            for write in writes.values {
+                await write.value
+            }
+        }
+    }
+
+    @MainActor
     func updateCloudStorageFile(
         _ reference: CloudStorageDocumentReference,
         content: Data
@@ -1455,22 +1525,6 @@ final class FileState {
             logger: logger
         )
         invalidateFileMetadata()
-    }
-
-    static func saveCapturedCanvasUpdate(
-        _ target: CapturedCanvasSaveTarget,
-        with excalidrawFile: ExcalidrawFile
-    ) async {
-        let logger = Logger(label: "FileState")
-        do {
-            try await persistCapturedCanvasUpdate(
-                target,
-                with: excalidrawFile,
-                logger: logger
-            )
-        } catch {
-            logger.error("Failed to update background captured file \(target.id): \(error)")
-        }
     }
 
     static func persistCapturedCanvasUpdate(
@@ -1509,13 +1563,14 @@ final class FileState {
                 )
                 logger.debug("Background captured file update saved: \(fileName)")
 
-            case .localFile(let url, let newCheckpoint, let suppressCheckpoint):
+            case .localFile(let url, let newCheckpoint, let suppressCheckpoint, let accessStore):
                 try await saveCapturedLocalCanvasUpdate(
                     to: url,
                     with: excalidrawFile,
                     newCheckpoint: newCheckpoint,
                     suppressCheckpoint: suppressCheckpoint,
-                    logger: logger
+                    logger: logger,
+                    openInPlaceAccessStore: accessStore
                 )
 
             case .collaborationFile(let objectURI, let fileName, let newCheckpoint):
@@ -1603,37 +1658,48 @@ final class FileState {
     static func saveCapturedAppStateOnlyUpdate(
         _ target: CapturedCanvasSaveTarget,
         content: Data
-    ) async {
+    ) async throws {
         let logger = Logger(label: "FileState")
-        do {
-            switch target.kind {
-                case .libraryFile(let objectURI, let fileName, _, _):
-                    guard let fileObjectID = managedObjectID(for: objectURI) else { return }
-                    try await PersistenceController.shared.fileRepository.updateElements(
-                        fileObjectID: fileObjectID,
-                        fileData: content,
-                        checkpoint: .suppress,
-                        updateMetadataWhenPathUnchanged: false
-                    )
-                    logger.debug("Background appState-only file update saved: \(fileName)")
+        switch target.kind {
+            case .libraryFile(let objectURI, let fileName, _, _):
+                guard let fileObjectID = managedObjectID(for: objectURI) else {
+                    throw AppError.fileError(.notFound)
+                }
+                try await PersistenceController.shared.fileRepository.updateElements(
+                    fileObjectID: fileObjectID,
+                    fileData: content,
+                    checkpoint: .suppress,
+                    updateMetadataWhenPathUnchanged: false
+                )
+                logger.debug("Background appState-only file update saved: \(fileName)")
 
-                case .localFile(let url, _, _):
-                    try await LocalFolder.withSecurityScopedAccessToContainingFolder(for: url) {
-                        try await FileCoordinator.shared.coordinatedWrite(url: url, data: content)
-                    }
-                    logger.debug("Background appState-only local file update saved: \(url.lastPathComponent)")
+            case .localFile(let url, _, _, let accessStore):
+                try await writeCapturedLocalContent(content, to: url, accessStore: accessStore)
+                logger.debug("Background appState-only local file update saved: \(url.lastPathComponent)")
 
-                case .collaborationFile:
-                    break
+            case .collaborationFile:
+                break
 
-                case .cloudStorageFile(let reference, _, _):
-                    try await stageCloudStorageUpload(content, for: reference)
-                    logger.debug(
-                        "Background appState-only cloud storage file update cached: \(reference.lastKnownName)"
-                    )
+            case .cloudStorageFile(let reference, _, _):
+                try await stageCloudStorageUpload(content, for: reference)
+                logger.debug(
+                    "Background appState-only cloud storage file update cached: \(reference.lastKnownName)"
+                )
+        }
+    }
+
+    private static func writeCapturedLocalContent(
+        _ content: Data,
+        to url: URL,
+        accessStore: OpenInPlaceAccessStore?,
+        modificationDateLogger: Logger? = nil
+    ) async throws {
+        if try await accessStore?.save(content, to: url) == true { return }
+        try await LocalFolder.withSecurityScopedAccessToContainingFolder(for: url) {
+            try await FileCoordinator.shared.coordinatedWrite(url: url, data: content)
+            if let modificationDateLogger {
+                touchLocalFileModificationDate(url, logger: modificationDateLogger)
             }
-        } catch {
-            logger.error("Failed to update background appState-only file \(target.id): \(error)")
         }
     }
 
@@ -1643,18 +1709,18 @@ final class FileState {
         newCheckpoint: Bool,
         suppressCheckpoint: Bool,
         logger: Logger,
-        openInPlaceAccessStore: OpenInPlaceAccessStore? = nil
+        openInPlaceAccessStore: OpenInPlaceAccessStore?
     ) async throws {
         var file = file
         try file.updateContentFilesFromFiles()
-        guard let data = file.content else { return }
+        guard let data = file.content else { throw AppError.fileError(.notFound) }
 
-        if try await openInPlaceAccessStore?.save(data, to: url) != true {
-            try await LocalFolder.withSecurityScopedAccessToContainingFolder(for: url) {
-                try await FileCoordinator.shared.coordinatedWrite(url: url, data: data)
-                touchLocalFileModificationDate(url, logger: logger)
-            }
-        }
+        try await writeCapturedLocalContent(
+            data,
+            to: url,
+            accessStore: openInPlaceAccessStore,
+            modificationDateLogger: logger
+        )
 
         guard !suppressCheckpoint else {
             logger.debug("Background captured local file update saved without checkpoint: \(url.lastPathComponent)")
@@ -1708,9 +1774,11 @@ final class FileState {
             case .localFile(let url), .temporaryFile(let url):
                 enqueueCanvasWrite(for: activeFile.id) {
                     do {
-                        try await LocalFolder.withSecurityScopedAccessToContainingFolder(for: url) {
-                            try await FileCoordinator.shared.coordinatedWrite(url: url, data: content)
-                        }
+                        try await Self.writeCapturedLocalContent(
+                            content,
+                            to: url,
+                            accessStore: self.openInPlaceAccessStore
+                        )
                         self.logger.debug("AppState-only local file update saved")
                     } catch {
                         self.logger.error("Failed to update appState-only local file \(url.lastPathComponent): \(error)")
@@ -1786,11 +1854,7 @@ final class FileState {
 
         // The snapshot drain is separate from the disk writes it schedules.
         // Finish both before saving the imported content under the same ID.
-        if let writes = pendingCanvasWrites[expectedFileID] {
-            for write in writes.values {
-                await write.value
-            }
-        }
+        await waitForPendingCanvasWrites(for: expectedFileID)
         await flushPendingCanvasSnapshotBeforeExternalMutation(fileID: expectedFileID)
 
         guard canReplace(), let activeFile = currentActiveFile, activeFile.id == expectedFileID,

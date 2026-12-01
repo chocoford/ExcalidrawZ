@@ -52,6 +52,11 @@ final class ContentWindowActivationCoordinator {
 #endif
 
 struct OpenFromURLModifier: ViewModifier {
+    private struct ExternalURLRequest: Identifiable {
+        let url: URL
+        var id: URL { url }
+    }
+
     @Environment(\.managedObjectContext) var viewContext
     @Environment(\.openURL) private var openURL
     @Environment(\.alertToast) private var alertToast
@@ -61,7 +66,7 @@ struct OpenFromURLModifier: ViewModifier {
     
     let logger = Logger(label: "OpenFromURLModifier")
     
-    @State private var externalURLToBeOpen: URL?
+    @State private var externalURLToBeOpen: ExternalURLRequest?
     @State private var isCommandKeyDown = false
 
     @State private var webViewIsLoadingCancellable: ObservationSubscription?
@@ -101,33 +106,22 @@ struct OpenFromURLModifier: ViewModifier {
                     if flags.contains(.command) {
                         openURL(url)
                     } else {
-                        self.externalURLToBeOpen = url
+                        self.externalURLToBeOpen = ExternalURLRequest(url: url)
                     }
 #else
-                    self.externalURLToBeOpen = url
+                    self.externalURLToBeOpen = ExternalURLRequest(url: url)
 #endif
                 }
             }
-            .sheet(
-                isPresented: Binding(
-                    get: {
-                        externalURLToBeOpen != nil
-                    },
-                    set: { val in
-                        if !val {
-                            externalURLToBeOpen = nil
-                        }
-                    }
-                )
-            ) {
+            .sheet(item: $externalURLToBeOpen) { request in
                 if verticalSizeClass == .compact {
-                    OpenURLSheetView(url: externalURLToBeOpen!)
+                    OpenURLSheetView(url: request.url)
 #if os(iOS)
                         .presentationDetents([.fraction(0.3)])
                         .presentationDragIndicator(.visible)
 #endif
                 } else {
-                    OpenURLSheetView(url: externalURLToBeOpen!)
+                    OpenURLSheetView(url: request.url)
 #if os(iOS)
                         .presentationDetents([.height(240)])
                         .padding(.bottom)
@@ -181,7 +175,7 @@ struct OpenFromURLModifier: ViewModifier {
             } else if components.host == "entity" {
                 onOpenDatabaseEntity(components: components)
             } else {
-                self.externalURLToBeOpen = url
+                self.externalURLToBeOpen = ExternalURLRequest(url: url)
             }
         }
     }

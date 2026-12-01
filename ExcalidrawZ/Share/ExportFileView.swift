@@ -179,6 +179,7 @@ struct ExportFileView: View {
                     .padding(.horizontal, 6)
                     .padding(.vertical, 1)
             }
+            .disabled(fileDocument == nil)
             
             if #available(macOS 13.0, *),
                let url = fileURL {
