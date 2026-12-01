@@ -38,6 +38,10 @@ struct GroupListView: View {
     private var sidebarFileReveal: SidebarFileReveal? {
         SidebarFileReveal(fileState: fileState, folderStyle: folderStyle)
     }
+
+    private var revealScrollAnchor: UnitPoint? {
+        usesTouchSidebarLayout ? nil : .center
+    }
     
     var body: some View {
         content
@@ -246,15 +250,15 @@ struct GroupListView: View {
                 if viewContext.object(with: groupID) is Group {
                     proxy.scrollTo(
                         SidebarGroupScrollTarget.group(groupID),
-                        anchor: .center
+                        anchor: revealScrollAnchor
                     )
                 } else if viewContext.object(with: groupID) is LocalFolder {
                     proxy.scrollTo(
                         SidebarGroupScrollTarget.localFolder(groupID),
-                        anchor: .center
+                        anchor: revealScrollAnchor
                     )
                 } else {
-                    proxy.scrollTo(groupID, anchor: .center)
+                    proxy.scrollTo(groupID, anchor: revealScrollAnchor)
                 }
             }
         }
@@ -268,8 +272,8 @@ struct GroupListView: View {
         lastRevealStep = step
         func scroll() {
             switch step.destination {
-                case .folder(let target): proxy.scrollTo(target, anchor: .center)
-                case .file(let target): proxy.scrollTo(target, anchor: .center)
+                case .folder(let target): proxy.scrollTo(target, anchor: revealScrollAnchor)
+                case .file(let target): proxy.scrollTo(target, anchor: revealScrollAnchor)
             }
         }
         withAnimation(.smooth(duration: 0.2)) { scroll() }
