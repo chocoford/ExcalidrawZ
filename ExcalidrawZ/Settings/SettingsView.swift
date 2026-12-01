@@ -24,6 +24,15 @@ struct SettingsView: View {
 
     @State private var selection: Route?
 
+#if os(iOS)
+    @State private var columnVisibility: NavigationSplitViewVisibility = .all
+
+    init(usesRegularWidth: Bool) {
+        let initialSelection = SettingsRouter.shared.pendingRoute ?? (usesRegularWidth ? .general : nil)
+        _selection = State(initialValue: initialSelection)
+    }
+#endif
+
     var body: some View {
         content()
             .task {
@@ -31,9 +40,13 @@ struct SettingsView: View {
                 if let route = router.pendingRoute {
                     selection = route
                     router.pendingRoute = nil
-                } else if selection == nil, containerHorizontalSizeClass != .compact {
+                    return
+                }
+#if os(macOS)
+                if selection == nil, containerHorizontalSizeClass != .compact {
                     selection = .general
                 }
+#endif
             }
             // The Settings window is reused across openings on macOS, so a
             // second deep-link request after the window already exists won't
@@ -62,6 +75,15 @@ struct SettingsView: View {
 #endif
     
     private func content() -> AnyView {
+#if os(iOS)
+        return AnyView(NavigationSplitView(columnVisibility: $columnVisibility) {
+            sidebar
+                .navigationTitle(.localizable(.settingsNavigationTitle))
+        } detail: {
+            detail(for: selection)
+        }
+        .navigationSplitViewStyle(.balanced))
+#else
         if #available(macOS 14.0, iOS 17.0, *) {
             return AnyView(NavigationSplitView {
                 sidebar
@@ -90,6 +112,7 @@ struct SettingsView: View {
 #endif
             )
         }
+#endif
     }
     
     @ViewBuilder

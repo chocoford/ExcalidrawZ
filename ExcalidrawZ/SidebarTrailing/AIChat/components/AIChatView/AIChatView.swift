@@ -195,7 +195,7 @@ struct AIChatView: View {
         }
 #if os(iOS)
         .sheet(isPresented: $isAISettingsSheetPresented) {
-            aiSettingsSheet
+            SettingsSheetContent()
         }
 #endif
         .background {
@@ -271,20 +271,6 @@ struct AIChatView: View {
             layoutState.enterCompactAIChatInputEditing()
         }
     }
-
-#if os(iOS)
-    @ViewBuilder
-    private var aiSettingsSheet: some View {
-        if #available(iOS 16.4, *) {
-            SettingsView()
-                .presentationContentInteraction(.scrolls)
-                .swiftyAlert()
-        } else {
-            SettingsView()
-                .swiftyAlert()
-        }
-    }
-#endif
 
     @ViewBuilder
     private var debugPublishProbe: some View {

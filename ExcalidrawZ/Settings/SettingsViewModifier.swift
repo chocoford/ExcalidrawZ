@@ -7,9 +7,14 @@
 
 import SwiftUI
 import ChocofordUI
+#if os(iOS)
+import UIKit
+#endif
 
 struct SettingsViewButton: View {
+#if os(iOS)
     @State private var isSettingsPresented = false
+#endif
     
     var body: some View {
         ZStack {
@@ -28,17 +33,10 @@ struct SettingsViewButton: View {
             } label: {
                 Label(.localizable(.settingsName), systemSymbol: .gear)
             }
-#endif
-        }
-        .sheet(isPresented: $isSettingsPresented) {
-            if #available(macOS 13.3, iOS 16.4, *) {
-                SettingsView()
-                    .presentationContentInteraction(.scrolls)
-                    .swiftyAlert()
-            } else {
-                SettingsView()
-                    .swiftyAlert()
+            .sheet(isPresented: $isSettingsPresented) {
+                SettingsSheetContent()
             }
+#endif
         }
     }
 }
@@ -57,24 +55,35 @@ struct SettingsSheetPresentationModifier: ViewModifier {
                 isSettingsPresented = true
             }
             .sheet(isPresented: $isSettingsPresented) {
-                settingsSheetContent
+                SettingsSheetContent()
             }
 #else
         content
 #endif
     }
 
+}
+
 #if os(iOS)
-    @ViewBuilder
-    private var settingsSheetContent: some View {
-        if #available(iOS 16.4, *) {
-            SettingsView()
-                .presentationContentInteraction(.scrolls)
-                .swiftyAlert()
+struct SettingsSheetContent: View {
+    @Environment(\.containerHorizontalSizeClass) private var containerHorizontalSizeClass
+
+    private var usesRegularWidth: Bool { containerHorizontalSizeClass == .regular }
+
+    var body: some View {
+        if #available(iOS 18.0, *), UIDevice.current.userInterfaceIdiom == .pad {
+            settings
+                .frame(idealWidth: 800, maxWidth: 800, idealHeight: 560, maxHeight: 560)
+                .presentationSizing(.fitted)
         } else {
-            SettingsView()
-                .swiftyAlert()
+            settings
         }
     }
-#endif
+
+    private var settings: some View {
+        SettingsView(usesRegularWidth: usesRegularWidth)
+            .presentationContentInteraction(.scrolls)
+            .swiftyAlert()
+    }
 }
+#endif

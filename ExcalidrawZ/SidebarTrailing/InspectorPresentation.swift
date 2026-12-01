@@ -7,6 +7,7 @@
 
 import SwiftUI
 import CoreData
+import SwiftyAlert
 
 import SFSafeSymbols
 import ChocofordEssentials
@@ -201,6 +202,10 @@ struct InspectorPresentationModifier: ViewModifier {
                     // editor behind it cannot take over until the sheet closes.
                     .modifier(ExcalidrawPresentationCoverModifier())
 #endif
+                case .library:
+                    inspectorContent()
+                        .disabled(shouldDisableInspectorContent)
+                        .swiftyAlert()
                 default:
                     inspectorContent()
                         .disabled(shouldDisableInspectorContent)

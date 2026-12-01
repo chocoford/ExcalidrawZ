@@ -32,6 +32,9 @@ private enum LibraryItemInsertionError: LocalizedError {
 struct LibraryItemView: View {
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.alertToast) var alertToast
+#if os(iOS)
+    @Environment(\.containerHorizontalSizeClass) private var containerHorizontalSizeClass
+#endif
     
     @Environment(FileState.self) var fileState
     @Environment(LibraryViewModel.self) var libraryViewModel
@@ -56,6 +59,11 @@ struct LibraryItemView: View {
     @State private var isDeleteConfirmPresented = false
     @State private var isEditPresented = false
     @State private var editedName: String = ""
+
+#if os(iOS)
+    @State private var insertionSuccessFeedback = false
+    @State private var insertionErrorFeedback = false
+#endif
 
     var body: some View {
         let _ = libraryViewModel.metadataRevision
@@ -95,6 +103,8 @@ struct LibraryItemView: View {
             addToCanvas(showsSuccessToast: true)
         }
         .buttonStyle(.borderless)
+        .sensoryFeedback(.success, trigger: insertionSuccessFeedback)
+        .sensoryFeedback(.error, trigger: insertionErrorFeedback)
         .sheet(isPresented: $isEditPresented) {
             EditLibraryItemSheet(name: $editedName) {
                 Task { await saveEditedMetadata() }
@@ -194,7 +204,7 @@ struct LibraryItemView: View {
         guard fileState.currentActiveFile != nil else {
             return
         }
-        Task {
+        Task { @MainActor in
             do {
                 guard let coordinator = activeCanvasCoordinator else {
                     throw LibraryItemInsertionError.canvasNotReady
@@ -208,7 +218,15 @@ struct LibraryItemView: View {
                 guard !elements.isEmpty else {
                     throw LibraryItemInsertionError.noItemsInserted
                 }
+                guard !coordinator.webView.isLoading else {
+                    throw LibraryItemInsertionError.canvasNotReady
+                }
                 try await coordinator.addElements(elements)
+#if os(iOS)
+                if containerHorizontalSizeClass == .compact {
+                    insertionSuccessFeedback.toggle()
+                }
+#endif
                 if showsSuccessToast {
                     alertToast(.init(
                         displayMode: .hud,
@@ -219,6 +237,11 @@ struct LibraryItemView: View {
             } catch {
                 libraryItemLogger.error("Failed to add library item to canvas: \(error.localizedDescription)")
                 alertToast(error)
+#if os(iOS)
+                if containerHorizontalSizeClass == .compact {
+                    insertionErrorFeedback.toggle()
+                }
+#endif
             }
         }
     }

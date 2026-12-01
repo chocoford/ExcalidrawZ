@@ -13,6 +13,8 @@ import AppKit
 import CoreData
 import LLMKit
 import ChocofordUI
+#elseif os(iOS)
+import UIKit
 #endif
 
 struct PaywallModifier: ViewModifier {
@@ -55,9 +57,20 @@ struct PaywallModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .sheet(isPresented: $paywallPresentation.isPresented) {
-                Paywall()
-                    .swiftyAlert()
+                paywallSheet
             }
+    }
+
+    @ViewBuilder
+    private var paywallSheet: some View {
+        let paywall = Paywall().swiftyAlert()
+        if #available(iOS 18.0, *), UIDevice.current.userInterfaceIdiom == .pad {
+            paywall
+                .frame(idealWidth: 940, maxWidth: 940, idealHeight: 700, maxHeight: 700)
+                .presentationSizing(.fitted)
+        } else {
+            paywall
+        }
     }
 #endif
 }

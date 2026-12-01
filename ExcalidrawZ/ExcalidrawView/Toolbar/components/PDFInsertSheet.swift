@@ -70,7 +70,14 @@ struct PDFInsertSheet: View {
             if usesCompactLayout {
                 compactSheetContent
             } else {
+#if os(iOS)
+                NavigationStack {
+                    regularSheetContent
+                        .navigationBarTitleDisplayMode(.inline)
+                }
+#else
                 regularSheetContent
+#endif
             }
         }
         .fileImporter(

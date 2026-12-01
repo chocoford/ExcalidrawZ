@@ -125,7 +125,7 @@ extension Paywall {
             }
 
             ToolbarItem(placement: .bottomBar) {
-                purchaseButton()
+                purchaseButton(compact: true)
                     .frame(maxWidth: .infinity)
             }
 
