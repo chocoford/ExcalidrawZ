@@ -37586,6 +37586,14 @@
         }
       }
     },
+    "checkpointInfoElements": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Elements" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "元素数量" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "元素數量" } }
+      }
+    },
     "checkpoints": {
       "extractionState": "manual",
       "localizations": {

@@ -44,9 +44,15 @@ actor FileCheckpointContentDecoder {
     }
 
     func visibleElementCount(in content: Data) throws -> Int {
-        try decode(content).elements.reduce(into: 0) { count, element in
+        try decodePreview(content).elementCount
+    }
+
+    func decodePreview(_ content: Data, id: String? = nil) throws -> (file: ExcalidrawFile, elementCount: Int) {
+        let file = try decode(content, id: id)
+        let elementCount = file.elements.reduce(into: 0) { count, element in
             if !element.isDeleted { count += 1 }
         }
+        return (file, elementCount)
     }
 }
  

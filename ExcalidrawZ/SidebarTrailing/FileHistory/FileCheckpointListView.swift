@@ -13,56 +13,53 @@ import ChocofordEssentials
 /// Inspector content that lists checkpoints for the currently active file.
 /// Picks the right `FileCheckpointListView` overload based on the file type.
 struct FileHistoryInspectorContent: View {
+#if os(iOS)
     @Environment(\.containerHorizontalSizeClass) private var containerHorizontalSizeClass
+#else
+    @Environment(AppPreference.self) var appPreference
+#endif
 
     @Environment(FileState.self) var fileState
     @Environment(LayoutState.self) var layoutState
-    @Environment(AppPreference.self) var appPreference
 
     @ViewBuilder
-    private func contentView(presentation: FileCheckpointListPresentation) -> some View {
+    private var contentView: some View {
         switch fileState.currentActiveFile {
             case .file(let file):
-                FileCheckpointListView(file: file, presentation: presentation)
+                FileCheckpointListView(file: file)
             case .localFile(let url):
-                FileCheckpointListView(localFile: url, presentation: presentation)
+                FileCheckpointListView(localFile: url)
             case .temporaryFile(let url):
-                FileCheckpointListView(localFile: url, presentation: presentation)
+                FileCheckpointListView(localFile: url)
             case .collaborationFile(let collaborationFile):
-                FileCheckpointListView(file: collaborationFile, presentation: presentation)
+                FileCheckpointListView(file: collaborationFile)
             case .cloudStorageFile(let reference):
-                FileCheckpointListView(
-                    cloudStorageFile: reference,
-                    presentation: presentation
-                )
+                FileCheckpointListView(cloudStorageFile: reference)
             default:
                 EmptyView()
         }
     }
 
-    private var isCompactIOS: Bool {
-#if os(iOS)
-        containerHorizontalSizeClass == .compact
-#else
-        false
-#endif
-    }
-
-    private var presentation: FileCheckpointListPresentation {
-        isCompactIOS ? .compactNavigation : .inspectorList
-    }
-
-    private var usesInspectorToolbarChrome: Bool {
-#if os(iOS)
-        !isCompactIOS
-#else
-        appPreference.inspectorLayout == .sidebar
-#endif
-    }
-
     var body: some View {
-        if usesInspectorToolbarChrome {
-            contentView(presentation: presentation)
+#if os(iOS)
+        NavigationStack {
+            contentView
+                .navigationTitle(.localizable(.checkpoints))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    if containerHorizontalSizeClass == .compact {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            ToolbarDoneButton {
+                                layoutState.isInspectorPresented = false
+                            }
+                        }
+                    }
+                }
+        }
+        .id(fileState.currentActiveFile?.id)
+#else
+        if appPreference.inspectorLayout == .sidebar {
+            contentView
                 .toolbar {
                     if layoutState.isInspectorPresented {
                         InspectorHeaderToolbar(
@@ -72,62 +69,38 @@ struct FileHistoryInspectorContent: View {
                     }
                 }
         } else {
-            contentView(presentation: presentation)
+            contentView
         }
+#endif
     }
 }
 
-enum FileCheckpointListPresentation {
-    case inspectorList
-    case compactNavigation
-}
-
 struct FileCheckpointListView<Checkpoint: FileCheckpointRepresentable>: View {
-    @Environment(\.dismiss) private var dismiss
-
     @FetchRequest
     var fileCheckpoints: FetchedResults<Checkpoint>
 
-    private let presentation: FileCheckpointListPresentation
-
-    init(
-        file: File,
-        presentation: FileCheckpointListPresentation = .inspectorList
-    ) where Checkpoint == FileCheckpoint {
-        self.presentation = presentation
+    init(file: File) where Checkpoint == FileCheckpoint {
         self._fileCheckpoints = FetchRequest(
             sortDescriptors: [SortDescriptor(\.updatedAt, order: .reverse)],
             predicate: NSPredicate(format: "file == %@", file)
         )
     }
 
-    init(
-        file: CollaborationFile,
-        presentation: FileCheckpointListPresentation = .inspectorList
-    ) where Checkpoint == FileCheckpoint {
-        self.presentation = presentation
+    init(file: CollaborationFile) where Checkpoint == FileCheckpoint {
         self._fileCheckpoints = FetchRequest(
             sortDescriptors: [SortDescriptor(\.updatedAt, order: .reverse)],
             predicate: NSPredicate(format: "collaborationFile == %@", file)
         )
     }
 
-    init(
-        localFile: URL,
-        presentation: FileCheckpointListPresentation = .inspectorList
-    ) where Checkpoint == LocalFileCheckpoint {
-        self.presentation = presentation
+    init(localFile: URL) where Checkpoint == LocalFileCheckpoint {
         self._fileCheckpoints = FetchRequest(
             sortDescriptors: [SortDescriptor(\.updatedAt, order: .reverse)],
             predicate: NSPredicate(format: "url == %@", localFile as NSURL)
         )
     }
 
-    init(
-        cloudStorageFile reference: CloudStorageDocumentReference,
-        presentation: FileCheckpointListPresentation = .inspectorList
-    ) where Checkpoint == LocalFileCheckpoint {
-        self.presentation = presentation
+    init(cloudStorageFile reference: CloudStorageDocumentReference) where Checkpoint == LocalFileCheckpoint {
         self._fileCheckpoints = FetchRequest(
             sortDescriptors: [SortDescriptor(\.updatedAt, order: .reverse)],
             predicate: NSPredicate(
@@ -138,53 +111,13 @@ struct FileCheckpointListView<Checkpoint: FileCheckpointRepresentable>: View {
     }
     
     var body: some View {
-        switch presentation {
-            case .compactNavigation:
-#if os(iOS)
-                compactNavigationContent()
-#else
-                inspectorListContent()
-#endif
-            case .inspectorList:
-                inspectorListContent()
-        }
-    }
-
-    @ViewBuilder
-    private func checkpointRows() -> some View {
-        LazyVStack(spacing: 8) {
-            ForEach(fileCheckpoints, id: \.objectID) { checkpoint in
-                FileCheckpointRowView(checkpoint: checkpoint)
-            }
-        }
-        .inspectorContentPadding()
-    }
-
-    @ViewBuilder
-    private func inspectorListContent() -> some View {
         ScrollView {
-            checkpointRows()
-        }
-    }
-    
-#if os(iOS)
-
-    @ViewBuilder
-    private func compactNavigationContent() -> some View {
-        NavigationStack {
-            ScrollView {
-                checkpointRows()
-            }
-            .navigationTitle(String(localizable: .checkpoints))
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    ToolbarDoneButton {
-                        dismiss()
-                    }
+            LazyVStack(spacing: 8) {
+                ForEach(fileCheckpoints, id: \.objectID) { checkpoint in
+                    FileCheckpointRowView(checkpoint: checkpoint)
                 }
             }
+            .inspectorContentPadding()
         }
     }
-#endif
-
 }

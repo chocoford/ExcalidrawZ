@@ -337,7 +337,7 @@ struct InspectorPresentationModifier: ViewModifier {
 
     private var shouldUseFloatingNavigationInspectorContent: Bool {
 #if os(iOS)
-        // Compact file history already owns a NavigationStack.
+        // File history owns the stack for its checkpoint detail pushes.
         !floatingInspectorContentHasOwnNavigationStack
 #else
         switch layoutState.activeInspectorTab {
@@ -363,7 +363,7 @@ struct InspectorPresentationModifier: ViewModifier {
 
     private var floatingInspectorContentHasOwnNavigationStack: Bool {
 #if os(iOS)
-        layoutState.activeInspectorTab == .history && isCompactIOS
+        layoutState.activeInspectorTab == .history
 #else
         false
 #endif
