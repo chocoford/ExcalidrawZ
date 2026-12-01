@@ -12,6 +12,7 @@ import SFSafeSymbols
 
 struct FileRowLabel: View {
     @Environment(\.diclosureGroupDepth) private var depth
+    @Environment(\.usesTouchSidebarLayout) private var usesTouchSidebarLayout
     
     var name: AnyView
     var fileType: UTType
@@ -76,7 +77,7 @@ struct FileRowLabel: View {
         }
         .lineLimit(1)
         .truncationMode(.middle)
-        .padding(.leading, 2 + CGFloat(depth+1) * 12)
+        .padding(.leading, usesTouchSidebarLayout ? CGFloat(depth) * 12 : 2 + CGFloat(depth + 1) * 12)
     }
 
     @ViewBuilder

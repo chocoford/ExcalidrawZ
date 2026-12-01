@@ -26,6 +26,7 @@ struct LinkedStorageSidebarSection: View {
     @Environment(\.containerHorizontalSizeClass) private var containerHorizontalSizeClass
     @Environment(\.sidebarHoverSuppressed) private var hoverSuppressed
     @Environment(\.sidebarHoverAnimationsEnabled) private var hoverAnimationsEnabled
+    @Environment(\.usesTouchSidebarLayout) private var usesTouchSidebarLayout
     @Environment(FileState.self) private var fileState
     @AppStorage("ShowLinkedStorageEmptyPlaceholder") private var showEmptyPlaceholder = true
     @AppStorage(LinkedStorageRootOrder.storageKey) private var savedRootOrder = ""
@@ -136,6 +137,10 @@ struct LinkedStorageSidebarSection: View {
                 if isAdding || preparingProviderID != nil {
                     ProgressView()
                         .controlSize(.mini)
+                        .frame(
+                            width: usesTouchSidebarLayout ? 44 : nil,
+                            height: usesTouchSidebarLayout ? 44 : nil
+                        )
                 } else {
                     SidebarSectionAddIcon(
                         accessibilityLabel: Text(.localizable(.linkedStorageAddStorage))
@@ -145,7 +150,7 @@ struct LinkedStorageSidebarSection: View {
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
             .disabled(preparingProviderID != nil)
-            .opacity(showsHover || isLoading ? 1 : 0.4)
+            .opacity(usesTouchSidebarLayout || showsHover || isLoading ? 1 : 0.4)
             .animation(
                 hoverAnimationsEnabled && !hoverSuppressed ? .smooth : nil,
                 value: showsHover
@@ -155,8 +160,9 @@ struct LinkedStorageSidebarSection: View {
             .padding(.trailing, 2)
 #endif
         }
+        .padding(.leading, usesTouchSidebarLayout ? 10 : 0)
         .frame(maxWidth: .infinity)
-        .font(.callout.bold())
+        .font(usesTouchSidebarLayout ? .subheadline.weight(.semibold) : .callout.bold())
     }
 
     private var isLoading: Bool {

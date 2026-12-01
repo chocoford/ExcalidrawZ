@@ -8,7 +8,19 @@
 import SwiftUI
 import ChocofordUI
 
+private struct TouchSidebarLayoutKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var usesTouchSidebarLayout: Bool {
+        get { self[TouchSidebarLayoutKey.self] }
+        set { self[TouchSidebarLayoutKey.self] = newValue }
+    }
+}
+
 struct ExcalidrawZSidebarRowModifier: ViewModifier {
+    @Environment(\.usesTouchSidebarLayout) private var usesTouchSidebarLayout
     @Environment(\.sidebarHoverSuppressed) private var hoverSuppressed
     @Environment(\.sidebarHoverAnimationsEnabled) private var hoverAnimationsEnabled
 
@@ -35,7 +47,9 @@ struct ExcalidrawZSidebarRowModifier: ViewModifier {
             content
             Spacer(minLength: 0)
         }
-        .padding(6)
+        .padding(.horizontal, usesTouchSidebarLayout ? 10 : 6)
+        .padding(.vertical, usesTouchSidebarLayout ? 0 : 6)
+        .frame(minHeight: usesTouchSidebarLayout ? 44 : nil)
         .contentShape(Rectangle())
         .trackSidebarHover($isHovered)
         .background {
@@ -46,15 +60,19 @@ struct ExcalidrawZSidebarRowModifier: ViewModifier {
                 )
         }
         .padding(.vertical, {
+            if usesTouchSidebarLayout { return 0 }
             if #available(macOS 26.0, iOS 26.0, *) {
-                1
+                return 1
             } else {
-                0
+                return 0
             }
         }())
         .overlay {
             if isMultiSelected {
-                if #available(macOS 26.0, iOS 26.0, *) {
+                if usesTouchSidebarLayout {
+                    Capsule()
+                        .strokeBorder(Color.accentColor, lineWidth: 1.5)
+                } else if #available(macOS 26.0, iOS 26.0, *) {
                     Capsule()
                         .stroke(Color.accentColor, lineWidth: 1.5)
                 } else {
@@ -67,7 +85,15 @@ struct ExcalidrawZSidebarRowModifier: ViewModifier {
 
     @ViewBuilder
     private var rowBackground: some View {
-        if #available(macOS 26.0, iOS 26.0, *) {
+        if usesTouchSidebarLayout {
+            Capsule()
+                .fill(
+                    isSelected
+                        ? Color.accentColor.opacity(isPressed ? 0.24 : 0.16)
+                        : Color.primary.opacity(isPressed ? 0.10 : 0.05)
+                )
+                .opacity(isActive ? 1 : 0)
+        } else if #available(macOS 26.0, iOS 26.0, *) {
             if isActive {
                 let tint = isSelected
                     ? Color.accentColor.opacity(isPressed ? 0.26 : 0.18)

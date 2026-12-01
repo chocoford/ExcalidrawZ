@@ -129946,6 +129946,22 @@
         }
       }
     },
+    "sidebarFolderCollapse": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Collapse folder" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "收起文件夹" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "收起資料夾" } }
+      }
+    },
+    "sidebarFolderExpand": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Expand folder" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "展开文件夹" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "展開資料夾" } }
+      }
+    },
     "sidebarGroupRowContextMenuExpandAll": {
       "extractionState": "manual",
       "localizations": {
