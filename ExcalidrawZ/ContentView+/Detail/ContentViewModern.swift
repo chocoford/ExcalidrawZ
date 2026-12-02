@@ -83,11 +83,31 @@ struct ContentViewModern: View {
     }
     
     
+#if os(iOS)
+    private var showsSidebarNewFileButton: Bool {
+        guard !layoutState.isSidebarPresented, fileState.currentActiveFile == nil else { return true }
+
+        switch fileState.currentActiveGroup {
+            case .group(let group):
+                return group.groupType == .trash
+            case .localFolder, .cloudStorageFolder:
+                return false
+            default:
+                return true
+        }
+    }
+#endif
+
     @ToolbarContentBuilder
     private func sidebarToolbar() -> some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
-            // create
+#if os(iOS)
+            if showsSidebarNewFileButton {
+                NewFileButton(usesFileHomeOpenTransition: fileState.currentActiveGroup != nil)
+            }
+#else
             NewFileButton(usesFileHomeOpenTransition: fileState.currentActiveGroup != nil)
+#endif
         }
         
 #if os(macOS)

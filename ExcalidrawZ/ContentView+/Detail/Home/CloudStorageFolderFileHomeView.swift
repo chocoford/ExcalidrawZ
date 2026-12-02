@@ -20,6 +20,7 @@ struct CloudStorageFolderFileHomeView: View {
     @State private var selection: String?
 #if os(iOS)
     @Environment(AppPreference.self) private var appPreference
+    @Environment(LayoutState.self) private var layoutState
     @State private var editMode: EditMode = .inactive
 #endif
 
@@ -54,6 +55,10 @@ struct CloudStorageFolderFileHomeView: View {
                 if fileState.currentActiveFile == nil,
                    fileState.currentActiveGroup == .cloudStorageFolder(folder) {
                     if appPreference.sidebarLayout == .sidebar {
+                        if !layoutState.isSidebarPresented {
+                            NewFileButton(usesFileHomeOpenTransition: true)
+                                .labelStyle(.iconOnly)
+                        }
                         newFolderButton
                             .labelStyle(.iconOnly)
                     }

@@ -106,6 +106,7 @@ struct FileHomeView<HomeGroup: ExcalidrawGroup>: View {
     
 #if os(iOS)
     @Environment(AppPreference.self) private var appPreference
+    @Environment(LayoutState.self) private var layoutState
     @State private var editMode: EditMode = .inactive
 #endif
     
@@ -140,6 +141,10 @@ struct FileHomeView<HomeGroup: ExcalidrawGroup>: View {
                 if fileState.currentActiveFile == nil,
                    fileState.currentActiveGroup == futureActiveGroup(group) {
                     if appPreference.sidebarLayout == .sidebar, canCreateInFolder {
+                        if !layoutState.isSidebarPresented {
+                            NewFileButton(usesFileHomeOpenTransition: true)
+                                .labelStyle(.iconOnly)
+                        }
                         NewGroupButton(parentID: group.objectID)
                             .labelStyle(.iconOnly)
                     }
