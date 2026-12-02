@@ -135,7 +135,7 @@ struct FileRowView: View {
         }
         .modifier(FileRowDragDropModifier(file: file, sameGroupFiles: files))
         .bindFileStatus(for: .file(file), status: $fileStatus)
-        .onAppear {
+        .watch(value: file.objectID, initial: true) {
             selectionState.bind(file: file, fileState: fileState)
         }
         .task(id: file.objectID.uriRepresentation()) {

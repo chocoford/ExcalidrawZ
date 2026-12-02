@@ -124,6 +124,11 @@ struct LocalFolderDropModifier: ViewModifier {
                                 fileState.expandToGroup(folder.objectID)
                             }
                         }
+                    },
+                    fileBatch: FileHomeBatchDrop(type: .excalidrawLinkedFileBatch) { urls in
+                        if await handleDropLocalFiles(urls: urls, context: viewContext) {
+                            fileState.expandToGroup(folder.objectID)
+                        }
                     }
                 )
             )
@@ -351,31 +356,40 @@ struct LocalFolderDropModifier: ViewModifier {
     }
     
     private func handleDropLocalFile(url: URL, context: NSManagedObjectContext) async -> Bool {
-        if folder.url == url.deletingLastPathComponent() { return false }
-        // move file to this folder
-        do {
-            let mapping = try await LocalFileUtils.moveLocalFiles(
-                [url],
-                to: folder.objectID,
-                context: context
-            )
-            if fileState.currentActiveFile == .localFile(url), let newURL = mapping[url] {
-                await MainActor.run {
-                    if let folder = viewContext.object(with: folder.objectID) as? LocalFolder {
-                        fileState.currentActiveGroup = .localFolder(folder)
-                    }
-                    fileState.setActiveFile(.localFile(newURL))
-                }
-            }
-            localFolderState.publishMovedItems(mapping)
-            return true
-        } catch {
-            await MainActor.run {
-                alertToast(error)
+        await handleDropLocalFiles(urls: [url], context: context)
+    }
+
+    @MainActor
+    private func handleDropLocalFiles(urls: [URL], context: NSManagedObjectContext) async -> Bool {
+        let folderID = folder.objectID
+        let targetURL = folder.url?.standardizedFileURL
+        var processed: Set<URL> = []
+        var mapping: [URL: URL] = [:]
+        var firstError: Error?
+        // Each completed move must be published even if another file fails.
+        for url in urls where url.isFileURL && url.deletingLastPathComponent().standardizedFileURL != targetURL {
+            guard processed.insert(url.standardizedFileURL).inserted else { continue }
+            do {
+                let moved = try await LocalFileUtils.moveLocalFiles([url], to: folderID, context: context)
+                mapping.merge(moved, uniquingKeysWith: { _, latest in latest })
+            } catch {
+                if firstError == nil { firstError = error }
             }
         }
-
-        return false
+        if case .localFile(let url) = fileState.currentActiveFile, let newURL = mapping[url] {
+            fileState.currentActiveGroup = .localFolder(folder)
+            fileState.setActiveFile(.localFile(newURL))
+        }
+        if !mapping.isEmpty {
+            let movedURLs = Set(mapping.keys.map(\.standardizedFileURL))
+            fileState.selectedLocalFiles = fileState.selectedLocalFiles.filter { !movedURLs.contains($0.standardizedFileURL) }
+            if let start = fileState.selectedStartLocalFile, movedURLs.contains(start.standardizedFileURL) {
+                fileState.selectedStartLocalFile = fileState.selectedLocalFiles.first
+            }
+            localFolderState.publishMovedItems(mapping)
+        }
+        if let firstError { alertToast(firstError) }
+        return !mapping.isEmpty
     }
     
     private func handleDropCollaborationFile(id roomID: NSManagedObjectID) async -> Bool {

@@ -155,7 +155,10 @@ struct GroupRowDropModifier: ViewModifier {
                         }
                         
                     },
-                    onDragUpdated: reorder == nil ? nil : updateDropLocation
+                    onDragUpdated: reorder == nil ? nil : updateDropLocation,
+                    fileBatch: group.groupType == .trash ? nil : FileHomeBatchDrop(type: .excalidrawLibraryFileBatch) { urls in
+                        await moveLibraryFileBatch(urls)
+                    }
                 )
             )
             .overlay(alignment: highlightedEdge == .bottom ? .bottom : .top) {
@@ -239,6 +242,45 @@ struct GroupRowDropModifier: ViewModifier {
             sidebarDragState.currentRowReorderTarget = .init(item: groupItem, edge: reorderEdge)
         } else if reorder != nil, sidebarDragState.currentRowReorderTarget?.item == groupItem {
             sidebarDragState.currentRowReorderTarget = nil
+        }
+    }
+
+    @MainActor
+    private func moveLibraryFileBatch(_ urls: [URL]) async {
+        let container = PersistenceController.shared.container
+        let context = container.newBackgroundContext()
+        let groupID = group.objectID
+        do {
+            let moved = try await context.perform { () -> (objectIDs: Set<NSManagedObjectID>, fileIDs: [UUID]) in
+                guard let target = try context.existingObject(with: groupID) as? Group,
+                      target.groupType != .trash else { throw AppError.groupError(.notFound(nil)) }
+                var seen: Set<NSManagedObjectID> = []
+                var files: [File] = []
+                for url in urls {
+                    guard let id = container.persistentStoreCoordinator.managedObjectID(forURIRepresentation: url),
+                          let file = try context.existingObject(with: id) as? File,
+                          !file.inTrash else { throw AppError.fileError(.notFound) }
+                    if seen.insert(id).inserted, file.group != target { files.append(file) }
+                }
+                guard !files.isEmpty else { return ([], []) }
+                let existingFiles = target.files as? Set<File> ?? []
+                let firstRank = (existingFiles.map(\.rank).max() ?? -1) + 1
+                for (offset, file) in files.enumerated() {
+                    file.group = target
+                    file.rank = firstRank + Int64(offset)
+                }
+                try context.save()
+                return (Set(files.map(\.objectID)), files.compactMap(\.id))
+            }
+            guard !moved.objectIDs.isEmpty else { return }
+            fileState.selectedFiles = fileState.selectedFiles.filter { !moved.objectIDs.contains($0.objectID) }
+            if let start = fileState.selectedStartFile, moved.objectIDs.contains(start.objectID) {
+                fileState.selectedStartFile = fileState.selectedFiles.first
+            }
+            await PersistenceController.shared.spotlightIndexingService.indexFiles(ids: moved.fileIDs)
+            fileState.expandToGroup(groupID)
+        } catch {
+            alertToast(error)
         }
     }
 

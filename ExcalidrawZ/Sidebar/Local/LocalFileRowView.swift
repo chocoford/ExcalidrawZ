@@ -112,7 +112,7 @@ struct LocalFileRowView: View {
         .watch(value: updateFlag) { _ in
             updateModifiedDate()
         }
-        .onAppear {
+        .watch(value: file, initial: true) {
             selectionState.bind(file: file, fileState: fileState)
         }
         .onChange(of: fileState.activeFiles, initial: true) { _, activeFiles in
