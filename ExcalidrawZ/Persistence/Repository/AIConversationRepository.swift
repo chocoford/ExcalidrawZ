@@ -66,6 +66,31 @@ struct AIConversationMessageSnapshot: Sendable {
     /// "Earlier conversation summary" marker. UI renders these as a
     /// distinct summary card rather than a normal user bubble.
     var isCompactSummary: Bool
+
+    static func inConversationOrder(_ messages: [Self]) -> [Self] {
+        var ordered = messages.sorted { lhs, rhs in
+            let lhsDate = lhs.timeStamp ?? .distantFuture
+            let rhsDate = rhs.timeStamp ?? .distantFuture
+            if lhsDate != rhsDate { return lhsDate < rhsDate }
+            return (lhs.messageID ?? "") < (rhs.messageID ?? "")
+        }
+        guard let firstTurn = ordered.firstIndex(where: {
+            !$0.isCompactSummary && ($0.role == "user" || $0.role == "assistant"
+                || $0.role == "tool" || $0.messageType == "agentStep")
+        }) else { return ordered }
+
+        // Older builds updated the first prompt's timestamp when saving title usage.
+        // The SDK attaches those records to the first user message.
+        let titleAnchors = ordered.indices.filter { index in
+            let message = ordered[index]
+            return message.role == "user" && !message.isCompactSummary
+                && AIInferenceUsageStorage.decode(message.inferenceUsageData)?.contains(where: { $0.purpose == "title" }) == true
+        }
+        guard titleAnchors.count == 1, let anchor = titleAnchors.first, anchor > firstTurn else { return ordered }
+        let firstPrompt = ordered.remove(at: anchor)
+        ordered.insert(firstPrompt, at: firstTurn)
+        return ordered
+    }
 }
 
 /// Actor responsible for AIConversation and AIConversationMessage entity operations
@@ -111,27 +136,6 @@ actor AIConversationRepository {
 
             let rows = try context.fetch(fetchRequest)
             return rows.map { row in
-                let messageSet = row.messages as? Set<AIConversationMessage> ?? []
-                let messageSnapshots = messageSet
-                    .sorted { ($0.timeStamp ?? Date()) < ($1.timeStamp ?? Date()) }
-                    .map { msg in
-                        AIConversationMessageSnapshot(
-                            messageID: msg.messageID,
-                            messageType: msg.messageType,
-                            content: msg.content,
-                            role: msg.role,
-                            timeStamp: msg.timeStamp,
-                            usageConsumed: msg.usageConsumed,
-                            usageRemains: msg.usageRemains,
-                            inferenceUsageData: msg.inferenceUsageData,
-                            citationsData: msg.citationsData,
-                            toolCallsData: msg.toolCallsData,
-                            toolCallId: msg.toolCallId,
-                            filesData: msg.filesData,
-                            isCompactedOut: msg.isCompactedOut,
-                            isCompactSummary: msg.isCompactSummary
-                        )
-                    }
                 return AIConversationSnapshot(
                     conversationID: row.conversationID,
                     type: row.type,
@@ -142,7 +146,7 @@ actor AIConversationRepository {
                     fileScopeID: row.fileScopeID,
                     toolsData: row.toolsData,
                     inferenceRouteData: row.inferenceRouteData,
-                    messages: messageSnapshots
+                    messages: Self.messageSnapshots(in: row)
                 )
             }
         }
@@ -185,27 +189,6 @@ actor AIConversationRepository {
 
             let rows = try context.fetch(fetchRequest)
             return rows.map { row in
-                let messageSet = row.messages as? Set<AIConversationMessage> ?? []
-                let messageSnapshots = messageSet
-                    .sorted { ($0.timeStamp ?? Date()) < ($1.timeStamp ?? Date()) }
-                    .map { msg in
-                        AIConversationMessageSnapshot(
-                            messageID: msg.messageID,
-                            messageType: msg.messageType,
-                            content: msg.content,
-                            role: msg.role,
-                            timeStamp: msg.timeStamp,
-                            usageConsumed: msg.usageConsumed,
-                            usageRemains: msg.usageRemains,
-                            inferenceUsageData: msg.inferenceUsageData,
-                            citationsData: msg.citationsData,
-                            toolCallsData: msg.toolCallsData,
-                            toolCallId: msg.toolCallId,
-                            filesData: msg.filesData,
-                            isCompactedOut: msg.isCompactedOut,
-                            isCompactSummary: msg.isCompactSummary
-                        )
-                    }
                 return AIConversationSnapshot(
                     conversationID: row.conversationID,
                     type: row.type,
@@ -216,10 +199,32 @@ actor AIConversationRepository {
                     fileScopeID: row.fileScopeID,
                     toolsData: row.toolsData,
                     inferenceRouteData: row.inferenceRouteData,
-                    messages: messageSnapshots
+                    messages: Self.messageSnapshots(in: row)
                 )
             }
         }
+    }
+
+    private static func messageSnapshots(in row: AIConversation) -> [AIConversationMessageSnapshot] {
+        let messages = row.messages as? Set<AIConversationMessage> ?? []
+        return AIConversationMessageSnapshot.inConversationOrder(messages.map { message in
+            AIConversationMessageSnapshot(
+                messageID: message.messageID,
+                messageType: message.messageType,
+                content: message.content,
+                role: message.role,
+                timeStamp: message.timeStamp,
+                usageConsumed: message.usageConsumed,
+                usageRemains: message.usageRemains,
+                inferenceUsageData: message.inferenceUsageData,
+                citationsData: message.citationsData,
+                toolCallsData: message.toolCallsData,
+                toolCallId: message.toolCallId,
+                filesData: message.filesData,
+                isCompactedOut: message.isCompactedOut,
+                isCompactSummary: message.isCompactSummary
+            )
+        })
     }
 
     /// Lightweight active-file lookup used during canvas transitions. It only
@@ -574,9 +579,8 @@ actor AIConversationRepository {
                 message.isCompactSummary = isCompactSummary
             }
 
-            message.timeStamp = Date()
-
-            // Update conversation's lastChatAt
+            // Message timestamps define conversation order. An update can arrive
+            // after later turns, such as when title usage is attached to the first prompt.
             if let conversation = message.conversation {
                 conversation.lastChatAt = Date()
             }
@@ -607,7 +611,6 @@ actor AIConversationRepository {
             message.stepNumber = Int64(stepNumber)
             message.stepType = stepType
             message.content = content
-            message.timeStamp = Date()
 
             // Update conversation's lastChatAt
             if let conversation = message.conversation {
