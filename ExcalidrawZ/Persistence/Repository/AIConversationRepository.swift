@@ -410,7 +410,7 @@ actor AIConversationRepository {
     // MARK: - Update Operations
 
     /// Commit transport, tool roster and generated prompt together. Visible history is untouched.
-    func migrateInferenceTransport(_ migration: AIChatBYOKTransportMigration) async throws {
+    func migrateInferenceTransport(_ migration: AIChatTransportMigration) async throws {
         let context = PersistenceController.shared.newTaskContext()
         try await context.perform {
             let request = NSFetchRequest<AIConversation>(entityName: "AIConversation")

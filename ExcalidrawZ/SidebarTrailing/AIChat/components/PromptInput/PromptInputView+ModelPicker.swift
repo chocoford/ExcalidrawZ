@@ -12,7 +12,7 @@ extension PromptInputView {
         let _ = AIChatRenderDebug.hit("PromptInputView.modelPicker")
 
         SwiftUI.Group {
-            if modelPickerUsesDirectSheet {
+            if modelPickerOpensBYOKSheet {
                 Button {
                     openBYOKModelPicker()
                 } label: {
@@ -45,11 +45,14 @@ extension PromptInputView {
 
     @MainActor
     var modelPickerTitle: String {
+        if needsModelSelection {
+            return String(localizable: inferenceBilling.usesBYOK ? .aiBYOKSelectModel : .aISchemeChooseProfile)
+        }
         guard let route = try? routeForSend() else { return String(localizable: .aiBYOKSelectModel) }
         if let id = route.byokModelID {
             return byokModelCatalog.displayName(for: id, billing: inferenceBilling, profileID: modelPickerConnectionID, integrationMode: modelPickerIntegrationMode)
         }
-        if route == .legacy, modelPickerUsesBYOK { return activeModelSelection?.model.rawValue ?? String(localizable: .aiBYOKSelectModel) }
+        if route == .legacy, inferenceBilling.usesBYOK { return activeModelSelection?.model.rawValue ?? String(localizable: .aiBYOKSelectModel) }
         if let profileID = route.profileID {
             return schemeCatalog.options.first { $0.profileID == profileID }?.title
                 ?? String(localizable: .aISchemeChooseProfile)
@@ -70,19 +73,6 @@ extension PromptInputView {
                 conversationID = nil
                 pendingProfileID = nil
             }
-        } else if conversation?.schemeConnection != nil {
-            if modelPickerUsesBYOK {
-                Button(.localizable(.aiBYOKModelPickerTitle)) { openBYOKModelPicker() }
-                Menu(.localizable(.aiBYOKConnectionsTitle)) { byokConnectionMenuButtons() }
-                Divider()
-                Menu(.localizable(.aiServiceExcalidrawZ)) { platformProfileButtons() }
-            } else {
-                platformProfileButtons()
-                Divider()
-                Menu(.localizable(.aISchemeOptimizedBYOK)) { byokConnectionMenuButtons() }
-            }
-        } else if modelPickerUsesBYOK {
-            Button(.localizable(.aiBYOKModelPickerTitle)) { openBYOKModelPicker() }
         } else if let conversation, conversation.schemeConnection == nil, conversation.directConnection == nil {
             Text(.localizable(.aISchemeLegacyConversation))
             Button(.localizable(.aISchemeNewConversation)) {
@@ -93,7 +83,7 @@ extension PromptInputView {
         } else {
             platformProfileButtons()
         }
-        if !modelPickerUsesDirectSheet, let error = schemeCatalog.errorMessage {
+        if let error = schemeCatalog.errorMessage {
             Text(error)
         }
     }
@@ -109,8 +99,10 @@ extension PromptInputView {
                 let selectedConversationID = conversationID
                 let selectedDraftKey = promptDraftKey
                 let previousRoute = try? routeForSend()
+                let billingRevision = inferenceBilling.modelCatalogRevision
                 Task {
                     do {
+                        try inferenceBilling.validateSelection(expectedRevision: billingRevision)
                         guard conversationID == selectedConversationID, promptDraftKey == selectedDraftKey,
                               (try? routeForSend()) == previousRoute else { throw AIInferenceBillingError.selectionChanged }
                         try await pickProfile(option)
@@ -127,20 +119,7 @@ extension PromptInputView {
     }
 
     @MainActor
-    @ViewBuilder
-    private func byokConnectionMenuButtons() -> some View {
-        if inferenceBilling.profiles.isEmpty { Text(.localizable(.aiBYOKSelectConnection)) }
-        ForEach(inferenceBilling.profiles) { profile in
-            Button { openBYOKModelPicker(connectionID: profile.id) } label: {
-                if modelPickerConnectionID == profile.id {
-                    Label(profile.displayName, systemSymbol: .checkmark)
-                } else { Text(profile.displayName) }
-            }
-        }
-    }
-
-    @MainActor
-    func openBYOKModelPicker(connectionID: String? = nil) {
+    func openBYOKModelPicker() {
         do {
             guard !isGenerating, !isCompactingContext, !inferenceBilling.isBusy, !isUpdatingConversationRoute else {
                 throw LLMSchemeStateError.generationInProgress
@@ -148,13 +127,11 @@ extension PromptInputView {
             let route = try? routeForSend()
             if conversationID != nil, route == nil { throw AIChatRoutingError.invalidRoute }
             guard AIServiceConsentState.shared.hasAccepted(.byok) else { throw AIChatRoutingError.consentRequired }
-            guard let id = connectionID ?? modelPickerConnectionID ?? inferenceBilling.selectedProfileID,
+            guard let id = modelPickerConnectionID ?? inferenceBilling.selectedProfileID,
                   let profile = inferenceBilling.profiles.first(where: { $0.id == id }) else {
                 throw AIInferenceBillingError.missingConnection
             }
-            // A Scheme conversation always uses Optimized discovery, regardless of defaults.
-            let mode: AIInferenceIntegrationMode = conversation?.schemeConnection != nil
-                ? .optimized : modelPickerIntegrationMode ?? inferenceBilling.integrationMode
+            let mode = modelPickerIntegrationMode ?? inferenceBilling.integrationMode
             guard mode != .optimized || store.hasResolvedSubscriptionEntitlements else { return }
             guard mode != .optimized || store.canUseOptimizedBYOKServices else {
                 store.togglePaywall(reason: .optimizedBYOK)
@@ -173,14 +150,29 @@ extension PromptInputView {
             throw LLMSchemeStateError.generationInProgress
         }
         guard conversationID == target.conversationID, promptDraftKey == target.draftKey,
+              inferenceBilling.usesBYOK,
               (try? routeForSend()) == target.expectedRoute else { throw AIInferenceBillingError.selectionChanged }
+        if case .platformScheme = target.expectedRoute {
+            try inferenceBilling.validateSelection(expectedRevision: target.billingRevision)
+            guard needsModelSelection,
+                  target.connectionID == inferenceBilling.selectedProfileID,
+                  target.integrationMode == inferenceBilling.integrationMode else {
+                throw AIInferenceBillingError.selectionChanged
+            }
+        }
         if let conversation, conversation.directConnection != nil {
             let model = try inferenceBilling.modelForRoute(connectionID: target.connectionID, modelID: id)
             try await AIChatInferenceSessions.shared.updateDirectModel(model, in: conversation, state: llmState)
         } else if let conversation, let binding = conversation.schemeConnection {
             let model = try inferenceBilling.modelForRoute(connectionID: target.connectionID, modelID: id)
-            try await routing.select(.optimizedBYOK(schemeID: binding.selection.schemeID,
-                connectionID: target.connectionID, modelID: model.rawValue), for: conversation.id, state: llmState)
+            if target.integrationMode == .basic {
+                try await inferenceSessions.migrateTransport(
+                    for: conversation.id, to: .byok(.basic, selectedModel: (target.connectionID, model))
+                )
+            } else {
+                try await routing.select(.optimizedBYOK(schemeID: binding.selection.schemeID,
+                    connectionID: target.connectionID, modelID: model.rawValue), for: conversation.id, state: llmState)
+            }
         } else {
             try inferenceBilling.validateSelection(expectedRevision: target.billingRevision)
             guard target.connectionID == inferenceBilling.selectedProfileID,
@@ -195,18 +187,22 @@ extension PromptInputView {
         guard !isGenerating, !isCompactingContext, !isUpdatingConversationRoute else {
             throw LLMSchemeStateError.generationInProgress
         }
+        guard !inferenceBilling.usesBYOK else { throw AIInferenceBillingError.selectionChanged }
         guard canSelectModelOption(option) else { return }
-        let route = AIChatConversationRoute.platformScheme(
-            schemeID: AIChatSchemeCatalog.schemeID, profileID: option.profileID
-        )
         if let conversationID {
-            try await routing.select(route, for: conversationID, state: llmState)
+            try await inferenceSessions.selectPlatformProfile(option.profileID, for: conversationID)
         } else {
             pendingProfileID = option.profileID
         }
     }
 
     func loadSchemeIfNeeded() async {
+        if !inferenceBilling.usesBYOK {
+            await LLMServiceActivationCoordinator.shared.restoreIfAIEnabled(reason: .savedServerConversation)
+            guard !Task.isCancelled, !inferenceBilling.usesBYOK else { return }
+            await schemeCatalog.refresh()
+            return
+        }
         if AIChatInferenceSessions.shared.session(for: conversationID).client.isDirectBYOK { return }
         if conversation?.directConnection != nil { return }
         if AIChatAvailability.usesDirectInference, conversation?.schemeConnection == nil { return }
