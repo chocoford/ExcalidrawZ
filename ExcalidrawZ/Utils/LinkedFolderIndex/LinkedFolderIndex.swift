@@ -50,6 +50,8 @@ actor LinkedFolderIndex {
         var pending: [URL: Bool] = [:]
         var fullScan = false
         var worker: Task<Void, Never>?
+        var scanID: UUID?
+        var deletedWhileScanning: Set<URL> = []
         var debounce: Task<Void, Never>?
 #if os(macOS)
         var monitor: LinkedFolderEventMonitor?
@@ -188,6 +190,23 @@ actor LinkedFolderIndex {
         }
     }
 
+    /// Publish a confirmed deletion immediately, including when an earlier scan
+    /// still has the old entry. A targeted rescan can find a later restoration.
+    func removeDeletedFile(at url: URL) async {
+        let url = url.standardizedFileURL
+        var removed = false
+        for (id, session) in sessions where LinkedFolderScanner.visible(url, under: session.access.url) {
+            if session.scanID != nil { session.deletedWhileScanning.insert(url) }
+            if session.files.removeValue(forKey: url) != nil {
+                removed = true
+                persist(session)
+            }
+            session.pending[url] = session.pending[url] ?? false
+            schedule(id)
+        }
+        if removed { await emit(changed: [url.deletingLastPathComponent()]) }
+    }
+
     func stop() async {
         for session in sessions.values { session.cancel() }
         sessions.removeAll()
@@ -255,6 +274,8 @@ actor LinkedFolderIndex {
         session.pending.removeAll()
         session.fullScan = false
         let access = session.access
+        let scanID = UUID()
+        session.scanID = scanID
         logger.debug("Linked folder scan scopes=\(scopes.count) full=\(fullScan)")
         session.worker = Task.detached(priority: .utility) { [weak self] in
             var results: [ScanResult] = []
@@ -263,7 +284,7 @@ actor LinkedFolderIndex {
                 let result: ScanResult = autoreleasepool {
                     do {
                         let contents = try LinkedFolderScanner.scan(scope.url, recursively: scope.recursive, onBatch: { batch in
-                            Task { await self?.progress(id, generation: generation, entries: batch) }
+                            Task { await self?.progress(id, generation: generation, scanID: scanID, entries: batch) }
                         })
                         return ScanResult(scope: scope, contents: contents, missing: false)
                     } catch is LinkedFolderScanner.PendingDownload {
@@ -281,13 +302,14 @@ actor LinkedFolderIndex {
             }
             withExtendedLifetime(access) {}
             guard !Task.isCancelled else { return }
-            await self?.finish(id, generation: generation, results: results, eventID: eventID)
+            await self?.finish(id, generation: generation, scanID: scanID, results: results, eventID: eventID)
         }
     }
 
-    private func finish(_ id: String, generation: UUID, results: [ScanResult], eventID: UInt64) async {
-        guard let session = sessions[id], session.generation == generation else { return }
+    private func finish(_ id: String, generation: UUID, scanID: UUID, results: [ScanResult], eventID: UInt64) async {
+        guard let session = sessions[id], session.generation == generation, session.scanID == scanID else { return }
         session.worker = nil
+        session.scanID = nil
         var complete = true
         var changed: Set<URL> = []
         var subtrees: Set<URL> = []
@@ -309,11 +331,14 @@ actor LinkedFolderIndex {
                     : url.path == result.scope.url.path || url.deletingLastPathComponent().path == result.scope.url.path
                 return !covered || failed.contains { LinkedFolderScanner.contains(url, in: $0) }
             }
-            for entry in result.contents?.files ?? [] { session.files[entry.url] = entry }
+            for entry in result.contents?.files ?? [] where !session.deletedWhileScanning.contains(entry.url) {
+                session.files[entry.url] = entry
+            }
             changed.insert(result.scope.url)
             changed.insert(result.scope.url.deletingLastPathComponent())
             if result.scope.recursive || result.missing { subtrees.insert(result.scope.url) }
         }
+        session.deletedWhileScanning.removeAll()
         // A failed scan cannot checkpoint past unreadable content, even if later
         // events are harmless. Revalidate on the next launch/manual refresh.
         if !complete { session.historyIdentity = nil }
@@ -323,9 +348,11 @@ actor LinkedFolderIndex {
         for id in sessions.keys { schedule(id) }
     }
 
-    private func progress(_ id: String, generation: UUID, entries: [LinkedFolderScanner.Entry]) async {
-        guard let session = sessions[id], session.generation == generation, session.worker != nil else { return }
-        for entry in entries { session.files[entry.url] = entry }
+    private func progress(_ id: String, generation: UUID, scanID: UUID, entries: [LinkedFolderScanner.Entry]) async {
+        guard let session = sessions[id], session.generation == generation, session.scanID == scanID else { return }
+        for entry in entries where !session.deletedWhileScanning.contains(entry.url) {
+            session.files[entry.url] = entry
+        }
         // Partial discoveries are useful immediately, but never checkpoint an
         // incomplete traversal. Relaunch must still validate the complete tree.
         await emit(changed: [], indexChanged: true)

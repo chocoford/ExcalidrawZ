@@ -165,8 +165,9 @@ public actor FileCoordinator {
     /// - Parameters:
     ///   - url: The file URL to write to
     ///   - data: The data to write
+    ///   - requiresExistingFile: Rejects writes to a missing document while holding coordinated access.
     /// - Throws: Error if unable to write file
-    public func coordinatedWrite(url: URL, data: Data) async throws {
+    public func coordinatedWrite(url: URL, data: Data, requiresExistingFile: Bool = false) async throws {
         logger.debug("Writing file: \(url.lastPathComponent) (\(data.count) bytes)")
 
         return try await withCheckedThrowingContinuation { continuation in
@@ -175,7 +176,7 @@ public actor FileCoordinator {
 
             // Check if file exists to use appropriate coordination option
             let fileExists = FileManager.default.fileExists(atPath: url.path)
-            let options: NSFileCoordinator.WritingOptions = fileExists ? .forReplacing : []
+            let options: NSFileCoordinator.WritingOptions = requiresExistingFile || fileExists ? .forReplacing : []
 
             coordinator.coordinate(
                 writingItemAt: url,
@@ -183,6 +184,11 @@ public actor FileCoordinator {
                 error: &coordinationError
             ) { coordinatedURL in
                 do {
+                    // Check after acquiring write access so a deletion queued ahead of
+                    // an autosave cannot be undone by the atomic write.
+                    if requiresExistingFile {
+                        _ = try FileManager.default.attributesOfItem(atPath: coordinatedURL.path)
+                    }
                     try data.write(to: coordinatedURL, options: .atomic)
                     logger.debug("Successfully wrote file: \(url.lastPathComponent) (fileExists: \(fileExists))")
                     continuation.resume()

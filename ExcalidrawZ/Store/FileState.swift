@@ -1696,7 +1696,7 @@ final class FileState {
     ) async throws {
         if try await accessStore?.save(content, to: url) == true { return }
         try await LocalFolder.withSecurityScopedAccessToContainingFolder(for: url) {
-            try await FileCoordinator.shared.coordinatedWrite(url: url, data: content)
+            try await FileCoordinator.shared.coordinatedWrite(url: url, data: content, requiresExistingFile: true)
             if let modificationDateLogger {
                 touchLocalFileModificationDate(url, logger: modificationDateLogger)
             }
@@ -1927,7 +1927,7 @@ final class FileState {
             // Linked Folder files retain a folder-scoped bookmark and continue
             // to use coordinated URL access. Directly opened iOS documents are
             // saved by their UIDocument session instead.
-            try await FileCoordinator.shared.coordinatedWrite(url: url, data: data)
+            try await FileCoordinator.shared.coordinatedWrite(url: url, data: data, requiresExistingFile: true)
             Self.touchLocalFileModificationDate(url, logger: logger)
         }
 

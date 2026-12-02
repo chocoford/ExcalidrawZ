@@ -500,9 +500,16 @@ struct LocalFileRowMenuItems: View {
         Task {
             do {
                 for file in filesToDelete {
+                    await fileState.flushPendingCanvasSnapshotBeforeExternalMutation(fileID: file.absoluteString)
+                    await fileState.waitForPendingCanvasWrites(for: file.absoluteString)
                     try await LocalFolder.withSecurityScopedAccessToContainingFolder(for: file) {
                         _ = try await FileCoordinator.shared.coordinatedTrash(url: file)
                     }
+                    if case .localFile(let activeURL) = fileState.currentActiveFile,
+                       activeURL.standardizedFileURL == file.standardizedFileURL {
+                        fileState.discardAndCloseActiveFile()
+                    }
+                    await localFolderState.publishRemovedItem(at: file)
                     let scope = AIConversationFileScope(
                         kind: .localFile,
                         id: file.absoluteString
@@ -515,20 +522,6 @@ struct LocalFileRowMenuItems: View {
                         AIChatPreferences.shared.deleteFileAccessOverride(for: scope)
                     } catch {
                         localFileContextMenuLogger.warning("Failed to delete AI conversations for local file \(file): \(error)")
-                    }
-                    await MainActor.run {
-                        localFolderState.itemRemovedPublisher.send(file.filePath)
-                    }
-                }
-
-                await MainActor.run {
-                    if let currentActiveFile = {
-                        if case .localFile(let file) = fileState.currentActiveFile {
-                            return file
-                        }
-                        return nil
-                    }(), filesToDelete.contains(currentActiveFile) {
-                        fileState.setActiveFile(nil)
                     }
                 }
             } catch {

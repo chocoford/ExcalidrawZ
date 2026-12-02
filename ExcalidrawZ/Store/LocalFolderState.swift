@@ -23,6 +23,12 @@ final class LocalFolderState {
     var itemsMovedPublisher = PassthroughSubject<[URL: URL], Never>()
 
     @MainActor
+    func publishRemovedItem(at url: URL) async {
+        await LinkedFolderIndex.shared.removeDeletedFile(at: url)
+        itemRemovedPublisher.send(url.filePath)
+    }
+
+    @MainActor
     func publishMovedItems(_ mapping: [URL: URL]) {
         guard !mapping.isEmpty else { return }
         itemsMovedPublisher.send(mapping)
