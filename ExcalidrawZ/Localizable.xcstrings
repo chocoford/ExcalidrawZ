@@ -23458,6 +23458,29 @@
         }
       }
     },
+    "aiChatErrorStreamInterrupted": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": { "stringUnit": { "state": "translated", "value": "انقطع رد الذكاء الاصطناعي. يُرجى المحاولة مرة أخرى." } },
+        "de": { "stringUnit": { "state": "translated", "value": "Die KI-Antwort wurde unterbrochen. Bitte versuche es erneut." } },
+        "en": { "stringUnit": { "state": "translated", "value": "The AI response was interrupted. Please try again." } },
+        "es": { "stringUnit": { "state": "translated", "value": "La respuesta de IA se interrumpió. Inténtalo de nuevo." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "La réponse de l’IA a été interrompue. Réessayez." } },
+        "hi": { "stringUnit": { "state": "translated", "value": "एआई का जवाब बीच में रुक गया। कृपया फिर से कोशिश करें।" } },
+        "it": { "stringUnit": { "state": "translated", "value": "La risposta dell’IA è stata interrotta. Riprova." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "AIの応答が途中で中断されました。もう一度お試しください。" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "AI 응답이 중단되었습니다. 다시 시도해 주세요." } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Het AI-antwoord is onderbroken. Probeer het opnieuw." } },
+        "pl": { "stringUnit": { "state": "translated", "value": "Odpowiedź AI została przerwana. Spróbuj ponownie." } },
+        "pt": { "stringUnit": { "state": "translated", "value": "A resposta da IA foi interrompida. Tente novamente." } },
+        "ru": { "stringUnit": { "state": "translated", "value": "Ответ ИИ был прерван. Попробуйте ещё раз." } },
+        "th": { "stringUnit": { "state": "translated", "value": "การตอบกลับของ AI ถูกขัดจังหวะ โปรดลองอีกครั้ง" } },
+        "tr": { "stringUnit": { "state": "translated", "value": "Yapay zekâ yanıtı kesintiye uğradı. Lütfen tekrar deneyin." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Phản hồi của AI bị gián đoạn. Vui lòng thử lại." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "AI 回复中断，请重试。" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "AI 回覆中斷，請再試一次。" } }
+      }
+    },
     "aiChatErrorUnauthorization": {
       "extractionState": "manual",
       "localizations": {

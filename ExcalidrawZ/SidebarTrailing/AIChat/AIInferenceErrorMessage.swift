@@ -50,11 +50,12 @@ enum AIInferenceErrorMessage {
         guard let error = error as? LLMError else { return nil }
         switch error {
             case .network(let underlying), .decoding(let underlying):
+                // LLMKit uses the same strict decoder for platform scheme and BYOK streams.
                 if [
                     "LLMServer returned an invalid BYOK stream frame.",
                     "The BYOK stream ended before its completion marker. Please retry.",
                 ].contains(underlying.localizedDescription) {
-                    return Message(text: String(localizable: .aiBYOKProviderFailed))
+                    return Message(text: String(localizable: .aiChatErrorStreamInterrupted))
                 }
             default: break
         }
