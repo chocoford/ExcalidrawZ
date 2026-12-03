@@ -7,6 +7,60 @@ namespace ExcalidrawZ.Canvas.Tests;
 public sealed class BridgeJsonCodecTests
 {
     [TestMethod]
+    public void AiNavigationCommandsAndRepliesHaveRegisteredDirectionalSchemas()
+    {
+        var request = BridgeMessage.Create(BridgeEvents.NavigateCanvas, new { contextId = "drawing", arguments = new { action = "get_camera" } });
+        string json = BridgeJsonCodec.Serialize(request, BridgeDirection.NativeToJavaScript);
+        Assert.IsTrue(BridgeJsonCodec.Deserialize(json, BridgeDirection.NativeToJavaScript).IsSuccess);
+        Assert.IsFalse(BridgeJsonCodec.Deserialize(json, BridgeDirection.JavaScriptToNative).IsSuccess);
+        Assert.ThrowsExactly<ArgumentException>(() => BridgeJsonCodec.Serialize(BridgeMessage.Create(BridgeEvents.NavigateCanvas,
+            new { contextId = "drawing", arguments = new { zoom = 2 } }), BridgeDirection.NativeToJavaScript));
+        var reply = BridgeMessage.Create(BridgeEvents.CanvasNavigated, new { ok = true, action = "get_camera", camera = new { scrollX = 0, scrollY = 0, zoom = 1 } }, request.MessageId);
+        Assert.IsTrue(BridgeJsonCodec.Deserialize(BridgeJsonCodec.Serialize(reply, BridgeDirection.JavaScriptToNative), BridgeDirection.JavaScriptToNative).IsSuccess);
+    }
+
+    [TestMethod]
+    public void NativeDropValidatesBothBridgeDirectionsAndRejectsUnboundedReads()
+    {
+        Guid id = Guid.NewGuid();
+        var started = BridgeMessage.Create(BridgeEvents.NativeDropStarted, new { id, contextId = "drawing", fileName = "A.excalidraw", size = 3 });
+        string message = BridgeJsonCodec.Serialize(started, BridgeDirection.JavaScriptToNative);
+        Assert.IsTrue(BridgeJsonCodec.Deserialize(message, BridgeDirection.JavaScriptToNative).IsSuccess);
+        Assert.IsFalse(BridgeJsonCodec.Deserialize(message, BridgeDirection.NativeToJavaScript).IsSuccess);
+        var read = BridgeMessage.Create(BridgeEvents.ReadNativeDrop, new { id, offset = 0, length = 3 });
+        _ = BridgeJsonCodec.Serialize(read, BridgeDirection.NativeToJavaScript);
+        _ = BridgeJsonCodec.Serialize(BridgeMessage.Create(BridgeEvents.NativeDropChunk, new { id, offset = 0, base64 = "YWJj" }, read.MessageId), BridgeDirection.JavaScriptToNative);
+        _ = BridgeJsonCodec.Serialize(BridgeMessage.Create(BridgeEvents.ReleaseNativeDrop, new { id }), BridgeDirection.NativeToJavaScript);
+        Assert.ThrowsExactly<ArgumentException>(() => BridgeJsonCodec.Serialize(
+            BridgeMessage.Create(BridgeEvents.ReadNativeDrop, new { id, offset = 0, length = 131073 }), BridgeDirection.NativeToJavaScript));
+    }
+
+    [TestMethod]
+    public void ViewerFramesHaveAnExplicitSessionContextAndDirection()
+    {
+        var payload = new { sessionId = "viewer-session", contextId = "drawing-a",
+            viewport = new { scrollX = 20, scrollY = -30, zoom = 2, width = 800, height = 600 },
+            pointer = new { visible = true, x = 120.5, y = -40.0, pressed = true, laser = false } };
+        string json = BridgeJsonCodec.Serialize(BridgeMessage.Create(BridgeEvents.ViewerStateChanged, payload), BridgeDirection.JavaScriptToNative);
+        Assert.IsTrue(BridgeJsonCodec.Deserialize(json, BridgeDirection.JavaScriptToNative).IsSuccess);
+        Assert.IsFalse(BridgeJsonCodec.Deserialize(json, BridgeDirection.NativeToJavaScript).IsSuccess);
+        string update = BridgeJsonCodec.Serialize(BridgeMessage.Create(BridgeEvents.UpdateViewerPointer, payload), BridgeDirection.NativeToJavaScript);
+        Assert.IsTrue(BridgeJsonCodec.Deserialize(update, BridgeDirection.NativeToJavaScript).IsSuccess);
+        Assert.IsFalse(BridgeJsonCodec.Deserialize(update, BridgeDirection.JavaScriptToNative).IsSuccess);
+    }
+
+    [TestMethod]
+    public void ViewerRejectsMissingContextAndMalformedPointerPayloads()
+    {
+        foreach (object payload in new object[] {
+            new { sessionId = "s", viewport = new { }, pointer = new { visible = true } },
+            new { sessionId = "s", contextId = "f", viewport = new { }, pointer = new[] { 1 } },
+            new { sessionId = "s", contextId = "f", viewport = 1, pointer = new { } } })
+            Assert.ThrowsExactly<ArgumentException>(() => BridgeJsonCodec.Serialize(
+                BridgeMessage.Create(BridgeEvents.ViewerStateChanged, payload), BridgeDirection.JavaScriptToNative));
+    }
+
+    [TestMethod]
     public void CollaborationProfileUsesAValidatedNativeCommand()
     {
         BridgeMessage command = BridgeMessage.Create(BridgeEvents.SetCollaborationProfile,

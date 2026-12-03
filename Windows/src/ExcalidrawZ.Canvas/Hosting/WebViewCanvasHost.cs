@@ -48,7 +48,7 @@ public sealed class WebViewCanvasHost : IDisposable
 
     public event EventHandler? ProcessFailed;
 
-    public async Task InitializeAsync(string contentRoot, int port = CanvasServerPort, bool screenAnnotation = false)
+    public async Task InitializeAsync(string contentRoot, int port = CanvasServerPort, bool screenAnnotation = false, bool viewer = false)
     {
         ObjectDisposedException.ThrowIf(isDisposed, this);
         if (isInitialized)
@@ -61,11 +61,10 @@ public sealed class WebViewCanvasHost : IDisposable
         localServer.Start();
         Uri serverBaseUri = localServer.BaseUri ??
             throw new InvalidOperationException("The local canvas server did not provide an origin.");
-        localPage = new Uri(serverBaseUri, screenAnnotation ? "index.html?screenAnnotation=1" : "index.html");
+        localPage = new Uri(serverBaseUri, screenAnnotation ? "index.html?screenAnnotation=1" : viewer ? "index.html?viewer=1" : "index.html");
 
         await InitializeCoreAsync(fullContentRoot);
-        documentNavigation = new CanvasDocumentNavigation(localPage);
-        webView.Source = documentNavigation.DocumentUri;
+        await NavigateAsync(localPage, roomId: null);
     }
 
     // Room surfaces share the installed assets, but never start another local server

@@ -7,6 +7,27 @@ namespace ExcalidrawZ.Canvas.Tests;
 public sealed class LocalCanvasServerTests
 {
     [TestMethod]
+    public async Task OccupiedPreferredPortUsesOwnAssetsOnAnotherLoopbackPort()
+    {
+        string directory = Directory.CreateTempSubdirectory("ExcalidrawZ.PortCollision.").FullName;
+        try
+        {
+            string first = Directory.CreateDirectory(Path.Combine(directory, "first")).FullName;
+            string second = Directory.CreateDirectory(Path.Combine(directory, "second")).FullName;
+            await File.WriteAllTextAsync(Path.Combine(first, "index.html"), "previous build");
+            await File.WriteAllTextAsync(Path.Combine(second, "index.html"), "new build");
+            await using LocalCanvasServer existing = new(first, 0); existing.Start();
+            await using LocalCanvasServer next = new(second, existing.BaseUri!.Port); next.Start();
+            Assert.AreNotEqual(existing.BaseUri.Port, next.BaseUri!.Port);
+            Assert.AreEqual("127.0.0.1", next.BaseUri.Host);
+            using HttpClient client = new();
+            Assert.AreEqual("previous build", await client.GetStringAsync(existing.BaseUri));
+            Assert.AreEqual("new build", await client.GetStringAsync(next.BaseUri));
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [TestMethod]
     public async Task ServesIndexFromLoopback()
     {
         string directory = Path.Combine(Path.GetTempPath(), $"ExcalidrawZ-{Guid.NewGuid():N}");

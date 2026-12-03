@@ -42,8 +42,17 @@ public sealed class LocalCanvasServer : IDisposable, IAsyncDisposable
                 $"The canvas content directory does not exist: {contentRoot}");
         }
 
-        listener = new TcpListener(IPAddress.Loopback, requestedPort);
-        listener.Start();
+        TcpListener candidate = new(IPAddress.Loopback, requestedPort);
+        try { candidate.Start(); }
+        catch (SocketException exception) when (requestedPort != 0 && exception.SocketErrorCode == SocketError.AddressAlreadyInUse)
+        {
+            // A previous build or another window may still own the preferred port.
+            // Serve this build's own assets on an available loopback port.
+            candidate.Stop();
+            candidate = new TcpListener(IPAddress.Loopback, 0);
+            candidate.Start();
+        }
+        listener = candidate;
         int port = ((IPEndPoint)listener.LocalEndpoint).Port;
         BaseUri = new Uri($"http://127.0.0.1:{port.ToString(CultureInfo.InvariantCulture)}/");
         acceptLoop = AcceptLoopAsync(listener, cancellationSource.Token);

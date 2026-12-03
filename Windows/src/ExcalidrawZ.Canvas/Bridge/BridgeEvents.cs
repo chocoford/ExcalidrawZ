@@ -22,6 +22,10 @@ public static class BridgeEvents
     public const string MathPreview = "canvas.mathPreview";
     public const string RequestMathPreview = "canvas.requestMathPreview";
     public const string PdfDropRequested = "canvas.pdfDropRequested";
+    public const string NativeDropStarted = "canvas.nativeDropStarted";
+    public const string ReadNativeDrop = "canvas.readNativeDrop";
+    public const string NativeDropChunk = "canvas.nativeDropChunk";
+    public const string ReleaseNativeDrop = "canvas.releaseNativeDrop";
     public const string CanvasPreferencesChanged = "canvas.preferencesChanged";
     public const string DrawingSettingsChanged = "canvas.drawingSettingsChanged";
     public const string SearchResults = "canvas.searchResults";
@@ -49,10 +53,30 @@ public static class BridgeEvents
     public const string RequestPresentationFrames = "canvas.requestPresentationFrames";
     public const string PresentationFrames = "canvas.presentationFrames";
     public const string RequestPresentationPreview = "canvas.requestPresentationPreview";
+    public const string CreateElements = "canvas.createElements";
+    public const string ElementsCreated = "canvas.elementsCreated";
+    public const string ApplyOperations = "canvas.applyOperations";
+    public const string OperationsApplied = "canvas.operationsApplied";
+    public const string NavigateCanvas = "canvas.navigate";
+    public const string CanvasNavigated = "canvas.navigated";
     public const string UpdateScreenAnnotation = "canvas.updateScreenAnnotation";
     public const string ScreenAnnotationUpdated = "canvas.screenAnnotationUpdated";
+    public const string PrepareScreenAnnotation = "canvas.prepareScreenAnnotation";
+    public const string ScreenAnnotationPrepared = "canvas.screenAnnotationPrepared";
+    public const string InsertScreenAnnotation = "canvas.insertScreenAnnotation";
+    public const string ScreenAnnotationInserted = "canvas.screenAnnotationInserted";
     public const string AnnotationSelectionChanged = "canvas.annotationSelectionChanged";
     public const string SetAnnotationProperties = "canvas.setAnnotationProperties";
+    public const string SetViewerTracking = "canvas.setViewerTracking";
+    public const string ViewerStateChanged = "canvas.viewerStateChanged";
+    public const string ViewerSceneChanged = "canvas.viewerSceneChanged";
+    public const string ViewerStreamFailed = "canvas.viewerStreamFailed";
+    public const string AcknowledgeViewerScene = "canvas.acknowledgeViewerScene";
+    public const string HideViewer = "canvas.hideViewer";
+    public const string SetViewerOptions = "canvas.setViewerOptions";
+    public const string UpdateViewer = "canvas.updateViewer";
+    public const string UpdateViewerPointer = "canvas.updateViewerPointer";
+    public const string ViewerUpdated = "canvas.viewerUpdated";
     public const string AnnotationPropertiesApplied = "canvas.annotationPropertiesApplied";
 
     internal static readonly ISet<string> JavaScriptToNativeEvents = new HashSet<string>(
@@ -76,6 +100,8 @@ public static class BridgeEvents
         MermaidPreview,
         MathPreview,
         PdfDropRequested,
+        NativeDropStarted,
+        NativeDropChunk,
         CanvasPreferencesChanged,
         DrawingSettingsChanged,
         SearchResults,
@@ -83,14 +109,25 @@ public static class BridgeEvents
         ExportRequested,
         WindowCommandRequested,
         PresentationFrames,
+        ElementsCreated,
+        OperationsApplied,
+        CanvasNavigated,
         ScreenAnnotationUpdated,
+        ScreenAnnotationPrepared,
+        ScreenAnnotationInserted,
         AnnotationSelectionChanged,
         AnnotationPropertiesApplied,
+        ViewerStateChanged,
+        ViewerSceneChanged,
+        ViewerStreamFailed,
+        ViewerUpdated,
     };
 
     internal static readonly ISet<string> NativeToJavaScriptEvents = new HashSet<string>(
         StringComparer.Ordinal)
     {
+        ReadNativeDrop,
+        ReleaseNativeDrop,
         OpenDocument,
         RequestSnapshot,
         RequestPreview,
@@ -112,7 +149,18 @@ public static class BridgeEvents
         ClearSearch,
         RequestPresentationFrames,
         RequestPresentationPreview,
+        CreateElements,
+        ApplyOperations,
+        NavigateCanvas,
         UpdateScreenAnnotation,
+        PrepareScreenAnnotation,
+        InsertScreenAnnotation,
         SetAnnotationProperties,
+        SetViewerTracking,
+        SetViewerOptions,
+        UpdateViewer,
+        UpdateViewerPointer,
+        AcknowledgeViewerScene,
+        HideViewer,
     };
 }

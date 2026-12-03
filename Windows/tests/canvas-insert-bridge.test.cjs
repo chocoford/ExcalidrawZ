@@ -64,6 +64,34 @@ async function harness(overrides = {}, globals = {}, loadDocument = true) {
   return { posts, calls, send, settle, context, listeners };
 }
 
+test('Native drawing drops prevent the core default and release their bytes on cancellation', async () => {
+  const h = await harness({}, { setTimeout() {}, btoa });
+  const payload = Buffer.from('abc');
+  const file = { name: 'Test.excalidraw', size: payload.length,
+    slice: (offset, end) => new Blob([payload.subarray(offset, end)]) };
+  const drop = keyEvent('drop', '', { dataTransfer: { files: [file] }, clientX: 100, clientY: 100 });
+  h.listeners.drop(drop);
+  assert.ok(drop.defaultPrevented && drop.propagationStopped);
+  const started = h.posts.find(message => message.event === 'canvas.nativeDropStarted').payload;
+  assert.equal(started.contextId, 'file-a');
+  const first = h.send('canvas.readNativeDrop', { id: started.id, offset: 0, length: 2 }); await h.settle();
+  assert.equal(h.posts.find(message => message.correlationId === first).payload.base64, 'YWI=');
+  h.send('canvas.releaseNativeDrop', { id: started.id });
+  const cancelled = h.send('canvas.readNativeDrop', { id: started.id, offset: 2, length: 1 }); await h.settle();
+  assert.equal(h.posts.find(message => message.correlationId === cancelled).event, 'bridge.error');
+});
+
+test('A document change invalidates pending native drop bytes', async () => {
+  const h = await harness({}, { setTimeout() {}, btoa });
+  h.listeners.drop(keyEvent('drop', '', { dataTransfer: { files: [{ name: 'Test.pdf', size: 1 }] }, clientX: 100, clientY: 100 }));
+  const started = h.posts.find(message => message.event === 'canvas.nativeDropStarted').payload;
+  assert.equal(started.sceneX, 40);
+  assert.equal(started.sceneY, 30);
+  h.send('document.open', { document: { elements: [] }, fileId: 'file-b' }); await h.settle();
+  const stale = h.send('canvas.readNativeDrop', { id: started.id, offset: 0, length: 1 }); await h.settle();
+  assert.equal(h.posts.find(message => message.correlationId === stale).event, 'bridge.error');
+});
+
 test('Annotation chrome and defaults never affect ordinary drawings or proposals', async () => {
   const h = await harness({ prepareCanvas: () => { throw new Error('Unexpected annotation preparation'); } },
     { document: { createElement: () => { throw new Error('Unexpected annotation stylesheet'); } } });
@@ -71,6 +99,41 @@ test('Annotation chrome and defaults never affect ordinary drawings or proposals
   h.send('document.open', { document: { elements: [] }, fileId: 'proposal' }); await h.settle();
   assert.ok(h.posts.some(message => message.event === 'document.loaded'));
   assert.ok(!h.posts.some(message => message.event === 'bridge.error'));
+});
+
+test('AI navigation dispatches all seven Apple actions through the core helpers', async () => {
+  let camera = { scrollX: 10, scrollY: 20, zoom: 2 };
+  const calls = [];
+  const h = await harness({ _api: {}, getCamera: () => camera,
+    setCamera: patch => { calls.push(['setCamera', patch]); camera = { ...camera, ...patch }; },
+    scrollToCenter: () => calls.push(['scrollToCenter']),
+    scrollToElement: (...args) => calls.push(['scrollToElement', ...args]),
+    zoomToFit: options => calls.push(['zoomToFit', options]),
+    zoomToFitElements: (...args) => calls.push(['zoomToFitElements', ...args]),
+    zoomTo: zoom => { calls.push(['zoomTo', zoom]); camera.zoom = zoom; } });
+  for (const args of [{ action: 'get_camera' }, { action: 'set_camera', camera: { scrollX: 50, zoom: 1.5 } },
+    { action: 'scroll_to_center' }, { action: 'scroll_to_element', elementId: 'shape' },
+    { action: 'zoom_to_fit' }, { action: 'zoom_to_fit_elements', elementIds: ['shape', 'text'] }, { action: 'zoom_to', zoom: 3 }]) {
+    const id = h.send('canvas.navigate', { contextId: 'file-a', arguments: { ...args, options: { animate: false } } }); await h.settle();
+    const reply = h.posts.find(message => message.correlationId === id && message.event === 'canvas.navigated');
+    assert.equal(reply?.payload.ok, true, JSON.stringify(h.posts)); assert.equal(reply.payload.action, args.action);
+    assert.equal(reply.payload.camera.zoom, camera.zoom);
+  }
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [ ['setCamera', { scrollX: 50, zoom: 1.5 }], ['scrollToCenter'],
+    ['scrollToElement', 'shape', { mode: 'fitContent', animate: false, duration: 300 }],
+    ['zoomToFit', { animate: false, duration: 300, viewportZoomFactor: 0.9 }],
+    ['zoomToFitElements', ['shape', 'text'], { animate: false, duration: 300, viewportZoomFactor: 0.9 }], ['zoomTo', 3] ]);
+});
+
+test('AI navigation rejects missing targets, invalid cameras and stale drawings', async () => {
+  const h = await harness({ _api: {}, zoomTo: () => { throw new Error('Must not mutate'); }, setCamera: () => { throw new Error('Must not mutate'); } });
+  for (const [contextId, args] of [['stale', { action: 'get_camera' }], ['file-a', { action: 'zoom_to', zoom: 0 }],
+    ['file-a', { action: 'scroll_to_element' }], ['file-a', { action: 'zoom_to_fit_elements', elementIds: [] }],
+    ['file-a', { action: 'set_camera', camera: { scrollX: 'bad' } }]]) {
+    const id = h.send('canvas.navigate', { contextId, arguments: args }); await h.settle();
+    assert.ok(h.posts.some(message => message.event === 'bridge.error' && message.correlationId === id));
+    assert.ok(!h.posts.some(message => message.event === 'canvas.navigated' && message.correlationId === id));
+  }
 });
 
 const annotationScene = () => ({ elements: [],
@@ -295,6 +358,52 @@ test('Annotation commands cannot change an ordinary document', async () => {
   const h=await harness();
   const id=h.send('canvas.updateScreenAnnotation',{contextId:'file-a',action:'clear'});await h.settle();
   assert.equal(h.posts.find(message=>message.correlationId===id).event,'bridge.error');assert.equal(h.calls.length,0);
+});
+
+test('AI operation batches stage all changes and retain bound text and frame relationships', async () => {
+  let scene = [{id:'a',type:'rectangle',x:10,y:20,width:100,height:80,version:1},
+    {id:'label',type:'text',text:'A',containerId:'a',x:20,y:30,width:20,height:20,version:1}];
+  const updates = [];
+  const h = await harness({_api:{getSceneElements:()=>scene,getSceneElementsIncludingDeleted:()=>scene,addFiles:()=>{},
+    updateScene:value=>{updates.push(value);scene=value.elements;}},
+    createElements:async items=>items.map((item,index)=>({...item,id:item.id??`new-${index}`,version:1}))});
+  h.send('canvas.applyOperations',{contextId:'file-a',ops:[{op:'move',id:'a',dx:30,dy:40},{op:'createFrame',targetIds:['a','label'],name:'Slide'}]});
+  await h.settle();
+  assert.equal(updates.length,1); assert.equal(scene.find(item=>item.id==='label').x,50);
+  const frame=scene.find(item=>item.type==='frame'); assert.equal(scene.find(item=>item.id==='a').frameId,frame.id);
+  assert.equal(scene.find(item=>item.id==='label').frameId,frame.id);
+  assert.ok(h.posts.some(message=>message.event==='canvas.operationsApplied'));
+});
+
+test('AI invalid batches cannot partially mutate the scene or introduce remote image files', async () => {
+  const original=[{id:'a',type:'rectangle',x:10,y:20,width:100,height:80,version:1}]; let writes=0;
+  const h=await harness({_api:{getSceneElements:()=>original,updateScene:()=>writes++,addFiles:()=>writes++},
+    createElements:async items=>items.map(item=>({...item,id:'new'}))});
+  for(const ops of [[{op:'move',id:'a',dx:40},{op:'delete',id:'missing'}],
+    [{op:'update',id:'a',patch:{bounds:{width:-1}}}],
+    [{op:'add',elements:[{type:'image',x:0,y:0,width:30,height:30}],files:{image:{id:'image',dataURL:'https://private.invalid/secret'}}}]]) {
+    h.send('canvas.applyOperations',{contextId:'file-a',ops}); await h.settle();
+  }
+  assert.equal(writes,0); assert.equal(original[0].x,10);
+  assert.equal(h.posts.filter(message=>message.event==='bridge.error').length,3);
+});
+
+test('AI edits stop when the user changes the scene during asynchronous conversion', async () => {
+  const scene=[{id:'a',type:'rectangle',x:0,y:0,width:100,height:100}];let writes=0, finish;
+  const h=await harness({_api:{getSceneElements:()=>scene,updateScene:()=>writes++,addFiles:()=>writes++},
+    createElements:()=>new Promise(resolve=>finish=resolve)});
+  h.send('canvas.applyOperations',{contextId:'file-a',ops:[{op:'add',elements:[{type:'rectangle',x:1,y:1,width:1,height:1}]}]});
+  await h.settle();scene[0].x=90;finish([{id:'new',type:'rectangle',x:1,y:1,width:1,height:1}]);await h.settle();
+  assert.equal(writes,0);assert.ok(h.posts.some(message=>message.event==='bridge.error'&&message.payload.message.includes('changed')));
+});
+
+test('AI add passes regeneration to the core and rejects another file context', async () => {
+  let options, writes=0;
+  const h=await harness({_api:{getSceneElements:()=>[],addFiles:()=>{},updateScene:()=>writes++},
+    createElements:async (items,settings)=>{options=settings;return items.map(item=>({...item,id:'fresh'}));}});
+  h.send('canvas.applyOperations',{contextId:'file-a',ops:[{op:'add',elements:[{id:'old',type:'rectangle',width:1,height:1}],regenerateIds:true}]});await h.settle();
+  assert.equal(options.regenerateIds,true);assert.equal(writes,1);
+  h.send('canvas.applyOperations',{contextId:'file-b',ops:[{op:'delete',id:'fresh'}]});await h.settle();assert.equal(writes,1);
 });
 
 test('Native edit menu commands use the same core undo, redo and delete actions', async () => {
@@ -1270,6 +1379,33 @@ test('A rejected presentation request during document loading cannot unlock the 
   assert.match(first.payload.message, /loading/);
   assert.match(second.payload.message, /loading/);
   finish(); await h.settle();
+});
+
+test('Annotation document preparation uses the core helper and rejects stale contexts', async () => {
+  let prepared = 0;
+  const api = {getSceneElements:()=>[],getAppState:()=>({zoom:{value:1}}),getFiles:()=>({}),
+    _excalidrawZ:{applyFileScene:async()=>({elementCount:0})}};
+  const h=await harness({_api:api,toggleColorTheme:()=>{},prepareCanvas:()=>{},
+    createScreenAnnotationDocument:options=>{prepared++;return {type:'excalidraw',elements:[],files:{},options};}},
+    {location:{hash:'',search:'?screenAnnotation=1'},document:{createElement:()=>({}),head:{appendChild(){}}}},false);
+  h.send('document.open',{document:annotationScene(),fileId:'annotation'});await h.settle();
+  const valid=await presentationReply(h,'canvas.prepareScreenAnnotation',{contextId:'annotation',options:{mode:'raw'}});
+  assert.equal(valid.event,'canvas.screenAnnotationPrepared');assert.equal(prepared,1);
+  const stale=await presentationReply(h,'canvas.prepareScreenAnnotation',{contextId:'old',options:{mode:'raw'}});
+  assert.equal(stale.event,'bridge.error');assert.equal(prepared,1);
+});
+
+test('Annotation insertion rejects stale targets and releases its guard after failure', async () => {
+  let count=0,fail=true;
+  const h=await harness({insertScreenAnnotationDocument:(document,options)=>{
+    assert.equal(options.columns,4);assert.equal(options.gap,40);assert.equal(options.captureUpdate,'IMMEDIATELY');
+    if(fail)throw new Error('Missing annotation resource');count++;
+  }});
+  assert.equal((await presentationReply(h,'canvas.insertScreenAnnotation',{contextId:'old',document:{}})).event,'bridge.error');
+  assert.equal((await presentationReply(h,'canvas.insertScreenAnnotation',{contextId:'file-a',document:{}})).event,'bridge.error');
+  fail=false;
+  assert.equal((await presentationReply(h,'canvas.insertScreenAnnotation',{contextId:'file-a',document:{}})).event,'canvas.screenAnnotationInserted');
+  assert.equal(count,1);
 });
 
 test('Bundled MathJax renders fractions and reports malformed LaTeX without a browser', () => {

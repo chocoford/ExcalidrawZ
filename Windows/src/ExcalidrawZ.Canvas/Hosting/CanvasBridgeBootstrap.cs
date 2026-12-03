@@ -9,12 +9,14 @@ internal static class CanvasBridgeBootstrap
 
     public static string Script => ScriptSource.Value;
 
-    private static string LoadScript()
+    private static string LoadScript() => ReadScript("ExcalidrawZ.Canvas.Hosting.canvas-viewer.js") + "\n" + ReadScript(ResourceName);
+
+    private static string ReadScript(string resourceName)
     {
         Assembly assembly = typeof(CanvasBridgeBootstrap).Assembly;
-        using Stream stream = assembly.GetManifestResourceStream(ResourceName) ??
+        using Stream stream = assembly.GetManifestResourceStream(resourceName) ??
             throw new InvalidOperationException(
-                $"The embedded canvas bridge resource '{ResourceName}' was not found.");
+                $"The embedded canvas bridge resource '{resourceName}' was not found.");
         using StreamReader reader = new(stream);
         return reader.ReadToEnd();
     }

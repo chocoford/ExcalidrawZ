@@ -297,6 +297,7 @@
           "canvas.requestMermaidPreview",
           "canvas.requestMathPreview",
           "canvas.presentation",
+          "canvas.viewer",
           ...(isScreenAnnotation ? ["canvas.annotationProperties"] : []),
           "images",
         ],
@@ -453,7 +454,7 @@
   window.addEventListener("keydown", (event) => {
     if (coreReady && !event.defaultPrevented && !event.repeat && !event.isComposing &&
         (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey) {
-      const command = { n: "new-file", o: "open-file", s: "save-file", w: "close-file" }[event.key.toLowerCase()];
+      const command = { n: "new-file", o: "open-file", s: "save-file", w: "close-file", p: "print-file" }[event.key.toLowerCase()];
       if (command) {
         event.preventDefault(); event.stopImmediatePropagation();
         post("canvas.windowCommandRequested", { command });
@@ -545,6 +546,33 @@
 
   const canvasContextId = () => loadedFileId ??
     (location.hash.startsWith("#room=") ? `room:${decodeURIComponent(location.hash.slice(6))}` : null);
+
+  let nativeDrop = null;
+  if (!isScreenAnnotation) {
+    window.addEventListener("drop", (event) => {
+      const files = Array.from(event.dataTransfer?.files ?? []);
+      const file = files.find(item => /\.(excalidraw|excalidrawlib|pdf)$/i.test(item.name));
+      if (!file || !coreReady || !canvasContextId()) return;
+      // Stop the core's default file load before it can replace the drawing.
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (nativeDrop || isApplyingDocument || isInsertingContent) return;
+      const format = file.name.split(".").pop().toLowerCase();
+      const limit = (format === "pdf" ? 20 : format === "excalidrawlib" ? 32 : 64) * 1024 * 1024;
+      if (files.length !== 1 || file.size <= 0 || file.size > limit) {
+        post("bridge.error", { message: `Drop one valid file no larger than ${limit / (1024 * 1024)} MB.` });
+        return;
+      }
+      const id = crypto.randomUUID(), contextId = canvasContextId();
+      const camera = window.excalidrawZHelper?.getCamera?.();
+      const state = window.excalidrawZHelper?._api?.getAppState?.();
+      nativeDrop = { id, contextId, file };
+      setTimeout(() => { if (nativeDrop?.id === id) nativeDrop = null; }, 120000);
+      post("canvas.nativeDropStarted", { id, contextId, fileName: file.name, size: file.size, format,
+        sceneX: camera ? (event.clientX - (state?.offsetLeft ?? 0)) / camera.zoom - camera.scrollX : null,
+        sceneY: camera ? (event.clientY - (state?.offsetTop ?? 0)) / camera.zoom - camera.scrollY : null });
+    }, true);
+  }
 
   const mathRenderer = async () => {
     if (window.excalidrawZMath) return window.excalidrawZMath;
@@ -765,6 +793,207 @@
 
     try {
       switch (message.event) {
+        case "canvas.readNativeDrop": {
+          const { id, offset, length } = message.payload;
+          const drop = nativeDrop;
+          if (!drop || drop.id !== id || drop.contextId !== canvasContextId() ||
+            !Number.isSafeInteger(offset) || !Number.isSafeInteger(length) || offset < 0 ||
+            length <= 0 || length > 131072 || offset + length > drop.file.size)
+            throw new Error("The dropped file is no longer available.");
+          const bytes = new Uint8Array(await drop.file.slice(offset, offset + length).arrayBuffer());
+          if (nativeDrop !== drop || drop.contextId !== canvasContextId()) throw new Error("The drop was cancelled.");
+          let binary = "";
+          for (let index = 0; index < bytes.length; index += 8192)
+            binary += String.fromCharCode(...bytes.subarray(index, index + 8192));
+          post("canvas.nativeDropChunk", { id, offset, base64: btoa(binary) }, message.messageId);
+          break;
+        }
+        case "canvas.releaseNativeDrop":
+          if (nativeDrop?.id === message.payload.id) nativeDrop = null;
+          break;
+        case "canvas.setViewerTracking":
+          window.excalidrawZViewer.track(helper, post, () => isApplyingDocument ? null : canvasContextId(), message.payload);
+          break;
+        case "canvas.setViewerOptions":
+          window.excalidrawZViewer.configure(helper, message.payload);
+          break;
+        case "canvas.acknowledgeViewerScene":
+          window.excalidrawZViewer.acknowledge(message.payload);
+          break;
+        case "canvas.hideViewer":
+          window.excalidrawZViewer.hide(message.payload);
+          break;
+        case "canvas.updateViewer":
+          if (window.excalidrawZViewer.scene(helper, message.payload)) await waitForCanvasPaint();
+          post("canvas.viewerUpdated", { sessionId: message.payload.sessionId, contextId: message.payload.contextId,
+            sequence: message.payload.sequence ?? 0 }, message.messageId);
+          break;
+        case "canvas.updateViewerPointer":
+          window.excalidrawZViewer.pointer(helper, message.payload);
+          break;
+        case "canvas.navigate": {
+          const { contextId, arguments: args } = message.payload;
+          if (contextId !== canvasContextId() || isApplyingDocument || !helper._api || !args)
+            throw new Error("The drawing changed or the canvas is not ready.");
+          const finite = (value, name, positive = false) => {
+            if (typeof value !== "number" || !Number.isFinite(value) || positive && value <= 0) throw new Error(`Invalid ${name}.`);
+            return value;
+          };
+          const call = async (name, ...values) => {
+            if (typeof helper[name] !== "function") throw new Error(`The canvas does not support ${name}.`);
+            return await helper[name](...values);
+          };
+          const options = { ...(args.options ?? {}) };
+          if (options.animate !== undefined && typeof options.animate !== "boolean") throw new Error("Invalid animation option.");
+          for (const key of ["duration", "viewportZoomFactor", "minZoom", "maxZoom"])
+            if (options[key] !== undefined) finite(options[key], key, key !== "duration");
+          let messageText;
+          switch (args.action) {
+            case "get_camera": messageText = "Fetched current camera state."; break;
+            case "set_camera": {
+              if (!args.camera || typeof args.camera !== "object" || Array.isArray(args.camera)) throw new Error("Missing camera payload for set_camera.");
+              const patch = {};
+              for (const key of ["scrollX", "scrollY", "zoom"]) if (args.camera[key] !== undefined) patch[key] = finite(args.camera[key], key, key === "zoom");
+              await call("setCamera", patch); messageText = "Updated camera state."; break;
+            }
+            case "scroll_to_center": await call("scrollToCenter"); messageText = "Centered the canvas."; break;
+            case "scroll_to_element":
+              if (typeof args.elementId !== "string" || !args.elementId) throw new Error("Missing elementId for scroll_to_element.");
+              await call("scrollToElement", args.elementId, { mode: "fitContent", animate: true, duration: 300, ...options });
+              messageText = `Scrolled to element ${args.elementId}.`; break;
+            case "zoom_to_fit":
+              await call("zoomToFit", { animate: true, duration: 300, viewportZoomFactor: 0.9, ...options });
+              messageText = "Zoomed to fit visible content."; break;
+            case "zoom_to_fit_elements":
+              if (!Array.isArray(args.elementIds) || !args.elementIds.length || args.elementIds.some(id => typeof id !== "string" || !id)) throw new Error("Missing elementIds for zoom_to_fit_elements.");
+              await call("zoomToFitElements", args.elementIds, { animate: true, duration: 300, viewportZoomFactor: 0.9, ...options });
+              messageText = `Zoomed to fit ${args.elementIds.length} elements.`; break;
+            case "zoom_to": await call("zoomTo", finite(args.zoom, "zoom", true)); messageText = `Zoomed canvas to ${args.zoom}.`; break;
+            default: throw new Error("Unsupported navigation action.");
+          }
+          // The same helpers as macOS own camera animation. Sample after paint;
+          // wait for a stable result rather than acknowledging the pre-mutation camera.
+          if (args.action !== "get_camera") {
+            await waitForCanvasPaint();
+            if (options.animate !== false && typeof window.requestAnimationFrame === "function") {
+              let previous = JSON.stringify(await call("getCamera")), stable = 0;
+              for (let frame = 0; frame < 36 && stable < 2; frame++) {
+                await waitForCanvasPaint();
+                const next = JSON.stringify(await call("getCamera")); stable = next === previous ? stable + 1 : 0; previous = next;
+                if (contextId !== canvasContextId()) throw new Error("The drawing changed during navigation.");
+              }
+            }
+          }
+          if (contextId !== canvasContextId()) throw new Error("The drawing changed during navigation.");
+          post("canvas.navigated", { ok: true, action: args.action, message: messageText, camera: await call("getCamera") }, message.messageId);
+          break;
+        }
+        case "canvas.applyOperations": {
+          const payload = message.payload, api = helper._api;
+          const context = canvasContextId();
+          if (payload.contextId !== context || !api || isApplyingDocument || isInsertingContent || !Array.isArray(payload.ops) || payload.ops.length > 200)
+            throw new Error("The canvas changed or the operation batch is invalid.");
+          const original = JSON.stringify(api.getSceneElementsIncludingDeleted?.() ?? api.getSceneElements());
+          let elements = JSON.parse(original); const files = Object.create(null), createdIds = [];
+          const number = (value, fallback = 0) => { const result = value ?? fallback; if (typeof result !== "number" || !Number.isFinite(result) || Math.abs(result) > 10000000) throw new Error("Use finite drawing coordinates within the canvas limits."); return result; };
+          const find = id => { const element = elements.find(item => item.id === id && !item.isDeleted); if (!element) throw new Error(`Element not found: ${id}`); return element; };
+          const touch = item => { item.version = (item.version ?? 0) + 1; item.versionNonce = Math.floor(Math.random() * 2147483647); item.updated = Date.now(); };
+          const styleKeys = new Set(["strokeColor","backgroundColor","strokeWidth","strokeStyle","fillStyle","roughness","opacity","fontSize","fontFamily","textAlign","verticalAlign","roundness"]);
+          const style = value => {
+            const result = Object.fromEntries(Object.entries(value ?? {}).filter(([key]) => styleKeys.has(key)));
+            for (const key of ["strokeWidth","roughness","opacity","fontSize","fontFamily"]) if (result[key] !== undefined) result[key] = number(result[key]);
+            if (result.opacity !== undefined && (result.opacity < 0 || result.opacity > 100) || result.fontSize !== undefined && (result.fontSize < 1 || result.fontSize > 1000)) throw new Error("Invalid drawing style.");
+            return result;
+          };
+          const addFiles = input => { for (const [id,file] of Object.entries(input ?? {})) {
+            if (["__proto__","constructor","prototype"].includes(id) || !file || file.id !== id || typeof file.dataURL !== "string" || !/^data:image\/(png|jpeg|webp|gif|svg\+xml);base64,/i.test(file.dataURL) || file.dataURL.length > 32000000) throw new Error("Image files must contain inline image data and a matching identifier.");
+            files[id] = file;
+          }};
+          const bounds = items => {
+            if (!items.length) throw new Error("Select at least one element.");
+            const xs = [], ys = [];
+            for (const item of items) { const c = Math.cos(item.angle ?? 0), s = Math.sin(item.angle ?? 0), w = number(item.width), h = number(item.height), cx = number(item.x) + w/2, cy = number(item.y) + h/2;
+              for (const [x,y] of [[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]]) { xs.push(cx+x*c-y*s); ys.push(cy+x*s+y*c); } }
+            return {x:Math.min(...xs),y:Math.min(...ys),width:Math.max(...xs)-Math.min(...xs),height:Math.max(...ys)-Math.min(...ys)};
+          };
+          const add = async (skeleton, options = {}) => {
+            if (!Array.isArray(skeleton) || skeleton.length > 5000) throw new Error("Expected an element array.");
+            const normalized = skeleton.map(item => {
+              if (!item || typeof item !== "object" || !["rectangle","diamond","ellipse","line","arrow","freedraw","text","image","frame","embeddable"].includes(item.type)) throw new Error("Unsupported drawing element.");
+              const result = {...item, ...style(item.style)}; delete result.style;
+              for (const key of ["x","y","width","height"]) if (result[key] !== undefined) result[key] = number(result[key]);
+              if (result.width < 0 || result.height < 0) throw new Error("Element dimensions cannot be negative.");
+              if (typeof result.label === "string") result.label = {text:result.label,textAlign:"center",verticalAlign:"middle"};
+              if (result.link && !/^(https?:|mailto:|#)/i.test(result.link)) throw new Error("Use an HTTP, HTTPS or mail link.");
+              return result;
+            });
+            const converted = await helper.createElements(normalized, {regenerateIds:false,...options});
+            if (!Array.isArray(converted)) throw new Error("The canvas returned invalid elements.");
+            for (const item of converted) { if (elements.some(old => old.id === item.id)) throw new Error(`Element id already exists: ${item.id}`); createdIds.push(item.id); elements.push(item); }
+            return converted;
+          };
+          for (const op of payload.ops) {
+            if (!op || typeof op !== "object") throw new Error("Each operation must be an object.");
+            switch (op.op) {
+              case "add": {
+                const input = typeof op.elements === "string" ? JSON.parse(op.elements) : op.elements;
+                const added = await add(input, {layout:op.layout,layoutOptions:op.layoutOptions,regenerateIds:op.regenerateIds === true}); addFiles(op.files);
+                if (op.position && typeof op.position === "object") { const b=bounds(added); for(const item of added){item.x+=number(op.position.x)-b.x;item.y+=number(op.position.y)-b.y;} }
+                if (op.place?.relativeToId) { const base = find(op.place.relativeToId), b = bounds(added), gap = number(op.place.gap,40); let x=base.x+base.width+gap, y=base.y;
+                  if (op.place.position === "left") x=base.x-b.width-gap; else if (op.place.position === "above") {x=base.x;y=base.y-b.height-gap;} else if (op.place.position === "below") {x=base.x;y=base.y+base.height+gap;}
+                  for (const item of added) { item.x += x-b.x; item.y += y-b.y; } }
+                break;
+              }
+              case "addLabeledShape": await add([{type:op.shape??"rectangle",id:op.id,x:number(op.x),y:number(op.y),width:number(op.width,180),height:number(op.height,80),label:{text:op.text??"",textAlign:"center",verticalAlign:"middle"},...style(op.style)}]); break;
+              case "update": {
+                const item = find(op.id), patch = op.patch ?? {};
+                Object.assign(item, style(patch.style));
+                if (patch.bounds) for (const key of ["x","y","width","height"]) if (patch.bounds[key] !== undefined) item[key] = number(patch.bounds[key]);
+                if (item.width < 0 || item.height < 0) throw new Error("Element dimensions cannot be negative.");
+                for (const key of ["locked","containerId"]) if (Object.hasOwn(patch,key)) item[key] = patch[key];
+                if (Object.hasOwn(patch,"link")) { if (patch.link && !/^(https?:|mailto:|#)/i.test(patch.link)) throw new Error("Use an HTTP, HTTPS or mail link."); item.link=patch.link; }
+                if (patch.text !== undefined && item.type === "text") { item.text=String(patch.text); item.originalText=item.text; }
+                if (patch.label !== undefined) { const text=elements.find(text=>text.type==="text"&&text.containerId===item.id&&!text.isDeleted); if(text){text.text=String(patch.label);text.originalText=text.text;touch(text);} else {const [created] = await add([{type:"text",text:String(patch.label),x:item.x+8,y:item.y+8,fontSize:20,containerId:item.id}]); item.boundElements=[...(item.boundElements??[]),{id:created.id,type:"text"}];} }
+                touch(item); break;
+              }
+              case "move": { const item=find(op.id), dx=number(op.dx),dy=number(op.dy); item.x+=dx;item.y+=dy;touch(item); for(const bound of elements.filter(text=>text.type==="text"&&text.containerId===item.id)){bound.x+=dx;bound.y+=dy;touch(bound);} break; }
+              case "resize": { const item=find(op.id), w=number(op.width,item.width+number(op.dw)),h=number(op.height,item.height+number(op.dh)); if(w<0||h<0)throw new Error("Element dimensions cannot be negative.");
+                if(op.anchor==="center"){item.x+=(item.width-w)/2;item.y+=(item.height-h)/2;} if(item.points){const sx=item.width?w/item.width:1,sy=item.height?h/item.height:1;item.points=item.points.map(([x,y])=>[x*sx,y*sy]);} item.width=w;item.height=h;touch(item);break; }
+              case "delete": { const item=find(op.id);item.isDeleted=true;touch(item);for(const child of elements){if(child.containerId===item.id){child.isDeleted=true;touch(child);}if(child.frameId===item.id){child.frameId=null;touch(child);}}break; }
+              case "wrap": case "createFrame": { const targets=(op.targetIds??[]).map(find), b=bounds(targets), padding=number(op.padding,24), type=op.op==="createFrame"?"frame":op.shape??"rectangle";
+                const added=await add([{type,x:b.x-padding,y:b.y-padding,width:b.width+2*padding,height:b.height+2*padding,name:op.name,label:op.label?{text:op.label}:undefined,...style(op.style)}]); const wrapper=added.find(item=>item.type===type);
+                if(type==="frame")for(const target of targets){target.frameId=wrapper.id;touch(target);} else {const group=crypto.randomUUID();for(const target of [...targets,...added]){target.groupIds=[...(target.groupIds??[]),group];touch(target);}}
+                elements=elements.filter(item=>!added.includes(item));const index=Math.min(...targets.map(item=>elements.indexOf(item)));elements.splice(Math.max(0,index),0,...added);break; }
+              case "setFrame": { if(op.frameId!==null&&find(op.frameId).type!=="frame")throw new Error("Choose a frame element.");for(const id of op.targetIds??[]){const item=find(id);if(item.id===op.frameId||item.type==="frame")throw new Error("Frames cannot contain themselves or other frames.");item.frameId=op.frameId;touch(item);}break; }
+              case "connect": { const from=find(op.from),to=find(op.to),fx=from.x+from.width/2,fy=from.y+from.height/2,tx=to.x+to.width/2,ty=to.y+to.height/2,dx=tx-fx,dy=ty-fy;
+                const edge=item=>Math.min(Math.abs(dx)>0?item.width/2/Math.abs(dx):Infinity,Math.abs(dy)>0?item.height/2/Math.abs(dy):Infinity);
+                const a=Math.min(edge(from),0.45),b=Math.min(edge(to),0.45),x=fx+dx*a,y=fy+dy*a,ex=tx-dx*b,ey=ty-dy*b;
+                const [arrow]=await add([{type:"arrow",x,y,width:Math.abs(ex-x),height:Math.abs(ey-y),points:[[0,0],[ex-x,ey-y]],endArrowhead:"arrow",...style(op.arrow)}]);arrow.startBinding={elementId:from.id,focus:0,gap:0};arrow.endBinding={elementId:to.id,focus:0,gap:0};
+                for(const item of [from,to]){item.boundElements=[...(item.boundElements??[]),{id:arrow.id,type:"arrow"}];touch(item);}break; }
+              case "mermaid": { const convert=helper.mermaidToElements??helper.convertMermaidToExcalidraw;if(typeof convert!=="function")throw new Error("Mermaid conversion is unavailable.");const result=await convert.call(helper,op.definition);const offset=typeof op.position==="object"?op.position:{x:0,y:0};
+                await add(result.elements.map(item=>({...item,x:item.x+number(offset.x),y:item.y+number(offset.y)})));addFiles(result.files);break; }
+              case "latex": { const math=await(await mathRenderer()).render({workspace:"formula",source:op.latex,color:op.color??"#1e1e1e"}),id=crypto.randomUUID();
+                files[id]={id,mimeType:"image/svg+xml",dataURL:"data:image/svg+xml;base64,"+btoa(unescape(encodeURIComponent(math.svg))),created:Date.now()};await add([{type:"image",x:number(op.x),y:number(op.y),width:math.width,height:math.height,fileId:id,status:"saved",scale:[1,1]}]);break; }
+              default: throw new Error(`Unsupported operation: ${op.op}`);
+            }
+          }
+          if (canvasContextId() !== context || JSON.stringify(api.getSceneElementsIncludingDeleted?.() ?? api.getSceneElements()) !== original)
+            throw new Error("The drawing changed while preparing edits. Read it again before retrying.");
+          if(elements.length>50000)throw new Error("The drawing would contain too many elements.");
+          const live=new Set(elements.filter(item=>!item.isDeleted).map(item=>item.id));
+          for(const item of elements){if(item.boundElements)item.boundElements=item.boundElements.filter(bound=>live.has(bound.id));if(item.startBinding&&!live.has(item.startBinding.elementId))item.startBinding=null;if(item.endBinding&&!live.has(item.endBinding.elementId))item.endBinding=null;}
+          api.addFiles(Object.values(files));api.updateScene({elements,captureUpdate:"IMMEDIATELY"});
+          post("canvas.operationsApplied",{contextId:context,createdIds},message.messageId);break;
+        }
+        case "canvas.createElements": {
+          if (message.payload.contextId !== canvasContextId() || !Array.isArray(message.payload.elements)) throw new Error("The proposal canvas changed.");
+          if (typeof helper.createElements !== "function") throw new Error("The canvas cannot convert drawing elements.");
+          const elements = await helper.createElements(message.payload.elements.map(element => element.label
+            ? {...element, label: {textAlign: "center", verticalAlign: "middle", ...element.label}} : element), {});
+          if (!Array.isArray(elements)) throw new Error("The canvas returned invalid drawing elements.");
+          post("canvas.elementsCreated", {elements: elements.map(element => element.type === "text" ? {...element, fontFamily: 5} : element)}, message.messageId);
+          break;
+        }
         case "canvas.requestMathPreview": {
           const result = await (await mathRenderer()).preview(message.payload);
           if (!result.blobData || result.blobData.length > 16000000) throw new Error("The math preview is too large.");
@@ -867,6 +1096,29 @@
           if (!currentFrame || await presentationRenderKey(currentFrame, current) !== renderKey) throw new Error("The presentation frame changed while rendering.");
           if (!preview?.blobData || preview.blobData.length > 16000000) throw new Error("The presentation preview is too large or incomplete.");
           post("document.preview", { ...preview, contextId, frameId, renderKey }, message.messageId);
+          break;
+        }
+
+        case "canvas.prepareScreenAnnotation": {
+          const { contextId, options } = message.payload;
+          if (!isScreenAnnotation || !hasDocument || isApplyingDocument || isInsertingContent || contextId !== loadedFileId)
+            throw new Error("The annotation canvas has changed or is still loading.");
+          const document = helper.createScreenAnnotationDocument(options);
+          post("canvas.screenAnnotationPrepared", { contextId, document }, message.messageId);
+          break;
+        }
+
+        case "canvas.insertScreenAnnotation": {
+          const { contextId, document } = message.payload;
+          if (!hasDocument || isApplyingDocument || isInsertingContent || contextId !== loadedFileId)
+            throw new Error("The target drawing has changed or is still loading.");
+          isInsertingContent = true;
+          try {
+            helper.insertScreenAnnotationDocument(document, { columns: 4, gap: 40,
+              focus: { mode: "center", animate: false }, captureUpdate: "IMMEDIATELY" });
+            await waitForCanvasPaint();
+            post("canvas.screenAnnotationInserted", { contextId }, message.messageId);
+          } finally { isInsertingContent = false; }
           break;
         }
 

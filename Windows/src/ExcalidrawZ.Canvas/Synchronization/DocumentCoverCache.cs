@@ -13,6 +13,11 @@ public sealed class DocumentCoverCache<TImage> where TImage : class
         // Retain the last complete image until a current render replaces it.
     }
 
+    public void Clear()
+    {
+        Revision++; Theme = null; Image = null;
+    }
+
     public bool TryUpdate(TImage image, string theme, long revision)
     {
         ArgumentNullException.ThrowIfNull(image);

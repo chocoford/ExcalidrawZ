@@ -9,6 +9,10 @@ public sealed record CollaborationRoomLink(string RoomId, string? SuggestedName)
     public string InvitationUrl =>
         $"https://excalidraw.com/#room={RoomId}";
 
+    public string AppInvitationUrl => "excalidraw://collab/" +
+        Convert.ToHexStringLower(System.Text.Encoding.UTF8.GetBytes(RoomId).Select(value => (byte)(value ^ CustomSchemeKey)).ToArray()) +
+        (SuggestedName is null ? "" : "?name=" + Uri.EscapeDataString(SuggestedName));
+
     public static CollaborationRoomLink Create(string? name = null)
     {
         string room = $"{RandomToken(15)},{RandomToken(16)}";

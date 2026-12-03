@@ -102,6 +102,18 @@ public static class BridgeJsonCodec
         return message.EventName switch
         {
             BridgeEvents.CanvasReady => ValidateArrayProperty(message.Payload, "capabilities"),
+            BridgeEvents.SetViewerTracking => ValidateStringProperty(message.Payload, "sessionId") ?? ValidateBooleanProperty(message.Payload, "enabled"),
+            BridgeEvents.HideViewer => ValidateStringProperty(message.Payload, "sessionId"),
+            BridgeEvents.ViewerStreamFailed => ValidateStringProperty(message.Payload, "sessionId") ?? ValidateStringProperty(message.Payload, "contextId"),
+            BridgeEvents.AcknowledgeViewerScene => ValidateStringProperty(message.Payload, "sessionId") ?? ValidateStringProperty(message.Payload, "contextId") ?? ValidatePositiveIntegerProperty(message.Payload, "sequence"),
+            BridgeEvents.ViewerSceneChanged => ValidateStringProperty(message.Payload, "sessionId") ?? ValidateStringProperty(message.Payload, "contextId") ?? ValidateObjectProperty(message.Payload, "scene"),
+            BridgeEvents.SetViewerOptions => ValidateStringProperty(message.Payload, "sessionId") ?? ValidateBooleanProperty(message.Payload, "followCamera") ??
+                ValidateBooleanProperty(message.Payload, "pointerVisible") ?? ValidateStringProperty(message.Payload, "pointerColor"),
+            BridgeEvents.UpdateViewer => ValidateStringProperty(message.Payload, "sessionId") ?? ValidateStringProperty(message.Payload, "contextId") ??
+                ValidateObjectProperty(message.Payload, "scene"),
+            BridgeEvents.UpdateViewerPointer or BridgeEvents.ViewerStateChanged => ValidateStringProperty(message.Payload, "sessionId") ??
+                ValidateStringProperty(message.Payload, "contextId") ?? ValidateObjectProperty(message.Payload, "viewport") ?? ValidateObjectProperty(message.Payload, "pointer"),
+            BridgeEvents.ViewerUpdated => ValidateStringProperty(message.Payload, "sessionId") ?? ValidateStringProperty(message.Payload, "contextId"),
             BridgeEvents.AnnotationSelectionChanged => ValidateStringProperty(message.Payload, "contextId") ??
                 (Input.AnnotationSelection.Parse(message.Payload) is null ? "Invalid annotation selection." : null),
             BridgeEvents.SetAnnotationProperties => ValidateStringProperty(message.Payload, "contextId") ??
@@ -113,6 +125,19 @@ public static class BridgeJsonCodec
                  annotationAction.GetString() is "clear" ? null : "Choose a supported annotation action."),
             BridgeEvents.ScreenAnnotationUpdated => message.CorrelationId is null ? "Annotation updates require correlationId." :
                 ValidateStringProperty(message.Payload, "contextId"),
+            BridgeEvents.PrepareScreenAnnotation => ValidateStringProperty(message.Payload, "contextId") ?? ValidateObjectProperty(message.Payload, "options"),
+            BridgeEvents.InsertScreenAnnotation or BridgeEvents.ScreenAnnotationPrepared => ValidateStringProperty(message.Payload, "contextId") ?? ValidateObjectProperty(message.Payload, "document"),
+            BridgeEvents.ScreenAnnotationInserted => ValidateStringProperty(message.Payload, "contextId"),
+            BridgeEvents.CreateElements => ValidateStringProperty(message.Payload, "contextId") ?? ValidateArrayProperty(message.Payload, "elements"),
+            BridgeEvents.ApplyOperations => ValidateStringProperty(message.Payload, "contextId") ?? ValidateArrayProperty(message.Payload, "ops"),
+            BridgeEvents.NavigateCanvas => ValidateStringProperty(message.Payload, "contextId") ??
+                (message.Payload.TryGetProperty("arguments", out var navigationArguments) && navigationArguments.ValueKind == JsonValueKind.Object
+                    ? ValidateStringProperty(navigationArguments, "action") : "Navigation arguments must be an object."),
+            BridgeEvents.CanvasNavigated => message.CorrelationId is null ? "Navigation results require correlationId." :
+                ValidateBooleanProperty(message.Payload, "ok") ?? ValidateStringProperty(message.Payload, "action") ??
+                (message.Payload.TryGetProperty("camera", out var camera) && camera.ValueKind == JsonValueKind.Object ? null : "Navigation results require a camera."),
+            BridgeEvents.OperationsApplied => message.CorrelationId is null ? "Operation results require correlationId." : ValidateArrayProperty(message.Payload, "createdIds"),
+            BridgeEvents.ElementsCreated => message.CorrelationId is null ? "Element conversion requires correlationId." : ValidateArrayProperty(message.Payload, "elements"),
             BridgeEvents.DocumentLoaded =>
                 message.CorrelationId is null
                     ? "A document load acknowledgement must include correlationId."
@@ -169,6 +194,17 @@ public static class BridgeJsonCodec
                 ? "A math preview must include correlationId."
                 : CanvasInsertValidation.ValidateMathPreviewResponse(message.Payload),
             BridgeEvents.PdfDropRequested => CanvasInsertValidation.ValidatePdfDrop(message.Payload),
+            BridgeEvents.NativeDropStarted => ValidateDropId(message.Payload) ??
+                ValidateStringProperty(message.Payload, "contextId") ??
+                ValidateStringProperty(message.Payload, "fileName") ??
+                ValidateDropInteger(message.Payload, "size", 1, 64 * 1024 * 1024),
+            BridgeEvents.ReadNativeDrop => ValidateDropId(message.Payload) ??
+                ValidateDropInteger(message.Payload, "offset", 0, 64 * 1024 * 1024 - 1) ??
+                ValidateDropInteger(message.Payload, "length", 1, 128 * 1024),
+            BridgeEvents.NativeDropChunk => message.CorrelationId is null ? "A drop chunk must include correlationId." :
+                ValidateDropId(message.Payload) ?? ValidateDropInteger(message.Payload, "offset", 0, 64 * 1024 * 1024 - 1) ??
+                ValidateStringProperty(message.Payload, "base64"),
+            BridgeEvents.ReleaseNativeDrop => ValidateDropId(message.Payload),
             BridgeEvents.CanvasPreferencesChanged =>
                 ValidateObjectProperty(message.Payload, "preferences"),
             BridgeEvents.DrawingSettingsChanged =>
@@ -223,6 +259,14 @@ public static class BridgeJsonCodec
             _ => $"No payload schema is registered for '{message.EventName}'.",
         };
     }
+
+    private static string? ValidateDropId(JsonElement payload) =>
+        payload.TryGetProperty("id", out JsonElement value) && value.ValueKind == JsonValueKind.String && value.TryGetGuid(out _)
+            ? null : "The drop identifier must be a GUID.";
+
+    private static string? ValidateDropInteger(JsonElement payload, string property, int min, int max) =>
+        payload.TryGetProperty(property, out JsonElement value) && value.ValueKind == JsonValueKind.Number &&
+        value.TryGetInt32(out int number) && number >= min && number <= max ? null : $"Invalid drop {property}.";
 
     private static string? ValidateArrayProperty(JsonElement payload, string propertyName)
     {

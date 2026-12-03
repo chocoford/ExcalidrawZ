@@ -14,6 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Hosting\canvas-viewer.js" LogicalName="ExcalidrawZ.Canvas.Hosting.canvas-viewer.js" />
     <EmbeddedResource
       Include="Hosting\canvas-bridge.js"
       LogicalName="ExcalidrawZ.Canvas.Hosting.canvas-bridge.js" />
