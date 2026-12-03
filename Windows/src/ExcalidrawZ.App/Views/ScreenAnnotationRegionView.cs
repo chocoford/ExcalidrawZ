@@ -31,7 +31,7 @@ internal sealed class ScreenAnnotationRegionView : Microsoft.UI.Xaml.Controls.Ca
             Ellipse anchor = new() { Width = 14, Height = 14, Stroke = new SolidColorBrush(Microsoft.UI.Colors.White), StrokeThickness = 2,
                 Fill = new SolidColorBrush(Windows.UI.Color.FromArgb(72, 0, 0, 0)), IsHitTestVisible = false, Tag = name }; Children.Add(anchor);
         }
-        SizeChanged += (_, _) => { if (ActualWidth > 0 && ActualHeight > 0) SetSelection(selection, publish: true); };
+        SizeChanged += (_, _) => SetSelection(selection);
     }
     private Thumb CreateThumb(string handle, InputSystemCursorShape cursor)
     {

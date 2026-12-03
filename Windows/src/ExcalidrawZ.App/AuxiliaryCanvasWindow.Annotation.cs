@@ -38,7 +38,7 @@ public sealed partial class AuxiliaryCanvasWindow
         annotationDisplayBounds = bounds;
         root.RequestedTheme = options.Theme;
         var renderArea = options.CaptureRegion;
-        // Keep the startup/save renderer's one-pixel region inside the clipped canvas,
+        // Keep the startup/save renderer's one-pixel region inside the capture area,
         // including when a tiny selection is far from the monitor's top-left corner.
         annotationPresentation = new ScreenAnnotationPresentation(NativeHandle,
             renderArea is { } r ? r.X + r.Width / 2 : 0, renderArea is { } s ? s.Y + s.Height / 2 : 0);
@@ -59,6 +59,7 @@ public sealed partial class AuxiliaryCanvasWindow
                 int left = Math.Clamp((int)Math.Round(area.X * bounds.Width / CanvasWidth), 0, bounds.Width - 1), top = Math.Clamp((int)Math.Round(area.Y * bounds.Height / CanvasHeight), 0, bounds.Height - 1);
                 int right = Math.Clamp((int)Math.Round((area.X + area.Width) * bounds.Width / CanvasWidth), left + 1, bounds.Width), bottom = Math.Clamp((int)Math.Round((area.Y + area.Height) * bounds.Height / CanvasHeight), top + 1, bounds.Height);
                 annotationCaptureRegion = new(left, top, right - left, bottom - top);
+                annotationPresentation.SetRenderPoint(left + (right - left) / 2, top + (bottom - top) / 2);
             };
             annotationRegionView.InteractionStarted += HideAnnotationSelection;
             annotationRegionView.InteractionCompleted += () => view.Focus(FocusState.Programmatic);
@@ -120,12 +121,11 @@ public sealed partial class AuxiliaryCanvasWindow
         if (AnnotationExportArea is not { } area)
         {
             annotationPresentation!.SetRenderPoint(0, 0);
-            view.Clip = null; frozenBackground!.Clip = null;
-            annotationRegionView!.Visibility = Visibility.Collapsed; return;
+            annotationRegionView!.Visibility = Visibility.Collapsed;
+            return;
         }
         annotationRegionView!.Visibility = Visibility.Visible;
         if (annotationCaptureRegion is { } pixels) annotationPresentation!.SetRenderPoint(pixels.X + pixels.Width / 2, pixels.Y + pixels.Height / 2);
-        view.Clip = null; frozenBackground!.Clip = null;
         annotationRegionView.SetSelection(area);
     }
 

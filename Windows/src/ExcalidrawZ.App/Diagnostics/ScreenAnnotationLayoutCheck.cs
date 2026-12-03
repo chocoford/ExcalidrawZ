@@ -141,9 +141,20 @@ internal static class ScreenAnnotationLayoutCheck
             if (window.AppWindow.Size.Width != bounds.Width || window.AppWindow.Size.Height != bounds.Height)
                 throw new InvalidOperationException("The selected region resized its toolbar host.");
             var view = root.Children.OfType<WebView2>().Single();
-            if (view.Clip is not Microsoft.UI.Xaml.Media.RectangleGeometry clip || Math.Abs(clip.Rect.Width - region.Width / dpi) > 0.1 ||
-                Math.Abs(clip.Rect.Height - region.Height / dpi) > 0.1)
-                throw new InvalidOperationException("The drawing surface is not clipped to the selected region.");
+            var mask = root.Children.OfType<ScreenAnnotationRegionView>().Single();
+            var outline = mask.Children.OfType<Microsoft.UI.Xaml.Shapes.Rectangle>().Single(rectangle => rectangle.Stroke is not null);
+            ScreenAnnotationViewportArea area = window.AnnotationExportArea!.Value;
+            if (view.Clip is not null || mask.Visibility != Visibility.Visible ||
+                Math.Abs(view.ActualWidth - root.ActualWidth) > 0.1 || Math.Abs(view.ActualHeight - root.ActualHeight) > 0.1)
+                throw new InvalidOperationException($"The capture mask must overlay a full-size drawing surface at {dpi} scale: host={root.ActualWidth}×{root.ActualHeight}, canvas={view.ActualWidth}×{view.ActualHeight}, mask={mask.Visibility}, clip={view.Clip is not null}.");
+            if (window.AnnotationCaptureRegion is not { } pixels || pixels.X != region.X || pixels.Y != region.Y ||
+                pixels.Width != region.Width || pixels.Height != region.Height ||
+                Math.Abs(area.Width - region.Width * view.ActualWidth / bounds.Width) > 0.1 ||
+                Math.Abs(area.Height - region.Height * view.ActualHeight / bounds.Height) > 0.1 ||
+                Math.Abs(outline.Width - area.Width) > 0.1 || Math.Abs(outline.Height - area.Height) > 0.1 ||
+                Math.Abs(Microsoft.UI.Xaml.Controls.Canvas.GetLeft(outline) - area.X) > 0.1 ||
+                Math.Abs(Microsoft.UI.Xaml.Controls.Canvas.GetTop(outline) - area.Y) > 0.1)
+                throw new InvalidOperationException("The mask and export must use the original pixel selection.");
             foreach (string name in new[] { "SaveButton", "CloseButton" })
             {
                 FrameworkElement button = (FrameworkElement)toolbar.FindName(name);
@@ -153,7 +164,6 @@ internal static class ScreenAnnotationLayoutCheck
                     throw new InvalidOperationException($"{name} is clipped for a {region.Width}x{region.Height} selection at DPI {dpi}.");
             }
             if (IsWindowVisible(window.NativeHandle)) throw new InvalidOperationException("The region check showed a window.");
-            ScreenAnnotationViewportArea area = window.AnnotationExportArea!.Value;
             return new { dpi, host = new[] { root.ActualWidth, root.ActualHeight }, region = new[] { area.X, area.Y, area.Width, area.Height }, buttonsInsideHost = true };
         }
         finally { window.Close(); }
