@@ -18,10 +18,10 @@ selects or creates it. The canvas uses the project's `ExcalidrawZ-core` bundle
 and ordinary drawings are served by the app from loopback. Collaboration uses
 the separately configured cloud page, matching the Apple client.
 
-The App project is temporarily configured for unpackaged launch so its source
-can be prepared without generating binary MSIX assets on macOS. Moving it onto
-the official packaged WinUI template remains a required first-milestone task and
-is tracked in `WINDOWS-VALIDATION.md`.
+Development uses unpackaged launch. `scripts/Build-Msix.ps1` publishes a
+self-contained Release app and validates/packages it with the Windows SDK. The
+package manifest includes drawing file activation and the dedicated document
+icon. Signing and the final Store/publisher identity are deployment configuration.
 
 ## Prototype Build
 
@@ -53,9 +53,9 @@ tools in the remaining middle area, and native caption buttons on the right.
 The top row omits filenames; the taskbar window title retains the current file.
 A dedicated blank area remains
 available for dragging the window. Menu commands reuse the existing document,
-editing and view flows. The menu contains only File, Edit, View and Help. File
-retains basic new/open/recent/save/close/exit commands; Edit retains undo/redo and
-selection actions; View retains actual size and fit drawing. Insertion, export,
+editing and view flows. File contains new, open, recent files, save, print, close
+and exit. Edit contains undo, redo and selection actions. View opens Canvas
+Viewer and changes the zoom. Tools starts screen or region annotation. Insertion, export,
 inspector tabs, folder management, settings and collaboration navigation use their
 existing toolbar, sidebar or contextual entry points instead of menu duplicates.
 Canvas editing and view actions use the shared core helpers;
@@ -98,14 +98,15 @@ above the limit remain available and are never removed automatically.
 Presentation remains gated in this release. Its inspector introduces the feature
 with the centered macOS welcome layout, stacked-slide icon and subtle gradient.
 "Unlock Presentation" opens the plan sheet; presentation requests and playback entry also enforce
-access. AI/MCP are unavailable. PDF export,
-libraries, local drawings and file history retain their existing access.
+access. PDF export, libraries, local drawings and file history retain their
+existing access.
 The AI Chat inspector uses the macOS welcome layout and four capability cards,
-with a disabled "Coming soon" button and no normal inspector header or redundant
-availability caption. Welcome states omit inspector headers; content inspectors
-retain them. It does not enable AI, submit prompts or
-create conversations. Check that its full content can scroll in a narrow or short
-inspector, and that light, dark and high-contrast colors remain readable.
+with a disabled "Coming soon" button when its service or tool contracts are
+unavailable. Welcome states omit inspector headers. Basic MCP has separate
+setup in AI settings, and Optimized MCP remains entitlement-gated. See
+[private service configuration](PRIVATE-SERVICES.md) for the service requirements.
+Check that the inspector scrolls at narrow widths or short heights and remains
+readable in light, dark and high-contrast themes.
 
 My Files file, group and library-root menus omit File Explorer reveal actions.
 Files and folders in linked local storage retain their existing reveal commands.
@@ -146,7 +147,7 @@ and user-visible behavior.
 - **UI:** WinUI 3 with the Windows App SDK
 - **Canvas host:** Microsoft Edge WebView2 using the Evergreen Runtime
 - **Application pattern:** MVVM with `CommunityToolkit.Mvvm`
-- **Metadata database:** SQLite through Entity Framework Core
+- **Metadata database:** SQLite through `Microsoft.Data.Sqlite`
 - **Document storage:** regular files, separate from the metadata database
 - **Packaging:** MSIX, suitable for Microsoft Store and signed direct installs
 - **Initial target:** Windows 11 on x64 and ARM64
@@ -216,25 +217,38 @@ events should use the structured message channel.
 My Files remains a core Windows feature. Only its Apple-specific implementation
 is replaced.
 
-SQLite stores structured metadata such as:
+My Files uses `LibraryCatalog`, a versioned SQLite catalog, for document/group
+UUIDs, parent relationships, names, the default-group role, custom ranks,
+checkpoint indexes and presentation metadata. Home and the sidebar query its
+cached identity/parent index. Renamed records retain their view-model objects
+and covers. Drawing bytes and immutable history snapshots stay outside SQLite.
 
-- groups and document records;
-- recent-item state and sorting;
-- checkpoint indexes;
-- linked-storage accounts and locations;
-- presentation metadata;
-- AI conversation metadata.
+On first launch the catalog imports existing paths, the default-group alias and
+custom ranks. The history and presentation stores then import their validated
+legacy My Files entries once, by UUID. Linked-storage entries and room settings
+retain their existing JSON adapters; preferences, credentials, accounts and AI
+conversations are not part of this local-library migration. Cross-device My Files
+sync remains deferred.
 
 Large or user-recoverable content stays in the filesystem:
 
 ```text
 ExcalidrawZ/
-  workspace.db
-  documents/<document-id>.excalidraw
-  media/<media-id>
-  checkpoints/<document-id>/<checkpoint-id>.excalidraw
-  covers/<document-id>.webp
+  library/catalog.sqlite3
+  library/catalog.sqlite3.initialized
+  documents/<existing-group-path>/<drawing-name>.excalidraw
+  history/snapshots/<content-id>.excalidraw
 ```
+
+The root is `%LOCALAPPDATA%\ExcalidrawZ`. Migration does not move, rewrite or
+decrypt drawings. Managed moves are journaled before filesystem changes and
+recovered on startup; directory moves preserve descendant IDs. Copies/imports
+receive fresh IDs, and deleted IDs cannot be inherited by path reuse. The default
+group's physical `documents/default` destination remains fixed when renamed.
+A corrupt, unsupported or unexpectedly missing catalog is reported rather than
+silently rebuilt. Keep the catalog with the drawing files when manually backing
+up the whole app; the existing library backup UI still restores individual
+drawings as independent copies, including their presentation settings.
 
 Document writes must be atomic. Storage code should use temporary-file writes,
 flush the completed content, and then replace the destination. File history and
@@ -243,6 +257,51 @@ external-change handling must be designed before autosave is enabled broadly.
 Database migrations must be explicit, versioned, and covered by migration
 tests. Document contents and media should not be stored as large SQLite blobs by
 default.
+
+## External drawings
+
+Direct `.excalidraw` launches retain the existing independent-window lifecycle;
+file activations delivered to a running window use that window's opening queue.
+Files outside My Files and linked roots appear in the
+session-only Temporary group and remain at their original locations. Save edits
+the source in place; Close removes the session entry; Save to My Files imports a
+copy. Drawings already inside a managed/linked folder keep that folder identity.
+An explicit open queue waits for the canvas bridge. Canvas startup waits for a
+ready acknowledgement, shows a loading indicator for uncached files and reports
+errors visibly. If an older process owns the preferred loopback port, the new
+host serves its own installed assets from an available port.
+
+Unpackaged builds register `.excalidraw` per user on launch, with the stable
+`ExcalidrawZ.Drawing` ProgID, a quoted open command and the macOS document mark as
+a 10-resolution Windows ICO. Explorer's existing manual-executable alias gets
+the same document icon. Registration is idempotent, updates Explorer's cache
+when changed, and preserves an existing default/UserChoice. A previously
+unassigned extension gets the new document type. Packaged builds use manifest
+registration instead of writing these user keys.
+
+To register the standard Debug build without opening a window:
+
+```powershell
+.\Windows\scripts\Register-FileAssociations.ps1
+.\Windows\scripts\Register-FileAssociations.ps1 -Verify
+```
+
+`-Verify` checks native icon loading, quoting, idempotence and uninstall ownership
+inside a disposable private registry subtree. `-Unregister` removes only entries
+still owned by the selected executable, preserving user choices. Rebuild the
+shared document/package assets with `scripts/Build-FileTypeAssets.ps1`.
+
+Build an unsigned self-contained package:
+
+```powershell
+.\Windows\scripts\Build-Msix.ps1 -Version 0.1.0.0 -Publisher 'CN=ExcalidrawZ'
+```
+
+Output goes to ignored `.build/packages`. Supply the actual publisher/Store
+identity for distribution and sign before sideloading. This command neither
+installs the app nor trusts a certificate. It generates native OAuth protocol
+declarations from the ignored published configuration; private callback/client
+values are not committed to the manifest template.
 
 ## Linked Storage
 

@@ -3,6 +3,23 @@
 This file tracks checks that cannot be completed from the macOS development host.
 Do not mark an item complete based only on static review.
 
+## Windows review on 2026-12-03
+
+- x64 Debug and self-contained Release built successfully. The unsigned MSIX
+  was packaged and unpacked with synthetic configuration to verify that it
+  retains the collaboration setting and strips the Debug bearer token.
+- 667 .NET tests passed with the ignored Apple tool resources supplied, along
+  with 94 JavaScript tests.
+- Offscreen Windows checks passed for sidebar selection and reordering,
+  Settings, external opening, live Viewer, title-bar hit regions, annotation
+  startup and freeze/save. The annotation mask and export matched the original
+  100×20-pixel selection at 100%, 150% and 200% scale.
+
+## Title bar input
+
+- [ ] Run `Windows/scripts/Test-TitleBarInput.ps1` against an x64 Debug build (or pass `-BuildDirectory`). It checks the production Windows non-client region registration in an offscreen, nonactivating window across Home → Canvas → Home, narrow/wide sizes and 100/125/150/200% geometry. Caption and interactive regions must remain disjoint; formerly visible tools must not leave stale client holes.
+- [ ] Enter a drawing or collaboration room, resize across toolbar tiers, maximize/restore and move across monitors. Drag blank title bar space, toolbar padding/gaps, and the space before caption buttons. Back, menu headers, drawing tools, overflow menus and the system caption buttons must retain their normal clicks. Double-click blank caption space to maximize/restore, and check drag-to-restore from maximized.
+
 ## Screen annotation startup
 
 - [ ] Select shapes, text, arrows, freehand marks, mixed selections and images. Match macOS's ordered contextual property buttons; bound text exposes font controls. The opaque HUD appears after selection settles, 40 DIP above the selection, falls below near the top edge and remains inside the monitor with 12 DIP margins. Drag/resize/rotate, text editing, deselection and Clear hide it. Each button opens only its own options and highlights while open; Escape dismisses the popover before closing annotation. Closing a stale popover must not edit a newer selection.
@@ -12,7 +29,7 @@ Do not mark an item complete based only on static review.
 - [ ] Run `Windows/scripts/Test-ScreenAnnotationPresentation.ps1` in PowerShell 7. It exercises the production region gate on an invisible HWND, checks conceal/reveal without changing viewport size, and verifies no window was shown or keyboard focus changed.
 - [ ] Run `Windows/scripts/Test-ScreenAnnotationEncoding.ps1` after building the app. It compiles the production encoder in isolation, checks PNG/JPEG at all three quality levels, actual dimensions/aspect ratio, pixel colors, MIME types, and original PNG byte preservation without starting WinUI. With `Test-ScreenAnnotation.cjs --write-fixture`, it also checks a real bridge snapshot. Injected Clipboard callbacks reproduce Flush HRESULT `0x800401D0`, retry recovery and retained image access after annotation cancellation; no system Clipboard writes occur. Exit tests cover immediate closure, exhausted background retries, persistent contention without source disposal, newer owners and publication still in progress.
 - [ ] Check the independent opaque two-row annotation toolbar: selected tool/lock state, properties flyout, clear, freeze/resume, options and right-aligned Save. Close is at the upper right. Drag the status capsule, test screen-edge clamping and restart to verify per-display position persistence. The canvas viewport must not move or shrink.
-- [ ] Run `Windows/scripts/Test-ScreenAnnotationLayout.ps1` against an x64 Debug build. The special entry point skips the main window and all user documents; its native window is nonactivating, offscreen, excluded from switchers and has an empty drawing region. It checks first collapsed-to-visible layout, wide/narrow/wide resizing, footer/header width equality, visible Save bounds, normal/busy/error/restored status visibility in light/dark themes and stable card width with long status text, without showing UI or taking focus. It also uses the production auxiliary window to verify a 100×20-pixel selection at 100%/150%/200% DPI: the full-sized host remains, canvas clipping matches the selection, and Save/Close stay inside the host.
+- [ ] Run `Windows/scripts/Test-ScreenAnnotationLayout.ps1` against an x64 Debug build. The special entry point skips the main window and all user documents. Its native window stays offscreen and takes no focus. It checks toolbar resizing, header and footer alignment, Save bounds, and visible status text in light and dark themes. It also uses the production auxiliary window to verify a 100×20-pixel selection at 100%, 150% and 200% scale. The canvas fills the host, the mask matches the export rectangle, and Save and Close stay inside the host.
 - [ ] Default annotation must show the live desktop, with the opaque toolbar and no editor panels. Freeze fixes the background; Resume returns to live pixels. Both transitions retain marks, camera and undo history. Clear removes only marks and keeps the current live/frozen mode. Freeze/live saves must exclude the toolbar and marks from the background capture. Click Save and verify the annotation disappears once and stays concealed through capture/encoding/writing, then closes on success. In a remote-desktop session, restoring capture affinity must not make the annotation flash back into view. Canceling the native picker or failing a save restores the editable annotation. A successful Clipboard publish closes annotation even if Flush is temporarily busy; the main-window publisher retains its data and retries persistence independently of annotation cancellation. Check immediate paste after annotation closes and remote Clipboard sync; newer Clipboard ownership must stop an old persistence retry. Immediately exit via the title-bar X, Alt+F4 and File → Exit after copying; all routes must finish persistence before releasing the image. Repeat after background retries exhaust; a still-busy Clipboard must keep the application and source alive, allowing another close attempt after it becomes available. Save Raw/PNG/JPEG to a new drawing, Clipboard or Custom Location; check each destination remembers its format/quality and errors remain in the toolbar. Test mixed DPI/region capture alignment, capture failures, and closing while capture is pending.
 - [ ] Activate screen annotation from the menu and global shortcut. No full-screen black/blank frame should appear before the toolbar. Test first use, repeat use, multiple monitor/DPI configurations and Escape during preparation. Close/reopen and confirm drawing, copying and saving still work.
 - [ ] In annotation, verify 1–9/0 match the displayed filtered tool order (default: selection, rectangle, diamond, ellipse, arrow, line, draw, text, eraser, laser). Change the tool order in settings and re-enter annotation; excluded image/frame/embed tools must not leave numeric gaps. Lasso still has no numeric shortcut. Check V/R/P/H/Q, text entry, and shortcuts after clicking tools, colors, width, Copy or Save.
@@ -27,7 +44,8 @@ Do not mark an item complete based only on static review.
 - [ ] Run all tests with `dotnet test ExcalidrawZ.Windows.sln`.
 - [ ] Build and launch `ExcalidrawZ.App` for x64.
 - [ ] Build and launch `ExcalidrawZ.App` for ARM64.
-- [ ] Replace the temporary unpackaged launch configuration with the official packaged WinUI template and MSIX assets.
+- [x] Build a self-contained Release MSIX with document icon/file-type declarations and validate it with MakeAppx. Development remains unpackaged.
+- [ ] Validate signed installation/upgrade/uninstall with the actual distribution identity and certificate.
 
 ## Canvas host and security
 
@@ -163,12 +181,257 @@ Checkpoints use immutable document snapshots plus an atomic index in
 - [ ] Modify the active file externally before restoring. Verify the conflict leaves the external file intact.
 - [ ] Simulate storage errors or a WebView reload failure during restoration. Verify the error is visible, the previous complete drawing remains recoverable, and an unloaded canvas cannot autosave over it.
 
+## External files and Temporary
+
+`scripts/Register-FileAssociations.ps1 -Verify` runs without opening a window.
+Windows loads all 10 ICO frames (16–256 px); isolated HKCU keys exercise repeated
+registration, exact quoted activation, the old manual-executable alias, preserved
+UserChoice, and refusing to unregister entries now owned by another build.
+`scripts/Build-Msix.ps1` validates the desktop file association, ICO logo, quoted
+file argument and configured native sign-in protocols. Its generated payload and
+private manifest stay under ignored `.build`.
+
+- [ ] After an unpackaged launch/explicit registration, Explorer shows the
+  dedicated drawing icon and ExcalidrawZ in Open with. Existing default apps
+  retain priority; the old manual ExcalidrawZ executable alias uses the document
+  icon too. Verify spaces/non-ASCII paths and association cache refresh.
+- [ ] After signed MSIX installation, select ExcalidrawZ as the drawing handler,
+  open files from Explorer, and confirm icons/activation still work after update.
+
+The isolated native file check also opens a real read-only Viewer WebView. It
+waits for core readiness, streams scene increments with acknowledgements, and
+forwards synthetic pointer events through the production bridge. It checks
+core collaborator coordinates in differently sized/letterboxed viewports and
+after resize, color/hiding, button and laser down/up state, absence of a custom
+SVG cursor, independent camera hold, and stale-session rejection. Repeated
+fixture edits must reach the Viewer; original elements are restored afterward.
+No visible window, real library or desktop mouse movement is involved. This
+does not verify pixel-identical cursor appearance or laser-trail fading.
+
+`canvas-viewer.test.cjs` checks RAF-driven deltas without interval polling,
+bounded acknowledgements/latest-change coalescing, changed image resources,
+undo/context resets, held cameras and the native collaborator contract. The
+2026-11-14 source audit and known lifecycle/control gaps are in `PARITY-REVIEW.md`.
+
+- [ ] Open the Viewer, move the editor pointer over shapes, pan/zoom and resize
+  both windows or move them between displays with different scales. Pointer and
+  laser positions must remain attached to the same drawing location.
+- [ ] Compare normal pointer, pressed feedback and fading laser trails with
+  macOS using the same pointer color. They must be rendered by the core, with no
+  substitute cursor overlay. Draw/move continuously and verify that updates do
+  not arrive in 250 ms steps. Repeat with an image and a large scene.
+- [ ] Viewer controls stay in the editor. Turn Follow canvas off to pan/zoom the
+  read-only Viewer independently; turn it on to return to the editor camera.
+  Pointer visibility and color persist across closing/reopening the Viewer.
+- [ ] Leaving the canvas, switching documents/rooms and closing/reopening the
+  Viewer must hide stale pointers. Viewer gestures must never edit/save the source.
+- [ ] Home shows a waiting state; changing documents shows connecting until the
+  new scene has painted. Retry after a failed core load. Holding the Viewer
+  camera must survive incremental updates and same-document undo resets.
+
+`TemporaryDocumentWorkspaceTests` checks session membership, canonical duplicates,
+independent close and preservation of source bytes. `LocalCanvasServerTests`
+occupies the preferred port with different assets and verifies the next server
+serves its own bundle from another loopback port.
+`Windows/scripts/Test-ExternalFileOpen.ps1` runs two isolated processes, each with
+a nonactivating, offscreen, empty-region WebView window. It uses synthetic
+Unicode/space-containing paths, checks argument delivery and duplicate
+suppression, keeps the first canvas running while the second requests its busy
+port, and reads distinct scene elements back from both windows. No MainWindow,
+real library or sign-in registration participates; foreground ownership is
+recorded in the report.
+The same check hosts the production `TemporaryFilesNavigationItem`, verifies its
+clock icon, reveals an initially collapsed group with its actual document row,
+and hides the section when the last row closes. The Temporary entry belongs
+beside Home/Collaboration above My Files, matching the macOS grouping.
+It also exercises the production sidebar reveal helper against collapsed nested
+My Files/Linked Storage branches and Temporary, checks actual row selection and
+layout, reopens a collapsed current branch, and verifies that revealing never
+invokes navigation. The folders-only layout selects the containing folder.
+Folder rows use `SidebarNavigationItem`: the same check invokes its actual
+automation peer with collapsed and expanded folders, verifies row activation
+preserves expansion, and verifies the native expand/collapse pattern does not
+activate the folder. Native left/right keyboard expansion remains available.
+
+- [ ] With ExcalidrawZ closed, use Explorer > Open with on an external drawing;
+  see an opening indicator, then its actual canvas and Temporary sidebar row.
+- [ ] Launch without a document: Home is selected, with no active folder/file.
+  Startup indexing and refreshing the library while on Home preserve that selection.
+  An external document's initial canvas loading must not briefly select Default;
+  select its actual file only after the drawing has opened.
+- [ ] Click folder/Temporary row text, icon and blank space: open/select its
+  content without expanding or collapsing. Only the chevron toggles the branch
+  and does not navigate. Test My Files/Linked Storage section headers, nested
+  folders, cold linked folders, compact pane flyouts, Enter/Space, left/right
+  arrows and header add buttons. Index/sync refresh must retain collapsed state;
+  explicitly opening a drawing still reveals its ancestor folders.
+- [ ] Repeat while the app is running. Each external launch can retain its own
+  window and scene without a port conflict or replacing another window's drawing.
+  Multiple picker/activation requests in one window must not duplicate Temporary rows.
+- [ ] Open a file already in My Files or Linked Storage; use its existing folder
+  entry rather than creating a Temporary duplicate. Expand every ancestor and
+  select the file, including an unindexed nested folder or one created since the
+  cached parent scan. Reopen the same drawing after collapsing its branch; reveal
+  it without reloading the canvas. With folders-only navigation, select its parent.
+- [ ] Back from a Temporary drawing returns to Temporary. Edit and save in place;
+  Close/Ctrl+W/Close all remove entries without deleting source files. Close a
+  pending file before the renderer starts and verify it does not reopen later.
+- [ ] Save to My Files copies the drawing into the default group and preserves
+  its original. Closing one entry leaves the other entries intact.
+- [ ] Invalid files and canvas startup failure display an error instead of an
+  empty disabled canvas. The explicit opening queue waits for renderer readiness.
+
+## Nine-item repair checks — 2026-11-15
+
+Current results: Domain 206, Storage 193 and Canvas 204 tests passed (603 total),
+plus 90 Viewer/insert JavaScript tests. The x64 Debug and Release native builds
+passed with zero warnings/errors. The standard Debug executable under
+`src/ExcalidrawZ.App/bin/x64/Debug/net10.0-windows10.0.26100.0/` is updated;
+Release was verified in `obj/ParityReleaseVerify/`, without installing a package.
+See [the per-item status](PARITY-REVIEW.md).
+
+Run controlled native diagnostics against the isolated x64 Debug output:
+
+```powershell
+pwsh -NoProfile -File Windows/scripts/Test-NativeParity.ps1
+pwsh -NoProfile -File Windows/scripts/Test-ExternalFileOpen.ps1 -BuildDirectory Windows/src/ExcalidrawZ.App/obj/ParityVerify
+```
+
+Both passed after these repairs. The first traverses the production WTS callback
+with synthetic lock/unlock notifications, checks native Trash/conflict controls
+at 360/800 DIP in light/dark, invokes Viewer expand/quick-color buttons and
+verifies annotation border/eight-handle hit targets. The second uses real core
+WebViews through the production Viewer relay, verifies increments/core pointer,
+switches source scenes and falls back after disconnect; it also retains external
+open/sidebar and annotation insertion checks. `foregroundUnchanged` was true.
+They do not open MainWindow, use real documents/accounts, capture the desktop or
+write the clipboard. Run outside the restricted process sandbox if WinUI cannot
+reach OnLaunched; the helper must not be mistaken for an interactive app test.
+
+Remaining interactive acceptance (developer-operated, no computer-use):
+
+- [ ] Unlock a drawing/conversation, lock/disconnect Windows and return. No
+  private scene/history/AI/Viewer should remain visible; fresh Hello/key is
+  required. Exercise ten minutes of app inactivity while using another app,
+  pending encrypted saves and save failure/retry without discarding edits.
+- [ ] Archive skipped/included locked drawings through the actual destination
+  picker/Hello controls; compare logical renamed groups and decrypted output.
+- [ ] Drag/move all eight live annotation handles on mixed-DPI monitors; keep
+  marks/undo visible and verify full/area toggles and saved crop coordinates.
+- [ ] Verify local backup sources, missing/unlinked sources and hydration/error
+  behavior on Windows storage. Offline/reparse files are skipped explicitly.
+- [ ] Open two real editors and Viewer; activate each, close the originating
+  editor, move Viewer between monitors, collapse controls and choose quick colors.
+- [ ] Trash/restore files and folders with history/notes/custom order; occupied
+  paths must preserve both drawings. Permanent deletion must affect only the
+  discarded item's unreferenced snapshots.
+- [ ] Produce a real provider conflict; cancel, restart, compare, choose either
+  version/deletion, and change a version mid-review to confirm revalidation.
+  Existing folder content must remain visible during sync.
+- [ ] Item 9: the original resources are supplied and verified; finish the
+  remaining native handler and Scheme/BYOK routing alignment, then test with
+  live AI/MCP clients. Passing source-resource loader tests does not complete or
+  activate the feature.
+
+Supplement checks (same date): Storage 200 and Canvas 205 tests passed, plus
+92 JavaScript tests. The optional `OwnerResources` test ran with
+`EXCALIDRAWZ_APPLE_CONTRACTS_ROOT` pointing to the native build's
+`Config/ToolContracts` directory and verified all four original schemas, the
+complete drawing description, 28 original MCP tool definitions, instructions
+and readme. Without an owner bundle that one test is explicitly inconclusive;
+the portable fixture tests remain independent of private files.
+The native WebView check now sends production `canvas.navigate` requests through
+the validated bridge, sets the actual core camera and restores it before the
+existing Viewer tests. It passed without changing the foreground window.
+
+## My Files catalog
+
+Recently Deleted page follow-up (2026-11-16): the macOS string catalog uses
+`Delete` for ordinary file/folder context commands, `Recover` /
+`Delete permanently` for deleted files, and `Empty` in the deleted-group menu
+(`Empty Trash` on its destructive confirmation). Page naming is independent of
+these action labels. Windows now uses those labels and the shared
+`FileHomeItemView` card presentation, with the file home's heading/overflow and
+adaptive grid. The bespoke list, introductory paragraph and bottom action bar
+were removed. Native extended selection, selection-aware context menus,
+Ctrl+A/Delete and busy-state protection support single/batch recovery and
+permanent deletion. Cover generation reads retained Trash bytes through the
+existing preview/cache pipeline; source paths are resolved from live catalog
+entries, so restored, purged and unknown entries cannot be previewed as Trash.
+The targeted catalog tests passed (18). Native checks exercise loaded shared
+cards, extended selection, single/batch menu dispatch and retained selection in
+light/dark at 360/800 DIP. The isolated real-core check additionally deletes a
+synthetic drawing, renders its retained bytes, checks that decoded preview
+pixels contain actual drawing variation, updates the shared cover model and
+recovers the file (`deletedCardCoverVerified: true`). No user files or desktop
+capture are used. A pre-existing Viewer diagnostic race was corrected by
+waiting for the pointer to become ready before comparing a stale-session frame.
+The shared card now uses compiled bindings for name, subtitle, cover and sync
+state; its input mode uses a dependency-property callback. Native checks verify
+that deleted cards leave pointer/tab input to the grid and display both initial
+names and later metadata/cover updates, preserving the ordinary cards' default
+interactive mode.
+
+- [ ] Compare ordinary file-home and Recently Deleted card dimensions, cover
+  and caption alignment in light/dark and narrow/wide windows. Selecting cards
+  must not trigger the ordinary file-card open action.
+- [ ] Right-click an unselected card, then a selected card among a Ctrl/Shift
+  multi-selection. Recover/permanent-delete must target exactly those selected
+  identities; a refresh must retain surviving selected cards and their covers.
+- [ ] Use the header's More > Empty command; Cancel preserves every item.
+  Permanent deletion uses the existing native danger/Cancel confirmation.
+
+Sidebar repair (2026-11-16): the app-managed deleted-items entry is named
+**Recently Deleted**, is the final child of My Files, and is hidden when empty,
+matching the macOS `DatabaseGroupsListView` / `GroupRepository` behavior. Removing
+or restoring its last item returns to Home. Local/linked external deletion still
+uses Windows Recycle Bin. My Files and Linked Storage use
+`ExpandsOnRowInvoke`; invoking either section toggles expansion without selecting
+it or firing navigation. Ordinary folders retain independent row navigation and
+chevron expansion; child buttons are independent input targets. Both headers
+are keyboard-focusable. The offscreen native sidebar check passed with
+`sectionRowTogglesExpansion: true`, retained file selection, and unchanged normal
+folder/chevron behavior; light/dark 360/800-DIP native layout checks also passed.
+
+- [ ] With real files, delete a My Files item and confirm Recently Deleted
+  appears last inside My Files. Change folder sort/order, rename a group and
+  restart; its row must remain last and expandable only via its parent section.
+  Restore/delete the final item and confirm the entry hides and Home is selected.
+- [ ] Click both section titles and chevrons repeatedly while a drawing or
+  folder is open; retain the page and selected item. Use Enter/Space and both
+  `+` buttons; the add action must not also toggle the section. Ordinary folders
+  should still open on their row and expand/collapse only through the chevron.
+
+`LibraryCatalogTests` uses isolated temporary libraries; it does not migrate the
+developer's live data. Coverage includes unchanged drawing bytes, restart-stable
+UUIDs and parent relationships, one-time legacy imports, default-group aliases,
+custom ranks, nested/case-only moves, interrupted move recovery, deleted-path
+reuse, imported/restored copies, linked-storage metadata transfers, unsupported
+or corrupt databases, and encrypted catalog metadata during interrupted key
+rotation. Startup defers catalog initialization while that rotation is pending.
+
+- [ ] Open an existing library: names, folders, drawings, history and presentation
+  settings should remain; no content files should be moved or rewritten.
+- [ ] Rename/move a file and a group; verify history, slide notes and custom order
+  follow them. Rename the active file without losing its cover or reopening it.
+- [ ] Open a drawing in a nested group, go Back to its file list (and separately
+  Home), then rename its parent group. Stay on that page with the same sidebar
+  selection. Reopen the drawing explicitly and verify its contents and undo state
+  are retained and further edits save only under the new group path. Renaming the
+  parent while the canvas is visible must also keep its scene without reloading.
+- [ ] Restart after renaming the default group; New file still uses that group.
+- [ ] Delete a drawing and create another at its former path; the new drawing
+  must have independent history and presentation settings.
+- [ ] Lock a file, rotate the recovery key and restart; unlock and read its
+  checkpoints and speaker notes with the new key.
+
 ## Presentation
 
 Automated coverage: `PresentationTests`, `PresentationPlaybackInputTests`, `PresentationConfigurationStoreTests`,
 `CanvasPresentationBridgeTests`, and `canvas-insert-bridge.test.cjs`.
-Version 1 page configurations are saved separately from drawing content with atomic writes in
-`%LOCALAPPDATA%\ExcalidrawZ\presentation\configurations.json`.
+Version 1 page configurations are saved separately from drawing content. My Files
+entries live in `library/catalog.sqlite3`, keyed by stable drawing UUID; external
+files and rooms retain atomic writes in `presentation/configurations.json`.
 The independent full-screen player uses images exported by the shared canvas core;
 it does not change the drawing's camera, tools, selection, or dirty state.
 
