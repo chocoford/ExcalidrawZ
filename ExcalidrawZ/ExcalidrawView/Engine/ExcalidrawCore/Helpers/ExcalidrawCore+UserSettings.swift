@@ -9,6 +9,15 @@ import Foundation
 import WebKit
 
 extension ExcalidrawCore {
+    @MainActor
+    func setFreehandAutoCloseEnabled(_ enabled: Bool) async throws {
+        _ = try await webView.callAsyncJavaScript(
+            "window.excalidrawZHelper?.setFreehandAutoCloseEnabled?.(enabled);",
+            arguments: ["enabled": enabled],
+            contentWorld: .page
+        )
+    }
+
     /// Apply the global default drawing settings stored in `AppPreference` to the
     /// current canvas. The Preferences inspector pushes global → canvas via the
     /// struct-overload directly; this no-arg version is kept as a convenience.

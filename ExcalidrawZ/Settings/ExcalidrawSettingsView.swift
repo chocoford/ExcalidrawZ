@@ -58,6 +58,15 @@ struct ExcalidrawSettingsView: View {
     
     @ViewBuilder
     private func content() -> some View {
+        @Bindable var appPreference = appPreference
+        Section {
+            Toggle(isOn: $appPreference.freehandAutoCloseEnabled) {
+                Text(.localizable(.settingsExcalidrawFreehandAutoCloseTitle))
+            }
+        } footer: {
+            Text(.localizable(.settingsExcalidrawFreehandAutoCloseFooter))
+        }
+
         toolbarOrderSection()
         customDrawingSettingsSection()
     }
