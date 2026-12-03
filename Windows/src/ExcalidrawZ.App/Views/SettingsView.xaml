@@ -7,28 +7,32 @@
       <ItemsStackPanel ItemsUpdatingScrollMode="KeepScrollOffset" />
     </ItemsPanelTemplate>
     <DataTemplate x:Key="ToolbarOrderItemTemplate">
-      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Padding="0,6">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12" Padding="0,4">
         <BitmapIcon Width="20" Height="20" ShowAsMonochrome="True" UriSource="{Binding IconUri}" />
         <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
         <TextBlock Grid.Column="2" Width="20" Text="{Binding Shortcut}" VerticalAlignment="Center" />
+        <FontIcon Grid.Column="3" Glyph="&#xE700;" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
       </Grid>
     </DataTemplate>
   </UserControl.Resources>
   <Grid Background="{ThemeResource LayerFillColorDefaultBrush}" RowDefinitions="Auto,Auto,*">
-    <Grid Padding="40,32,40,24">
-      <BreadcrumbBar x:Name="SettingsBreadcrumb" MaxWidth="920" HorizontalAlignment="Stretch" ItemClicked="SettingsBreadcrumb_ItemClicked">
+    <Grid Padding="32,24,32,20">
+      <BreadcrumbBar x:Name="SettingsBreadcrumb" MaxWidth="860" HorizontalAlignment="Stretch" ItemClicked="SettingsBreadcrumb_ItemClicked">
         <BreadcrumbBar.ItemTemplate>
           <DataTemplate>
-            <TextBlock FontSize="32" FontWeight="SemiBold" Text="{Binding}" TextTrimming="CharacterEllipsis" />
+            <TextBlock FontSize="24" FontWeight="SemiBold" Text="{Binding}" TextTrimming="CharacterEllipsis" />
           </DataTemplate>
         </BreadcrumbBar.ItemTemplate>
       </BreadcrumbBar>
     </Grid>
     <InfoBar x:Name="SettingsStatus" Grid.Row="1" Margin="40,0,40,16" Severity="Error" IsOpen="False" />
     <ScrollViewer x:Name="SettingsScroll" Grid.Row="2" HorizontalContentAlignment="Stretch" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-      <Grid Padding="40,0,40,56">
-        <StackPanel x:Name="SettingsContent" MaxWidth="920" HorizontalAlignment="Stretch" Spacing="24" />
+      <Grid Padding="32,0,32,40">
+        <StackPanel x:Name="SettingsContent" MaxWidth="860" HorizontalAlignment="Stretch" Spacing="20" />
       </Grid>
     </ScrollViewer>
+    <Grid x:Name="SettingsFixedViewport" Grid.Row="2" Padding="32,0,32,40" Visibility="Collapsed">
+      <Grid x:Name="SettingsViewportContent" MaxWidth="860" HorizontalAlignment="Stretch" />
+    </Grid>
   </Grid>
 </UserControl>

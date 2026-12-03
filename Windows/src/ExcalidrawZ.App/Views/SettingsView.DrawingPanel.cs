@@ -43,8 +43,8 @@ public sealed partial class SettingsView
         }, "\uE777"));
         actions.SizeChanged += (_, args) => actions.Orientation =
             args.NewSize.Width < 440 ? Orientation.Vertical : Orientation.Horizontal;
-        section.Children.Add(actions);
-        section.Children.Add(panel);
+        StackPanel drawing = new() { Spacing = 12, Margin = new(12) }; drawing.Children.Add(actions); drawing.Children.Add(panel);
+        section.Children.Add(new SettingsFormGroup(drawing));
         section.Children.Add(Text("These defaults apply to new canvases."));
     }
 }

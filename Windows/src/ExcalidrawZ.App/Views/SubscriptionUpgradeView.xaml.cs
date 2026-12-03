@@ -19,6 +19,7 @@ public enum SubscriptionUpgradeReason
     SavedRoomLimit,
     ConnectedRoomLimit,
     Presentation,
+    Mcp,
 }
 
 public sealed partial class SubscriptionUpgradeView : UserControl, IDisposable
@@ -46,6 +47,7 @@ public sealed partial class SubscriptionUpgradeView : UserControl, IDisposable
             SubscriptionUpgradeReason.SavedRoomLimit => "Free includes one saved collaboration room. Remove a room to add another, or upgrade for unlimited rooms.",
             SubscriptionUpgradeReason.ConnectedRoomLimit => "Free supports one connected room. Disconnect it to open another, or upgrade for unlimited connections.",
             SubscriptionUpgradeReason.Presentation => "Presentation is included with Starter and above.",
+            SubscriptionUpgradeReason.Mcp => "Optimized MCP services are included with Starter and above.",
             _ => throw new ArgumentOutOfRangeException(nameof(reason)),
         });
         foreach (SubscriptionPlan plan in new[] { SubscriptionPlan.Starter, SubscriptionPlan.Pro, SubscriptionPlan.Max })

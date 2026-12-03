@@ -86,6 +86,7 @@ public sealed partial class MainWindow
     {
         if (!ReferenceEquals(activeCanvasSession, session))
         {
+            StopViewerTracking();
             CancelScheduledAutosave();
             CancelScheduledAppStateAutosave();
             InvalidateCurrentDocumentCoverIfNeeded();

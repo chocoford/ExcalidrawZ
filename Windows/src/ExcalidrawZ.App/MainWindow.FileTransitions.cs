@@ -22,6 +22,7 @@ public sealed partial class MainWindow
         DateTimeOffset StartedAt);
 
     private int fileOpenTransitionGeneration;
+    private long documentOpenIntentGeneration;
     private long documentOpenRequestGeneration;
     private FileOpenTransition? activeFileOpenTransition;
 
@@ -69,7 +70,8 @@ public sealed partial class MainWindow
             item => string.Equals(item.Path, path, StringComparison.OrdinalIgnoreCase));
         bool previewMatchesTarget = string.Equals(currentDocumentPath, path, StringComparison.OrdinalIgnoreCase) &&
             string.Equals(documentSyncSession.LoadedPath, path, StringComparison.OrdinalIgnoreCase);
-        FileOpenTransitionCover.Source = previewMatchesTarget ? retainedCanvasPreview ?? document?.CoverImage : document?.CoverImage;
+        SetFileOpenCoverDisplay(previewMatchesTarget ? retainedCanvasPreview ?? document?.CoverImage : document?.CoverImage,
+            document?.CoverAccess == FileCoverAccess.Locked);
         // Keep the target preview opaque until the loaded canvas is ready.
         FileOpenTransitionLayer.Opacity = 1;
         FileOpenTransitionLayer.Visibility = Visibility.Visible;
@@ -79,6 +81,15 @@ public sealed partial class MainWindow
         CanvasWebView.IsHitTestVisible = false;
         CanvasToolbar.Opacity = 0;
         CanvasToolbar.IsHitTestVisible = false;
+    }
+
+    private void SetFileOpenCoverDisplay(ImageSource? image, bool locked)
+    {
+        FileOpenTransitionCover.Source = locked ? null : image;
+        FileOpenLockIcon.Visibility = locked ? Visibility.Visible : Visibility.Collapsed;
+        bool showLoading = !locked && image is null;
+        FileOpenLoadingPanel.Visibility = showLoading ? Visibility.Visible : Visibility.Collapsed;
+        FileOpenLoadingRing.IsActive = showLoading;
     }
 
     private void StartFileOpenTransition(FileOpenTransition? transition)
@@ -147,6 +158,7 @@ public sealed partial class MainWindow
         CanvasWebView.Opacity = 1;
         FileOpenTransitionLayer.Visibility = Visibility.Collapsed;
         FileOpenTransitionCover.Source = null;
+        FileOpenLoadingRing.IsActive = false;
         activeFileOpenTransition = null;
         CanvasWebView.IsHitTestVisible = true;
         CanvasToolbar.IsHitTestVisible = true;
@@ -174,6 +186,7 @@ public sealed partial class MainWindow
         FileOpenTransitionLayer.Opacity = 0;
         FileOpenTransitionLayer.Visibility = Visibility.Collapsed;
         FileOpenTransitionCover.Source = null;
+        FileOpenLoadingRing.IsActive = false;
         if (restoreCanvas)
         {
             CanvasWebView.Opacity = 1;

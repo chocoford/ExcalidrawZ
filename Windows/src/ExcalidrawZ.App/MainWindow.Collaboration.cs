@@ -342,7 +342,7 @@ public sealed partial class MainWindow
             if (!collaborationSessions.TryGetValue(room.RoomId, out CanvasSession? session)) return;
             if (!session.IsFaulted)
             {
-                if (!await SaveCanvasDocumentAsync(session, force: false, "disconnectRoom")) return;
+                if (!await SaveCanvasDocumentAsync(session, "disconnectRoom")) return;
                 await CacheCollaborationPreviewAsync(session);
             }
             collaborationSessions.Remove(room.RoomId);
@@ -364,7 +364,7 @@ public sealed partial class MainWindow
         if (isDisposed) return;
         DrawingBrowserLocation[] groups = libraryEntries.Where(entry => entry.IsDirectory)
             .OrderBy(entry => !string.Equals(entry.Path, defaultGroupPath, StringComparison.OrdinalIgnoreCase))
-            .Select(entry => new DrawingBrowserLocation(entry.Name, entry.Path)).ToArray();
+            .Select(entry => new DrawingBrowserLocation(GetGroupDisplayName(entry.Path), entry.Path)).ToArray();
         DrawingBrowserLocation[] localFolders = LinkedStorageHeader.MenuItems.OfType<NavigationViewItem>()
             .Select(item => item.DataContext).OfType<SidebarLinkedFolderItem>()
             .Select(folder => new DrawingBrowserLocation(folder.DisplayName, folder.Path)).ToArray();
@@ -424,7 +424,7 @@ public sealed partial class MainWindow
         }
         else
         {
-            content = await File.ReadAllBytesAsync(sourcePath);
+            content = (await ReadProtectedDrawingAsync(sourcePath)).Content;
             _ = ExcalidrawDocument.Parse(System.Text.Encoding.UTF8
                 .GetString(content)
                 .TrimStart('\uFEFF'));
@@ -551,7 +551,7 @@ public sealed partial class MainWindow
         flyout.Items.Add(MenuItem("Copy invitation link", "\uE71B", () =>
         {
             DataPackage package = new();
-            package.SetText(room.InvitationUrl);
+            package.SetText(new CollaborationRoomLink(room.RoomId, room.Name).AppInvitationUrl);
             Clipboard.SetContent(package);
             ViewModel.StatusText = "Invitation link copied";
         }));

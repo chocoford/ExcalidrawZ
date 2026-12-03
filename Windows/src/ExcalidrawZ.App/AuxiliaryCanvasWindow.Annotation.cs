@@ -18,13 +18,15 @@ public sealed partial class AuxiliaryCanvasWindow
     private bool annotationBusy;
     private bool annotationCloseRequested;
     private Image? frozenBackground;
-    private Border? annotationRegionOutline;
+    private ScreenAnnotationRegionView? annotationRegionView;
+    private RectInt32? lastAnnotationCaptureRegion;
     private RectInt32 annotationDisplayBounds;
     private DesktopCapture? frozenCapture;
     private string annotationSaveStage = "Preparing to save";
+    private RectInt32? annotationCaptureRegion;
     internal bool IsAnnotationFrozen => frozenCapture is not null;
     internal CancellationToken AnnotationCancellation => cancellation.Token;
-    internal RectInt32? AnnotationCaptureRegion => annotationOptions?.CaptureRegion;
+    internal RectInt32? AnnotationCaptureRegion => annotationCaptureRegion;
     internal ScreenAnnotationViewportArea? AnnotationExportArea => AnnotationCaptureRegion is { } area
         ? ScreenAnnotationViewportArea.FromPixels(area.X, area.Y, area.Width, area.Height,
             annotationDisplayBounds.Width, annotationDisplayBounds.Height, CanvasWidth, CanvasHeight) : null;
@@ -32,6 +34,7 @@ public sealed partial class AuxiliaryCanvasWindow
     internal void EnableScreenAnnotation(RectInt32 bounds, ScreenAnnotationSessionOptions options)
     {
         annotationOptions = options;
+        annotationCaptureRegion = options.CaptureRegion;
         annotationDisplayBounds = bounds;
         root.RequestedTheme = options.Theme;
         var renderArea = options.CaptureRegion;
@@ -48,13 +51,19 @@ public sealed partial class AuxiliaryCanvasWindow
         view.Resources["BrushForThemeBackgroundColor_HC"] = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
         frozenBackground = new Image { Stretch = Stretch.Fill, IsHitTestVisible = false };
         Grid.SetRow(frozenBackground, 1); root.Children.Insert(0, frozenBackground);
-        if (options.CaptureRegion is not null)
         {
-            annotationRegionOutline = new Border { BorderBrush = new SolidColorBrush(Microsoft.UI.Colors.White),
-                BorderThickness = new Thickness(1), IsHitTestVisible = false,
-                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
-            Grid.SetRow(annotationRegionOutline, 1); Microsoft.UI.Xaml.Controls.Canvas.SetZIndex(annotationRegionOutline, 1);
-            root.Children.Add(annotationRegionOutline);
+            annotationRegionView = new() { Visibility = Visibility.Collapsed };
+            annotationRegionView.SelectionChanged += area =>
+            {
+                if (CanvasWidth <= 0 || CanvasHeight <= 0) return;
+                int left = Math.Clamp((int)Math.Round(area.X * bounds.Width / CanvasWidth), 0, bounds.Width - 1), top = Math.Clamp((int)Math.Round(area.Y * bounds.Height / CanvasHeight), 0, bounds.Height - 1);
+                int right = Math.Clamp((int)Math.Round((area.X + area.Width) * bounds.Width / CanvasWidth), left + 1, bounds.Width), bottom = Math.Clamp((int)Math.Round((area.Y + area.Height) * bounds.Height / CanvasHeight), top + 1, bounds.Height);
+                annotationCaptureRegion = new(left, top, right - left, bottom - top);
+            };
+            annotationRegionView.InteractionStarted += HideAnnotationSelection;
+            annotationRegionView.InteractionCompleted += () => view.Focus(FocusState.Programmatic);
+            Grid.SetRow(annotationRegionView, 1); Microsoft.UI.Xaml.Controls.Canvas.SetZIndex(annotationRegionView, 1000);
+            root.Children.Add(annotationRegionView);
         }
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
@@ -76,6 +85,13 @@ public sealed partial class AuxiliaryCanvasWindow
         annotationToolbar.CloseRequested += (_, _) => Close();
         annotationToolbar.RestoreCanvasFocus += (_, _) => { if (!closed && !annotationBusy) view.Focus(FocusState.Programmatic); };
         annotationToolbar.SaveRequested += (_, _) => SaveAnnotation();
+        annotationToolbar.SetCaptureArea(annotationCaptureRegion is not null);
+        annotationToolbar.CaptureAreaRequested += (_, area) => _ = RunAnnotationActionAsync("Choosing capture range…", () => ChooseAnnotationAreaAsync(area));
+        annotationToolbar.ChooseFileRequested += (_, _) => _ = RunAnnotationActionAsync("Choosing a drawing…", async () =>
+        {
+            if (options.ChooseFileAsync is not null && await options.ChooseFileAsync() is { } path) annotationToolbar.SelectFile(path);
+            return null;
+        });
         annotationToolbar.FreezeRequested += (_, _) =>
         {
             // ToggleButton clicks change IsChecked before the capture has succeeded.
@@ -88,24 +104,71 @@ public sealed partial class AuxiliaryCanvasWindow
         });
         annotationToolbar.PreferencesChanged += (_, value) => _ = PersistAnnotationAsync(() => options.PreferencesChangedAsync(value));
         annotationToolbar.PlacementChanged += (_, value) => _ = PersistAnnotationAsync(() => options.PlacementChangedAsync(value));
-        Grid.SetRow(annotationToolbar, 1); Microsoft.UI.Xaml.Controls.Canvas.SetZIndex(annotationToolbar, 10); root.Children.Add(annotationToolbar);
+        Grid.SetRow(annotationToolbar, 1); Microsoft.UI.Xaml.Controls.Canvas.SetZIndex(annotationToolbar, 2000); root.Children.Add(annotationToolbar);
         InitializeAnnotationSelection();
         root.SizeChanged += (_, _) => { annotationToolbar.UpdateViewport(); UpdateAnnotationRegion(); };
         view.SizeChanged += (_, _) => UpdateAnnotationRegion();
         KeyboardAccelerator escape = new() { Key = Windows.System.VirtualKey.Escape };
-        escape.Invoked += (_, args) => { args.Handled = true;
+        escape.Invoked += (_, args) => { if (annotationBusy) return; args.Handled = true;
             if (annotationSelectionPanel?.CloseOpenFlyout() != true && !annotationToolbar.CloseOpenFlyout()) Close();
         }; root.KeyboardAccelerators.Add(escape);
     }
 
     private void UpdateAnnotationRegion()
     {
-        if (CanvasWidth <= 0 || CanvasHeight <= 0 || AnnotationExportArea is not { } area) return;
-        Windows.Foundation.Rect rectangle = new(area.X, area.Y, area.Width, area.Height);
-        view.Clip = new RectangleGeometry { Rect = rectangle };
-        frozenBackground!.Clip = new RectangleGeometry { Rect = rectangle };
-        annotationRegionOutline!.Width = area.Width; annotationRegionOutline.Height = area.Height;
-        annotationRegionOutline.Margin = new Thickness(area.X, area.Y, 0, 0);
+        if (CanvasWidth <= 0 || CanvasHeight <= 0) return;
+        if (AnnotationExportArea is not { } area)
+        {
+            annotationPresentation!.SetRenderPoint(0, 0);
+            view.Clip = null; frozenBackground!.Clip = null;
+            annotationRegionView!.Visibility = Visibility.Collapsed; return;
+        }
+        annotationRegionView!.Visibility = Visibility.Visible;
+        if (annotationCaptureRegion is { } pixels) annotationPresentation!.SetRenderPoint(pixels.X + pixels.Width / 2, pixels.Y + pixels.Height / 2);
+        view.Clip = null; frozenBackground!.Clip = null;
+        annotationRegionView.SetSelection(area);
+    }
+
+    private Task<string?> ChooseAnnotationAreaAsync(bool area)
+    {
+        if (!area)
+        {
+            lastAnnotationCaptureRegion = annotationCaptureRegion;
+            annotationCaptureRegion = null; UpdateAnnotationRegion(); annotationToolbar!.SetCaptureArea(false); return Task.FromResult<string?>(null);
+        }
+        annotationRegionView!.Visibility = Visibility.Visible;
+        if (lastAnnotationCaptureRegion is { } previous) annotationCaptureRegion = previous;
+        else
+        {
+            var initial = ScreenAnnotationRegionGeometry.Initial(CanvasWidth, CanvasHeight);
+            annotationCaptureRegion = new((int)(initial.X * annotationDisplayBounds.Width / CanvasWidth), (int)(initial.Y * annotationDisplayBounds.Height / CanvasHeight),
+                (int)(initial.Width * annotationDisplayBounds.Width / CanvasWidth), (int)(initial.Height * annotationDisplayBounds.Height / CanvasHeight));
+        }
+        UpdateAnnotationRegion(); annotationToolbar!.SetCaptureArea(true); return Task.FromResult<string?>(null);
+    }
+
+    internal Microsoft.UI.Xaml.XamlRoot AnnotationXamlRoot => root.XamlRoot;
+
+    internal async Task<JsonObject> CreateAnnotationDocumentAsync(DesktopCapture image, string mimeType, string mode, CancellationToken token)
+    {
+        var area = AnnotationExportArea;
+        var reply = await host.Client.RequestAsync(BridgeMessage.Create(BridgeEvents.PrepareScreenAnnotation, new
+        {
+            contextId,
+            options = new { mode,
+                image = new { dataURL = $"data:{mimeType};base64," + Convert.ToBase64String(image.Png), mimeType,
+                    width = image.Width, height = image.Height, created = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() },
+                viewportRect = new { x = 0, y = 0, width = CanvasWidth, height = CanvasHeight },
+                selectionRect = area is { } selected ? new { x = selected.X, y = selected.Y, width = selected.Width, height = selected.Height } : null }
+        }), BridgeEvents.ScreenAnnotationPrepared, TimeSpan.FromSeconds(30), token);
+        return JsonNode.Parse(reply.GetProperty("document").GetRawText())!.AsObject();
+    }
+
+    internal async Task<T> ShowAnnotationDialogAsync<T>(Func<Task<T>> show)
+    {
+        annotationPresentation!.Reveal();
+        try { return await show(); }
+        finally { if (!closed) annotationPresentation.Conceal(); }
     }
 
     private void SaveAnnotation()
@@ -158,9 +221,9 @@ public sealed partial class AuxiliaryCanvasWindow
         RecordAnnotationSaveEvent(stage);
     }
 
+    [System.Diagnostics.Conditional("DEBUG")]
     internal void RecordAnnotationSaveEvent(string stage, Exception? error = null)
     {
-#if DEBUG
         try
         {
             // Development diagnostics contain stages/errors only, never drawing or clipboard data.
@@ -170,7 +233,6 @@ public sealed partial class AuxiliaryCanvasWindow
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         { System.Diagnostics.Debug.WriteLine(exception.Message); }
-#endif
     }
 
     private async Task RunAnnotationActionAsync(string message, Func<Task<string?>> action)
@@ -180,6 +242,7 @@ public sealed partial class AuxiliaryCanvasWindow
         HideAnnotationSelection();
         string? result = null; bool error = false;
         try { result = await action(); }
+        catch (OperationCanceledException) { }
         catch (Exception exception) { result = exception.Message; error = true; }
         finally
         {

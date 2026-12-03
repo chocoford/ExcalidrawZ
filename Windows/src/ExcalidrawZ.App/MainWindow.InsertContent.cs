@@ -106,6 +106,7 @@ public sealed partial class MainWindow
             await InsertContentAsync(contextId, payload, token);
             ViewModel.StatusText = "Math inserted";
         });
+        if (PrivateServiceConfiguration.AiConfigured) content.ConfigureGeneration(GenerateLatexAsync);
         ContentDialog dialog = new()
         {
             XamlRoot = xamlRoot, RequestedTheme = RootGrid.ActualTheme, Content = content,

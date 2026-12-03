@@ -23,38 +23,19 @@ public sealed partial class SettingsView
     private StackPanel Section(string title)
     {
         StackPanel section = new() { Spacing = 6 };
-        section.Children.Add(Text(title, "SettingsSectionHeaderStyle"));
+        if (title.Length > 0) section.Children.Add(Text(title, "SettingsSectionHeaderStyle"));
         SettingsContent.Children.Add(section);
         return section;
     }
 
     private static void Row(StackPanel section, string title, string description, FrameworkElement? control = null)
     {
-        Grid grid = new() { ColumnSpacing = 20, RowSpacing = 10 };
-        grid.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
-        grid.RowDefinitions.Add(new() { Height = GridLength.Auto });
-        grid.RowDefinitions.Add(new() { Height = GridLength.Auto });
-        StackPanel caption = Caption(title, description);
-        grid.Children.Add(caption);
-        if (control is not null)
+        var group = section.Children.OfType<SettingsFormGroup>().FirstOrDefault();
+        if (group is null)
         {
-            Grid.SetColumn(control, 1);
-            control.VerticalAlignment = VerticalAlignment.Center;
-            AutomationProperties.SetName(control, title);
-            grid.Children.Add(control);
-            grid.SizeChanged += (_, args) =>
-            {
-                bool narrow = args.NewSize.Width < 600;
-                Grid.SetColumnSpan(caption, narrow ? 2 : 1);
-                Grid.SetRow(control, narrow ? 1 : 0);
-                Grid.SetColumn(control, narrow ? 0 : 1);
-                Grid.SetColumnSpan(control, narrow ? 2 : 1);
-                control.HorizontalAlignment = narrow ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-                control.MaxWidth = Math.Max(1, args.NewSize.Width);
-            };
+            group = new(); section.Children.Add(group);
         }
-        section.Children.Add(new Border { Style = Resource<Style>("SettingsCardStyle"), Child = grid });
+        group.Add(SettingsFormLayout.Row(title, description, control));
     }
 
     private static ComboBox Choice(
@@ -110,35 +91,57 @@ public sealed partial class SettingsView
 
     private static ToggleSwitch DisabledToggle() => new() { IsEnabled = false, IsOn = false };
 
+    private static RadioButtons AppearanceChoice(string selected, Action<string> changed)
+    {
+        string[] ids = ["light", "dark", "system"];
+        RadioButtons choice = new() { ItemsSource = new[] { "Light", "Dark", "Automatic" }, MaxColumns = 3, SelectedIndex = Array.IndexOf(ids, selected) };
+        choice.SelectionChanged += (_, _) => { if (choice.SelectedIndex >= 0) changed(ids[choice.SelectedIndex]); };
+        return choice;
+    }
+
     private void BuildGeneral()
     {
         var appearance = Section("Appearance");
-        (string, string)[] themes = [("system", "Automatic"), ("light", "Light"), ("dark", "Dark")];
-        Row(appearance, "App appearance", "", Choice(themes, Preferences.AppTheme, value =>
+        Row(appearance, "App appearance", "", AppearanceChoice(Preferences.AppTheme, value =>
         {
             Preferences.AppTheme = value;
             SavePreferences();
         }));
-        Row(appearance, "Excalidraw appearance", "", Choice(themes, Preferences.CanvasTheme, value =>
+        Row(appearance, "Excalidraw appearance", "", AppearanceChoice(Preferences.CanvasTheme, value =>
         {
             Preferences.CanvasTheme = value;
             SavePreferences();
         }));
 
-        var folders = Section("Folders");
-        Row(folders, "Folder structure", "Windows currently uses the tree structure.",
-            Choice([("disclosure", "Disclosure groups"), ("tree", "Tree structure")], "tree"));
         var shortcuts = Section("Keyboard shortcuts");
-        Row(shortcuts, "Screen annotation", Preferences.AnnotationShortcutEnabled ? "A global shortcut can start or close screen annotation." : "Global shortcut is disabled.",
-            Command("Record shortcut", () => { if (RecordAnnotationShortcut is { } record) _ = record(); }));
-        Row(shortcuts, "Disable screen annotation shortcut", "The Tools menu remains available.",
-            Command("Disable", () => { Preferences.AnnotationShortcutEnabled = false; SavePreferences(); }));
+        string ShortcutLabel()
+        {
+            if (!Preferences.AnnotationShortcutEnabled) return "Record shortcut";
+            List<string> parts = []; uint flags = Preferences.AnnotationShortcutModifiers;
+            if ((flags & 2) != 0) parts.Add("Ctrl"); if ((flags & 1) != 0) parts.Add("Alt"); if ((flags & 4) != 0) parts.Add("Shift"); if ((flags & 8) != 0) parts.Add("Win");
+            parts.Add(((Windows.System.VirtualKey)Preferences.AnnotationShortcutKey).ToString()); return string.Join(" + ", parts);
+        }
+        StackPanel shortcut = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
+        Button recordShortcut = new() { Content = ShortcutLabel() };
+        recordShortcut.Click += async (_, _) => { if (RecordAnnotationShortcut is { } record) { await record(); recordShortcut.Content = ShortcutLabel(); } };
+        shortcut.Children.Add(recordShortcut); shortcut.Children.Add(IconCommand("Disable screen annotation shortcut", "\uE711", () => { Preferences.AnnotationShortcutEnabled = false; SavePreferences(); recordShortcut.Content = ShortcutLabel(); }));
+        Row(shortcuts, "Screen annotation", "", shortcut);
+        var folders = Section("");
+        Row(folders, "Folder structure", "", Choice([("disclosure", "Disclosure groups"), ("tree", "Tree structure")], Preferences.FolderStructure, value => { Preferences.FolderStructure = value; SavePreferences(); }));
+        folders.Children.Add(new FolderStructurePreview());
         var help = Section("Help");
-        Row(help, "Feature tips", "Contextual feature tips are not available on Windows yet.",
-            Command("Reset feature tips", null, "\uE777"));
+        ToggleSwitch tips = new() { IsOn = Preferences.FeatureTipsEnabled };
+        tips.Toggled += (_, _) => { Preferences.FeatureTipsEnabled = tips.IsOn; SavePreferences(); };
+        StackPanel tipActions = new() { Orientation = Orientation.Horizontal, Spacing = 8 }; tipActions.Children.Add(tips);
+        tipActions.Children.Add(Command("Reset tips", () => { Preferences.DismissedFeatureTips = []; SavePreferences(); }, "\uE777"));
+        Row(help, "Feature tips", "Show contextual tips while working on a drawing.", tipActions);
         var updates = Section("Updates");
         Row(updates, "Automatically check for updates", "Automatic updates are not available in this Windows build.",
             DisabledToggle());
         Row(updates, "Check for updates", "", Command("Check for updates", null, "\uE72C"));
+        var library = Section("My Files");
+        StackPanel syncControls = new() { Orientation = Orientation.Horizontal, Spacing = 8 }; syncControls.Children.Add(DisabledToggle());
+        syncControls.Children.Add(Command("Choose provider", () => CloudSyncRequested?.Invoke(this, EventArgs.Empty), "\uE753"));
+        Row(library, "Cloud sync", "Coming soon. Your files are stored on this device.", syncControls);
     }
 }

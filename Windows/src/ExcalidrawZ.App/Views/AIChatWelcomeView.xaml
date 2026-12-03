@@ -125,7 +125,7 @@
             </Viewbox>
             <Border Grid.Column="2" Height="1" VerticalAlignment="Center" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
           </Grid>
-          <Button Content="Coming soon" IsEnabled="False" MinHeight="44" CornerRadius="22" Margin="0,0,0,20"
+          <Button x:Name="StartButton" Content="Coming soon" IsEnabled="False" MinHeight="44" CornerRadius="22" Margin="0,0,0,20"
             HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Style="{StaticResource AccentButtonStyle}" />
           <StackPanel Spacing="10">
             <Border Style="{StaticResource WelcomeFeatureStyle}">

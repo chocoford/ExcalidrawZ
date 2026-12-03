@@ -19,6 +19,7 @@
       <KeyboardAccelerator Invoked="WindowMenuKeyboardAccelerator_Invoked" Key="O" Modifiers="Control" />
       <KeyboardAccelerator Invoked="WindowMenuKeyboardAccelerator_Invoked" Key="S" Modifiers="Control" />
       <KeyboardAccelerator Invoked="WindowMenuKeyboardAccelerator_Invoked" Key="W" Modifiers="Control" />
+      <KeyboardAccelerator Invoked="WindowMenuKeyboardAccelerator_Invoked" Key="P" Modifiers="Control" />
     </Grid.KeyboardAccelerators>
     <Grid x:Name="AppTitleBar" Grid.Row="0" Padding="8,0,148,0" Background="Transparent"
       ColumnDefinitions="Auto,Auto,*,64" SizeChanged="AppTitleBar_SizeChanged">
@@ -57,7 +58,7 @@
         HorizontalScrollMode="Auto" VerticalScrollMode="Disabled" VerticalAlignment="Center" SizeChanged="AppMenuHost_SizeChanged">
         <MenuBar x:Name="AppMenuBar" FontSize="12" Background="Transparent" Padding="0" />
       </ScrollViewer>
-      <TextBlock x:Name="AppTitleText" Grid.Column="2" Margin="12,0" MaxWidth="180" Text="ExcalidrawZ"
+      <TextBlock x:Name="AppTitleText" Grid.Column="2" Margin="12,0" MaxWidth="180" Visibility="Collapsed"
         VerticalAlignment="Center" HorizontalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}"
         TextTrimming="CharacterEllipsis" IsHitTestVisible="False" />
 
@@ -335,7 +336,7 @@
       IsBackButtonVisible="Collapsed"
       IsPaneOpen="True"
       IsPaneToggleButtonVisible="True"
-      IsSettingsVisible="False"
+      IsSettingsVisible="True"
       DragOver="Sidebar_DragOver"
       Drop="Sidebar_Drop"
       Expanding="ShellNavigationView_Expanding"
@@ -377,7 +378,6 @@
         <controls:NavigationViewItem
           x:Name="HomeNavigationItem"
           Content="Home"
-          IsSelected="True"
           Tag="Home">
           <controls:NavigationViewItem.Icon>
             <SymbolIcon Symbol="Home" />
@@ -391,12 +391,14 @@
             <FontIcon Glyph="&#xE716;" />
           </controls:NavigationViewItem.Icon>
         </controls:NavigationViewItem>
+        <views:TemporaryFilesNavigationItem x:Name="TemporaryFilesHeader" RowInvoked="SidebarNavigationItem_RowInvoked" />
         <controls:NavigationViewItemSeparator />
 
-        <controls:NavigationViewItem
+        <views:SidebarNavigationItem
           x:Name="MyFilesHeader"
+          ExpandsOnRowInvoke="True"
           IsExpanded="True"
-          IsTabStop="False"
+          IsTabStop="True"
           SelectsOnInvoked="False">
           <controls:NavigationViewItem.Icon>
             <FontIcon
@@ -424,14 +426,22 @@
               </Button>
             </Grid>
           </controls:NavigationViewItem.Content>
-        </controls:NavigationViewItem>
+          <controls:NavigationViewItem.MenuItems>
+            <controls:NavigationViewItem
+              x:Name="TrashNavigationItem"
+              Content="Recently Deleted"
+              Icon="Delete"
+              Visibility="Collapsed" />
+          </controls:NavigationViewItem.MenuItems>
+        </views:SidebarNavigationItem>
 
         <controls:NavigationViewItemSeparator />
 
-        <controls:NavigationViewItem
+        <views:SidebarNavigationItem
           x:Name="LinkedStorageHeader"
+          ExpandsOnRowInvoke="True"
           IsExpanded="True"
-          IsTabStop="False"
+          IsTabStop="True"
           SelectsOnInvoked="False">
           <controls:NavigationViewItem.Icon>
             <FontIcon
@@ -448,6 +458,7 @@
                 FontWeight="SemiBold"
                 Text="Linked Storage" />
               <Button
+                x:Name="LinkedStorageAddButton"
                 Grid.Column="1"
                 Width="28"
                 Height="28"
@@ -455,38 +466,6 @@
                 Style="{StaticResource SubtleButtonStyle}"
                 ToolTipService.ToolTip="Add storage">
                 <FontIcon FontSize="12" Glyph="&#xE710;" />
-                <Button.Flyout>
-                  <MenuFlyout Placement="BottomEdgeAlignedRight">
-                    <MenuFlyoutItem
-                      Click="LinkLocalFolderMenuItem_Click"
-                      Text="Link local folder">
-                      <MenuFlyoutItem.Icon>
-                        <FontIcon Glyph="&#xE8B7;" />
-                      </MenuFlyoutItem.Icon>
-                    </MenuFlyoutItem>
-                    <MenuFlyoutSeparator />
-                    <MenuFlyoutSubItem Text="Cloud storage">
-                      <MenuFlyoutSubItem.Icon>
-                        <FontIcon Glyph="&#xE753;" />
-                      </MenuFlyoutSubItem.Icon>
-                      <MenuFlyoutItem IsEnabled="False" Text="OneDrive">
-                        <MenuFlyoutItem.Icon>
-                          <ImageIcon Source="ms-appx:///Assets/CloudStorage/OneDrive.png" />
-                        </MenuFlyoutItem.Icon>
-                      </MenuFlyoutItem>
-                      <MenuFlyoutItem IsEnabled="False" Text="Dropbox">
-                        <MenuFlyoutItem.Icon>
-                          <ImageIcon Source="ms-appx:///Assets/CloudStorage/Dropbox.png" />
-                        </MenuFlyoutItem.Icon>
-                      </MenuFlyoutItem>
-                      <MenuFlyoutItem IsEnabled="False" Text="WebDAV (Beta)">
-                        <MenuFlyoutItem.Icon>
-                          <ImageIcon Source="ms-appx:///Assets/CloudStorage/WebDAV.png" />
-                        </MenuFlyoutItem.Icon>
-                      </MenuFlyoutItem>
-                    </MenuFlyoutSubItem>
-                  </MenuFlyout>
-                </Button.Flyout>
               </Button>
             </Grid>
           </controls:NavigationViewItem.Content>
@@ -552,6 +531,7 @@
                         TextWrapping="Wrap" />
 
                       <Button
+                        x:Name="LinkedStorageEmptyAddButton"
                         MinWidth="154"
                         Height="36"
                         HorizontalAlignment="Center"
@@ -560,36 +540,6 @@
                           <FontIcon FontSize="13" Glyph="&#xE71B;" />
                           <TextBlock Text="Add storage" />
                         </StackPanel>
-                        <Button.Flyout>
-                          <MenuFlyout Placement="Bottom">
-                            <MenuFlyoutItem Click="LinkLocalFolderMenuItem_Click" Text="Link local folder">
-                              <MenuFlyoutItem.Icon>
-                                <FontIcon Glyph="&#xE8B7;" />
-                              </MenuFlyoutItem.Icon>
-                            </MenuFlyoutItem>
-                            <MenuFlyoutSeparator />
-                            <MenuFlyoutSubItem Text="Cloud storage">
-                              <MenuFlyoutSubItem.Icon>
-                                <FontIcon Glyph="&#xE753;" />
-                              </MenuFlyoutSubItem.Icon>
-                              <MenuFlyoutItem IsEnabled="False" Text="OneDrive">
-                                <MenuFlyoutItem.Icon>
-                                  <ImageIcon Source="ms-appx:///Assets/CloudStorage/OneDrive.png" />
-                                </MenuFlyoutItem.Icon>
-                              </MenuFlyoutItem>
-                              <MenuFlyoutItem IsEnabled="False" Text="Dropbox">
-                                <MenuFlyoutItem.Icon>
-                                  <ImageIcon Source="ms-appx:///Assets/CloudStorage/Dropbox.png" />
-                                </MenuFlyoutItem.Icon>
-                              </MenuFlyoutItem>
-                              <MenuFlyoutItem IsEnabled="False" Text="WebDAV (Beta)">
-                                <MenuFlyoutItem.Icon>
-                                  <ImageIcon Source="ms-appx:///Assets/CloudStorage/WebDAV.png" />
-                                </MenuFlyoutItem.Icon>
-                              </MenuFlyoutItem>
-                            </MenuFlyoutSubItem>
-                          </MenuFlyout>
-                        </Button.Flyout>
                       </Button>
                     </StackPanel>
                   </Grid>
@@ -598,11 +548,12 @@
           </controls:NavigationViewItemHeader.Content>
             </controls:NavigationViewItemHeader>
           </controls:NavigationViewItem.MenuItems>
-        </controls:NavigationViewItem>
+        </views:SidebarNavigationItem>
       </controls:NavigationView.MenuItems>
 
       <controls:NavigationView.PaneFooter>
-        <Grid HorizontalAlignment="Stretch" ColumnDefinitions="*,Auto">
+        <Grid x:Name="SidebarPaneFooter" Style="{StaticResource SidebarPaneFooterStyle}" ColumnDefinitions="*,Auto"
+          Loaded="SidebarPaneFooter_Loaded" SizeChanged="SidebarPaneFooter_SizeChanged">
           <Button
             HorizontalAlignment="Left"
             AutomationProperties.Name="Sort files"
@@ -611,19 +562,20 @@
             ToolTipService.ToolTip="Sort files">
             <FontIcon FontSize="16" Glyph="&#xE8CB;" />
           </Button>
-          <Button
+          <ToggleButton
+            x:Name="SettingsButton"
             Grid.Column="1"
             HorizontalAlignment="Right"
             AutomationProperties.Name="Settings"
             Click="SettingsButton_Click"
-            Style="{StaticResource SubtleButtonStyle}"
+            Style="{StaticResource SidebarSettingsButtonStyle}"
             ToolTipService.ToolTip="Settings">
             <FontIcon FontSize="16" Glyph="&#xE713;" />
-          </Button>
+          </ToggleButton>
         </Grid>
       </controls:NavigationView.PaneFooter>
 
-      <Grid Background="Transparent">
+      <Grid x:Name="PagesHost" Background="Transparent">
         <ScrollViewer
           x:Name="HomePage"
           HorizontalScrollBarVisibility="Disabled"
@@ -678,10 +630,14 @@
                 <ListView
                   x:Name="HomeRecentDocumentsList"
                   ItemsSource="{x:Bind ViewModel.RecentDocuments, Mode=OneWay}"
+                  Padding="0,0,0,12"
                   SelectionMode="None"
                   ScrollViewer.CanContentRenderOutsideBounds="True"
                   ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                  ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                  ScrollViewer.HorizontalScrollMode="Enabled"
+                  ScrollViewer.IsHorizontalRailEnabled="True"
+                  ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                  ScrollViewer.VerticalScrollMode="Disabled">
                   <ListView.Resources>
                     <SolidColorBrush x:Key="ListViewItemBackground" Color="Transparent" />
                     <SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="Transparent" />
@@ -834,14 +790,21 @@
           VerticalScrollBarVisibility="Auto"
           Visibility="Collapsed">
           <StackPanel Padding="48,42,48,56" Spacing="24">
-            <Grid ColumnDefinitions="*,Auto">
+            <Grid ColumnDefinitions="*,Auto,Auto">
               <TextBlock
                 x:Name="FileHomeTitleText"
                 Style="{StaticResource TitleTextBlockStyle}"
+                TextTrimming="CharacterEllipsis"
                 Text="default" />
+              <Button x:Name="FileHomeCloudRetryButton"
+                Grid.Column="1" Margin="0,0,8,0" Visibility="Collapsed"
+                AutomationProperties.Name="Retry cloud sync" ToolTipService.ToolTip="Retry cloud sync"
+                Click="RetryCloudFolder_Click" Style="{StaticResource SubtleButtonStyle}">
+                <FontIcon Glyph="&#xE72C;" />
+              </Button>
               <Button
                 x:Name="FileHomeMoreButton"
-                Grid.Column="1"
+                Grid.Column="2"
                 AutomationProperties.Name="More options"
                 Click="FileHomeMoreButton_Click"
                 Style="{StaticResource SubtleButtonStyle}"
@@ -850,7 +813,7 @@
               </Button>
             </Grid>
 
-            <CommandBar Background="Transparent" DefaultLabelPosition="Right">
+            <CommandBar x:Name="FileHomeCommandBar" Background="Transparent" DefaultLabelPosition="Right">
               <AppBarButton
                 Click="NewFileButton_Click"
                 Icon="Edit"
@@ -874,8 +837,59 @@
                 </AppBarButton.Flyout>
               </AppBarButton>
               <AppBarButton Click="NewFolderButton_Click" Icon="NewFolder" Label="New folder" />
-              <AppBarButton x:Name="RefreshLinkedFolderButton" Click="RefreshLinkedFolder_Click" Icon="Refresh" Label="Refresh" Visibility="Collapsed" />
             </CommandBar>
+
+            <InfoBar
+              x:Name="FileHomeGoogleDriveAccess"
+              IsClosable="False"
+              IsOpen="True"
+              Message="Google Drive only shows files you’ve granted access to."
+              Visibility="Collapsed">
+              <InfoBar.ActionButton>
+                <Button Click="GrantGoogleDriveAccess_Click" Content="Grant access…" />
+              </InfoBar.ActionButton>
+            </InfoBar>
+
+            <CommandBar x:Name="TemporaryFileHomeCommandBar" Background="Transparent" DefaultLabelPosition="Right" Visibility="Collapsed">
+              <AppBarButton Click="OpenButton_Click" Icon="OpenFile" Label="Open file…" />
+              <AppBarButton Click="CloseAllTemporaryFiles_Click" Icon="Cancel" Label="Close all" />
+            </CommandBar>
+
+            <GridView x:Name="FileHomeFoldersGrid" ItemsSource="{x:Bind ViewModel.GroupFolders, Mode=OneWay}" SelectionMode="None" Visibility="Collapsed">
+              <GridView.ItemContainerTransitions><TransitionCollection /></GridView.ItemContainerTransitions>
+              <GridView.Resources>
+                <SolidColorBrush x:Key="GridViewItemBackground" Color="Transparent" />
+                <SolidColorBrush x:Key="GridViewItemBackgroundPointerOver" Color="Transparent" />
+                <SolidColorBrush x:Key="GridViewItemBackgroundPressed" Color="Transparent" />
+                <SolidColorBrush x:Key="GridViewItemBackgroundSelected" Color="Transparent" />
+                <SolidColorBrush x:Key="GridViewItemBackgroundSelectedPointerOver" Color="Transparent" />
+                <SolidColorBrush x:Key="GridViewItemBackgroundSelectedPressed" Color="Transparent" />
+              </GridView.Resources>
+              <GridView.ItemContainerStyle>
+                <Style TargetType="GridViewItem" BasedOn="{StaticResource DefaultGridViewItemStyle}">
+                  <Setter Property="Margin" Value="0" /><Setter Property="Padding" Value="0" />
+                  <Setter Property="MinWidth" Value="0" /><Setter Property="MinHeight" Value="0" />
+                  <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                </Style>
+              </GridView.ItemContainerStyle>
+              <GridView.ItemsPanel><ItemsPanelTemplate><ItemsWrapGrid ItemWidth="240" ItemHeight="88" Orientation="Horizontal" /></ItemsPanelTemplate></GridView.ItemsPanel>
+              <GridView.ItemTemplate>
+                <DataTemplate>
+                  <Button Width="228" Height="76" Margin="0,0,12,12" Padding="14,10" CornerRadius="8"
+                    Style="{StaticResource SettingsNavigationCardStyle}" Click="FileHomeFolder_Click" ContextRequested="FileHomeFolder_ContextRequested"
+                    ToolTipService.ToolTip="{Binding DisplayName}" AutomationProperties.Name="{Binding DisplayName}">
+                    <Grid ColumnDefinitions="28,*,Auto" ColumnSpacing="12">
+                      <FontIcon Glyph="&#xE8B7;" FontSize="24" VerticalAlignment="Center" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                      <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Details}" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                      </StackPanel>
+                      <views:CloudSyncStatusView Grid.Column="2" Status="{Binding CloudStatus}" VerticalAlignment="Center" />
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </GridView.ItemTemplate>
+            </GridView>
 
             <Grid MinHeight="420">
               <GridView
@@ -931,8 +945,10 @@
                 VerticalAlignment="Center"
                 IsHitTestVisible="False"
                 Spacing="12">
-                <FontIcon HorizontalAlignment="Center" FontSize="44" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="&#xE8B7;" />
-                <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource BodyTextBlockStyle}" Text="No files in this folder yet." />
+                <ProgressRing x:Name="FileHomeLoadingRing" Width="28" Height="28" IsActive="False" Visibility="Collapsed" />
+                <FontIcon x:Name="FileHomeEmptyIcon" HorizontalAlignment="Center" FontSize="44" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="&#xE8B7;" />
+                <TextBlock x:Name="FileHomeEmptyText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource BodyTextBlockStyle}"
+                  MaxWidth="420" TextWrapping="Wrap" TextAlignment="Center" Text="No files in this folder yet." />
               </StackPanel>
             </Grid>
           </StackPanel>
@@ -1256,10 +1272,16 @@
                     x:Name="FileOpenTransitionSurface"
                     Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
                     IsHitTestVisible="False">
-                    <Image
-                      x:Name="FileOpenTransitionCover"
-                      IsHitTestVisible="False"
-                      Stretch="UniformToFill" />
+                    <Grid>
+                      <Image x:Name="FileOpenTransitionCover" IsHitTestVisible="False" Stretch="UniformToFill" />
+                      <FontIcon x:Name="FileOpenLockIcon" Glyph="&#xE72E;" FontSize="40" Visibility="Collapsed"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.Name="Locked drawing"
+                        HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+                      <StackPanel x:Name="FileOpenLoadingPanel" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" Visibility="Collapsed">
+                        <ProgressRing x:Name="FileOpenLoadingRing" Width="28" Height="28" IsActive="False" />
+                        <TextBlock Text="Opening drawing…" AutomationProperties.LiveSetting="Polite" />
+                      </StackPanel>
+                    </Grid>
                   </Border>
                 </Grid>
 
@@ -1278,6 +1300,18 @@
                     </StackPanel>
                   </Border>
                 </Grid>
+
+                <Border x:Name="CanvasCloudStatusSurface" Canvas.ZIndex="2" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                  Margin="0,0,16,18" Padding="10,7" CornerRadius="16" Visibility="Collapsed"
+                  Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                  <views:CloudSyncStatusView x:Name="CanvasCloudStatus" ShowText="True" />
+                </Border>
+
+                <Border x:Name="ViewerControlsSurface" Canvas.ZIndex="2" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                  Margin="0,0,16,62" Padding="6" CornerRadius="12" Visibility="Collapsed"
+                  Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                  <views:CanvasViewerControls x:Name="ViewerControlsControl" />
+                </Border>
 
                 <StackPanel
                   x:Name="TrailingSidebarControls"
@@ -1512,6 +1546,7 @@
                     <views:FileHistoryPanel x:Name="CanvasHistoryPanel" Visibility="Collapsed" />
                     <views:PresentationPanel x:Name="CanvasPresentationPanel" Visibility="Collapsed" />
                     <views:AIChatWelcomeView x:Name="CanvasAiChatWelcomePanel" Visibility="Collapsed" />
+                    <views:AIChatView x:Name="CanvasAiChatPanel" Visibility="Collapsed" />
                     <views:PresentationWelcomeView x:Name="PresentationUpgradePanel" Visibility="Collapsed"
                       UpgradeRequested="PresentationWelcome_UpgradeRequested" />
                     <ScrollViewer

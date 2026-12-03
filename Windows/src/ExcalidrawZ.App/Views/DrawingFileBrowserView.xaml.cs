@@ -25,6 +25,7 @@ public sealed partial class DrawingFileBrowserView : UserControl, IDisposable
     private DrawingBrowserLocation? currentRoot;
     private long folderGeneration;
     private bool isDisposed;
+    private string actionLabel = "Create room", busyLabel = "Creating…", errorTitle = "Could not create room";
 
     public DrawingFileBrowserView(
         IReadOnlyList<DrawingBrowserLocation> groups,
@@ -44,6 +45,17 @@ public sealed partial class DrawingFileBrowserView : UserControl, IDisposable
     }
 
     public event EventHandler? CloseRequested;
+    public event EventHandler? BrowseRequested;
+
+    public void ConfigureAsFilePicker()
+    {
+        TitleLabel.Text = "Save annotation to drawing";
+        SubtitleLabel.Text = "Insert the annotation into an existing drawing.";
+        CreateButton.Content = actionLabel = "Select"; busyLabel = "Selecting…"; errorTitle = "Could not select drawing";
+        BrowseButton.Visibility = Visibility.Visible;
+    }
+
+    private void Browse_Click(object sender, RoutedEventArgs args) { if (!IsCreating) BrowseRequested?.Invoke(this, EventArgs.Empty); }
 
     public bool IsCreating { get; private set; }
 
@@ -184,14 +196,15 @@ public sealed partial class DrawingFileBrowserView : UserControl, IDisposable
         IsCreating = true;
         Locations.IsEnabled = CompactLocations.IsEnabled = FilesGrid.IsEnabled = false;
         CloseButton.IsEnabled = CancelButton.IsEnabled = UpButton.IsEnabled = false;
-        CreateButton.Content = "Creating…";
+        BrowseButton.IsEnabled = false;
+        CreateButton.Content = busyLabel;
         UpdateSelection();
         try
         {
             await createRoom(selected.Entry);
             if (!isDisposed) CloseRequested?.Invoke(this, EventArgs.Empty);
         }
-        catch (Exception exception) { if (!isDisposed) ShowError("Could not create room", exception.Message); }
+        catch (Exception exception) { if (!isDisposed) ShowError(errorTitle, exception.Message); }
         finally
         {
             IsCreating = false;
@@ -200,7 +213,8 @@ public sealed partial class DrawingFileBrowserView : UserControl, IDisposable
                 Locations.IsEnabled = CompactLocations.IsEnabled = FilesGrid.IsEnabled = true;
                 CloseButton.IsEnabled = CancelButton.IsEnabled = true;
                 UpButton.IsEnabled = currentRoot is { } root && currentPath is { } path && !SamePath(path, root.Path);
-                CreateButton.Content = "Create room";
+                BrowseButton.IsEnabled = true;
+                CreateButton.Content = actionLabel;
                 UpdateSelection();
             }
         }

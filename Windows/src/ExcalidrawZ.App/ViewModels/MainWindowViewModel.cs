@@ -3,6 +3,8 @@ using System.Text.Json.Serialization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using ExcalidrawZ.Canvas.Synchronization;
 using ExcalidrawZ.Domain.Documents;
+using ExcalidrawZ.Storage.Cloud;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 
 namespace ExcalidrawZ.App.ViewModels;
@@ -65,33 +67,40 @@ public sealed class MainWindowViewModel : ObservableObject
     public ObservableCollection<SidebarDocumentItem> HomeSearchResults => homeSearch.Items;
 
     public ObservableCollection<SidebarDocumentItem> GroupDocuments { get; } = [];
+    public ObservableCollection<HomeFolderItem> GroupFolders { get; } = [];
 
     public ObservableCollection<CollaborationRoomItem> CollaborationRooms { get; } = [];
 
-    public void AddOrPromoteRecentDocument(string path, string? displayLocation = null)
+    public void AddOrPromoteRecentDocument(string path, string? displayLocation = null, Guid? libraryId = null, string? displayName = null)
     {
         SidebarDocumentItem? existing = RecentDocuments.FirstOrDefault(
-            item => string.Equals(item.Path, path, StringComparison.OrdinalIgnoreCase));
+            item => libraryId is not null && item.LibraryId == libraryId || string.Equals(item.Path, path, StringComparison.OrdinalIgnoreCase));
         if (existing is not null)
         {
+            existing.UpdateLibraryLocation(path, displayName ?? System.IO.Path.GetFileNameWithoutExtension(path), libraryId);
             if (!string.IsNullOrWhiteSpace(displayLocation))
             {
                 existing.SetDisplayLocation(displayLocation);
             }
             int index = RecentDocuments.IndexOf(existing);
             if (index > 0) RecentDocuments.Move(index, 0);
+            else homeSearch.UpdateQuery(homeSearch.Query);
             return;
         }
 
-        RecentDocuments.Insert(0, SidebarDocumentItem.FromPath(path, displayLocation));
+        var created = SidebarDocumentItem.FromPath(path, displayLocation, displayName: displayName);
+        created.UpdateLibraryLocation(path, created.DisplayName, libraryId);
+        RecentDocuments.Insert(0, created);
     }
 
     public void SearchDocuments(string? query) => homeSearch.UpdateQuery(query);
 
     public void SetGroupDocuments(IEnumerable<SidebarDocumentItem> documents)
     {
+        SidebarDocumentItem[] next = documents.ToArray();
+        if (GroupDocuments.SequenceEqual(next)) return;
         GroupDocuments.Clear();
-        foreach (SidebarDocumentItem document in documents)
+        foreach (SidebarDocumentItem document in next)
         {
             GroupDocuments.Add(document);
         }
@@ -135,11 +144,18 @@ public sealed record CollaborationRoomItem(
     public SidebarDocumentItem? PreviewDocument { get; set; }
 }
 
+public enum FileCoverAccess { Plaintext, Locked, TemporarilyUnlocked }
+
 public sealed class SidebarDocumentItem : ObservableObject
 {
     private readonly DocumentCoverCache<ImageSource> coverCache = new();
+    private FileCoverAccess coverAccess;
+    private long lockedCoverRevision = -1;
     private string displayLocation;
     private string modifiedText;
+    private CloudSyncProgress? cloudStatus;
+    private string displayName;
+    private string path;
 
     private SidebarDocumentItem(
         string displayName,
@@ -147,15 +163,19 @@ public sealed class SidebarDocumentItem : ObservableObject
         string displayLocation,
         string modifiedText)
     {
-        DisplayName = displayName;
-        Path = path;
+        this.displayName = displayName;
+        this.path = path;
         this.displayLocation = displayLocation;
         this.modifiedText = modifiedText;
     }
 
-    public string DisplayName { get; }
+    public string DisplayName { get => displayName; private set => SetProperty(ref displayName, value); }
 
-    public string Path { get; }
+    public string Path { get => path; private set => SetProperty(ref path, value); }
+    public Guid? LibraryId { get; private set; }
+    public void UpdateLibraryLocation(string newPath, string name, Guid? id)
+    { LibraryId = id; Path = newPath; DisplayName = name; }
+    public CloudSyncProgress? CloudStatus { get => cloudStatus; set => SetProperty(ref cloudStatus, value); }
 
     public string DisplayLocation
     {
@@ -169,11 +189,36 @@ public sealed class SidebarDocumentItem : ObservableObject
         private set => SetProperty(ref modifiedText, value);
     }
 
-    public ImageSource? CoverImage => coverCache.Image;
+    public FileCoverAccess CoverAccess => coverAccess;
+    public ImageSource? CoverImage => coverAccess == FileCoverAccess.Locked ? null : coverCache.Image;
+    public Visibility FilePlaceholderVisibility => CoverAccess == FileCoverAccess.Locked ? Visibility.Collapsed : Visibility.Visible;
+    public Visibility LockPlaceholderVisibility => CoverAccess == FileCoverAccess.Locked ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility TemporaryUnlockVisibility => CoverAccess == FileCoverAccess.TemporarilyUnlocked ? Visibility.Visible : Visibility.Collapsed;
 
     public string? CoverTheme => coverCache.Theme;
 
     public long CoverRevision => coverCache.Revision;
+    internal bool HasCurrentLockedCover => coverAccess == FileCoverAccess.Locked && lockedCoverRevision == CoverRevision;
+
+    internal void SetCoverAccess(FileCoverAccess access)
+    {
+        if (coverAccess == access)
+        {
+            if (access == FileCoverAccess.Locked) lockedCoverRevision = CoverRevision;
+            return;
+        }
+        coverAccess = access;
+        if (access == FileCoverAccess.Locked)
+        {
+            coverCache.Clear();
+            lockedCoverRevision = CoverRevision;
+            OnPropertyChanged(nameof(CoverImage));
+        }
+        OnPropertyChanged(nameof(CoverAccess));
+        OnPropertyChanged(nameof(FilePlaceholderVisibility));
+        OnPropertyChanged(nameof(LockPlaceholderVisibility));
+        OnPropertyChanged(nameof(TemporaryUnlockVisibility));
+    }
 
     public static SidebarDocumentItem FromPath(string path, string? displayLocation = null, DateTime? modifiedAt = null,
         string? displayName = null)
@@ -203,7 +248,7 @@ public sealed class SidebarDocumentItem : ObservableObject
 
     public bool TrySetCover(ImageSource image, string theme, long revision)
     {
-        if (!coverCache.TryUpdate(image, theme, revision)) return false;
+        if (coverAccess == FileCoverAccess.Locked || !coverCache.TryUpdate(image, theme, revision)) return false;
         OnPropertyChanged(nameof(CoverImage));
         return true;
     }

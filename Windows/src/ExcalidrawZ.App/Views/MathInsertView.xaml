@@ -24,6 +24,7 @@
       <StackPanel Orientation="Horizontal" Spacing="4">
         <ToggleButton x:Name="FormulaTab" Content="Formula" IsChecked="True" Click="Formula_Click" />
         <ToggleButton x:Name="FunctionTab" Content="Function" Click="Function_Click" />
+        <Button x:Name="GenerateButton" Content="Generate with AI" IsEnabled="False" />
       </StackPanel>
       </ContentControl>
       <ComboBox x:Name="CompactPage" Grid.Column="1" SelectedIndex="0" SelectionChanged="Page_Changed" Visibility="Collapsed" AutomationProperties.Name="Math workspace view">

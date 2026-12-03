@@ -45,7 +45,7 @@ public sealed partial class MainWindow
         return result;
     }
 
-    private async Task ShowDrawingExportAsync()
+    private async Task ShowDrawingExportAsync(DrawingExportRoute initialRoute = DrawingExportRoute.Home)
     {
         if (!CanExportDrawing || exportDialog is not null || exportCancellation is not null || isInsertDialogOpen ||
             RootGrid.XamlRoot is not { } xamlRoot || CurrentInsertContext is not { } context) return;
@@ -57,6 +57,7 @@ public sealed partial class MainWindow
             Width = width - 48,
             MaxHeight = Math.Max(200, xamlRoot.Size.Height - 128),
         };
+        if (initialRoute != DrawingExportRoute.Home) content.ShowRoute(initialRoute);
         ContentDialog dialog = new()
         {
             XamlRoot = xamlRoot, RequestedTheme = RootGrid.ActualTheme, Content = content,
@@ -206,13 +207,24 @@ public sealed partial class MainWindow
                 WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
                 StorageFolder? folder = await picker.PickSingleFolderAsync();
                 if (folder is null) return;
+                if (!await FlushCurrentDocumentAsync("archive") || !await FlushPresentationSettingsAsync()) return;
+                int lockedCount = 0;
+                foreach (string file in Directory.EnumerateFiles(libraryRootPath, "*.excalidraw", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = System.IO.FileAttributes.ReparsePoint }))
+                    if (LockedContentEnvelope.IsLocked(await File.ReadAllBytesAsync(file, cancellation.Token))) lockedCount++;
+                ArchiveExportOptions? options = lockedCount == 0 ? new() : await content.RequestArchiveAccessAsync(lockedCount, async () =>
+                {
+                    if (SavedRecoveryKey() is not { } key) throw new IOException("Enter your recovery key to include locked drawings.");
+                    return await Windows.Security.Credentials.UI.UserConsentVerifierInterop.RequestVerificationForWindowAsync(WinRT.Interop.WindowNative.GetWindowHandle(this), "Unlock drawings for archive export") == Windows.Security.Credentials.UI.UserConsentVerificationResult.Verified ? key : null;
+                }, cancellation.Token);
+                if (options is null) return;
+                options = options with { DisplayName = path => libraryCatalog.Find(path)?.Name ?? (Directory.Exists(path) ? GetGroupDisplayName(path) : Path.GetFileNameWithoutExtension(path)) };
                 var progress = new Progress<ArchiveExportProgress>(value =>
                 {
                     if (reporting && !cancellation.IsCancellationRequested) content.UpdateArchiveProgress(value.Completed, value.Total);
                 });
-                ArchiveExportResult result = await LibraryArchiveExporter.ExportAsync(libraryRootPath, folder.Path, progress, cancellation.Token);
+                ArchiveExportResult result = await LibraryArchiveExporter.ExportAsync(libraryRootPath, folder.Path, options, progress, cancellation.Token);
                 content.SetReady();
-                content.ShowMessage(result.FailedFiles.Count == 0 ? $"Exported {result.Exported} drawings."
+                content.ShowMessage(result.FailedFiles.Count == 0 ? $"Exported {result.Exported} drawings." + (result.SkippedLocked > 0 ? $" Skipped {result.SkippedLocked} locked drawings." : "")
                     : $"Exported {result.Exported} drawings; {result.FailedFiles.Count} files could not be exported.",
                     result.FailedFiles.Count == 0 ? InfoBarSeverity.Success : InfoBarSeverity.Warning);
                 ViewModel.StatusText = $"Archive saved to {result.FolderPath}";
@@ -239,7 +251,11 @@ public sealed partial class MainWindow
             {
                 if (preparedBytes is null) return;
                 string name = ExportFileName(content.FileName, content.FileExtension);
-                if (action == DrawingExportAction.Save)
+                if (action == DrawingExportAction.Print)
+                {
+                    content.ShowPrintDialog();
+                }
+                else if (action == DrawingExportAction.Save)
                 {
                     FileSavePicker picker = new() { SuggestedFileName = name, SuggestedStartLocation = PickerLocationId.DocumentsLibrary };
                     picker.FileTypeChoices.Add(content.Route == DrawingExportRoute.Image ? content.Format.ToUpperInvariant() + " image"
@@ -289,7 +305,7 @@ public sealed partial class MainWindow
         content.InviteRequested += (_, _) =>
         {
             if (currentCollaborationRoom is not { } room) return;
-            DataPackage data = new(); data.SetText(room.InvitationUrl); Clipboard.SetContent(data);
+            DataPackage data = new(); data.SetText(new ExcalidrawZ.Domain.Collaboration.CollaborationRoomLink(room.RoomId, room.Name).AppInvitationUrl); Clipboard.SetContent(data);
             content.ShowMessage("Invitation link copied.");
         };
         content.ActionRequested += (_, action) => tasks.Add(PerformActionAsync(action));

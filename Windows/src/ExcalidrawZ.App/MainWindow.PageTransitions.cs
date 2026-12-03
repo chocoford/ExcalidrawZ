@@ -208,6 +208,7 @@ public sealed partial class MainWindow
     {
         MainPage.Home => HomePage,
         MainPage.FileHome => FileHomePage,
+        MainPage.Trash => trashPage,
         MainPage.Collaboration => CollaborationPage,
         MainPage.Settings => SettingsViewControl,
         MainPage.Canvas => CanvasPage,
@@ -218,6 +219,7 @@ public sealed partial class MainWindow
     {
         yield return (MainPage.Home, HomePage);
         yield return (MainPage.FileHome, FileHomePage);
+        yield return (MainPage.Trash, trashPage);
         yield return (MainPage.Collaboration, CollaborationPage);
         yield return (MainPage.Settings, SettingsViewControl);
         yield return (MainPage.Canvas, CanvasPage);

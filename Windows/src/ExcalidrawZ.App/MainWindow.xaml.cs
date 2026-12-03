@@ -22,12 +22,15 @@ public sealed partial class MainWindow : Window, IDisposable
         Collaboration,
         Settings,
         Canvas,
+        Trash,
     }
 
-    private readonly AtomicFileDocumentStore documentStore = new();
+    private readonly ProtectedDocumentStore documentStore = new(new AtomicFileDocumentStore());
     private readonly DefaultLibraryDocumentService defaultLibraryDocuments;
     private readonly LibraryWorkspaceService libraryWorkspace;
+    private readonly LibraryCatalog libraryCatalog;
     private readonly PreferencesService preferencesService;
+    private readonly Views.SidebarPageSelection sidebarPageSelection;
     private readonly string libraryRootPath;
     private readonly string collaborationRoomsPath;
     private readonly string collaborationProfilePath;
@@ -87,20 +90,30 @@ public sealed partial class MainWindow : Window, IDisposable
         linkedFolderCatalogStore = new LinkedFolderCatalogStore(Path.Combine(
             Path.GetDirectoryName(linkedStoragePlaceholderDismissedPath)!, "local-folders.json"));
         activeGroupPath = defaultGroupPath;
-        defaultLibraryDocuments = new DefaultLibraryDocumentService(documentStore, defaultGroupPath);
-        libraryWorkspace = new LibraryWorkspaceService(libraryRootPath);
-
         preferencesService = new PreferencesService(Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "ExcalidrawZ", "preferences", "settings.json"));
+        libraryCatalog = new LibraryCatalog(libraryRootPath, Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ExcalidrawZ", "library", "catalog.sqlite3"));
+        preferencesService.Catalog = libraryCatalog;
+        defaultLibraryDocuments = new DefaultLibraryDocumentService(documentStore, defaultGroupPath, libraryCatalog);
+        libraryWorkspace = new LibraryWorkspaceService(libraryRootPath, libraryCatalog);
         InitializeComponent();
+        sidebarPageSelection = new(ShellNavigationView, SettingsButton);
         activeCanvasSession = localCanvasSession = CreateCanvasSession(LocalCanvasWebView);
         SettingsViewControl.InitializePreferences(preferencesService);
         SettingsViewControl.RecordAnnotationShortcut = () => RunMenuActionAsync("Screen annotation shortcut", RecordAnnotationShortcutAsync);
+        InitializeAdministrationSettings();
         SettingsViewControl.SubscriptionPlansRequested += SettingsView_SubscriptionPlansRequested;
         preferencesService.Changed += SettingsPage_PreferencesChanged;
         InitializeCanvasLibraries();
         InitializeFileHistory();
+        fileHistoryStore.Catalog = libraryCatalog;
+        presentationStore.Catalog = libraryCatalog;
+        fileHistoryStore.EncodeSnapshot = (path, bytes, id) => documentStore.EncodeRelated(path, bytes, "checkpoint", id.ToString());
+        fileHistoryStore.DecodeSnapshot = (path, bytes, id) => documentStore.DecodeRelated(path, bytes, "checkpoint", id.ToString());
+        presentationStore.EncodeConfiguration = (path, bytes) => documentStore.EncodeRelated(path, bytes, "presentation", Guid.NewGuid().ToString());
+        presentationStore.DecodeConfiguration = documentStore.DecodePresentation;
         InitializePresentation();
         InitializeTrailingSidebar();
         InitializeWindowMenu();
@@ -127,7 +140,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
         SystemBackdrop = new MicaBackdrop();
         ExtendsContentIntoTitleBar = true;
-        SetTitleBar(AppTitleBar);
+        // QueueTitleBarRegions owns the caption and interactive regions for the shared toolbar.
         string appIconPath = Path.Combine(
             AppContext.BaseDirectory,
             "Assets",
@@ -140,7 +153,13 @@ public sealed partial class MainWindow : Window, IDisposable
         Title = ViewModel.WindowTitle;
 
         MyFilesHeader.ContextFlyout = CreateLibraryHeaderContextFlyout();
-        LinkedStorageHeader.ContextFlyout = CreateLinkedStorageHeaderContextFlyout();
+        LinkedStorageHeader.ContextFlyout = CreateLinkedStorageAddFlyout();
+        LinkedStorageAddButton.Flyout = CreateLinkedStorageAddFlyout();
+        LinkedStorageEmptyAddButton.Flyout = CreateLinkedStorageAddFlyout(Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.Bottom);
+        UpdateSidebarSelection();
+        InitializeLockedContentSession();
+        InitializeLibraryTrash();
+        InitializeViewerPeer();
     }
 
     public void Dispose()
@@ -151,10 +170,24 @@ public sealed partial class MainWindow : Window, IDisposable
         }
 
         isDisposed = true;
+        sidebarPageSelection.Dispose();
+        lockedContentMonitor?.Dispose();
+        unlockSession.End();
+        securityAccessCancellation.Cancel(); securityAccessCancellation.Dispose();
+        DisposeAuthorization();
         annotationShortcut?.Dispose();
         annotationWindow?.Close();
         annotationClipboard.Dispose();
+        featureTipDelay?.Stop();
+        if (featureTip is not null) featureTip.IsOpen = false;
+        _ = DisposeViewerPeerAsync();
+        documentStore.Dispose();
+        _ = DisposeCloudStorageAsync();
+        _ = DisposeMcpAsync();
+        _ = DisposeAiAsync();
+        _ = DisposeAutomaticBackupsAsync();
         DisposeTitleBarInput();
+        DisposeLinkedFolderMonitors();
         HideCollaborationLoading();
         DisposeCollaborationPreviews();
         linkedFolderReads.Cancel();
@@ -162,6 +195,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _ = DisposeLinkedFolderPersistenceAsync();
         mermaidInsertDialog?.Hide();
         pdfInsertDialog?.Hide();
+        nativeDropDialog?.Hide();
         mathInsertDialog?.Hide();
         DisposeDrawingExport();
         ClearSidebarDragState();
@@ -205,17 +239,24 @@ public sealed partial class MainWindow : Window, IDisposable
     private async void RootGrid_Loaded(object sender, RoutedEventArgs e)
     {
         RootGrid.Loaded -= RootGrid_Loaded;
+        try { await ResumePendingFileLockAsync(); await ResumeRecoveryMigrationAsync(); }
+        catch (Exception exception) { RootGrid.IsHitTestVisible = false; ViewModel.StatusText = "Recovery-key update could not finish: " + exception.Message; return; }
         UpdateWindowHeader();
         QueueTitleBarRegions();
         SetActiveToolbarTool(activeToolbarTool);
         UpdateCanvasToolbarLayout();
         _ = RevalidateLinkedFoldersAsync();
+        _ = RestoreCloudStorageAsync();
+        _ = UpdateMcpAsync();
         InitializeAnnotationShortcut();
+        QueueAutomaticBackup();
 
         try
         {
-            if (startupDocumentPath is not null)
+            string? firstDocument = startupDocumentPath ?? (externalFileRequests.TryPeek(out string? queued) ? queued : null);
+            if (firstDocument is not null)
             {
+                ShowFileOpenCover(firstDocument);
                 ShowPage(MainPage.Canvas);
             }
 
@@ -224,12 +265,17 @@ public sealed partial class MainWindow : Window, IDisposable
         }
         catch (Exception exception)
         {
+            canvasStartupFailed = true;
+            CancelFileOpenTransition(activeFileOpenTransition);
+            ShowPage(MainPage.Home);
             ViewModel.StatusText = $"Canvas startup failed: {exception.Message}";
+            await ShowErrorDialogAsync("Couldn’t start the canvas", exception.Message);
         }
     }
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
+        if (args.PropertyName is nameof(MainWindowViewModel.IsDirty) or nameof(MainWindowViewModel.DocumentName)) QueueCloudStatusRefresh();
         if (args.PropertyName is nameof(MainWindowViewModel.WindowTitle))
         {
             UpdateWindowHeader();
@@ -250,11 +296,13 @@ public sealed partial class MainWindow : Window, IDisposable
             !IsVisualDescendantOf(source, HomeSearchBox))
         {
             HomeSearchBox.IsSuggestionListOpen = false;
-            MovePointerFocusToPage(HomePage, HomeNavigationItem);
+            if (currentPage == MainPage.Home && IsVisualDescendantOf(source, HomePage))
+                MovePointerFocusToPage(HomePage, HomeNavigationItem);
             return;
         }
 
-        if (IsVisualDescendantOf(focused, CollaborationNameTextBox) &&
+        if (currentPage == MainPage.Collaboration && IsVisualDescendantOf(source, CollaborationPage) &&
+            IsVisualDescendantOf(focused, CollaborationNameTextBox) &&
             !IsVisualDescendantOf(source, CollaborationNameTextBox))
         {
             MovePointerFocusToPage(CollaborationPage, CollaborationNavigationItem);
@@ -322,6 +370,7 @@ public sealed partial class MainWindow : Window, IDisposable
     }
 
     private bool HasPendingWindowCloseWork => CanvasSessions.Any(session => session.Sync.IsDirty) ||
+        !automaticRelockTask.IsCompleted || cloudConflictSheetOpen ||
         pendingPresentationConfigurations.Count > 0 || presentationSaveTasks.Count > 0 || HasPendingLinkedFolderSave ||
         HasPendingCollaborationPreview || annotationClipboard.HasPendingPersistence;
 
@@ -334,6 +383,8 @@ public sealed partial class MainWindow : Window, IDisposable
         bool saved;
         try
         {
+            await automaticRelockTask;
+            cloudConflictCancellation?.Cancel(); if (cloudConflictIdle is { } idle) await idle.Task;
             bool drawingSaved = await FlushCanvasSessionsAsync("windowClosing");
             bool presentationSaved = await FlushPresentationSettingsAsync();
             bool foldersSaved = await FlushLinkedFolderCatalogAsync();

@@ -136,6 +136,11 @@ public sealed partial class AuxiliaryCanvasWindow : Window, IDisposable
             }
         }
     }
+    public async Task<JsonArray> ConvertElementsAsync(JsonArray skeleton, CancellationToken token)
+    {
+        var reply = await host.Client.RequestAsync(BridgeMessage.Create(BridgeEvents.CreateElements, new { contextId, elements = skeleton }), BridgeEvents.ElementsCreated, TimeSpan.FromSeconds(30), token);
+        return JsonNode.Parse(reply.GetProperty("elements").GetRawText())!.AsArray();
+    }
     public async Task<JsonObject> SnapshotAsync(CancellationToken token)
     {
         var reply = await host.Client.RequestAsync(BridgeMessage.Create(BridgeEvents.RequestExport, new { contextId, format = "snapshot" }), BridgeEvents.DocumentExport, TimeSpan.FromSeconds(60), token);

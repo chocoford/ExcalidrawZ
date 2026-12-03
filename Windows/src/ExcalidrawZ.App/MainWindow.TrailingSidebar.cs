@@ -126,7 +126,7 @@ public sealed partial class MainWindow
     private void UpdateTrailingSidebarPresentation()
     {
         bool isOpen = isTrailingSidebarOpen;
-        bool showingWelcome = activeTrailingSidebarTab == TrailingSidebarTab.AiChat ||
+        bool showingWelcome = activeTrailingSidebarTab == TrailingSidebarTab.AiChat && !aiChatStarted ||
             activeTrailingSidebarTab == TrailingSidebarTab.Presentation && !subscriptionEntitlements.CanUsePresentation;
         TrailingSidebarHeader.Visibility = showingWelcome
             ? Visibility.Collapsed : Visibility.Visible;
@@ -153,8 +153,9 @@ public sealed partial class MainWindow
             ? Visibility.Visible : Visibility.Collapsed;
         PresentationUpgradePanel.Visibility = activeTrailingSidebarTab == TrailingSidebarTab.Presentation && !subscriptionEntitlements.CanUsePresentation
             ? Visibility.Visible : Visibility.Collapsed;
-        CanvasAiChatWelcomePanel.Visibility = activeTrailingSidebarTab == TrailingSidebarTab.AiChat
+        CanvasAiChatWelcomePanel.Visibility = activeTrailingSidebarTab == TrailingSidebarTab.AiChat && !aiChatStarted
             ? Visibility.Visible : Visibility.Collapsed;
+        CanvasAiChatPanel.Visibility = activeTrailingSidebarTab == TrailingSidebarTab.AiChat && aiChatStarted && aiChatWindow is null ? Visibility.Visible : Visibility.Collapsed;
 
         TrailingSidebarTitle.Text = activeTrailingSidebarTab switch
         {

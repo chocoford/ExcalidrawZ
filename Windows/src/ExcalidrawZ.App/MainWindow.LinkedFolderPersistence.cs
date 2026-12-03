@@ -74,6 +74,7 @@ public sealed partial class MainWindow
         foreach ((string path, NavigationViewItem item) in linkedFolderNavigationItems)
         {
             if (item.DataContext is not SidebarLinkedFolderItem folder) continue;
+            if (UpdateCloudFolderIndicator(item, folder)) continue;
             bool unavailable = unavailableLinkedFolders.TryGetValue(path, out string? reason);
             item.Content = unavailable ? $"{folder.DisplayName} (unavailable)" : folder.DisplayName;
             ToolTipService.SetToolTip(item, unavailable ? $"{path}\n{reason}" : path);
@@ -129,6 +130,7 @@ public sealed partial class MainWindow
 
     private async Task RefreshLinkedDocumentFolderAsync(string documentPath)
     {
+        QueueCloudUpload(documentPath);
         string? parent = Path.GetDirectoryName(documentPath);
         if (parent is not null && FindLinkedFolderRoot(parent) is not null)
         {

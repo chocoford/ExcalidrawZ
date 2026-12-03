@@ -260,15 +260,12 @@ public sealed partial class MainWindow
         return false;
     }
 
-    private Task<bool> SaveCurrentDocumentAsync(bool force, string reason) =>
-        SaveCanvasDocumentAsync(activeCanvasSession, force, reason);
-
-    private async Task<bool> SaveCanvasDocumentAsync(CanvasSession session, bool force, string reason)
+    private async Task<bool> SaveCanvasDocumentAsync(CanvasSession session, string reason)
     {
         await documentSaveGate.WaitAsync();
         try
         {
-            if (!force && !session.Sync.IsDirty)
+            if (!session.Sync.IsDirty)
             {
                 return true;
             }
@@ -280,7 +277,7 @@ public sealed partial class MainWindow
             }
 
             ExcalidrawDocument baseDocument = session.DocumentBase ??
-                ExcalidrawDocument.Parse(await File.ReadAllTextAsync(target.Path));
+                ExcalidrawDocument.Parse(Encoding.UTF8.GetString((await documentStore.ReadAsync(target.Path)).Content));
             string expectedDiskVersion = session.DiskVersion ??
                 throw new InvalidOperationException("The current document has no disk version.");
             if (ReferenceEquals(activeCanvasSession, session))
@@ -305,7 +302,7 @@ public sealed partial class MainWindow
             {
                 return false;
             }
-            await documentStore.WriteAsync(
+            string writtenVersion = await documentStore.WriteWithVersionAsync(
                 target.Path,
                 mergedBytes);
 
@@ -315,7 +312,7 @@ public sealed partial class MainWindow
             }
 
             session.DocumentBase = merged;
-            session.DiskVersion = DocumentFileAccess.ComputeVersion(mergedBytes);
+            session.DiskVersion = writtenVersion;
             bool isCurrentRevisionSaved = session.Sync.MarkCommitted(
                 target,
                 snapshot.Revision);
@@ -353,7 +350,8 @@ public sealed partial class MainWindow
         // A crashed cloud surface cannot produce a native snapshot. Keep the
         // cached cover and let navigation/reentry establish a fresh connection.
         if (activeCanvasSession is { Room: not null, IsFaulted: true }) return true;
-        if (documentSyncSession.IsDirty && !await SaveCurrentDocumentAsync(force: true, reason)) return false;
+        // A scheduled save may commit the drawing while navigation waits for the local save gate.
+        if (documentSyncSession.IsDirty && !await SaveCanvasDocumentAsync(activeCanvasSession, reason)) return false;
         await CacheCurrentCollaborationPreviewAsync();
         return true;
     }
@@ -446,7 +444,7 @@ public sealed partial class MainWindow
         {
             await Task.Delay(delay, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            await SaveCanvasDocumentAsync(session, force: false, "stateChangedThrottled");
+            await SaveCanvasDocumentAsync(session, "stateChangedThrottled");
         }
         catch (OperationCanceledException)
         {
@@ -528,7 +526,7 @@ public sealed partial class MainWindow
             }
 
             ExcalidrawDocument baseDocument = currentDocumentBase ??
-                ExcalidrawDocument.Parse(await File.ReadAllTextAsync(target.Path));
+                ExcalidrawDocument.Parse(Encoding.UTF8.GetString((await documentStore.ReadAsync(target.Path)).Content));
             string expectedDiskVersion = currentDocumentDiskVersion ??
                 throw new InvalidOperationException("The current document has no disk version.");
             ExcalidrawDocument merged = baseDocument.WithAppState(appState);
@@ -543,14 +541,14 @@ public sealed partial class MainWindow
             {
                 return;
             }
-            await documentStore.WriteAsync(target.Path, mergedBytes);
+            string writtenVersion = await documentStore.WriteWithVersionAsync(target.Path, mergedBytes);
             if (!documentSyncSession.CanPersist(target))
             {
                 return;
             }
 
             currentDocumentBase = merged;
-            currentDocumentDiskVersion = DocumentFileAccess.ComputeVersion(mergedBytes);
+            currentDocumentDiskVersion = writtenVersion;
             documentSyncSession.MarkCommitted(target, snapshotRevision: null, includesContent: false);
             ViewModel.IsDirty = documentSyncSession.IsDirty;
             ViewModel.StatusText = documentSyncSession.IsDirty
@@ -579,6 +577,7 @@ public sealed partial class MainWindow
         SidebarDocumentItem? document = ViewModel.RecentDocuments.FirstOrDefault(
             item => string.Equals(item.Path, path, StringComparison.OrdinalIgnoreCase));
         document?.RefreshAfterSave(invalidateCover);
+        QueueCloudUpload(path);
         if (invalidateCover)
         {
             if (string.Equals(path, currentDocumentPath, StringComparison.OrdinalIgnoreCase))

@@ -28,6 +28,15 @@ public sealed partial class FileHomeItemView : UserControl
     public static readonly DependencyProperty PlaceholderGlyphProperty = DependencyProperty.Register(
         nameof(PlaceholderGlyph), typeof(string), typeof(FileHomeItemView), new PropertyMetadata("\uE8A5"));
 
+    public static readonly DependencyProperty IsInteractiveProperty = DependencyProperty.Register(
+        nameof(IsInteractive), typeof(bool), typeof(FileHomeItemView), new PropertyMetadata(true, IsInteractive_Changed));
+
+    private static void IsInteractive_Changed(DependencyObject sender, DependencyPropertyChangedEventArgs args)
+    {
+        if (sender is FileHomeItemView { CardButton: { } button })
+            button.IsHitTestVisible = button.IsTabStop = (bool)args.NewValue;
+    }
+
     public FileHomeItemView()
     {
         InitializeComponent();
@@ -55,6 +64,13 @@ public sealed partial class FileHomeItemView : UserControl
     {
         get => (string)GetValue(PlaceholderGlyphProperty);
         set => SetValue(PlaceholderGlyphProperty, value);
+    }
+
+    /// <summary>Let a native selection container own input while sharing the file card presentation.</summary>
+    public bool IsInteractive
+    {
+        get => (bool)GetValue(IsInteractiveProperty);
+        set => SetValue(IsInteractiveProperty, value);
     }
 
     private void Root_PointerEntered(object sender, PointerRoutedEventArgs e)

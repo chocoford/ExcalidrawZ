@@ -9,7 +9,7 @@ using Microsoft.UI.Xaml.Media.Imaging;
 namespace ExcalidrawZ.App.Views;
 
 public enum DrawingExportRoute { Home, Image, File, Pdf }
-public enum DrawingExportAction { Copy, Save, Share, Open }
+public enum DrawingExportAction { Copy, Save, Share, Open, Print }
 
 public sealed partial class DrawingExportView : UserControl
 {
@@ -191,9 +191,10 @@ public sealed partial class DrawingExportView : UserControl
         PdfWebView.Close();
     }
 
-    private void ShowRoute(DrawingExportRoute route)
+    public void ShowRoute(DrawingExportRoute route)
     {
         Route = route;
+        PrintButton.Visibility = route == DrawingExportRoute.Pdf ? Visibility.Visible : Visibility.Collapsed;
         ready = false;
         loading = false;
         UpdateProgressVisibility();
@@ -262,7 +263,7 @@ public sealed partial class DrawingExportView : UserControl
         ScaleBox.IsEnabled = AppearanceBox.IsEnabled = !actionBusy && Format == "png";
         PdfSettingsScroll.IsEnabled = !actionBusy;
         bool canAct = !actionBusy && !loading && ready && !string.IsNullOrWhiteSpace(FileNameBox.Text);
-        CopyButton.IsEnabled = SaveButton.IsEnabled = ShareButton.IsEnabled = canAct;
+        CopyButton.IsEnabled = SaveButton.IsEnabled = ShareButton.IsEnabled = PrintButton.IsEnabled = canAct;
         if (Route == DrawingExportRoute.Pdf) PdfPreview.SetExportReady(canAct);
     }
 

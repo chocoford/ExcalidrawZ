@@ -49,7 +49,7 @@ public sealed partial class MainWindow
                 Tag: NavigationViewItem
                 {
                     DataContext: SidebarDocumentItem document,
-                } item,
+                },
             })
         {
             return;
@@ -57,7 +57,6 @@ public sealed partial class MainWindow
 
         args.Handled = true;
         if (sidebarDraggedDocumentItem is not null || isCompletingSidebarDrop) return;
-        ShellNavigationView.SelectedItem = item;
         await OpenSidebarDocumentAsync(document);
     }
 
@@ -76,6 +75,7 @@ public sealed partial class MainWindow
         catch (Exception exception)
         {
             ViewModel.StatusText = $"Open failed: {exception.Message}";
+            await ShowErrorDialogAsync("Couldn’t open the drawing", exception.Message);
         }
         finally
         {

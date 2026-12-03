@@ -30,7 +30,7 @@ public sealed partial class SettingsView
             ItemsSource = order, CanDragItems = true, CanReorderItems = true, AllowDrop = true,
             ItemTemplate = (DataTemplate)Resources["ToolbarOrderItemTemplate"],
             ItemsPanel = (ItemsPanelTemplate)Resources["ToolbarOrderItemsPanel"],
-            SelectionMode = ListViewSelectionMode.Single, MaxHeight = 380,
+            SelectionMode = ListViewSelectionMode.Single,
         };
         AutomationProperties.SetName(list, "Toolbar order");
         bool suppressBringIntoView = false;
@@ -38,21 +38,24 @@ public sealed partial class SettingsView
         {
             if (suppressBringIntoView) args.Handled = true;
         };
-        toolbar.Children.Add(list);
+        list.ItemContainerStyle = new Style(typeof(ListViewItem)) { Setters = { new Setter(Control.MinHeightProperty, 32d), new Setter(Control.PaddingProperty, new Thickness(12, 0, 12, 0)), new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch) } };
+        toolbar.Children.Add(new SettingsFormGroup(list));
         StackPanel actions = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
         Button up = IconCommand("Move tool up", "\uE74A", null);
         Button down = IconCommand("Move tool down", "\uE74B", null);
+        up.Style = down.Style = Resource<Style>("SubtleButtonStyle");
         up.Click += (_, _) => Move(-1);
         down.Click += (_, _) => Move(1);
         actions.Children.Add(up);
         actions.Children.Add(down);
         list.DragItemsCompleted += (_, _) => CommitOrder();
-        actions.Children.Add(Command("Reset", () =>
+        var reset = Command("Reset", () =>
         {
             Preferences.ToolOrder = AppPreferences.DefaultToolOrder.ToArray();
             SavePreferences();
             Navigate("excalidraw");
-        }, "\uE777"));
+        }, "\uE777");
+        toolbar.Children[0] = SettingsFormLayout.Header("Toolbar order", "", null, reset, compact: true);
         toolbar.Children.Add(actions);
         list.SelectionChanged += (_, _) => UpdateMoveButtons();
         UpdateMoveButtons();

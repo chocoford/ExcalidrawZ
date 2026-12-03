@@ -1,6 +1,7 @@
 using ExcalidrawZ.App.ViewModels;
 using ExcalidrawZ.Canvas.Bridge;
 using ExcalidrawZ.Domain.Documents;
+using ExcalidrawZ.Storage.Documents;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Storage.Streams;
 
@@ -12,12 +13,14 @@ public sealed partial class MainWindow
 
     private sealed record FileCoverRequest(
         SidebarDocumentItem Document,
+        string Path,
         string Theme,
         int Generation,
         long Revision);
 
     private readonly Queue<FileCoverRequest> pendingFileCovers = new();
     private readonly HashSet<string> queuedFileCoverPaths = new(StringComparer.OrdinalIgnoreCase);
+    private readonly SemaphoreSlim sidebarLockProbes = new(2, 2);
     private FileCoverRequest? activeFileCover;
     private string? activeFileCoverCorrelationId;
     private CancellationTokenSource? activeFileCoverTimeout;
@@ -39,10 +42,11 @@ public sealed partial class MainWindow
         {
             bool isActiveRequest = activeFileCover is not null &&
                 ReferenceEquals(activeFileCover.Document, document) &&
+                activeFileCover.Path == document.Path &&
                 activeFileCover.Generation == fileCoverGeneration &&
                 activeFileCover.Revision == document.CoverRevision &&
                 string.Equals(activeFileCover.Theme, theme, StringComparison.Ordinal);
-            if (document.CoverTheme == theme ||
+            if (document.HasCurrentLockedCover || document.CoverTheme == theme ||
                 isActiveRequest ||
                 !queuedFileCoverPaths.Add(document.Path))
             {
@@ -51,6 +55,7 @@ public sealed partial class MainWindow
 
             pendingFileCovers.Enqueue(new FileCoverRequest(
                 document,
+                document.Path,
                 theme,
                 fileCoverGeneration,
                 document.CoverRevision));
@@ -83,23 +88,25 @@ public sealed partial class MainWindow
         {
             while (pendingFileCovers.TryDequeue(out FileCoverRequest? request))
             {
-                queuedFileCoverPaths.Remove(request.Document.Path);
+                queuedFileCoverPaths.Remove(request.Path);
                 SidebarDocumentItem? currentDocument = CoverDocuments.FirstOrDefault(
-                    document => string.Equals(document.Path, request.Document.Path, StringComparison.OrdinalIgnoreCase));
+                    document => string.Equals(document.Path, request.Path, StringComparison.OrdinalIgnoreCase));
                 if (request.Generation != fileCoverGeneration ||
-                    currentDocument is null || currentDocument.CoverTheme == request.Theme)
+                    currentDocument is null || currentDocument.HasCurrentLockedCover || currentDocument.CoverTheme == request.Theme)
                 {
                     continue;
                 }
 
                 request = request with { Document = currentDocument, Revision = currentDocument.CoverRevision };
+                string source = GetCoverSourcePath(request.Document);
                 try
                 {
-                    string json = await File.ReadAllTextAsync(GetCoverSourcePath(request.Document));
+                    string json = System.Text.Encoding.UTF8.GetString((await documentStore.ReadAsync(source)).Content);
                     if (!IsFileCoverCurrent(request)) continue;
+                    request.Document.SetCoverAccess(documentStore.IsKnownProtected(source) ? FileCoverAccess.TemporarilyUnlocked : FileCoverAccess.Plaintext);
                     if (!CanGenerateFileCovers)
                     {
-                        if (queuedFileCoverPaths.Add(request.Document.Path)) pendingFileCovers.Enqueue(request);
+                        if (queuedFileCoverPaths.Add(request.Path)) pendingFileCovers.Enqueue(request);
                         return;
                     }
                     ExcalidrawDocument document = ExcalidrawDocument.Parse(json);
@@ -118,6 +125,11 @@ public sealed partial class MainWindow
                     canvasHost!.Send(message);
                     return;
                 }
+                catch (Exception error) when (error is LockedDocumentException ||
+                    error is InvalidDataException && documentStore.IsKnownProtected(source))
+                {
+                    if (IsFileCoverCurrent(request)) request.Document.SetCoverAccess(FileCoverAccess.Locked);
+                }
                 catch (Exception)
                 {
                     if (ReferenceEquals(activeFileCover, request)) CompleteActiveFileCover();
@@ -128,6 +140,57 @@ public sealed partial class MainWindow
         finally
         {
             isPreparingFileCover = false;
+        }
+    }
+
+    private void SetFileCoverAccess(string path, FileCoverAccess access)
+    {
+        foreach (var document in CoverDocuments.Where(document => document.Path.Equals(path, StringComparison.OrdinalIgnoreCase)))
+            document.SetCoverAccess(access);
+    }
+
+    private async Task ProbeSidebarDrawingLockAsync(SidebarDocumentItem document)
+    {
+        if (isDisposed || document.CoverAccess != FileCoverAccess.Plaintext) return;
+        string path = document.Path;
+        long revision = document.CoverRevision;
+        long accessGeneration = unlockGeneration;
+        CancellationToken token = linkedFolderReads.Token;
+        try
+        {
+            await sidebarLockProbes.WaitAsync(token);
+            FileCoverAccess access;
+            try
+            {
+                access = await Task.Run(async () =>
+                {
+                    byte[] bytes = await File.ReadAllBytesAsync(path, token).ConfigureAwait(false);
+                    if (!LockedContentEnvelope.IsLocked(bytes)) return FileCoverAccess.Plaintext;
+                    return documentStore.HasUnlockedContent && documentStore.IsUnlocked(path)
+                        ? FileCoverAccess.TemporarilyUnlocked : FileCoverAccess.Locked;
+                }, token);
+            }
+            finally { sidebarLockProbes.Release(); }
+
+            if (!isDisposed && document.CoverRevision == revision && document.CoverAccess == FileCoverAccess.Plaintext &&
+                string.Equals(document.Path, path, StringComparison.OrdinalIgnoreCase))
+                document.SetCoverAccess(access == FileCoverAccess.TemporarilyUnlocked && accessGeneration != unlockGeneration
+                    ? FileCoverAccess.Locked : access);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or OperationCanceledException)
+        {
+            // A file may move or become unavailable while its sidebar row is being realized.
+        }
+    }
+
+    private void CoverLockedFilePreviews()
+    {
+        foreach (var document in CoverDocuments)
+        {
+            string source = GetCoverSourcePath(document);
+            if (document.CoverAccess != FileCoverAccess.Plaintext || documentStore.IsKnownProtected(source) ||
+                document.CoverImage is not null && IsProtectedDrawing(source))
+                document.SetCoverAccess(FileCoverAccess.Locked);
         }
     }
 
@@ -178,7 +241,7 @@ public sealed partial class MainWindow
                 string.Equals(transition.FileId, request.Document.Path, StringComparison.OrdinalIgnoreCase))
             {
                 // The transition may have started with the retained older cover while this render was pending.
-                FileOpenTransitionCover.Source = image;
+                SetFileOpenCoverDisplay(image, locked: false);
             }
         }
         catch (Exception)
@@ -227,6 +290,7 @@ public sealed partial class MainWindow
     }
 
     private bool IsFileCoverCurrent(FileCoverRequest request) => !isDisposed &&
+        request.Path == request.Document.Path &&
         request.Generation == fileCoverGeneration && request.Revision == request.Document.CoverRevision &&
         CoverDocuments.Contains(request.Document);
 

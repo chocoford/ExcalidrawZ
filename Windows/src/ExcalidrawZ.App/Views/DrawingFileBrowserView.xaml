@@ -11,8 +11,8 @@
   <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="16">
     <Grid ColumnDefinitions="*,32" ColumnSpacing="16">
       <StackPanel Spacing="4">
-        <TextBlock Text="Create room from file" FontSize="20" FontWeight="SemiBold" TextWrapping="WrapWholeWords" />
-        <TextBlock Text="Choose a drawing to copy into a new room." TextWrapping="WrapWholeWords"
+        <TextBlock x:Name="TitleLabel" Text="Create room from file" FontSize="20" FontWeight="SemiBold" TextWrapping="WrapWholeWords" />
+        <TextBlock x:Name="SubtitleLabel" Text="Choose a drawing to copy into a new room." TextWrapping="WrapWholeWords"
           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
       </StackPanel>
       <Button x:Name="CloseButton" Grid.Column="1" Width="32" Height="32" MinWidth="32" Padding="0" VerticalAlignment="Top"
@@ -74,6 +74,7 @@
       <TextBlock x:Name="SelectionLabel" Text="Select a drawing" VerticalAlignment="Center" FontSize="12"
         Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+        <Button x:Name="BrowseButton" Content="Browse…" Visibility="Collapsed" Click="Browse_Click" />
         <Button x:Name="CancelButton" Content="Cancel" Click="Close_Click" />
         <Button x:Name="CreateButton" Content="Create room" MinWidth="112" Style="{StaticResource AccentButtonStyle}"
           IsEnabled="False" Click="Create_Click" />

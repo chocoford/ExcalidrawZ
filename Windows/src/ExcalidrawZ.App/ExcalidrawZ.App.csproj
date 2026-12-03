@@ -12,6 +12,10 @@
     <WindowsPackageType>None</WindowsPackageType>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(BuildStandalonePackage)' == 'true'">
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="Microsoft.WindowsAppSDK" />
@@ -25,7 +29,19 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Content Include="Assets\FileTypes\*;Assets\Package\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
     <Content Include="Config\Secrets.json" Condition="Exists('Config\Secrets.json')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+    <Content Include="Config\ToolContracts\**\*" Condition="Exists('Config\ToolContracts')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+    <Content Include="Assets\MCP\basic-readme.txt">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
@@ -107,6 +123,11 @@
     <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\CloudStorage\WebDAV.imageset\WebDAV@3x.png">
       <Link>Assets\CloudStorage\WebDAV.png</Link>
       <TargetPath>Assets\CloudStorage\WebDAV.png</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\CloudStorage\GoogleDrive.imageset\GoogleDrive@3x.png">
+      <Link>Assets\CloudStorage\GoogleDrive.png</Link>
+      <TargetPath>Assets\CloudStorage\GoogleDrive.png</TargetPath>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>

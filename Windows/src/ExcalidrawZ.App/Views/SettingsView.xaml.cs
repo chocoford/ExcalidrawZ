@@ -29,7 +29,9 @@ public sealed partial class SettingsView : UserControl, IAsyncDisposable
 
     private AppPreferences Preferences => preferencesService.Preferences;
     public Func<JsonObject?>? CaptureDrawingSettings { get; set; }
+    public Func<string, FrameworkElement>? CreateManagementPage { get; set; }
     public Func<Task>? RecordAnnotationShortcut { get; set; }
+    public event EventHandler? CloudSyncRequested;
     public event EventHandler? SubscriptionPlansRequested;
 
     public SettingsView()
@@ -46,6 +48,9 @@ public sealed partial class SettingsView : UserControl, IAsyncDisposable
     }
 
     public void ResetNavigation() => Navigate(null);
+#if DEBUG
+    internal void ShowCategoryForDiagnostics(string category) => Navigate(category);
+#endif
 
     public ValueTask DisposeAsync()
     {
@@ -74,6 +79,9 @@ public sealed partial class SettingsView : UserControl, IAsyncDisposable
     {
         activeCategory = category;
         SettingsContent.Children.Clear();
+        SettingsViewportContent.Children.Clear();
+        SettingsScroll.Visibility = category == "backups" ? Visibility.Collapsed : Visibility.Visible;
+        SettingsFixedViewport.Visibility = category == "backups" ? Visibility.Visible : Visibility.Collapsed;
         SettingsScroll.ChangeView(null, 0, null, disableAnimation: true);
         SettingsBreadcrumb.ItemsSource = category is null
             ? new[] { "Settings" }
@@ -101,6 +109,7 @@ public sealed partial class SettingsView : UserControl, IAsyncDisposable
         StackPanel list = new() { Spacing = 4 };
         foreach (var category in Categories)
         {
+            if (category.Id == "security" && !AppFeatureAvailability.ContentEncryption) continue;
             Grid content = new() { ColumnSpacing = 12 };
             content.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
             content.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
@@ -133,8 +142,9 @@ public sealed partial class SettingsView : UserControl, IAsyncDisposable
 
     private void AnimateIn(bool forward)
     {
-        ElementCompositionPreview.SetIsTranslationEnabled(SettingsContent, true);
-        var visual = ElementCompositionPreview.GetElementVisual(SettingsContent);
+        UIElement content = activeCategory == "backups" ? SettingsViewportContent : SettingsContent;
+        ElementCompositionPreview.SetIsTranslationEnabled(content, true);
+        var visual = ElementCompositionPreview.GetElementVisual(content);
         var compositor = visual.Compositor;
         var easing = compositor.CreateCubicBezierEasingFunction(new(0.1f, 0.9f), new(0.2f, 1f));
         var translation = compositor.CreateVector3KeyFrameAnimation();

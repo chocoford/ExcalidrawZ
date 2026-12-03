@@ -163,6 +163,10 @@
           AutomationProperties.LiveSetting="Polite" />
       </Grid>
       <StackPanel x:Name="DataActions" Grid.Column="1" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8" Margin="0,16,0,0" Visibility="Collapsed">
+        <Button x:Name="PrintButton" Tag="Print" Click="ActionButton_Click" IsEnabled="False" Visibility="Collapsed"
+          AutomationProperties.Name="Print" ToolTipService.ToolTip="Print">
+          <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon FontSize="14" Glyph="&#xE749;" /><TextBlock Text="Print" /></StackPanel>
+        </Button>
         <Button x:Name="CopyButton" Tag="Copy" Click="ActionButton_Click" IsEnabled="False"
           AutomationProperties.Name="Copy" ToolTipService.ToolTip="Copy">
           <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon FontSize="14" Glyph="&#xE8C8;" /><TextBlock x:Name="CopyLabel" Text="Copy" /></StackPanel>

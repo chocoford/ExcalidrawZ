@@ -18,12 +18,15 @@ public sealed partial class ScreenAnnotationToolbar : UserControl
     private Point? dragStart;
     private Thickness dragOrigin;
     private bool busy;
+    private bool hasCaptureArea;
 
     public event EventHandler<string>? ToolRequested;
     public event EventHandler? LockRequested;
     public event EventHandler? ClearRequested;
     public event EventHandler? FreezeRequested;
     public event EventHandler? SaveRequested;
+    public event EventHandler? ChooseFileRequested;
+    public event EventHandler<bool>? CaptureAreaRequested;
     public event EventHandler? CloseRequested;
     public event EventHandler<ScreenAnnotationPreferences>? PreferencesChanged;
     public event EventHandler<ScreenAnnotationToolbarPlacement>? PlacementChanged;
@@ -55,6 +58,14 @@ public sealed partial class ScreenAnnotationToolbar : UserControl
     }
 
     public ScreenAnnotationPreferences Preferences => preferences.Copy();
+
+    public void SelectFile(string path)
+    {
+        preferences.SelectFile(path); RefreshDescription();
+        PreferencesChanged?.Invoke(this, preferences.Copy());
+    }
+
+    public void SetCaptureArea(bool selected) => hasCaptureArea = selected;
 
     public void SelectTool(string? tool)
     {
@@ -136,27 +147,39 @@ public sealed partial class ScreenAnnotationToolbar : UserControl
     private void BuildOptions()
     {
         options.Items.Clear();
+        AddSection("Capture range", [("full", "Full screen"), ("area", "Area…")], hasCaptureArea ? "area" : "full",
+            value => CaptureAreaRequested?.Invoke(this, value == "area"), persist: false);
         AddSection("Save to", [("my-files", "New Excalidraw file"), ("clipboard", "Clipboard"), ("location", "Custom location…")], preferences.Destination,
             value => preferences.SelectDestination(value));
+        foreach (string path in preferences.RecentFiles.Where(File.Exists))
+        {
+            ToggleMenuFlyoutItem recent = new() { Text = Path.GetFileNameWithoutExtension(path),
+                IsChecked = preferences.Destination == "file" && string.Equals(path, preferences.FilePath, StringComparison.OrdinalIgnoreCase) };
+            ToolTipService.SetToolTip(recent, path);
+            recent.Click += (_, _) => SelectFile(path); options.Items.Add(recent);
+        }
+        MenuFlyoutItem choose = new() { Text = "Choose drawing…", Icon = new FontIcon { Glyph = "\uE8B7" } };
+        choose.Click += (_, _) => ChooseFileRequested?.Invoke(this, EventArgs.Empty); options.Items.Add(choose);
         AddSection("Format", [("raw", "Raw · editable drawing"), ("png", "PNG"), ("jpeg", "JPEG")], preferences.Format, value => preferences.Format = value);
         AddSection("Image quality", [("original", "Original"), ("balanced", "Balanced"), ("compact", "Compact")], preferences.Quality, value => preferences.Quality = value);
     }
 
-    private void AddSection(string title, (string Key, string Label)[] choices, string selected, Action<string> update)
+    private void AddSection(string title, (string Key, string Label)[] choices, string selected, Action<string> update, bool persist = true)
     {
         if (options.Items.Count > 0) options.Items.Add(new MenuFlyoutSeparator());
         options.Items.Add(new MenuFlyoutItem { Text = title, Style = (Style)Application.Current.Resources["MenuSectionHeaderStyle"] });
         foreach (var (key, label) in choices)
         {
             ToggleMenuFlyoutItem item = new() { Text = label, IsChecked = key == selected };
-            item.Click += (_, _) => { update(key); RefreshDescription(); PreferencesChanged?.Invoke(this, preferences.Copy()); };
+            item.Click += (_, _) => { update(key); if (persist) { RefreshDescription(); PreferencesChanged?.Invoke(this, preferences.Copy()); } };
             options.Items.Add(item);
         }
     }
 
     private void RefreshDescription()
     {
-        string destination = preferences.Destination switch { "clipboard" => "Clipboard", "location" => "Custom Location", _ => "New Excalidraw File" };
+        string destination = preferences.Destination switch { "clipboard" => "Clipboard", "location" => "Custom Location",
+            "file" => Path.GetFileNameWithoutExtension(preferences.FilePath) ?? "Drawing", _ => "New Excalidraw File" };
         string format = preferences.Format == "raw" ? "Raw" : preferences.Format.ToUpperInvariant();
         string quality = preferences.Quality switch { "original" => "Original", "compact" => "Compact", _ => "Balanced" };
         ShowStatus($"Save to {destination} as {format} ({quality})");

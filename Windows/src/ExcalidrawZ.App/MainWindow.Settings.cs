@@ -9,16 +9,28 @@ public sealed partial class MainWindow
     private readonly Windows.UI.ViewManagement.UISettings systemSettings = new();
     private string? appliedCanvasTheme;
     private string[] appliedToolOrder = [];
+    private string? appliedFolderStructure;
 
     private void SettingsPage_PreferencesChanged(object? sender, EventArgs e)
     {
         ApplySettings();
+        _ = ApplyCanvasFontsAsync();
+        _ = UpdateMcpAsync();
         InitializeAnnotationShortcut();
+        QueueAutomaticBackup();
+        QueueFeatureTip();
         RefreshCanvasDrawingSettingsForGlobalPreferences();
     }
 
     private void ApplySettings()
     {
+        string folderStructure = preferencesService.Preferences.FolderStructure;
+        if (folderStructure != appliedFolderStructure)
+        {
+            bool initialized = appliedFolderStructure is not null;
+            appliedFolderStructure = folderStructure;
+            if (initialized) RefreshRecentDocumentNavigationItems();
+        }
         RootGrid.RequestedTheme = preferencesService.Preferences.AppTheme switch
         {
             "light" => ElementTheme.Light,

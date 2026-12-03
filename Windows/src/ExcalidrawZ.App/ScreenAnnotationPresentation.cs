@@ -8,7 +8,9 @@ internal sealed class ScreenAnnotationPresentation : IDisposable
 {
     private readonly nint window;
     private readonly SubclassProcedure procedure;
-    private readonly int renderX, renderY;
+    private int renderX, renderY;
+
+    public void SetRenderPoint(int x, int y) { renderX = x; renderY = y; }
 
     public ScreenAnnotationPresentation(nint window, int renderX = 0, int renderY = 0)
     {

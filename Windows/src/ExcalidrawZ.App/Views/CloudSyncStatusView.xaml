@@ -1,0 +1,10 @@
+<UserControl
+  x:Class="ExcalidrawZ.App.Views.CloudSyncStatusView"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StackPanel x:Name="Surface" Visibility="Collapsed" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+    <ProgressRing x:Name="Activity" Width="14" Height="14" IsActive="False" Visibility="Collapsed" />
+    <FontIcon x:Name="StateIcon" FontSize="14" />
+    <TextBlock x:Name="StateLabel" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="220" />
+  </StackPanel>
+</UserControl>

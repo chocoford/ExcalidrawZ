@@ -1,0 +1,12 @@
+<UserControl x:Class="ExcalidrawZ.App.Views.AIUsageGauge"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  Width="176" Height="106" AutomationProperties.Name="AI credits remaining">
+  <Grid>
+    <Path Data="M8,88 A80,80 0 0 1 168,88" Stroke="{ThemeResource TextFillColorPrimaryBrush}" Opacity="0.16" StrokeThickness="14" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+    <Path x:Name="RemainingArc" Stroke="{StaticResource AIUsageGradientBrush}" StrokeThickness="14" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="Collapsed" />
+    <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Center" Spacing="0" Margin="0,0,0,2">
+      <TextBlock x:Name="PercentageLabel" Text="—" FontSize="34" FontWeight="SemiBold" Foreground="{StaticResource AIUsageGradientBrush}" HorizontalAlignment="Center" />
+      <TextBlock x:Name="RemainingLabel" Text="Loading…" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" />
+    </StackPanel>
+  </Grid>
+</UserControl>

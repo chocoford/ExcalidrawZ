@@ -1,0 +1,66 @@
+<UserControl
+  x:Class="ExcalidrawZ.App.Views.CloudFolderPickerView"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <UserControl.Resources>
+    <Style x:Key="FolderItemStyle" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="MinHeight" Value="48" />
+    </Style>
+    <DataTemplate x:Key="FolderTemplate">
+      <Grid ColumnDefinitions="20,*,12" ColumnSpacing="12" Padding="12,10" ToolTipService.ToolTip="{Binding Name}">
+        <FontIcon Glyph="&#xE8B7;" FontSize="18" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+        <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12" VerticalAlignment="Center"
+          Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AccessibilityView="Raw" />
+      </Grid>
+    </DataTemplate>
+  </UserControl.Resources>
+  <UserControl.KeyboardAccelerators>
+    <KeyboardAccelerator Key="Escape" Invoked="Close_Invoked" />
+  </UserControl.KeyboardAccelerators>
+  <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="16">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+      <TextBlock Text="Choose a cloud folder" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+      <Button Width="32" Height="32" MinWidth="32" Grid.Column="1" Padding="0"
+        Click="Close_Click" Style="{StaticResource SubtleButtonStyle}" ToolTipService.ToolTip="Close (Esc)" AutomationProperties.Name="Close">
+        <FontIcon Glyph="&#xE711;" FontSize="12" />
+      </Button>
+    </Grid>
+    <Border Grid.Row="1" CornerRadius="4" Padding="4" BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+        <Button x:Name="BackButton" Width="32" Height="32" MinWidth="32" Padding="0" IsEnabled="False"
+          Click="Back_Click" Style="{StaticResource SubtleButtonStyle}" ToolTipService.ToolTip="Back" AutomationProperties.Name="Back">
+          <FontIcon Glyph="&#xE72B;" FontSize="14" />
+        </Button>
+        <TextBlock x:Name="CurrentPath" Grid.Column="1" Text="Root" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <ProgressRing x:Name="LoadingRing" Grid.Column="2" Width="20" Height="20" Margin="4,0"
+          IsActive="False" Visibility="Collapsed" AutomationProperties.Name="Loading folders" />
+      </Grid>
+    </Border>
+    <Grid Grid.Row="2" RowDefinitions="Auto,*" RowSpacing="8">
+      <InfoBar x:Name="LoadError" IsOpen="False" IsClosable="True" Severity="Error" />
+      <Border Grid.Row="1" CornerRadius="4" BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+        <Grid>
+          <ListView x:Name="FolderList" IsItemClickEnabled="True" SelectionMode="None" ItemClick="FolderList_ItemClick"
+            ItemTemplate="{StaticResource FolderTemplate}" ItemContainerStyle="{StaticResource FolderItemStyle}"
+            ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollMode="Disabled"
+            ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Cloud folders" />
+          <StackPanel x:Name="EmptyState" Visibility="Collapsed" IsHitTestVisible="False" Margin="16" Spacing="6"
+            HorizontalAlignment="Center" VerticalAlignment="Center">
+            <TextBlock Text="No subfolders" FontWeight="SemiBold" TextAlignment="Center" />
+            <TextBlock Text="You can select this folder." TextAlignment="Center" TextWrapping="Wrap"
+              Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+    <Grid Grid.Row="3" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+      <Button Grid.Column="1" Content="Cancel" Click="Close_Click" />
+      <Button x:Name="SelectButton" Grid.Column="2" Content="Select folder" IsEnabled="False"
+        Style="{StaticResource AccentButtonStyle}" Click="Select_Click" />
+    </Grid>
+  </Grid>
+</UserControl>

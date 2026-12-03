@@ -19,7 +19,7 @@ public sealed partial class MainWindow
             room.RoleText, room.UpdatedAt.UtcDateTime, room.Name);
 
     private IEnumerable<SidebarDocumentItem> CoverDocuments => ViewModel.RecentDocuments.Concat(
-        ViewModel.CollaborationRooms.Select(room => room.PreviewDocument).OfType<SidebarDocumentItem>());
+        ViewModel.CollaborationRooms.Select(room => room.PreviewDocument).OfType<SidebarDocumentItem>()).Concat(trashPage.CoverDocuments);
 
     private string GetCoverSourcePath(SidebarDocumentItem document)
     {
@@ -50,7 +50,7 @@ public sealed partial class MainWindow
         try
         {
             await Task.Delay(TimeSpan.FromMilliseconds(750), delay.Token);
-            if (session.Sync.IsDirty) await SaveCanvasDocumentAsync(session, force: false, "roomChanged");
+            if (session.Sync.IsDirty) await SaveCanvasDocumentAsync(session, "roomChanged");
             await CacheCollaborationPreviewAsync(session);
         }
         catch (OperationCanceledException) { }
@@ -104,7 +104,7 @@ public sealed partial class MainWindow
         {
             session.PreviewDelay?.Cancel();
             if (session.IsFaulted || ReferenceEquals(session, activeCanvasSession)) continue;
-            if (!await SaveCanvasDocumentAsync(session, force: false, reason)) return false;
+            if (!await SaveCanvasDocumentAsync(session, reason)) return false;
             await CacheCollaborationPreviewAsync(session);
         }
         return true;

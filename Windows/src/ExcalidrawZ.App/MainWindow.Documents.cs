@@ -1,6 +1,5 @@
 using ExcalidrawZ.App.ViewModels;
 using ExcalidrawZ.App.Views;
-using ExcalidrawZ.Canvas.Bridge;
 using ExcalidrawZ.Canvas.Synchronization;
 using ExcalidrawZ.Domain.Documents;
 using ExcalidrawZ.Storage.Documents;
@@ -28,6 +27,9 @@ public sealed partial class MainWindow
             };
             picker.FileTypeFilter.Add(".excalidraw");
             picker.FileTypeFilter.Add(".json");
+            picker.FileTypeFilter.Add(".excalidrawlib");
+            picker.FileTypeFilter.Add(".png");
+            picker.FileTypeFilter.Add(".svg");
 
             nint windowHandle = WinRT.Interop.WindowNative.GetWindowHandle(this);
             WinRT.Interop.InitializeWithWindow.Initialize(picker, windowHandle);
@@ -38,11 +40,12 @@ public sealed partial class MainWindow
                 return;
             }
 
-            await OpenDocumentAsync(file.Path);
+            OpenExternalFiles([file.Path]);
         }
         catch (Exception exception)
         {
             ViewModel.StatusText = $"Open failed: {exception.Message}";
+            await ShowErrorDialogAsync("Couldn’t open the drawing", exception.Message);
         }
     }
 
@@ -68,6 +71,7 @@ public sealed partial class MainWindow
         catch (Exception exception)
         {
             ViewModel.StatusText = $"Open failed: {exception.Message}";
+            await ShowErrorDialogAsync("Couldn’t open the drawing", exception.Message);
         }
     }
 
@@ -106,9 +110,10 @@ public sealed partial class MainWindow
             InvalidateCurrentDocumentCoverIfNeeded();
 
             ViewModel.StatusText = "Creating new file…";
-            _ = GetWorkspaceForPath(activeGroupPath);
+            string destinationGroup = isTemporaryFileHome ? defaultGroupPath : activeGroupPath;
+            _ = GetWorkspaceForPath(destinationGroup);
             CreatedLibraryDocument created = await defaultLibraryDocuments.CreateAsync(
-                activeGroupPath,
+                destinationGroup,
                 initialAppState: preferencesService.Preferences.CreateInitialAppState());
             await RefreshLinkedDocumentFolderAsync(created.Path);
 
@@ -179,64 +184,111 @@ public sealed partial class MainWindow
 
     private async Task OpenDocumentAsync(
         string path,
-        FrameworkElement? transitionSource = null)
+        FrameworkElement? transitionSource = null, bool forceReload = false, bool backgroundCloudRefresh = false)
     {
         if (isDisposed) return;
         string fullPath = Path.GetFullPath(path);
-        long openGeneration = ++documentOpenRequestGeneration;
+        if (!backgroundCloudRefresh)
+        {
+            long intentGeneration = ++documentOpenIntentGeneration;
+            bool IsLatestIntent() => !isDisposed && intentGeneration == documentOpenIntentGeneration;
+            var review = await ReviewCloudConflictForPathAsync(fullPath, IsLatestIntent);
+            if (!IsLatestIntent() || review == CloudConflictReview.Unresolved) return;
+            if (review == CloudConflictReview.Resolved)
+            {
+                if (!File.Exists(fullPath)) return;
+                forceReload = true;
+            }
+        }
+        forceReload |= administrationChangedDocuments.Remove(fullPath);
+        long openGeneration = backgroundCloudRefresh ? documentOpenRequestGeneration : ++documentOpenRequestGeneration;
+        if (!backgroundCloudRefresh) ++linkedFolderNavigationGeneration;
+        long navigationGeneration = linkedFolderNavigationGeneration;
+        bool IsCurrentRequest() => !isDisposed && openGeneration == documentOpenRequestGeneration &&
+            (!backgroundCloudRefresh || navigationGeneration == linkedFolderNavigationGeneration && currentPage == MainPage.Canvas);
+
         if (canvasHost is null || !localCanvasSession.IsReady)
         {
+            if (backgroundCloudRefresh) return;
+            if (canvasStartupFailed) throw new IOException("The canvas could not start. Restart ExcalidrawZ and open the drawing again.");
             startupDocumentPath = fullPath;
+            ShowFileOpenCover(fullPath);
             ShowPage(MainPage.Canvas);
             return;
         }
 
-        if (documentTransitionGate.CurrentCount == 0) ShowFileOpenCover(fullPath);
-        await documentTransitionGate.WaitAsync();
+        if (backgroundCloudRefresh)
+        {
+            if (!await documentTransitionGate.WaitAsync(0)) return;
+        }
+        else
+        {
+            if (documentTransitionGate.CurrentCount == 0) ShowFileOpenCover(fullPath);
+            await documentTransitionGate.WaitAsync();
+        }
         MainPage sourcePage = currentPage;
         FileOpenTransition? fileOpenTransition = null;
         bool fileLoadStarted = false;
         try
         {
-            if (isDisposed || openGeneration != documentOpenRequestGeneration) return;
-            if (string.Equals(
+            if (!IsCurrentRequest() || backgroundCloudRefresh && documentSyncSession.IsDirty) return;
+            bool reuseLoadedDrawing = !forceReload && string.Equals(
                 currentDocumentPath,
                 fullPath,
                 StringComparison.OrdinalIgnoreCase) &&
                 string.Equals(
                     documentSyncSession.LoadedPath,
                 fullPath,
-                StringComparison.OrdinalIgnoreCase))
+                StringComparison.OrdinalIgnoreCase);
+            if (reuseLoadedDrawing && sourcePage != MainPage.Canvas && !documentSyncSession.IsDirty && CloudSessionForPath(fullPath) is not null)
+            {
+                // Sync may have refreshed the local copy while its canvas was closed.
+                try { reuseLoadedDrawing = (await DocumentFileAccess.ReadAsync(fullPath)).Version == currentDocumentDiskVersion; }
+                catch (IOException exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+                { reuseLoadedDrawing = false; }
+                if (!IsCurrentRequest()) return;
+            }
+            if (reuseLoadedDrawing)
             {
                 if (sourcePage == MainPage.Canvas)
                 {
-                    if (activeFileOpenTransition is { } pending)
+                    if (activeFileOpenTransition is { } pending &&
+                        string.Equals(pending.FileId, fullPath, StringComparison.OrdinalIgnoreCase))
                     {
                         ViewModel.DocumentName = currentCollaborationRoom?.Name ?? Path.GetFileNameWithoutExtension(fullPath);
                         fileOpenTransition = pending with { OpenGeneration = openGeneration };
                         activeFileOpenTransition = fileOpenTransition;
                         await CompleteFileOpenTransitionAsync(fileOpenTransition);
                     }
+                    else if (FileOpenTransitionLayer.Visibility == Visibility.Visible)
+                    {
+                        CancelFileOpenTransition(activeFileOpenTransition);
+                        UpdateSidebarSelection();
+                    }
+                    await RevealOpenedDocumentNavigationAsync(fullPath, openGeneration);
                     return;
                 }
                 ImageSource? existingCanvasPreview = await CaptureCurrentCanvasPreviewAsync();
+                if (!IsCurrentRequest()) return;
                 fileOpenTransition = PrepareFileOpenTransition(fullPath, transitionSource, existingCanvasPreview);
                 ShowPage(MainPage.Canvas);
                 StartFileOpenTransition(fileOpenTransition);
                 await CompleteFileOpenTransitionAsync(fileOpenTransition);
+                await RevealOpenedDocumentNavigationAsync(fullPath, openGeneration);
                 return;
             }
 
             // Cover the old scene with this target's own preview before disk/save work begins.
             fileOpenTransition = PrepareFileOpenTransition(fullPath, transitionSource);
             ViewModel.StatusText = $"Opening {Path.GetFileNameWithoutExtension(fullPath)}…";
-            ShowPage(MainPage.Canvas);
+            if (!backgroundCloudRefresh) ShowPage(MainPage.Canvas);
             StartFileOpenTransition(fileOpenTransition);
 
-            if (!await FlushCurrentDocumentAsync("fileSwitch"))
+            if (!backgroundCloudRefresh && !await FlushCurrentDocumentAsync("fileSwitch") && IsCurrentRequest())
             {
                 throw new IOException("The current drawing could not be saved before switching files.");
             }
+            if (!IsCurrentRequest()) return;
             InvalidateCurrentDocumentCoverIfNeeded();
 
             bool isRoomBackingDocument = currentCollaborationRoom?.LocalDocumentPath is { } backingPath &&
@@ -249,26 +301,72 @@ public sealed partial class MainWindow
                 CanvasWebView.IsHitTestVisible = false;
             }
 
-            DocumentFileContent fileContent = await DocumentFileAccess.ReadAsync(fullPath);
+            DocumentFileContent fileContent;
+            try { fileContent = await documentStore.ReadAsync(fullPath); }
+            catch (LockedDocumentException)
+            {
+                if (!IsCurrentRequest()) return;
+                if (currentPage != MainPage.Canvas)
+                {
+                    CancelFileOpenTransition(fileOpenTransition);
+                    return;
+                }
+                SetFileCoverAccess(fullPath, FileCoverAccess.Locked);
+                if (IsCurrentFileOpenTransition(fileOpenTransition)) SetFileOpenCoverDisplay(null, locked: true);
+                SelectActiveDocumentNavigationItem(reveal: true);
+                long unlockNavigationGeneration = linkedFolderNavigationGeneration;
+                var unlock = await TryUnlockDrawingAutomaticallyAsync(fullPath);
+                if (!IsCurrentRequest()) return;
+                if (currentPage != MainPage.Canvas || linkedFolderNavigationGeneration != unlockNavigationGeneration)
+                {
+                    CancelFileOpenTransition(fileOpenTransition);
+                    UpdateSidebarSelection();
+                    return;
+                }
+                if (!unlock.Unlocked)
+                {
+                    CancelFileOpenTransition(fileOpenTransition, restoreCanvas: false);
+                    await ShowLockedDrawingAsync(fullPath, unlock.Message);
+                    AddOrPromoteRecentDocument(fullPath);
+                    SetFileCoverAccess(fullPath, FileCoverAccess.Locked);
+                    if (temporaryDocuments.Contains(fullPath)) { isTemporaryFileHome = true; TemporaryFilesHeader.IsExpanded = true; }
+                    else SetActiveGroup(Path.GetDirectoryName(fullPath) ?? defaultGroupPath);
+                    RefreshRecentDocumentNavigationItems();
+                    await RevealOpenedDocumentNavigationAsync(fullPath, openGeneration);
+                    return;
+                }
+                fileContent = await documentStore.ReadAsync(fullPath);
+            }
+            long? protectedAccess = IsProtectedDrawing(fullPath) ? documentStore.CaptureReadAccess(fullPath) : null;
             string json = System.Text.Encoding.UTF8.GetString(fileContent.Content)
                 .TrimStart('\uFEFF');
             ExcalidrawDocument document = ExcalidrawDocument.Parse(json);
+            if (!IsCurrentRequest() || backgroundCloudRefresh && documentSyncSession.IsDirty) return;
             fileLoadStarted = true;
             await LoadDocumentIntoCanvasAsync(fullPath, document);
+            if (protectedAccess is { } access) documentStore.EnsureReadAccess(fullPath, access);
 
             currentDocumentPath = fullPath;
             currentDocumentBase = document;
             currentDocumentDiskVersion = fileContent.Version;
+            CompleteSecurityOpen();
             ResetFileHistorySession();
             ResetPresentationSession();
             RefreshCanvasDrawingSettingsFromDocument();
             ViewModel.IsDirty = false;
             // A queued newer open still needs this file's save identity, but must not reveal this intermediate scene.
-            if (openGeneration != documentOpenRequestGeneration) return;
+            if (!IsCurrentRequest()) return;
             if (currentCollaborationRoom is null)
             {
                 ViewModel.DocumentName = Path.GetFileNameWithoutExtension(fullPath);
                 AddOrPromoteRecentDocument(fullPath);
+                SetFileCoverAccess(fullPath, protectedAccess is not null ? FileCoverAccess.TemporarilyUnlocked : FileCoverAccess.Plaintext);
+                if (temporaryDocuments.Contains(fullPath))
+                {
+                    isTemporaryFileHome = true;
+                    TemporaryFilesHeader.IsExpanded = true;
+                }
+                else SetActiveGroup(Path.GetDirectoryName(fullPath) ?? defaultGroupPath);
                 QueueMissingFileCovers();
                 RefreshRecentDocumentNavigationItems();
             }
@@ -279,18 +377,13 @@ public sealed partial class MainWindow
             ViewModel.IsDirty = false;
             ViewModel.StatusText = "Document opened";
             UpdateEmptyStates();
-            ShowPage(MainPage.Canvas);
-            if (documentNavigationItems.TryGetValue(
-                fullPath,
-                out NavigationViewItem? requestedDocumentItem))
-            {
-                ShellNavigationView.SelectedItem = requestedDocumentItem;
-            }
+            if (!backgroundCloudRefresh) ShowPage(MainPage.Canvas);
             await CompleteFileOpenTransitionAsync(fileOpenTransition);
+            if (!backgroundCloudRefresh) await RevealOpenedDocumentNavigationAsync(fullPath, openGeneration);
         }
         catch
         {
-            if (openGeneration == documentOpenRequestGeneration)
+            if (IsCurrentRequest())
             {
                 CancelFileOpenTransition(fileOpenTransition);
                 if (!isDisposed)
@@ -316,6 +409,8 @@ public sealed partial class MainWindow
         }
         finally
         {
+            if (backgroundCloudRefresh && fileOpenTransition is not null && openGeneration == documentOpenRequestGeneration)
+                CancelFileOpenTransition(fileOpenTransition);
             documentTransitionGate.Release();
         }
     }
@@ -325,7 +420,8 @@ public sealed partial class MainWindow
         HomeRecentEmptyText.Visibility = ViewModel.RecentDocuments.Count == 0
             ? Visibility.Visible
             : Visibility.Collapsed;
-        FileHomeEmptyState.Visibility = ViewModel.GroupDocuments.Count == 0
+        FileHomeFoldersGrid.Visibility = ViewModel.GroupFolders.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        FileHomeEmptyState.Visibility = ViewModel.GroupDocuments.Count == 0 && ViewModel.GroupFolders.Count == 0
             ? Visibility.Visible
             : Visibility.Collapsed;
     }
@@ -334,16 +430,19 @@ public sealed partial class MainWindow
     {
         try
         {
-            Directory.CreateDirectory(defaultGroupPath);
-            if (Directory.Exists(libraryRootPath))
-            {
-                foreach (string path in Directory
-                    .EnumerateFiles(libraryRootPath, "*.excalidraw", SearchOption.AllDirectories)
-                    .OrderBy(File.GetLastWriteTimeUtc))
-                {
-                    AddOrPromoteRecentDocument(path);
-                }
-            }
+            // A staged key rotation may replace the catalog itself. Do not reconcile/change
+            // its file hash before RootGrid_Loaded resumes that journal.
+            if (File.Exists(Path.Combine(SecurityDirectory, "key-migration", "migration.json"))) return;
+            if (libraryCatalog.IsInitialized) libraryCatalog.Reconcile();
+            else libraryCatalog.Initialize(preferencesService.Preferences.DefaultGroupName, preferencesService.Preferences.FileRanks);
+            // Complete one-time metadata imports before any rename, deletion or path reuse is possible.
+            _ = fileHistoryStore.LoadAsync(defaultGroupPath).GetAwaiter().GetResult();
+            _ = presentationStore.LoadAsync(ExcalidrawZ.Storage.Presentation.PresentationConfigurationStore.FileKey(defaultGroupPath)).GetAwaiter().GetResult();
+            foreach (var document in ViewModel.RecentDocuments.Where(document => libraryCatalog.Contains(document.Path) &&
+                libraryCatalog.Find(document.Path)?.State != LibraryItemState.Active).ToArray())
+                ViewModel.RemoveRecentDocument(document.Path);
+            foreach (var file in libraryCatalog.AllItems().Where(item => item.Kind == LibraryItemKind.File).OrderBy(item => item.UpdatedAt))
+                AddOrPromoteRecentDocument(file.Path);
 
             RefreshRecentDocumentNavigationItems();
             UpdateEmptyStates();
@@ -354,200 +453,11 @@ public sealed partial class MainWindow
         }
     }
 
-    private void RefreshRecentDocumentNavigationItems()
-    {
-        ClearSidebarDragState();
-        StopSidebarReorderAnimations();
-        Dictionary<string, NavigationViewItem> existingGroups = new(groupNavigationItems, StringComparer.OrdinalIgnoreCase);
-        groupNavigationItems.Clear();
-        documentNavigationItems.Clear();
-        IEnumerable<string> groupPaths = Directory
-            .EnumerateDirectories(libraryRootPath, "*", SearchOption.TopDirectoryOnly)
-            .OrderBy(path => string.Equals(
-                path,
-                defaultGroupPath,
-                StringComparison.OrdinalIgnoreCase) ? 0 : 1)
-            .ThenBy(Path.GetFileName, StringComparer.CurrentCultureIgnoreCase);
-        NavigationViewItem[] groups = groupPaths
-            .Select(groupPath => CreateGroupNavigationItem(groupPath, existingGroups)).ToArray();
-        UpdateNavigationItems(MyFilesHeader.MenuItems, groups);
-
-        MyFilesHeader.IsExpanded = groupNavigationItems.Count > 0;
-        RefreshLinkedFolderNavigationItems();
-        SetActiveGroup(activeGroupPath);
-        SelectActiveDocumentNavigationItem();
-    }
-
-    private NavigationViewItem CreateGroupNavigationItem(
-        string groupPath,
-        Dictionary<string, NavigationViewItem> existingGroups)
-    {
-        SidebarGroupItem group = CreateSidebarGroup(groupPath);
-        if (!existingGroups.TryGetValue(group.Path, out NavigationViewItem? item))
-        {
-            item = new NavigationViewItem
-            {
-                Content = group.DisplayName,
-                DataContext = group,
-                Tag = group,
-                IsExpanded = IsPathInside(activeGroupPath, group.Path),
-                Icon = new FontIcon { FontSize = 14, Glyph = "\uE8B7" },
-                ContextFlyout = CreateGroupContextFlyout(group),
-            };
-            ConfigureGroupNavigationDrop(item);
-        }
-        groupNavigationItems[group.Path] = item;
-        Dictionary<string, NavigationViewItem> existingDocuments = GetDocumentNavigationItems(item);
-        List<NavigationViewItem> children = [];
-
-        foreach (string childPath in Directory
-            .EnumerateDirectories(group.Path, "*", SearchOption.TopDirectoryOnly)
-            .OrderBy(Path.GetFileName, StringComparer.CurrentCultureIgnoreCase))
-        {
-            children.Add(CreateGroupNavigationItem(childPath, existingGroups));
-        }
-
-        foreach (SidebarDocumentItem document in SortGroupDocuments(
-            ViewModel.RecentDocuments.Where(document => string.Equals(
-                Path.GetDirectoryName(document.Path),
-                group.Path,
-                StringComparison.OrdinalIgnoreCase))))
-        {
-            NavigationViewItem documentItem = ReuseDocumentNavigationItem(document, existingDocuments);
-            children.Add(documentItem);
-            documentNavigationItems[document.Path] = documentItem;
-        }
-
-        UpdateNavigationItems(item.MenuItems, children);
-        return item;
-    }
-
-    private static Dictionary<string, NavigationViewItem> GetDocumentNavigationItems(NavigationViewItem parent) =>
-        parent.MenuItems.OfType<NavigationViewItem>()
-            .Where(item => item.DataContext is SidebarDocumentItem)
-            .ToDictionary(item => ((SidebarDocumentItem)item.DataContext).Path, StringComparer.OrdinalIgnoreCase);
-
-    private static void UpdateNavigationItems(IList<object> items, IReadOnlyList<NavigationViewItem> desired)
-    {
-        HashSet<NavigationViewItem> retained = desired.ToHashSet();
-        for (int index = items.Count - 1; index >= 0; index--)
-        {
-            if (items[index] is not NavigationViewItem row || !retained.Contains(row)) items.RemoveAt(index);
-        }
-        for (int index = 0; index < desired.Count; index++)
-        {
-            NavigationViewItem row = desired[index];
-            if (index < items.Count && ReferenceEquals(items[index], row)) continue;
-            if (items.Contains(row)) items.Remove(row);
-            items.Insert(index, row);
-        }
-    }
-
-    private NavigationViewItem ReuseDocumentNavigationItem(
-        SidebarDocumentItem document,
-        Dictionary<string, NavigationViewItem> existingDocuments)
-    {
-        if (!existingDocuments.TryGetValue(document.Path, out NavigationViewItem? item))
-            return CreateDocumentNavigationItem(document);
-        if (!ReferenceEquals(item.DataContext, document)) UpdateDocumentNavigationItem(item, document);
-        else
-        {
-            ToolTipService.SetToolTip(item, document.DisplayLocation);
-            // Move destinations may change while this row's drawing stays the same.
-            item.ContextFlyout = CreateDocumentContextFlyout(document);
-        }
-        return item;
-    }
-
-    private void UpdateDocumentNavigationItem(NavigationViewItem item, SidebarDocumentItem document)
-    {
-        item.DataContext = document;
-        item.Tag = document;
-        if (item.Content is Grid surface && surface.Children.FirstOrDefault() is TextBlock label)
-            label.Text = document.DisplayName;
-        ToolTipService.SetToolTip(item, document.DisplayLocation);
-        item.ContextFlyout = CreateDocumentContextFlyout(document);
-    }
-
-    private void RenameDocumentNavigationItem(string previousPath, string destination)
-    {
-        SidebarDocumentItem? document = ViewModel.RecentDocuments.FirstOrDefault(item =>
-            string.Equals(item.Path, destination, StringComparison.OrdinalIgnoreCase));
-        if (document is null || !documentNavigationItems.Remove(previousPath, out NavigationViewItem? item)) return;
-        UpdateDocumentNavigationItem(item, document);
-        documentNavigationItems[destination] = item;
-
-        string? directory = Path.GetDirectoryName(destination);
-        NavigationViewItem? parent = directory is null ? null :
-            groupNavigationItems.GetValueOrDefault(directory) ?? FindLinkedFolderNavigationItem(directory);
-        if (parent is null || !parent.MenuItems.Contains(item)) return;
-        SidebarDocumentItem[] ordered = SortGroupDocuments(ViewModel.RecentDocuments.Where(candidate =>
-            string.Equals(Path.GetDirectoryName(candidate.Path), directory, StringComparison.OrdinalIgnoreCase))).ToArray();
-        int firstFile = parent.MenuItems.ToList().FindIndex(child =>
-            child is NavigationViewItem { DataContext: SidebarDocumentItem });
-        int destinationIndex = firstFile + Array.IndexOf(ordered, document);
-        if (parent.MenuItems.IndexOf(item) == destinationIndex) return;
-        // Move the renamed row itself so sorting does not detach all of its siblings.
-        object? selected = ShellNavigationView.SelectedItem;
-        if (ReferenceEquals(selected, item))
-        {
-            // Keep the active row attached; move surrounding rows past it instead.
-            while (parent.MenuItems.IndexOf(item) != destinationIndex)
-            {
-                int currentIndex = parent.MenuItems.IndexOf(item);
-                bool movingDown = currentIndex < destinationIndex;
-                object sibling = parent.MenuItems[currentIndex + (movingDown ? 1 : -1)];
-                parent.MenuItems.Remove(sibling);
-                parent.MenuItems.Insert(currentIndex, sibling);
-            }
-            return;
-        }
-        parent.MenuItems.Remove(item);
-        parent.MenuItems.Insert(destinationIndex, item);
-        if (selected is not null) ShellNavigationView.SelectedItem = selected;
-    }
-
-    private SidebarGroupItem CreateSidebarGroup(string groupPath)
-    {
-        string fullPath = Path.GetFullPath(groupPath);
-        return new SidebarGroupItem(
-            Path.GetFileName(fullPath),
-            fullPath,
-            string.Equals(fullPath, defaultGroupPath, StringComparison.OrdinalIgnoreCase));
-    }
-
-    private NavigationViewItem CreateDocumentNavigationItem(SidebarDocumentItem document)
-    {
-        Grid dragSurface = new()
-        {
-            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-        dragSurface.Children.Add(new TextBlock
-        {
-            Text = document.DisplayName,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        NavigationViewItem item = new()
-        {
-            Content = dragSurface,
-            DataContext = document,
-            Tag = document,
-            Icon = new FontIcon
-            {
-                FontSize = 14,
-                Glyph = "\uE8A5",
-            },
-        };
-        ToolTipService.SetToolTip(item, document.DisplayLocation);
-        item.ContextFlyout = CreateDocumentContextFlyout(document);
-        ConfigureDocumentNavigationDrag(item, dragSurface);
-        return item;
-    }
-
     private void SetActiveGroup(string groupPath)
     {
+        isTemporaryFileHome = false;
+        FileHomeCommandBar.Visibility = Visibility.Visible;
+        TemporaryFileHomeCommandBar.Visibility = Visibility.Collapsed;
         string fullPath = Path.GetFullPath(groupPath);
         if (!Directory.Exists(fullPath) || (!libraryWorkspace.IsInLibrary(fullPath) && FindLinkedFolderRoot(fullPath) is null))
         {
@@ -555,14 +465,16 @@ public sealed partial class MainWindow
         }
 
         activeGroupPath = fullPath;
-        FileHomeTitleText.Text = Path.GetFileName(activeGroupPath);
-        RefreshLinkedFolderButton.Visibility = FindLinkedFolderRoot(fullPath) is not null ? Visibility.Visible : Visibility.Collapsed;
+        FileHomeTitleText.Text = FindLinkedFolderRoot(fullPath) is { } root && root.Path.Equals(fullPath, StringComparison.OrdinalIgnoreCase)
+            ? root.DisplayName : GetGroupDisplayName(activeGroupPath);
         ViewModel.SetGroupDocuments(SortGroupDocuments(
             ViewModel.RecentDocuments.Where(document => string.Equals(
                 Path.GetDirectoryName(document.Path),
                 activeGroupPath,
                 StringComparison.OrdinalIgnoreCase))));
+        UpdateFileHomeFolders(fullPath);
         UpdateEmptyStates();
+        QueueCloudStatusRefresh();
     }
 
     private IEnumerable<SidebarDocumentItem> SortGroupDocuments(
@@ -574,24 +486,13 @@ public sealed partial class MainWindow
                 .OrderBy(document => document.DisplayName, StringComparer.CurrentCultureIgnoreCase)
                 .ThenByDescending(document => File.GetLastWriteTimeUtc(document.Path)),
             "rank" => documents
-                .OrderBy(document => preferencesService.Preferences.FileRanks.TryGetValue(
-                    Path.GetFullPath(document.Path),
-                    out long rank) ? rank : long.MaxValue)
+                .OrderBy(document => preferencesService.GetFileRank(document.Path) ?? long.MaxValue)
                 .ThenByDescending(document => File.GetLastWriteTimeUtc(document.Path))
                 .ThenBy(document => document.DisplayName, StringComparer.CurrentCultureIgnoreCase),
             _ => documents
                 .OrderByDescending(document => File.GetLastWriteTimeUtc(document.Path))
                 .ThenBy(document => document.DisplayName, StringComparer.CurrentCultureIgnoreCase),
         };
-    }
-
-    private void SelectActiveDocumentNavigationItem()
-    {
-        if (currentDocumentPath is not null &&
-            documentNavigationItems.TryGetValue(currentDocumentPath, out NavigationViewItem? item))
-        {
-            ShellNavigationView.SelectedItem = item;
-        }
     }
 
     private void AddLinkedFolderNavigationItem(string displayName, string path)
@@ -611,6 +512,7 @@ public sealed partial class MainWindow
         NavigationViewItem navigationItem = CreateLinkedFolderNavigationItem(linkedFolder, isRoot: true);
 
         LinkedStorageHeader.MenuItems.Add(navigationItem);
+        ApplyLinkedFolderOrder();
         linkedFolderNavigationItems[path] = navigationItem;
         LinkedStorageHeader.IsExpanded = true;
         UpdateLinkedStorageEmptyState();
@@ -657,7 +559,9 @@ public sealed partial class MainWindow
 
     private void AddOrPromoteRecentDocument(string path)
     {
-        ViewModel.AddOrPromoteRecentDocument(path, GetDocumentDisplayLocation(path));
+        if (IsUnlinkedExternalDocument(path)) temporaryDocuments.Register(path);
+        var file = libraryCatalog.IsInitialized && libraryCatalog.Contains(path) ? libraryCatalog.Find(path) ?? libraryCatalog.RegisterFile(path) : null;
+        ViewModel.AddOrPromoteRecentDocument(path, GetDocumentDisplayLocation(path), file?.Id, file?.Name);
     }
 
     private void RefreshDocumentDisplayLocations()
@@ -670,11 +574,12 @@ public sealed partial class MainWindow
 
     private string GetDocumentDisplayLocation(string path)
     {
+        if (temporaryDocuments.Contains(path)) return "Temporary · " + Path.GetDirectoryName(Path.GetFullPath(path));
         string documentDirectory = Path.GetDirectoryName(Path.GetFullPath(path)) ?? string.Empty;
         string? libraryRoot = Directory.GetParent(defaultGroupPath)?.FullName;
         if (libraryRoot is not null && IsPathInside(documentDirectory, libraryRoot))
         {
-            return JoinDisplayPath(libraryRoot, documentDirectory);
+            return LibraryGroupDisplayNames.Location(libraryRoot, documentDirectory, defaultGroupPath, GetGroupDisplayName(defaultGroupPath));
         }
 
         SidebarLinkedFolderItem? linkedFolder = LinkedStorageHeader.MenuItems
@@ -731,4 +636,4 @@ public sealed partial class MainWindow
 
 internal sealed record SidebarLinkedFolderItem(string DisplayName, string Path);
 
-internal sealed record SidebarGroupItem(string DisplayName, string Path, bool IsDefault);
+internal sealed record SidebarGroupItem(string DisplayName, string Path, bool IsDefault, Guid? LibraryId = null);

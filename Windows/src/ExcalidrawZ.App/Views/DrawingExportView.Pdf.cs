@@ -14,6 +14,13 @@ public sealed partial class DrawingExportView
     private PdfExportNavigation? pdfNavigation;
     private IRandomAccessStream? pdfHtmlContent;
 
+    public void ShowPrintDialog()
+    {
+        if (Route != DrawingExportRoute.Pdf || !ready || PdfWebView.CoreWebView2 is not { } core)
+            throw new InvalidOperationException("Wait for the PDF to finish preparing before printing.");
+        core.ShowPrintUI(CoreWebView2PrintDialogKind.System);
+    }
+
     public async Task<byte[]> CreatePdfAsync(string svg, DrawingPdfOptions options, CancellationToken token)
     {
         DrawingPdfDocument document = DrawingPdfDocument.FromSvg(svg, options);

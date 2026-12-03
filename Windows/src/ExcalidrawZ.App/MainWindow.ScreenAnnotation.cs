@@ -65,13 +65,14 @@ public sealed partial class MainWindow
                 string displayKey = FormattableString.Invariant($"{displayBounds.X},{displayBounds.Y},{displayBounds.Width},{displayBounds.Height}");
                 window.EnableScreenAnnotation(displayBounds, new ScreenAnnotationSessionOptions
                 {
-                    Preferences = preferencesService.Preferences.AnnotationSave,
+                    Preferences = ResolveAnnotationDestinations(preferencesService.Preferences.AnnotationSave),
                     Theme = RootGrid.ActualTheme,
                     Placement = preferencesService.Preferences.AnnotationToolbarPlacements.GetValueOrDefault(displayKey),
                     CaptureRegion = captureRegion,
+                    ChooseFileAsync = () => ChooseAnnotationFileAsync(window),
                     SaveAsync = options => SaveScreenAnnotationAsync(window, options),
                     CaptureAsync = token => ScreenCaptureService.CaptureExcludingAsync(displayBounds, window.NativeHandle, token),
-                    PreferencesChangedAsync = async options => { preferencesService.Preferences.AnnotationSave = options; await preferencesService.SaveAsync(); },
+                    PreferencesChangedAsync = async options => { preferencesService.Preferences.AnnotationSave = ResolveAnnotationDestinations(options); await preferencesService.SaveAsync(); },
                     PlacementChangedAsync = async placement => { preferencesService.Preferences.AnnotationToolbarPlacements[displayKey] = placement; await preferencesService.SaveAsync(); },
                 });
                 window.Activate();

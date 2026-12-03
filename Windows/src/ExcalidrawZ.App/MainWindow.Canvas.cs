@@ -24,12 +24,25 @@ public sealed partial class MainWindow
         // when a different room or local document is currently visible.
         switch (message.EventName)
         {
+            case BridgeEvents.ViewerStateChanged:
+                if (ReferenceEquals(activeCanvasSession, session)) ForwardViewerState(message.Payload);
+                return;
+            case BridgeEvents.ViewerSceneChanged:
+                if (ReferenceEquals(activeCanvasSession, session)) ForwardViewerScene(message.Payload);
+                return;
+            case BridgeEvents.ViewerStreamFailed:
+                if (ReferenceEquals(activeCanvasSession, session) && IsCurrentViewerFrame(message.Payload))
+                { ForwardViewerFailure(message.Payload); StopViewerTracking(); }
+                return;
             case BridgeEvents.CanvasReady:
                 session.IsReady = true;
+                _ = ApplyCanvasFontsAsync();
                 if (session.Room is not null || !ReferenceEquals(activeCanvasSession, session)) return;
                 break;
             case BridgeEvents.DocumentLoaded:
+                if (ReferenceEquals(activeCanvasSession, session)) QueueFeatureTip();
                 HandleDocumentLoaded(message, session);
+                if (ReferenceEquals(activeCanvasSession, session)) UpdateViewerBinding();
                 if (ReferenceEquals(activeCanvasSession, session)) RefreshTrailingSidebarForLoadedDocument();
                 return;
             case BridgeEvents.DocumentChanged:
@@ -99,6 +112,7 @@ public sealed partial class MainWindow
                         ViewModel.StatusText = $"Open failed: {exception.Message}";
                     }
                 }
+                await OpenQueuedExternalFilesAsync();
 
                 if (currentCollaborationRoom is not null) MarkCollaborationPreviewDirty();
                 HideCollaborationLoading(loadingGeneration);
@@ -150,6 +164,9 @@ public sealed partial class MainWindow
                 break;
             case BridgeEvents.PdfDropRequested:
                 await HandlePdfDropAsync(message.Payload);
+                break;
+            case BridgeEvents.NativeDropStarted:
+                await HandleNativeCanvasDropAsync(message.Payload, session);
                 break;
 
             case BridgeEvents.KeyboardAction:

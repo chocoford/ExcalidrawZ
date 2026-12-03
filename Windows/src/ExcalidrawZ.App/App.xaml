@@ -9,6 +9,7 @@
         <ResourceDictionary Source="Styles/CanvasToolbarStyles.xaml" />
         <ResourceDictionary Source="Styles/HomeStyles.xaml" />
         <ResourceDictionary Source="Styles/SettingsStyles.xaml" />
+        <ResourceDictionary Source="Styles/SettingsFormStyles.xaml" />
         <ResourceDictionary Source="Styles/DialogStyles.xaml" />
         <ResourceDictionary Source="Styles/MenuStyles.xaml" />
         <ResourceDictionary Source="Styles/DrawingSettingsStyles.xaml" />

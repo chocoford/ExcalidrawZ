@@ -1,4 +1,5 @@
 using ExcalidrawZ.App.ViewModels;
+using ExcalidrawZ.App.Views;
 using ExcalidrawZ.Storage.Documents;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -30,7 +31,7 @@ public sealed partial class MainWindow
     }
 
     private async Task OpenLinkedFolderAsync(string path, bool flushCanvas = true,
-        PageTransitionDirection direction = PageTransitionDirection.Automatic)
+        PageTransitionDirection direction = PageTransitionDirection.Automatic, bool expandSidebarFolder = true)
     {
         if (isDisposed) return;
         string fullPath = Path.GetFullPath(path);
@@ -66,7 +67,7 @@ public sealed partial class MainWindow
             if (isDisposed || generation != linkedFolderNavigationGeneration) return;
             if (FindLinkedFolderRoot(fullPath) is null) return;
             SetActiveGroup(fullPath);
-            if (FindLinkedFolderNavigationItem(fullPath) is { } item) item.IsExpanded = true;
+            if (expandSidebarFolder && FindLinkedFolderNavigationItem(fullPath) is { } item) item.IsExpanded = true;
             ShowPage(MainPage.FileHome, direction);
             ViewModel.StatusText = $"{Path.GetFileName(fullPath)} · {ViewModel.GroupDocuments.Count} drawings";
         }
@@ -113,8 +114,13 @@ public sealed partial class MainWindow
         IReadOnlyList<DrawingBrowserEntry> entries = await DrawingFileBrowser.ReadFolderAsync(path, linkedFolderReads.Token);
         if (isDisposed || isClosingAfterFlush || FindLinkedFolderRoot(path) is null) return;
         linkedFolderEntries.TryGetValue(path, out IReadOnlyList<DrawingBrowserEntry>? previous);
+        bool wasUnavailable = unavailableLinkedFolders.Remove(path);
+        if (previous?.SequenceEqual(entries) == true)
+        {
+            if (wasUnavailable) RefreshLinkedFolderAvailability();
+            return;
+        }
         linkedFolderEntries[path] = entries;
-        unavailableLinkedFolders.Remove(path);
         HashSet<string> directories = entries.Where(entry => entry.IsDirectory).Select(entry => entry.Path)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (DrawingBrowserEntry removed in previous?.Where(entry => entry.IsDirectory && !directories.Contains(entry.Path)) ?? [])
@@ -142,6 +148,7 @@ public sealed partial class MainWindow
 
     private void RefreshLinkedFolderNavigationItems()
     {
+        UpdateLinkedFolderMonitors();
         foreach (string path in documentNavigationItems.Keys.Where(path => !libraryWorkspace.IsInLibrary(path)).ToArray())
             documentNavigationItems.Remove(path);
         linkedFolderNavigationItems.Clear();
@@ -177,23 +184,26 @@ public sealed partial class MainWindow
         foreach (SidebarDocumentItem document in SortGroupDocuments(ViewModel.RecentDocuments.Where(document =>
             string.Equals(Path.GetDirectoryName(document.Path), folder.Path, StringComparison.OrdinalIgnoreCase))))
         {
+            if (preferencesService.Preferences.FolderStructure == "tree") continue;
             NavigationViewItem documentItem = ReuseDocumentNavigationItem(document, previousDocuments);
             children.Add(documentItem);
             documentNavigationItems[document.Path] = documentItem;
         }
         UpdateNavigationItems(item.MenuItems, children);
         item.HasUnrealizedChildren = false;
-        item.IsExpanded = wasExpanded || IsPathInside(activeGroupPath, folder.Path);
+        item.IsExpanded = wasExpanded;
     }
 
-    private NavigationViewItem CreateLinkedFolderNavigationItem(SidebarLinkedFolderItem folder, bool isRoot = false)
+    private SidebarNavigationItem CreateLinkedFolderNavigationItem(SidebarLinkedFolderItem folder, bool isRoot = false)
     {
-        NavigationViewItem item = new()
+        SidebarNavigationItem item = new()
         {
             Content = folder.DisplayName, DataContext = folder, Tag = folder, HasUnrealizedChildren = true,
             Icon = new FontIcon { Glyph = "\uE8B7", FontSize = 14 },
             ContextFlyout = CreateLinkedFolderContextFlyout(folder, isRoot),
         };
+        item.RowInvoked += SidebarNavigationItem_RowInvoked;
+        if (isRoot) ConfigureFolderOrdering(item);
         ToolTipService.SetToolTip(item, folder.Path);
         return item;
     }
@@ -207,7 +217,11 @@ public sealed partial class MainWindow
         catch (Exception exception) { if (!isDisposed) ViewModel.StatusText = $"Couldn’t read {folder.DisplayName}: {exception.Message}"; }
     }
 
-    private async void RefreshLinkedFolder_Click(object sender, RoutedEventArgs args) => await OpenLinkedFolderAsync(activeGroupPath);
+    private void RetryCloudFolder_Click(object sender, RoutedEventArgs args)
+    {
+        if (!isTemporaryFileHome && CloudSessionForPath(activeGroupPath) is { Running.IsCompleted: true } session)
+            session.Running = SyncCloudSessionAsync(session);
+    }
 
     private async Task RemoveLinkedFolderAsync(SidebarLinkedFolderItem root)
     {

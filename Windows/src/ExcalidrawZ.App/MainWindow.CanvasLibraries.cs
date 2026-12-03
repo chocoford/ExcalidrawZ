@@ -202,7 +202,7 @@ public sealed partial class MainWindow
         if (imports.Count > 0) await ConfirmLibraryImportAsync(imports);
     }
 
-    private async Task ConfirmLibraryImportAsync(IReadOnlyList<CanvasLibrary> imports, Uri? downloadUri = null)
+    private async Task ConfirmLibraryImportAsync(IReadOnlyList<CanvasLibrary> imports, Uri? downloadUri = null, Func<bool>? canCommit = null)
     {
         if (isDisposed) return;
         string theme = GetEffectiveTheme();
@@ -296,7 +296,7 @@ public sealed partial class MainWindow
             await previewsTask;
             importLibraryCancellation = null;
         }
-        if (!accepted || isDisposed) return;
+        if (!accepted || isDisposed || canCommit?.Invoke() == false) return;
         var selected = content.SelectedLibraries;
         await CommitCanvasLibrariesAsync(CanvasLibraryStore.Merge(canvasLibraries, selected));
         ViewModel.StatusText = $"Imported {selected.Sum(library => library.Document.Items.Count)} library items";

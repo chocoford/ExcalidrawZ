@@ -1,6 +1,7 @@
 using Microsoft.UI.Input;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Media;
 using Windows.Foundation;
 using Windows.Graphics;
 
@@ -52,9 +53,18 @@ public sealed partial class MainWindow
             List<RectInt32> regions = [];
             AddTitleBarPassthrough(regions, TitleBarBackButton, scale, titleBounds);
             AddTitleBarPassthrough(regions, AppMenuHost, scale, titleBounds);
-            if (canvas) AddTitleBarPassthrough(regions, CanvasToolbar, scale, titleBounds, CanvasToolbarHost);
+            if (canvas)
+            {
+                AddTitleBarPassthrough(regions, ToolLockButton, scale, titleBounds, CanvasToolbarHost);
+                foreach (var button in GetCanvasToolButtons()) AddTitleBarPassthrough(regions, button, scale, titleBounds, CanvasToolbarHost);
+                AddTitleBarPassthrough(regions, DenseToolPickerButton, scale, titleBounds, CanvasToolbarHost);
+                AddTitleBarPassthrough(regions, ToolbarOverflowButton, scale, titleBounds, CanvasToolbarHost);
+                AddTitleBarPassthrough(regions, MoreToolsButton, scale, titleBounds, CanvasToolbarHost);
+            }
             titleBarInput ??= InputNonClientPointerSource.GetForWindowId(AppWindow.Id);
-            titleBarInput.SetRegionRects(NonClientRegionKind.Passthrough, regions.ToArray());
+            int x = (int)Math.Floor(titleBounds.Left * scale), y = (int)Math.Floor(titleBounds.Top * scale);
+            TitleBarInputRegions.Apply(titleBarInput, new(x, y, (int)Math.Ceiling(titleBounds.Right * scale) - x,
+                (int)Math.Ceiling(titleBounds.Bottom * scale) - y), regions);
         });
     }
 
@@ -66,7 +76,11 @@ public sealed partial class MainWindow
     private void AddTitleBarPassthrough(List<RectInt32> regions, FrameworkElement element, double scale,
         Rect titleBounds, FrameworkElement? clipOwner = null)
     {
-        if (element.Visibility != Visibility.Visible || element.ActualWidth <= 0 || element.ActualHeight <= 0) return;
+        if (element.ActualWidth <= 0 || element.ActualHeight <= 0) return;
+        // Collapsed overflow/tool surfaces may retain their children's previous ActualWidth.
+        // They must not leave invisible client holes in the caption when the toolbar changes tier.
+        for (DependencyObject? ancestor = element; ancestor is not null; ancestor = VisualTreeHelper.GetParent(ancestor))
+            if (ancestor is FrameworkElement { Visibility: Visibility.Collapsed }) return;
         Rect bounds = element.TransformToVisual(RootGrid).TransformBounds(new Rect(0, 0, element.ActualWidth, element.ActualHeight));
         double left = Math.Max(bounds.Left, titleBounds.Left), top = Math.Max(bounds.Top, titleBounds.Top);
         double right = Math.Min(bounds.Right, titleBounds.Right), bottom = Math.Min(bounds.Bottom, titleBounds.Bottom);
@@ -86,13 +100,12 @@ public sealed partial class MainWindow
         bool canvas = currentPage == MainPage.Canvas;
         AppTitleText.Text = currentPage switch
         {
-            MainPage.Canvas => string.Empty,
-            MainPage.FileHome => Path.GetFileName(activeGroupPath),
             MainPage.Collaboration => "Collaboration",
             MainPage.Settings => "Settings",
-            _ => "ExcalidrawZ",
+            MainPage.Trash => "Recently Deleted",
+            _ => string.Empty,
         };
-        AppTitleText.Visibility = canvas ? Visibility.Collapsed : Visibility.Visible;
+        AppTitleText.Visibility = AppTitleText.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         Title = canvas ? ViewModel.WindowTitle : "ExcalidrawZ";
         QueueTitleBarRegions();
     }

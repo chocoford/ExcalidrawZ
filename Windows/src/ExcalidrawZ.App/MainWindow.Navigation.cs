@@ -32,10 +32,22 @@ public sealed partial class MainWindow
             return;
         }
 
-        FrameworkElement? invokedContainer = args.InvokedItemContainer as FrameworkElement;
+        await InvokeSidebarItemAsync(args.InvokedItemContainer as NavigationViewItem, args.InvokedItem);
+    }
+
+    private async void SidebarNavigationItem_RowInvoked(object? sender, EventArgs args)
+    {
+        ++linkedFolderNavigationGeneration;
+        await InvokeSidebarItemAsync(sender as NavigationViewItem);
+    }
+
+    private async Task InvokeSidebarItemAsync(NavigationViewItem? item, object? invokedItem = null)
+    {
+        if (ReferenceEquals(item, TrashNavigationItem)) { await ShowLibraryTrashAsync(); return; }
+        FrameworkElement? invokedContainer = item;
         SidebarDocumentItem? document =
-            (args.InvokedItemContainer as NavigationViewItem)?.Tag as SidebarDocumentItem ??
-            args.InvokedItem as SidebarDocumentItem ??
+            item?.Tag as SidebarDocumentItem ??
+            invokedItem as SidebarDocumentItem ??
             invokedContainer?.DataContext as SidebarDocumentItem;
         if (document is not null)
         {
@@ -44,8 +56,8 @@ public sealed partial class MainWindow
         }
 
         SidebarGroupItem? group =
-            (args.InvokedItemContainer as NavigationViewItem)?.Tag as SidebarGroupItem ??
-            args.InvokedItem as SidebarGroupItem ??
+            item?.Tag as SidebarGroupItem ??
+            invokedItem as SidebarGroupItem ??
             invokedContainer?.DataContext as SidebarGroupItem;
         if (group is not null)
         {
@@ -67,31 +79,34 @@ public sealed partial class MainWindow
         }
 
         SidebarLinkedFolderItem? linkedFolder =
-            (args.InvokedItemContainer as NavigationViewItem)?.Tag as SidebarLinkedFolderItem ??
-            args.InvokedItem as SidebarLinkedFolderItem ??
+            item?.Tag as SidebarLinkedFolderItem ??
+            invokedItem as SidebarLinkedFolderItem ??
             invokedContainer?.DataContext as SidebarLinkedFolderItem;
         if (linkedFolder is not null)
         {
-            await OpenLinkedFolderAsync(linkedFolder.Path);
+            await OpenLinkedFolderAsync(linkedFolder.Path, expandSidebarFolder: false);
             return;
         }
 
-        string? tag = (args.InvokedItemContainer as NavigationViewItem)?.Tag?.ToString();
+        string? tag = item?.Tag?.ToString();
         if (currentPage == MainPage.Canvas &&
-            tag is "Home" or "Collaboration" or "FileHome" &&
+            tag is "Home" or "Collaboration" or "FileHome" or "Temporary" &&
             !await FlushCurrentDocumentAsync("sidebarNavigation"))
         {
             SelectActiveDocumentNavigationItem();
             return;
         }
         if (currentPage == MainPage.Canvas &&
-            tag is "Home" or "Collaboration" or "FileHome")
+            tag is "Home" or "Collaboration" or "FileHome" or "Temporary")
         {
             InvalidateCurrentDocumentCoverIfNeeded();
         }
 
         switch (tag)
         {
+            case "Temporary":
+                ShowTemporaryFileHome();
+                break;
             case "Home":
                 ShowPage(MainPage.Home);
                 break;
@@ -163,7 +178,18 @@ public sealed partial class MainWindow
 
     private async void SettingsButton_Click(object sender, RoutedEventArgs e)
     {
+        // The checked state represents the current page, including while a
+        // drawing is being saved or if opening Settings cannot complete.
+        UpdateSidebarSelection();
         await OpenSettingsAsync();
+    }
+
+    private void SidebarPaneFooter_Loaded(object sender, RoutedEventArgs e) =>
+        Views.SidebarNavigation.AlignFooterInsets(ShellNavigationView, SidebarPaneFooter);
+
+    private void SidebarPaneFooter_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (SidebarPaneFooter.IsLoaded) Views.SidebarNavigation.AlignFooterInsets(ShellNavigationView, SidebarPaneFooter);
     }
 
     private async Task OpenSettingsAsync()
@@ -205,6 +231,11 @@ public sealed partial class MainWindow
                     ShowPage(MainPage.Collaboration, PageTransitionDirection.Backward);
                     break;
                 }
+                if (currentDocumentPath is { } temporary && temporaryDocuments.Contains(temporary))
+                {
+                    ShowTemporaryFileHome(PageTransitionDirection.Backward);
+                    break;
+                }
                 if (currentDocumentPath is not null && libraryWorkspace.IsInLibrary(currentDocumentPath))
                 {
                     SetActiveGroup(Path.GetDirectoryName(currentDocumentPath) ?? defaultGroupPath);
@@ -216,8 +247,11 @@ public sealed partial class MainWindow
                     if (currentPage == MainPage.Canvas) TitleBarBackButton.IsEnabled = true;
                     break;
                 }
-                ViewModel.StatusText = Path.GetFileName(activeGroupPath);
+                ViewModel.StatusText = GetGroupDisplayName(activeGroupPath);
                 ShowPage(MainPage.FileHome, PageTransitionDirection.Backward);
+                break;
+            case MainPage.Trash:
+                ShowPage(MainPage.Home, PageTransitionDirection.Backward);
                 break;
             case MainPage.FileHome:
                 ViewModel.StatusText = "Home";
@@ -238,11 +272,14 @@ public sealed partial class MainWindow
         MainPage page,
         PageTransitionDirection direction = PageTransitionDirection.Automatic)
     {
+        if (page == MainPage.Canvas && currentDocumentPath is { } changedPath && administrationChangedDocuments.Remove(changedPath))
+        { _ = RunMenuActionAsync("Refresh drawing", () => OpenDocumentAsync(changedPath, forceReload: true)); return; }
         ++linkedFolderNavigationGeneration;
         MainPage previousPage = currentPage;
         if (page != MainPage.Canvas) HideCollaborationLoading();
         if (previousPage == MainPage.Canvas && page != MainPage.Canvas) InvalidateCurrentDocumentCoverIfNeeded();
         currentPage = page;
+        QueueCloudStatusRefresh();
         UpdateWindowHeader();
         UpdateWindowMenuState();
         if (page != MainPage.Home) HomeSearchBox.IsSuggestionListOpen = false;
@@ -264,7 +301,7 @@ public sealed partial class MainWindow
             CompletePageVisibility(page);
         }
 
-        bool canNavigateBack = page is MainPage.FileHome or MainPage.Canvas or MainPage.Settings;
+        bool canNavigateBack = page is MainPage.FileHome or MainPage.Canvas or MainPage.Settings or MainPage.Trash;
         TitleBarBackButton.IsEnabled = canNavigateBack;
         CollaborationEntranceStoryboard.Stop();
         if (page == MainPage.Collaboration)
@@ -273,21 +310,35 @@ public sealed partial class MainWindow
             CollaborationEntranceStoryboard.Begin();
         }
 
-        ShellNavigationView.SelectedItem = page switch
+        UpdateSidebarSelection();
+
+        if (page is MainPage.Home or MainPage.FileHome or MainPage.Collaboration)
         {
+            QueueMissingFileCovers();
+        }
+    }
+
+    private void UpdateSidebarSelection()
+    {
+        string? canvasPath = SidebarCanvasDocumentPath;
+        object? selected = currentPage switch
+        {
+            MainPage.Settings => null,
             MainPage.Home => HomeNavigationItem,
+            MainPage.Trash => TrashNavigationItem,
+            MainPage.FileHome when isTemporaryFileHome => TemporaryFilesHeader,
             MainPage.FileHome when FindLinkedFolderNavigationItem(activeGroupPath) is { } folderItem => folderItem,
             MainPage.FileHome when groupNavigationItems.TryGetValue(
                 activeGroupPath,
                 out NavigationViewItem? groupItem) => groupItem,
             MainPage.FileHome => MyFilesHeader,
-            MainPage.Canvas when currentDocumentPath is not null &&
-                documentNavigationItems.TryGetValue(
-                    currentDocumentPath,
-                out NavigationViewItem? documentItem) => documentItem,
+            // Preparing the first canvas does not activate the default working directory.
+            MainPage.Canvas when canvasPath is null && currentCollaborationRoom is null => HomeNavigationItem,
+            MainPage.Canvas when canvasPath is not null &&
+                documentNavigationItems.TryGetValue(canvasPath, out NavigationViewItem? documentItem) => documentItem,
             MainPage.Canvas when currentCollaborationRoom is not null => CollaborationNavigationItem,
-            MainPage.Canvas when currentDocumentPath is not null &&
-                FindLinkedFolderNavigationItem(Path.GetDirectoryName(currentDocumentPath)!) is { } localItem => localItem,
+            MainPage.Canvas when canvasPath is not null && Path.GetDirectoryName(canvasPath) is { } canvasFolderPath &&
+                (FindLinkedFolderNavigationItem(canvasFolderPath) ?? groupNavigationItems.GetValueOrDefault(canvasFolderPath)) is { } canvasFolderItem => canvasFolderItem,
             MainPage.Canvas when groupNavigationItems.TryGetValue(
                 activeGroupPath,
                 out NavigationViewItem? activeGroupItem) => activeGroupItem,
@@ -295,10 +346,6 @@ public sealed partial class MainWindow
             MainPage.Collaboration => CollaborationNavigationItem,
             _ => ShellNavigationView.SelectedItem,
         };
-
-        if (page is MainPage.Home or MainPage.FileHome or MainPage.Collaboration)
-        {
-            QueueMissingFileCovers();
-        }
+        sidebarPageSelection.SelectPage(selected, currentPage == MainPage.Settings);
     }
 }
