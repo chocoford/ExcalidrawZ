@@ -1,0 +1,82 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+
+namespace ExcalidrawZ.Storage.Cloud;
+
+public sealed class DropboxProvider(HttpClient client, Func<CancellationToken, Task<string>> accessToken) : ICloudStorageProvider
+{
+    public async Task<IReadOnlyList<CloudItem>> ListAsync(string folderId, CancellationToken token = default)
+    {
+        List<CloudItem> items = []; string path = "files/list_folder";
+        object argument = new { path = folderId == "root" ? "" : folderId, recursive = false, include_deleted = false, limit = 1000 };
+        while (true)
+        {
+            using var response = await JsonAsync(path, argument, token);
+            items.AddRange(response.RootElement.GetProperty("entries").EnumerateArray().Select(Read));
+            if (!response.RootElement.GetProperty("has_more").GetBoolean()) return items;
+            if (items.Count > 100_000) throw new IOException("The folder contains too many items.");
+            path = "files/list_folder/continue"; argument = new { cursor = response.RootElement.GetProperty("cursor").GetString() };
+        }
+    }
+
+    public async Task<byte[]> DownloadAsync(CloudItem item, CancellationToken token = default)
+    {
+        using var request = await RequestAsync("https://content.dropboxapi.com/2/files/download", token);
+        request.Headers.Add("Dropbox-API-Arg", JsonSerializer.Serialize(new { path = item.Id }));
+        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
+        await CloudResponse.EnsureSuccessAsync(response, token); return await WebDavProvider.ReadDrawingAsync(response.Content, token);
+    }
+
+    public async Task<CloudItem> UploadAsync(string folderId, string name, byte[] bytes, CloudItem? existing = null, CancellationToken token = default)
+    {
+        // Resolve an opaque folder ID to its current path instead of treating it as a local path.
+        string parent = await FolderPathAsync(folderId, token);
+        object mode = existing is null ? new Dictionary<string, string> { [".tag"] = "add" }
+            : new Dictionary<string, string> { [".tag"] = "update", ["update"] = existing.Version ?? throw new CloudConflictException() };
+        using var request = await RequestAsync("https://content.dropboxapi.com/2/files/upload", token);
+        request.Headers.Add("Dropbox-API-Arg", JsonSerializer.Serialize(new { path = parent + "/" + CloudResponse.Name(name), mode, autorename = false, mute = false, strict_conflict = true }));
+        request.Content = new ByteArrayContent(bytes); request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+        using var response = await client.SendAsync(request, token); await CloudResponse.EnsureSuccessAsync(response, token);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token)); return Read(json.RootElement);
+    }
+
+    public async Task<CloudItem> CreateFolderAsync(string folderId, string name, CancellationToken token = default)
+    {
+        string parent = await FolderPathAsync(folderId, token);
+        using var response = await JsonAsync("files/create_folder_v2", new { path = parent + "/" + CloudResponse.Name(name), autorename = false }, token);
+        return Read(response.RootElement.GetProperty("metadata"));
+    }
+    public async Task DeleteAsync(CloudItem item, CancellationToken token = default)
+    {
+        using var response = await JsonAsync("files/delete_v2", new { path = item.Id, parent_rev = item.IsFolder ? null : item.Version }, token);
+    }
+    public async Task<CloudItem> MoveAsync(CloudItem item, string folderId, string name, CancellationToken token = default)
+    {
+        string parent = await FolderPathAsync(folderId, token);
+        using var response = await JsonAsync("files/move_v2", new { from_path = item.Id, to_path = parent + "/" + CloudResponse.Name(name), autorename = false, allow_ownership_transfer = false }, token);
+        return Read(response.RootElement.GetProperty("metadata"));
+    }
+
+    private async Task<string> FolderPathAsync(string id, CancellationToken token)
+    {
+        if (string.IsNullOrEmpty(id) || id == "root") return "";
+        using var response = await JsonAsync("files/get_metadata", new { path = id }, token);
+        if (response.RootElement.GetProperty(".tag").GetString() != "folder") throw new IOException("Choose a cloud folder.");
+        return response.RootElement.GetProperty("path_display").GetString()!;
+    }
+    private async Task<HttpRequestMessage> RequestAsync(string url, CancellationToken token)
+    {
+        var request = new HttpMethod("POST"); var message = new HttpRequestMessage(request, url);
+        message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await accessToken(token)); return message;
+    }
+    private async Task<JsonDocument> JsonAsync(string path, object argument, CancellationToken token)
+    {
+        using var request = await RequestAsync("https://api.dropboxapi.com/2/" + path, token); request.Content = JsonContent.Create(argument);
+        using var response = await client.SendAsync(request, token); await CloudResponse.EnsureSuccessAsync(response, token);
+        return JsonDocument.Parse(await response.Content.ReadAsStringAsync(token));
+    }
+    private static CloudItem Read(JsonElement item) => new(item.GetProperty("id").GetString()!, CloudResponse.Name(item.GetProperty("name").GetString()!),
+        item.GetProperty(".tag").GetString() == "folder", item.TryGetProperty("rev", out var rev) ? rev.GetString() : null,
+        item.TryGetProperty("size", out var size) ? size.GetInt64() : 0);
+}

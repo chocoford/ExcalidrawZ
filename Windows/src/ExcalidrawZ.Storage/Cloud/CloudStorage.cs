@@ -1,0 +1,71 @@
+using System.Net;
+using System.Text.Json;
+using ExcalidrawZ.Domain.Documents;
+
+namespace ExcalidrawZ.Storage.Cloud;
+
+public sealed record CloudItem(string Id, string Name, bool IsFolder, string? Version, long Size = 0);
+public sealed record CloudConnection(string Id, string Provider, string DisplayName, string RootId, string? ServerUrl = null,
+    string? Username = null, string? ProviderAccountId = null)
+{
+    public string GetLocationName(string providerName)
+    {
+        if (RootId == "root" || Provider == "webdav" && RootId == ServerUrl || string.IsNullOrWhiteSpace(DisplayName))
+            return providerName;
+        // Existing connections store "provider · folder". Remove only the prefix this provider added.
+        string prefix = providerName + " · ";
+        string folderName = DisplayName.StartsWith(prefix, StringComparison.Ordinal) ? DisplayName[prefix.Length..] : DisplayName;
+        return folderName == "root" || string.IsNullOrWhiteSpace(folderName) ? providerName : folderName;
+    }
+}
+public sealed record CloudTokens(string AccessToken, string? RefreshToken, DateTimeOffset ExpiresAt);
+public sealed class CloudConflictException() : IOException("The cloud drawing changed. Refresh before saving to keep both versions.");
+
+public interface ICloudStorageProvider
+{
+    Task<IReadOnlyList<CloudItem>> ListAsync(string folderId, CancellationToken token = default);
+    Task<byte[]> DownloadAsync(CloudItem item, CancellationToken token = default);
+    Task<CloudItem> UploadAsync(string folderId, string name, byte[] bytes, CloudItem? existing = null, CancellationToken token = default);
+    Task<CloudItem> CreateFolderAsync(string folderId, string name, CancellationToken token = default);
+    Task DeleteAsync(CloudItem item, CancellationToken token = default);
+    Task<CloudItem> MoveAsync(CloudItem item, string folderId, string name, CancellationToken token = default);
+
+    /// <summary>Confirms removal of an indexed item missing from a complete remote listing.</summary>
+    Task<bool> ConfirmMissingItemRemovedAsync(CloudItem item, CancellationToken token = default) =>
+        Task.FromResult(true);
+}
+
+public sealed class CloudConnectionStore(string path, IAtomicDocumentStore writer)
+{
+    public async Task<IReadOnlyList<CloudConnection>> LoadAsync(CancellationToken token = default)
+    {
+        if (!File.Exists(path)) return [];
+        var entries = JsonSerializer.Deserialize<CloudConnection[]>(await File.ReadAllTextAsync(path, token)) ?? [];
+        if (entries.Any(entry => !Guid.TryParseExact(entry.Id, "N", out _) || entry.Provider is not ("onedrive" or "dropbox" or "webdav" or "googledrive") ||
+            entry.Provider == "googledrive" && (!GoogleDriveProvider.IsItemId(entry.RootId) || string.IsNullOrWhiteSpace(entry.ProviderAccountId))))
+            throw new InvalidDataException("The cloud connection catalog is damaged.");
+        return entries;
+    }
+    public Task SaveAsync(IEnumerable<CloudConnection> entries, CancellationToken token = default) =>
+        writer.WriteAsync(path, JsonSerializer.SerializeToUtf8Bytes(entries), token);
+}
+
+internal static class CloudResponse
+{
+    public static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken token)
+    {
+        if (response.StatusCode is HttpStatusCode.PreconditionFailed or HttpStatusCode.Conflict) throw new CloudConflictException();
+        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+            throw new UnauthorizedAccessException("The cloud connection needs authorization or does not permit this operation.");
+        if (!response.IsSuccessStatusCode) throw new IOException($"The cloud service returned {(int)response.StatusCode}.");
+        await Task.CompletedTask;
+        token.ThrowIfCancellationRequested();
+    }
+    public static string Segment(string value) => Uri.EscapeDataString(value);
+    public static string Name(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value) || value is "." or ".." || value.IndexOfAny(['/', '\\', '\0']) >= 0)
+            throw new ArgumentException("Choose a file name without path separators.", nameof(value));
+        return value;
+    }
+}
