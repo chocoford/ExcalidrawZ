@@ -1,3 +1,28 @@
+## 3.0.1
+
+Requires macOS 14+, iOS 17+, or iPadOS 17+.
+
+#### Features
+
+- Added automatic daily backups on iPhone and iPad. Browse, preview, and export backups in Settings.
+- On Mac, drag a selection box around drawings in the file browser and move selected drawings together between groups or between Linked Folders.
+- Added an option in Settings to turn off automatic freehand stroke closing for handwriting.
+
+#### Optimizations
+
+- Refined the iPad sidebar for touch and moved New File next to New Folder when the sidebar is hidden.
+- Improved the sizing of Settings, upgrade, folder creation, PDF, and math sheets on iPad. File History on iPhone and iPad now shows a preview, timestamp, file size, and element count for each version.
+- Linked iCloud Drive folders now show when a download is needed, can be downloaded again from the app, and show clearer progress for their files.
+
+#### Bug fixed
+
+- Preserved the latest edits when saving, exporting, or moving temporary drawings, including drawings opened from other apps on iPhone and iPad.
+- Removed deleted Linked Folder drawings from Recently visited immediately and prevented pending saves from recreating them.
+- Fixed model selection when switching between ExcalidrawZ AI and BYOK, and kept replies in order when reopening a conversation.
+- Fixed taps on library items adding them to the canvas while in selection mode. Tapping anywhere on an item now selects it.
+- Fixed the upgrade screen staying behind Settings on iPhone and iPad.
+- Limited how long Dropbox requests can keep Linked Storage loading and made it easier to reconnect an expired account.
+
 ## 3.0.0
 
 Requires macOS 14+, iOS 17+, or iPadOS 17+.
