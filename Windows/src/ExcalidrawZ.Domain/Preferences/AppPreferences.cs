@@ -13,21 +13,44 @@ public sealed class AppPreferences
 
     public string AppTheme { get; set; } = "system";
     public string CanvasTheme { get; set; } = "system";
+    public string[] AddedFonts { get; set; } = [];
+    public string FolderStructure { get; set; } = "disclosure";
+    public string DefaultGroupName { get; set; } = Documents.LibraryGroupDisplayNames.DefaultName;
+    public bool FeatureTipsEnabled { get; set; } = true;
+    public string[] DismissedFeatureTips { get; set; } = [];
+    public bool McpEnabled { get; set; }
+    public bool McpOptimized { get; set; }
+    public int McpPort { get; set; } = 8490;
+    public string? McpReadMe { get; set; }
     public bool AnnotationShortcutEnabled { get; set; } = true;
     public uint AnnotationShortcutModifiers { get; set; } = 3;
     public uint AnnotationShortcutKey { get; set; } = 65;
     public ScreenAnnotationPreferences AnnotationSave { get; set; } = new();
     public Dictionary<string, ScreenAnnotationToolbarPlacement> AnnotationToolbarPlacements { get; set; } = new(StringComparer.Ordinal);
+    public bool AutomaticBackups { get; set; } = true;
     public string FileSortField { get; set; } = "updatedAt";
     public double TrailingSidebarWidth { get; set; } = 350;
+    public bool ViewerFollowsCamera { get; set; } = true;
+    public bool ViewerPointerVisible { get; set; } = true;
+    public string ViewerPointerColor { get; set; } = "#ffa8a8";
     public Dictionary<string, long> FileRanks { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, long> FolderRanks { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public string[] ToolOrder { get; set; } = DefaultToolOrder.ToArray();
     public JsonObject DrawingDefaults { get; set; } = new();
 
     public void Normalize()
     {
         AppTheme = NormalizeTheme(AppTheme);
+        ViewerPointerColor = ViewerPointerColor is { Length: 7 } && ViewerPointerColor[0] == '#' && ViewerPointerColor.Skip(1).All(Uri.IsHexDigit)
+            ? ViewerPointerColor.ToLowerInvariant() : "#ffa8a8";
         CanvasTheme = NormalizeTheme(CanvasTheme);
+        AddedFonts = (AddedFonts ?? []).Where(name => !string.IsNullOrWhiteSpace(name) && name.Length <= 200)
+            .Select(name => name.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Take(200).ToArray();
+        FolderStructure = FolderStructure == "tree" ? "tree" : "disclosure";
+        DefaultGroupName = Documents.LibraryGroupDisplayNames.NormalizeDefaultName(DefaultGroupName);
+        DismissedFeatureTips = (DismissedFeatureTips ?? []).Where(id => !string.IsNullOrWhiteSpace(id) && id.Length <= 100).Distinct(StringComparer.Ordinal).Take(100).ToArray();
+        McpPort = McpPort is >= 1024 and <= 65535 ? McpPort : 8490;
+        if (McpReadMe?.Length > 256 * 1024) McpReadMe = null;
         AnnotationShortcutModifiers &= 15;
         if (AnnotationShortcutKey is 0 or > 255) AnnotationShortcutKey = 65;
         AnnotationSave ??= new();
@@ -57,6 +80,7 @@ public sealed class AppPreferences
             }
         }
         FileRanks = normalizedRanks;
+        FolderRanks = new Dictionary<string, long>(FolderRanks ?? [], StringComparer.OrdinalIgnoreCase);
         ToolOrder = (ToolOrder ?? []).Where(DefaultToolOrder.Contains)
             .Concat(DefaultToolOrder).Distinct(StringComparer.Ordinal).ToArray();
         DrawingDefaults = SelectDrawingSettings(DrawingDefaults ?? new());

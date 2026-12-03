@@ -6,5 +6,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\ExcalidrawZ.Domain\ExcalidrawZ.Domain.csproj" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
   </ItemGroup>
 </Project>

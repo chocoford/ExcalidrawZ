@@ -19,7 +19,8 @@ public sealed class FileHistoryRestorer(FileHistoryStore history, IAtomicDocumen
         ArgumentNullException.ThrowIfNull(restored);
         ArgumentNullException.ThrowIfNull(reloadCanvas);
         // Keep the caller's context because reloading can touch a native canvas view.
-        var original = await DocumentFileAccess.ReadAsync(path, token);
+        var original = writer is ProtectedDocumentStore protectedReader
+            ? await protectedReader.ReadAsync(path, token) : await DocumentFileAccess.ReadAsync(path, token);
         if (original.Version != expectedVersion) throw new DocumentFileConflictException(path);
         var originalDocument = ExcalidrawDocument.Parse(Encoding.UTF8.GetString(original.Content).TrimStart('\uFEFF'));
         var checkpoints = await history.LoadAsync(path, token);
@@ -35,7 +36,9 @@ public sealed class FileHistoryRestorer(FileHistoryStore history, IAtomicDocumen
         byte[] bytes = Encoding.UTF8.GetBytes(restored.ToJson());
         string restoredVersion = DocumentFileAccess.ComputeVersion(bytes);
         await DocumentFileAccess.EnsureUnchangedAsync(path, original.Version, token);
-        await writer.WriteAsync(path, bytes, token);
+        if (writer is ProtectedDocumentStore protectedWriter)
+            restoredVersion = await protectedWriter.WriteWithVersionAsync(path, bytes, token);
+        else await writer.WriteAsync(path, bytes, token);
         try { await reloadCanvas(restored, restoredVersion); }
         catch (Exception loadError)
         {
@@ -43,8 +46,11 @@ public sealed class FileHistoryRestorer(FileHistoryStore history, IAtomicDocumen
             try
             {
                 await DocumentFileAccess.EnsureUnchangedAsync(path, restoredVersion, CancellationToken.None);
-                await writer.WriteAsync(path, original.Content, CancellationToken.None);
-                await reloadCanvas(originalDocument, original.Version);
+                string rollbackVersion = original.Version;
+                if (writer is ProtectedDocumentStore protectedRollback)
+                    rollbackVersion = await protectedRollback.WriteWithVersionAsync(path, original.Content, CancellationToken.None);
+                else await writer.WriteAsync(path, original.Content, CancellationToken.None);
+                await reloadCanvas(originalDocument, rollbackVersion);
             }
             catch (Exception rollbackError) { throw new FileHistoryRestoreException(false, loadError, rollbackError); }
             throw new FileHistoryRestoreException(true, loadError);

@@ -13,8 +13,23 @@ public sealed class FileHistoryStore(string directory, IAtomicDocumentStore? doc
     private readonly TimeProvider time = clock ?? TimeProvider.System;
     private string IndexPath => Path.Combine(directory, "index.json");
     private string ContentPath(Guid id) => Path.Combine(directory, "snapshots", $"{id:N}.excalidraw");
+    public Func<string, byte[], Guid, byte[]>? EncodeSnapshot { get; set; }
+    public Func<string, byte[], Guid, byte[]>? DecodeSnapshot { get; set; }
+    public LibraryCatalog? Catalog { get; set; }
 
     public void Dispose() => gate.Dispose();
+    public async Task DeleteDetachedSnapshotsAsync(IEnumerable<Guid> candidates, CancellationToken token = default)
+    {
+        await gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            var index = await ReadIndexAsync(token).ConfigureAwait(false);
+            var retained = index.Values.SelectMany(items => items).Select(item => item.ContentId).ToHashSet();
+            if (Catalog is not null) retained.UnionWith(Catalog.HistoryContentIds());
+            foreach (Guid id in candidates) { token.ThrowIfCancellationRequested(); if (id != Guid.Empty && !retained.Contains(id)) File.Delete(ContentPath(id)); }
+        }
+        finally { gate.Release(); }
+    }
 
     public async Task<IReadOnlyList<FileHistoryCheckpoint>> LoadAsync(string path, CancellationToken token = default)
     {
@@ -34,7 +49,7 @@ public sealed class FileHistoryStore(string directory, IAtomicDocumentStore? doc
             byte[] bytes = await File.ReadAllBytesAsync(ContentPath(checkpoint.ContentId), token).ConfigureAwait(false);
             if (bytes.LongLength != stored.ByteCount || DocumentFileAccess.ComputeVersion(bytes) != stored.ContentHash)
                 throw new InvalidDataException("The checkpoint content is incomplete or damaged.");
-            return ExcalidrawDocument.Parse(Encoding.UTF8.GetString(bytes));
+            return ExcalidrawDocument.Parse(Encoding.UTF8.GetString(DecodeSnapshot?.Invoke(path, bytes, checkpoint.ContentId) ?? bytes));
         }
         finally { gate.Release(); }
     }
@@ -56,7 +71,9 @@ public sealed class FileHistoryStore(string directory, IAtomicDocumentStore? doc
             var previous = index.GetValueOrDefault(fullPath, []);
             FileHistoryCheckpoint? existing = source == FileCheckpointSource.User
                 ? previous.FirstOrDefault(item => item.Id == checkpointToUpdate && item.Source == FileCheckpointSource.User) : null;
-            FileHistoryCheckpoint checkpoint = new(existing?.Id ?? Guid.NewGuid(), Guid.NewGuid(), time.GetUtcNow(),
+            Guid contentId = Guid.NewGuid();
+            bytes = EncodeSnapshot?.Invoke(fullPath, bytes, contentId) ?? bytes;
+            FileHistoryCheckpoint checkpoint = new(existing?.Id ?? Guid.NewGuid(), contentId, time.GetUtcNow(),
                 Path.GetFileNameWithoutExtension(path), source, description, bytes.LongLength, elementCount, DocumentFileAccess.ComputeVersion(bytes));
             // Publish immutable content first, then its index; an interrupted update keeps the previous complete checkpoint.
             await writer.WriteAsync(ContentPath(checkpoint.ContentId), bytes, token).ConfigureAwait(false);
@@ -65,6 +82,65 @@ public sealed class FileHistoryStore(string directory, IAtomicDocumentStore? doc
             await WriteIndexAsync(index, token).ConfigureAwait(false);
             CleanupContent(previous, index[fullPath]);
             return checkpoint;
+        }
+        finally { gate.Release(); }
+    }
+
+    public async Task ProtectAsync(string path, string recoveryKey, CancellationToken token = default)
+    {
+        await gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            var index = await ReadIndexAsync(token).ConfigureAwait(false);
+            string owner = Path.GetFullPath(path);
+            var previous = index.GetValueOrDefault(owner, []);
+            List<FileHistoryCheckpoint> protectedEntries = [];
+            foreach (var checkpoint in previous)
+            {
+                byte[] bytes = await File.ReadAllBytesAsync(ContentPath(checkpoint.ContentId), token).ConfigureAwait(false);
+                if (bytes.LongLength != checkpoint.ByteCount || DocumentFileAccess.ComputeVersion(bytes) != checkpoint.ContentHash)
+                    throw new InvalidDataException("A history checkpoint is damaged. The file has not been locked.");
+                if (LockedContentEnvelope.IsLocked(bytes)) { protectedEntries.Add(checkpoint); continue; }
+                Guid id = Guid.NewGuid();
+                bytes = LockedContentEnvelope.Encrypt(bytes, recoveryKey, "checkpoint", id.ToString());
+                await writer.WriteAsync(ContentPath(id), bytes, token).ConfigureAwait(false);
+                protectedEntries.Add(checkpoint with { ContentId = id, ByteCount = bytes.LongLength, ContentHash = DocumentFileAccess.ComputeVersion(bytes) });
+            }
+            index[owner] = protectedEntries;
+            await WriteIndexAsync(index, token).ConfigureAwait(false);
+            CleanupContent(previous, protectedEntries);
+        }
+        finally { gate.Release(); }
+    }
+
+    public async Task RemoveProtectionAsync(Guid itemId, string recoveryKey, CancellationToken token = default)
+    {
+        await gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            // Import legacy history first, then address this item by identity. A
+            // deleted file can share its original pathname with a new live file.
+            _ = await ReadIndexAsync(token).ConfigureAwait(false);
+            if (Catalog?.ReadItemMetadata(itemId, "history") is not { } metadata) return;
+            var previous = JsonSerializer.Deserialize<List<FileHistoryCheckpoint>>(metadata, JsonOptions) ?? throw new InvalidDataException("Invalid drawing history.");
+            List<FileHistoryCheckpoint> replacement = [];
+            foreach (var checkpoint in previous)
+            {
+                byte[] bytes = await File.ReadAllBytesAsync(ContentPath(checkpoint.ContentId), token).ConfigureAwait(false);
+                if (bytes.LongLength != checkpoint.ByteCount || DocumentFileAccess.ComputeVersion(bytes) != checkpoint.ContentHash)
+                    throw new InvalidDataException("A history checkpoint is damaged. The drawing remains protected.");
+                if (!LockedContentEnvelope.IsLocked(bytes)) { replacement.Add(checkpoint); continue; }
+                byte[] clear = LockedContentEnvelope.Decrypt(bytes, recoveryKey, "checkpoint", checkpoint.ContentId.ToString());
+                try
+                {
+                    Guid next = Guid.NewGuid();
+                    await writer.WriteAsync(ContentPath(next), clear, token).ConfigureAwait(false);
+                    replacement.Add(checkpoint with { ContentId = next, ByteCount = clear.LongLength, ContentHash = DocumentFileAccess.ComputeVersion(clear) });
+                }
+                finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(clear); }
+            }
+            Catalog.WriteItemMetadata(itemId, "history", JsonSerializer.SerializeToUtf8Bytes(replacement, JsonOptions));
+            CleanupContent(previous, replacement);
         }
         finally { gate.Release(); }
     }
@@ -125,10 +201,19 @@ public sealed class FileHistoryStore(string directory, IAtomicDocumentStore? doc
 
     private async Task<Dictionary<string, List<FileHistoryCheckpoint>>> ReadIndexAsync(CancellationToken token)
     {
-        if (!File.Exists(IndexPath)) return new(StringComparer.OrdinalIgnoreCase);
-        var stored = JsonSerializer.Deserialize<HistoryIndex>(await File.ReadAllTextAsync(IndexPath, token).ConfigureAwait(false), JsonOptions);
+        var stored = File.Exists(IndexPath)
+            ? JsonSerializer.Deserialize<HistoryIndex>(await File.ReadAllTextAsync(IndexPath, token).ConfigureAwait(false), JsonOptions)
+            : new HistoryIndex(1, new(StringComparer.OrdinalIgnoreCase));
         if (stored is null || stored.Version != 1 || stored.Documents is null) throw new InvalidDataException("The saved history index is invalid.");
         var index = new Dictionary<string, List<FileHistoryCheckpoint>>(stored.Documents, StringComparer.OrdinalIgnoreCase);
+        ValidateIndex(index);
+        index = LibraryMetadataIndex.Merge(Catalog, "history", index, path => path, path => path, JsonOptions);
+        ValidateIndex(index);
+        return index;
+    }
+
+    private static void ValidateIndex(Dictionary<string, List<FileHistoryCheckpoint>> index)
+    {
         HashSet<Guid> contentIds = [];
         foreach (var pair in index)
         {
@@ -139,11 +224,11 @@ public sealed class FileHistoryStore(string directory, IAtomicDocumentStore? doc
                     item.ContentHash is null || item.ContentHash.Length != 64 || !item.ContentHash.All(Uri.IsHexDigit)))
                 throw new InvalidDataException("The saved history index is invalid.");
         }
-        return index;
     }
 
     private Task WriteIndexAsync(Dictionary<string, List<FileHistoryCheckpoint>> index, CancellationToken token) =>
-        writer.WriteAsync(IndexPath, Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new HistoryIndex(1, index), JsonOptions)), token);
+        writer.WriteAsync(IndexPath, Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new HistoryIndex(1,
+            LibraryMetadataIndex.Save(Catalog, "history", index, path => path, JsonOptions)), JsonOptions)), token);
 
     private void CleanupContent(IEnumerable<FileHistoryCheckpoint> previous, IEnumerable<FileHistoryCheckpoint> remaining)
     {

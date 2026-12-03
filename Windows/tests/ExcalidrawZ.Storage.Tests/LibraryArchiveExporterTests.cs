@@ -9,6 +9,24 @@ public sealed class LibraryArchiveExporterTests
     private const string Drawing = "{\"elements\":[],\"files\":{\"asset\":{\"dataURL\":\"data:image/png;base64,eA==\"}},\"futureMetadata\":42}";
 
     [TestMethod]
+    public async Task LockedDrawingsAreExcludedOrExplicitlyDecryptedAndLogicalNamesAreUsed()
+    {
+        using TemporaryDirectory library = new(); using TemporaryDirectory destination = new();
+        string group = Path.Combine(library.Path, "default"); Directory.CreateDirectory(group);
+        string file = Path.Combine(group, "Secret.excalidraw");
+        string key = ExcalidrawZ.Domain.Documents.LockedContentEnvelope.GenerateRecoveryKey();
+        byte[] encrypted = ExcalidrawZ.Domain.Documents.LockedContentEnvelope.Encrypt(System.Text.Encoding.UTF8.GetBytes(Drawing), key, "file", Guid.NewGuid().ToString());
+        await File.WriteAllBytesAsync(file, encrypted);
+        var excluded = await LibraryArchiveExporter.ExportAsync(library.Path, destination.Path);
+        Assert.AreEqual(0, excluded.Exported); Assert.AreEqual(1, excluded.SkippedLocked); Assert.HasCount(0, excluded.FailedFiles);
+        var included = await LibraryArchiveExporter.ExportAsync(library.Path, destination.Path, options: new(true, key, path => path == group ? "Renamed group" : "Secret"));
+        Assert.AreEqual(Drawing, await File.ReadAllTextAsync(Path.Combine(included.FolderPath, "Renamed group", "Secret.excalidraw")));
+        CollectionAssert.AreEqual(encrypted, await File.ReadAllBytesAsync(file));
+        var wrongKey = await LibraryArchiveExporter.ExportAsync(library.Path, destination.Path, options: new(true, ExcalidrawZ.Domain.Documents.LockedContentEnvelope.GenerateRecoveryKey()));
+        Assert.AreEqual(0, wrongKey.Exported); Assert.HasCount(1, wrongKey.FailedFiles);
+    }
+
+    [TestMethod]
     public async Task ArchivePreservesGroupsResourcesAndOriginalFiles()
     {
         using TemporaryDirectory library = new();

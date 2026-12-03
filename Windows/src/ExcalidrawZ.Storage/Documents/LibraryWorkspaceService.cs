@@ -2,7 +2,7 @@ using ExcalidrawZ.Domain.Documents;
 
 namespace ExcalidrawZ.Storage.Documents;
 
-public sealed class LibraryWorkspaceService(string libraryRootPath)
+public sealed class LibraryWorkspaceService(string libraryRootPath, LibraryCatalog? catalog = null)
 {
     private readonly string libraryRoot = Path.GetFullPath(
         string.IsNullOrWhiteSpace(libraryRootPath)
@@ -21,6 +21,7 @@ public sealed class LibraryWorkspaceService(string libraryRootPath)
         }
 
         Directory.CreateDirectory(destination);
+        catalog?.RegisterGroup(destination);
         return destination;
     }
 
@@ -38,13 +39,14 @@ public sealed class LibraryWorkspaceService(string libraryRootPath)
             cancellationToken.ThrowIfCancellationRequested();
             string source = Path.GetFullPath(sourcePath);
             byte[] content = await File.ReadAllBytesAsync(source, cancellationToken);
-            _ = ExcalidrawDocument.Parse(System.Text.Encoding.UTF8
-                .GetString(content)
-                .TrimStart('\uFEFF'));
+            ExcalidrawDocument scene = DrawingSceneImporter.Read(content, Path.GetExtension(source));
+            if (DrawingSceneImporter.IsSceneImage(source))
+                content = System.Text.Encoding.UTF8.GetBytes(scene.ToJson(writeIndented: true));
 
-            string displayName = Path.GetFileNameWithoutExtension(source);
+            string displayName = DrawingSceneImporter.DisplayName(source);
             string destination = FindAvailableFilePath(destinationGroup, displayName);
             await File.WriteAllBytesAsync(destination, content, cancellationToken);
+            catalog?.RegisterFile(destination);
             importedPaths.Add(destination);
         }
 
@@ -73,6 +75,7 @@ public sealed class LibraryWorkspaceService(string libraryRootPath)
                 Path.DirectorySeparatorChar,
                 Path.AltDirectorySeparatorChar)));
         Directory.CreateDirectory(destinationRoot);
+        catalog?.RegisterGroup(destinationRoot);
 
         List<string> importedPaths = [];
         foreach (string directory in Directory.EnumerateDirectories(
@@ -80,9 +83,11 @@ public sealed class LibraryWorkspaceService(string libraryRootPath)
             "*",
             SearchOption.AllDirectories))
         {
-            Directory.CreateDirectory(Path.Combine(
+            string created = Path.Combine(
                 destinationRoot,
-                Path.GetRelativePath(sourceFolder, directory)));
+                Path.GetRelativePath(sourceFolder, directory));
+            Directory.CreateDirectory(created);
+            catalog?.RegisterGroup(created);
         }
         foreach (string sourceFile in Directory.EnumerateFiles(
             sourceFolder,
@@ -98,6 +103,7 @@ public sealed class LibraryWorkspaceService(string libraryRootPath)
                 destinationRoot,
                 Path.GetRelativePath(sourceFolder, sourceFile));
             await File.WriteAllBytesAsync(destination, content, cancellationToken);
+            catalog?.RegisterFile(destination);
             importedPaths.Add(destination);
         }
         return importedPaths;
@@ -115,7 +121,7 @@ public sealed class LibraryWorkspaceService(string libraryRootPath)
             throw new IOException($"A file named '{Path.GetFileName(destination)}' already exists.");
         }
 
-        File.Move(source, destination);
+        MoveFile(source, destination);
         return destination;
     }
 
@@ -136,7 +142,8 @@ public sealed class LibraryWorkspaceService(string libraryRootPath)
             throw new IOException($"A group named '{Path.GetFileName(destination)}' already exists.");
         }
 
-        Directory.Move(source, destination);
+        if (catalog is not null) catalog.Move(source, destination);
+        else Directory.Move(source, destination);
         return destination;
     }
 
@@ -147,7 +154,15 @@ public sealed class LibraryWorkspaceService(string libraryRootPath)
             Path.GetDirectoryName(source) ?? libraryRoot,
             Path.GetFileNameWithoutExtension(source));
         File.Copy(source, destination);
+        catalog?.RegisterFile(destination);
         return destination;
+    }
+
+    public void MoveFile(string source, string destination)
+    {
+        RequireLibraryPath(source); RequireLibraryPath(destination);
+        if (catalog is not null) catalog.Move(source, destination);
+        else File.Move(source, destination);
     }
 
     public bool IsInLibrary(string path)
@@ -163,6 +178,7 @@ public sealed class LibraryWorkspaceService(string libraryRootPath)
 
     private string RequireLibraryPath(string path)
     {
+        if (catalog is { IsInitialized: false }) throw new InvalidOperationException("The My Files catalog is not available.");
         string fullPath = Path.GetFullPath(path);
         return IsInLibrary(fullPath)
             ? fullPath

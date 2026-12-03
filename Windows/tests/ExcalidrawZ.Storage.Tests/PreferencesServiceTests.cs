@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ExcalidrawZ.Domain.Documents;
+using ExcalidrawZ.Storage.Documents;
 using ExcalidrawZ.Storage.Preferences;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -8,6 +9,30 @@ namespace ExcalidrawZ.Storage.Tests;
 [TestClass]
 public sealed class PreferencesServiceTests
 {
+    [TestMethod]
+    public async Task ViewerOptionsPersistWithoutChangingLegacyDefaultsAndNormalizeInvalidColors()
+    {
+        await using (PreferencesService service = new(SettingsPath))
+        {
+            Assert.IsTrue(service.Preferences.ViewerFollowsCamera);
+            Assert.IsTrue(service.Preferences.ViewerPointerVisible);
+            Assert.AreEqual("#ffa8a8", service.Preferences.ViewerPointerColor);
+            service.Preferences.ViewerFollowsCamera = false;
+            service.Preferences.ViewerPointerVisible = false;
+            service.Preferences.ViewerPointerColor = "#A8E2FF";
+            await service.SaveAsync();
+        }
+        await using (PreferencesService restored = new(SettingsPath))
+        {
+            Assert.IsFalse(restored.Preferences.ViewerFollowsCamera);
+            Assert.IsFalse(restored.Preferences.ViewerPointerVisible);
+            Assert.AreEqual("#a8e2ff", restored.Preferences.ViewerPointerColor);
+            restored.Preferences.ViewerPointerColor = "red;display:none";
+            restored.Preferences.Normalize();
+            Assert.AreEqual("#ffa8a8", restored.Preferences.ViewerPointerColor);
+        }
+    }
+
     private string directory = null!;
     private string SettingsPath => Path.Combine(directory, "settings.json");
 
@@ -20,6 +45,56 @@ public sealed class PreferencesServiceTests
 
     [TestCleanup]
     public void Cleanup() => Directory.Delete(directory, recursive: true);
+
+    [TestMethod]
+    public async Task DefaultGroupRenamePersistsWithoutMovingDrawingsOrChangingTheDefaultDestination()
+    {
+        string defaultPath = Path.Combine(directory, "documents", "default");
+        DefaultLibraryDocumentService drawings = new(new AtomicFileDocumentStore(), defaultPath);
+        CreatedLibraryDocument first = await drawings.CreateAsync();
+        await using (PreferencesService service = new(SettingsPath))
+        {
+            service.Preferences.FileRanks[first.Path] = 3;
+            await service.RenameDefaultGroupAsync("  Windows Dev  ");
+        }
+        await using PreferencesService restarted = new(SettingsPath);
+        Assert.AreEqual("Windows Dev", restarted.Preferences.DefaultGroupName);
+        Assert.AreEqual(3, restarted.Preferences.FileRanks[first.Path]);
+        Assert.IsTrue(File.Exists(first.Path));
+        CreatedLibraryDocument second = await drawings.CreateAsync();
+        Assert.AreEqual(defaultPath, Path.GetDirectoryName(second.Path));
+        Assert.IsFalse(Directory.Exists(Path.Combine(directory, "documents", "Windows Dev")));
+        Assert.AreEqual("Windows Dev", LibraryGroupDisplayNames.GroupName(defaultPath, defaultPath, restarted.Preferences.DefaultGroupName));
+    }
+
+    [TestMethod]
+    public async Task DefaultGroupRenameRollsBackOnWriteFailureAndCanBeRetried()
+    {
+        ControlledWriter writer = new() { FailNext = true };
+        await using PreferencesService service = new(SettingsPath, writer);
+        int changes = 0;
+        service.Changed += (_, _) => changes++;
+        await Assert.ThrowsExactlyAsync<IOException>(() => service.RenameDefaultGroupAsync("My drawings"));
+        Assert.AreEqual("default", service.Preferences.DefaultGroupName);
+        Assert.AreEqual(0, changes);
+        await service.RenameDefaultGroupAsync("My drawings");
+        Assert.AreEqual("My drawings", service.Preferences.DefaultGroupName);
+        Assert.AreEqual(1, changes);
+        Assert.IsNull(service.ErrorMessage);
+        Assert.AreEqual("My drawings", writer.Snapshots[^1].GetProperty("DefaultGroupName").GetString());
+    }
+
+    [TestMethod]
+    public async Task InvalidDefaultGroupNamesDoNotWriteOrReplaceThePreviousName()
+    {
+        ControlledWriter writer = new();
+        await using PreferencesService service = new(SettingsPath, writer);
+        await Assert.ThrowsExactlyAsync<ArgumentException>(() => service.RenameDefaultGroupAsync(" ../Other "));
+        await Assert.ThrowsExactlyAsync<ArgumentException>(() => service.RenameDefaultGroupAsync(" "));
+        await service.RenameDefaultGroupAsync("default");
+        Assert.HasCount(0, writer.Snapshots);
+        Assert.AreEqual("default", service.Preferences.DefaultGroupName);
+    }
 
     [TestMethod]
     public async Task ChangesNotifyOnlyAfterPersistenceAndRapidEditsKeepTheirOwnSnapshots()

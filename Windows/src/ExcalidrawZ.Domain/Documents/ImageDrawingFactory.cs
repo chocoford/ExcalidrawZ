@@ -8,7 +8,7 @@ public static class ImageDrawingFactory
     public static ExcalidrawDocument Create(byte[] png, uint width, uint height, JsonObject? appState = null, string mimeType = "image/png")
     {
         ArgumentNullException.ThrowIfNull(png);
-        if (mimeType is not ("image/png" or "image/jpeg")) throw new ArgumentException("Choose a PNG or JPEG image.", nameof(mimeType));
+        if (mimeType is not ("image/png" or "image/jpeg" or "image/svg+xml")) throw new ArgumentException("Choose a PNG, JPEG or SVG image.", nameof(mimeType));
         if (png.Length is 0 or > 32 * 1024 * 1024 || width is 0 or > 32768 || height is 0 or > 32768)
             throw new ArgumentException("Choose an image no larger than 32 MB or 32768 pixels per side.");
         string fileId = Convert.ToHexStringLower(SHA256.HashData(png));

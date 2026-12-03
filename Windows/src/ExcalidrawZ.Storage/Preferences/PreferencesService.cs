@@ -1,5 +1,6 @@
 using ExcalidrawZ.Domain.Documents;
 using ExcalidrawZ.Domain.Preferences;
+using ExcalidrawZ.Storage.Documents;
 
 namespace ExcalidrawZ.Storage.Preferences;
 
@@ -24,8 +25,34 @@ public sealed class PreferencesService : IAsyncDisposable
 
     public AppPreferences Preferences { get; } = new();
     public string? ErrorMessage { get; private set; }
+    public LibraryCatalog? Catalog { get; set; }
+    public long? GetFileRank(string path) => Catalog?.Contains(path) == true
+        ? Catalog.IsInitialized ? Catalog.Find(path)?.Rank : null
+        : Preferences.FileRanks.TryGetValue(Path.GetFullPath(path), out long rank) ? rank : null;
     public event EventHandler? Changed;
     public event EventHandler? StatusChanged;
+
+    public async Task RenameDefaultGroupAsync(string name)
+    {
+        ObjectDisposedException.ThrowIf(isDisposed, this);
+        string validName = LibraryGroupDisplayNames.Validate(name);
+        if (Catalog is not null)
+        {
+            Catalog.RenameDefaultGroup(validName);
+            Preferences.DefaultGroupName = validName;
+            await SaveAsync();
+            return;
+        }
+        if (Preferences.DefaultGroupName == validName) return;
+        string previous = Preferences.DefaultGroupName;
+        Preferences.DefaultGroupName = validName;
+        await SaveAsync();
+        if (ErrorMessage is not null)
+        {
+            Preferences.DefaultGroupName = previous;
+            throw new IOException(ErrorMessage);
+        }
+    }
 
     public void SetFileSortField(string field)
     {
@@ -52,14 +79,18 @@ public sealed class PreferencesService : IAsyncDisposable
 
     public void SetCustomFileOrders(IEnumerable<IReadOnlyList<string>> orderedGroups)
     {
+        Dictionary<string, long> managed = new(StringComparer.OrdinalIgnoreCase);
         foreach (IReadOnlyList<string> orderedPaths in orderedGroups)
         {
             for (int index = 0; index < orderedPaths.Count; index++)
             {
-                Preferences.FileRanks[Path.GetFullPath(orderedPaths[index])] = index;
+                string path = Path.GetFullPath(orderedPaths[index]);
+                if (Catalog?.Contains(path) == true) managed[path] = index;
+                else Preferences.FileRanks[path] = index;
             }
         }
 
+        if (managed.Count > 0) Catalog!.SetRanks(managed);
         Preferences.FileSortField = "rank";
         _ = SaveAsync();
     }
@@ -68,6 +99,23 @@ public sealed class PreferencesService : IAsyncDisposable
     {
         string source = Path.GetFullPath(sourcePath);
         string destination = Path.GetFullPath(destinationPath);
+        if (Catalog is not null && (Catalog.Contains(source) || Catalog.Contains(destination)))
+        {
+            long? preserved = Catalog.Find(source)?.Rank ?? Catalog.Find(destination)?.Rank ?? GetFileRank(source);
+            if (append)
+            {
+                string parent = Path.GetDirectoryName(destination)!;
+                preserved = (Catalog.Contains(destination) ? Catalog.Children(parent).Select(item => item.Rank ?? -1)
+                    : Preferences.FileRanks.Where(pair => string.Equals(Path.GetDirectoryName(pair.Key), parent, StringComparison.OrdinalIgnoreCase)).Select(pair => pair.Value))
+                    .DefaultIfEmpty(-1).Max() + 1;
+            }
+            if (preserved is { } value)
+            {
+                if (Catalog.Contains(destination)) Catalog.SetRanks(new Dictionary<string, long> { [destination] = value });
+                else { Preferences.FileRanks[destination] = value; _ = SaveAsync(); }
+            }
+            return;
+        }
         bool hadRank = Preferences.FileRanks.Remove(source, out long rank);
         if (append)
         {

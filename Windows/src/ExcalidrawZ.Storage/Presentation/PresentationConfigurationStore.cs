@@ -10,6 +10,9 @@ public sealed class PresentationConfigurationStore(string path, IAtomicDocumentS
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly IAtomicDocumentStore writer = documentWriter ?? new AtomicFileDocumentStore();
+    public Func<string, byte[], byte[]>? EncodeConfiguration { get; set; }
+    public Func<string, byte[], byte[]>? DecodeConfiguration { get; set; }
+    public LibraryCatalog? Catalog { get; set; }
 
     public static string FileKey(string filePath) => "file:" + Path.GetFullPath(filePath).ToUpperInvariant();
     public static string RoomKey(string roomId) => "room:" + roomId;
@@ -18,7 +21,15 @@ public sealed class PresentationConfigurationStore(string path, IAtomicDocumentS
     public async Task<PresentationConfiguration> LoadAsync(string key, CancellationToken token = default)
     {
         await gate.WaitAsync(token).ConfigureAwait(false);
-        try { return (await ReadAsync(token).ConfigureAwait(false)).GetValueOrDefault(key, new()); }
+        try
+        {
+            var entries = await ReadAsync(token).ConfigureAwait(false);
+            if (!entries.TryGetValue(key, out var value)) return new();
+            byte[] bytes = System.Text.Encoding.UTF8.GetBytes(value.GetRawText());
+            if (key.StartsWith("file:", StringComparison.Ordinal)) bytes = DecodeConfiguration?.Invoke(key[5..], bytes) ?? bytes;
+            var configuration = JsonSerializer.Deserialize<PresentationConfiguration>(bytes, Options) ?? throw new InvalidDataException("Invalid presentation settings.");
+            Validate(configuration); return configuration;
+        }
         finally { gate.Release(); }
     }
 
@@ -29,7 +40,9 @@ public sealed class PresentationConfigurationStore(string path, IAtomicDocumentS
         try
         {
             var entries = await ReadAsync(token).ConfigureAwait(false);
-            entries[key] = configuration with { Pages = configuration.Pages.Select(page => page.Normalize()).ToArray() };
+            byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(configuration with { Pages = configuration.Pages.Select(page => page.Normalize()).ToArray() }, Options);
+            if (key.StartsWith("file:", StringComparison.Ordinal)) bytes = EncodeConfiguration?.Invoke(key[5..], bytes) ?? bytes;
+            entries[key] = JsonSerializer.Deserialize<JsonElement>(bytes);
             await WriteAsync(entries, token).ConfigureAwait(false);
         }
         finally { gate.Release(); }
@@ -85,14 +98,80 @@ public sealed class PresentationConfigurationStore(string path, IAtomicDocumentS
     private static bool IsUnder(string key, string root) => key.StartsWith("file:", StringComparison.Ordinal) &&
         (key[5..].Equals(root, StringComparison.OrdinalIgnoreCase) || key[5..].StartsWith(root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
 
-    private async Task<Dictionary<string, PresentationConfiguration>> ReadAsync(CancellationToken token)
+    public async Task ProtectAsync(string filePath, string recoveryKey, string contentId, CancellationToken token = default)
+    {
+        await gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            var entries = await ReadAsync(token).ConfigureAwait(false); string key = FileKey(filePath);
+            if (!entries.TryGetValue(key, out var value)) return;
+            byte[] bytes = System.Text.Encoding.UTF8.GetBytes(value.GetRawText());
+            if (LockedContentEnvelope.IsLocked(bytes)) return;
+            entries[key] = JsonSerializer.Deserialize<JsonElement>(LockedContentEnvelope.Encrypt(bytes, recoveryKey, "presentation", contentId));
+            await WriteAsync(entries, token).ConfigureAwait(false);
+        }
+        finally { gate.Release(); }
+    }
+
+    public async Task<JsonElement?> ExportEntryAsync(string filePath, CancellationToken token = default)
+    {
+        await gate.WaitAsync(token).ConfigureAwait(false);
+        try { return (await ReadAsync(token).ConfigureAwait(false)).TryGetValue(FileKey(filePath), out var value) ? value : null; }
+        finally { gate.Release(); }
+    }
+
+    public async Task RemoveProtectionAsync(Guid itemId, string recoveryKey, string contentId, CancellationToken token = default)
+    {
+        await gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            _ = await ReadAsync(token).ConfigureAwait(false);
+            if (Catalog?.ReadItemMetadata(itemId, "presentation") is not { } bytes || !LockedContentEnvelope.IsLocked(bytes)) return;
+            byte[] clear = LockedContentEnvelope.Decrypt(bytes, recoveryKey, "presentation", contentId);
+            try
+            {
+                Validate(JsonSerializer.Deserialize<PresentationConfiguration>(clear, Options) ?? throw new InvalidDataException("Invalid presentation settings."));
+                Catalog.WriteItemMetadata(itemId, "presentation", clear);
+            }
+            finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(clear); }
+        }
+        finally { gate.Release(); }
+    }
+    public async Task ImportEntryAsync(string filePath, JsonElement value, CancellationToken token = default)
+    {
+        await gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            var entries = await ReadAsync(token).ConfigureAwait(false);
+            if (!LockedContentEnvelope.IsLocked(System.Text.Encoding.UTF8.GetBytes(value.GetRawText())))
+                Validate(value.Deserialize<PresentationConfiguration>(Options) ?? throw new InvalidDataException("Invalid presentation settings."));
+            entries[FileKey(filePath)] = value.Clone(); await WriteAsync(entries, token).ConfigureAwait(false);
+        }
+        finally { gate.Release(); }
+    }
+
+    private async Task<Dictionary<string, JsonElement>> ReadAsync(CancellationToken token)
     {
         var entries = File.Exists(path)
-            ? JsonSerializer.Deserialize<Dictionary<string, PresentationConfiguration>>(await File.ReadAllTextAsync(path, token).ConfigureAwait(false), Options)
+            ? JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(await File.ReadAllTextAsync(path, token).ConfigureAwait(false), Options)
                 ?? throw new InvalidDataException("Invalid presentation settings.")
             : new();
-        foreach (var configuration in entries.Values) Validate(configuration);
-        return new(entries, StringComparer.Ordinal);
+        ValidateEntries(entries);
+        entries = LibraryMetadataIndex.Merge(Catalog, "presentation", entries, FilePath, FileKey, Options);
+        ValidateEntries(entries);
+        return entries;
+    }
+
+    private static string? FilePath(string key) => key.StartsWith("file:", StringComparison.Ordinal) ? key[5..] : null;
+
+    private static void ValidateEntries(Dictionary<string, JsonElement> entries)
+    {
+        foreach (var configuration in entries.Values)
+        {
+            byte[] bytes = System.Text.Encoding.UTF8.GetBytes(configuration.GetRawText());
+            if (LockedContentEnvelope.IsLocked(bytes)) _ = LockedContentEnvelope.Inspect(bytes);
+            else Validate(configuration.Deserialize<PresentationConfiguration>(Options) ?? throw new InvalidDataException("Invalid presentation settings."));
+        }
     }
 
     private static void Validate(PresentationConfiguration configuration)
@@ -102,6 +181,7 @@ public sealed class PresentationConfigurationStore(string path, IAtomicDocumentS
             throw new InvalidDataException("Invalid or unsupported presentation settings. The saved data was not replaced.");
     }
 
-    private Task WriteAsync(Dictionary<string, PresentationConfiguration> entries, CancellationToken token) =>
-        writer.WriteAsync(path, JsonSerializer.SerializeToUtf8Bytes(entries, Options), token);
+    private Task WriteAsync(Dictionary<string, JsonElement> entries, CancellationToken token) =>
+        writer.WriteAsync(path, JsonSerializer.SerializeToUtf8Bytes(
+            LibraryMetadataIndex.Save(Catalog, "presentation", entries, FilePath, Options), Options), token);
 }
