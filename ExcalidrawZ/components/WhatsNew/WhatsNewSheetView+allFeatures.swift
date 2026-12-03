@@ -35,6 +35,35 @@ extension WhatsNewView {
                 .resizable()
                 .symbolRenderingMode(.hierarchical)
         }
+
+        WhatsNewFeatureRow(
+            title: .localizable(.whatsNewFreehandStrokeControlTitle),
+            description: .localizable(.whatsNewFreehandStrokeControlDescription),
+        ) {
+            Image(systemName: "pencil.tip")
+                .resizable()
+                .symbolRenderingMode(.hierarchical)
+        }
+
+#if os(macOS)
+        WhatsNewFeatureRow(
+            title: .localizable(.whatsNewFileMarqueeSelectionTitle),
+            description: .localizable(.whatsNewFileMarqueeSelectionDescription),
+        ) {
+            Image(systemName: "rectangle.dashed")
+                .resizable()
+                .symbolRenderingMode(.hierarchical)
+        }
+#elseif os(iOS)
+        WhatsNewFeatureRow(
+            title: .localizable(.whatsNewAutomaticBackupsTitle),
+            description: .localizable(.whatsNewAutomaticBackupsDescription),
+        ) {
+            Image(systemSymbol: .clockArrowCirclepath)
+                .resizable()
+                .symbolRenderingMode(.hierarchical)
+        }
+#endif
     }
 
     @ViewBuilder
@@ -42,9 +71,7 @@ extension WhatsNewView {
         VStack(spacing: 0) {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 20) {
-                    WhatsNewVersionSection(
-                        version: Bundle.main.infoDictionary!["CFBundleShortVersionString"] as! String
-                    ) {
+                    WhatsNewVersionSection(version: "v3.0.0–3.0.1") {
                         featuresContent()
                     }
                     WhatsNewVersionSection(version: "v2.5.1") {
