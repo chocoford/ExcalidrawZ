@@ -61,6 +61,32 @@ final class LinkedFolderIndexTests: XCTestCase {
                        Set([root, similarlyNamed, hidden]))
     }
 
+    func testConfirmedDeletionImmediatelyUpdatesRecentsAndAllowsRestoration() async throws {
+        let base = try sandbox()
+        defer { try? FileManager.default.removeItem(at: base) }
+        let root = base.appendingPathComponent("projects")
+        let deleted = try file("deleted.excalidraw", in: root)
+        let untouched = try file("untouched.excalidraw", in: root)
+        let recorder = Recorder()
+        let index = LinkedFolderIndex(cacheDirectory: base.appendingPathComponent("cache"), monitorsEvents: false) {
+            await recorder.append($0)
+        }
+        await index.configure([.init(id: "root", url: root, bookmark: nil)])
+        try await eventually("Initial files indexed") { await recorder.latest()?.recentFiles.count == 2 }
+
+        try FileManager.default.removeItem(at: deleted)
+        await index.removeDeletedFile(at: deleted)
+        let recentAfterDeletion = await recorder.latest()?.recentFiles.map(\.url)
+        XCTAssertEqual(recentAfterDeletion, [untouched])
+
+        try file("deleted.excalidraw", in: root)
+        await index.invalidate([deleted])
+        try await eventually("Restored file returns to recents") {
+            Set(await recorder.latest()?.recentFiles.map(\.url) ?? []) == Set([deleted, untouched])
+        }
+        await index.stop()
+    }
+
     func testFileAndDirectoryMovesAndDeletionUpdateOnlyAffectedScopes() async throws {
         let base = try sandbox()
         defer { try? FileManager.default.removeItem(at: base) }

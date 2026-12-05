@@ -1,7 +1,54 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+enum LinkedStorageRoot: Identifiable {
+    case local(LocalFolder)
+    case cloud(CloudStorageLocation)
+
+    var id: SidebarGroupScrollTarget {
+        switch self {
+            case .local(let folder): folder.sidebarGroupScrollTarget
+            case .cloud(let location): .cloudStorageFolder(locationID: location.id, itemID: location.rootItemID)
+        }
+    }
+
+    var orderID: String {
+        switch self {
+            case .local(let folder): "local:\(folder.objectID.uriRepresentation().absoluteString)"
+            case .cloud(let location): "cloud:\(location.id.uuidString)"
+        }
+    }
+
+    var dragItem: ItemDragState.DragItem {
+        switch self {
+            case .local(let folder): .localFolder(folder.objectID)
+            case .cloud(let location): .cloudStorageLocation(location.id)
+        }
+    }
+
+    @MainActor
+    static func defaults(localFolders: [LocalFolder], connections: CloudStorageConnectionStore) -> [Self] {
+        let providerNames = Dictionary(uniqueKeysWithValues: connections.providerDescriptors.map { ($0.id, $0.displayName) })
+        let locations = connections.locations.sorted { lhs, rhs in
+            let lhsProvider = providerNames[lhs.providerID] ?? ""
+            let rhsProvider = providerNames[rhs.providerID] ?? ""
+            if lhsProvider != rhsProvider {
+                return lhsProvider.localizedCaseInsensitiveCompare(rhsProvider) == .orderedAscending
+            }
+            return lhs.displayName.localizedCaseInsensitiveCompare(rhs.displayName) == .orderedAscending
+        }
+        return localFolders.map(Self.local) + locations.map(Self.cloud)
+    }
+
+    static func ordered(_ roots: [Self], savedOrder: String) -> [Self] {
+        let order = LinkedStorageRootOrder(savedOrder: savedOrder, defaultIDs: roots.map(\.orderID))
+        let rootsByID = Dictionary(uniqueKeysWithValues: roots.map { ($0.orderID, $0) })
+        return order.ids.compactMap { rootsByID[$0] }
+    }
+}
+
 struct LinkedStorageRootOrder {
+    static let storageKey = "LinkedStorageSidebarRootOrder"
     private(set) var ids: [String]
 
     init(savedOrder: String, defaultIDs: [String]) {

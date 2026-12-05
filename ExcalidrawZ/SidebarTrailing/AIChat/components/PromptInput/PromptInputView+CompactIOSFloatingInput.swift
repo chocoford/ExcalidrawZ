@@ -397,7 +397,7 @@ extension PromptInputView {
     @ViewBuilder
     var compactIOSFloatingModelPicker: some View {
         SwiftUI.Group {
-            if modelPickerUsesDirectSheet {
+            if modelPickerOpensBYOKSheet {
                 Button {
                     openBYOKModelPicker()
                 } label: {
@@ -431,7 +431,7 @@ extension PromptInputView {
 
     @MainActor
     var compactIOSFloatingModelPickerTitle: String {
-        if modelPickerUsesBYOK || (conversationID != nil && conversation?.schemeConnection == nil) { return "AI" }
+        if modelPickerOpensBYOKSheet || (conversationID != nil && conversation?.schemeConnection == nil) { return "AI" }
         return activeModelProfileOption.map { String($0.title.prefix(2)) } ?? "..."
     }
 
@@ -513,10 +513,14 @@ extension PromptInputView {
             .help(fileAccessHelpText)
             .disabled(!hasActiveFileForAIAccessControl || !canToggleAIFileAccess)
 
-            Menu {
-                modelProfilePickerButtons()
-            } label: {
-                Text(modelPickerTitle)
+            if modelPickerOpensBYOKSheet {
+                Button(modelPickerTitle, action: openBYOKModelPicker)
+            } else {
+                Menu {
+                    modelProfilePickerButtons()
+                } label: {
+                    Text(modelPickerTitle)
+                }
             }
 
             if showsCompactIOSFullChatButton {

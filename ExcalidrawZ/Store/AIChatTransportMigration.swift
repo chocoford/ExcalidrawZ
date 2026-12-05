@@ -4,7 +4,7 @@ import LLMKit
 
 /// App-owned migration between the local Direct client and the server Scheme client.
 /// Only the generated system prompt changes; user/assistant/tool history keeps its IDs and order.
-struct AIChatBYOKTransportMigration: Sendable {
+struct AIChatTransportMigration: Sendable {
     let conversationID: String
     let routeData: Data
     let toolsData: Data?
@@ -13,15 +13,37 @@ struct AIChatBYOKTransportMigration: Sendable {
     let schemeBinding: LLMSchemeConversationBinding?
 
     @MainActor
-    static func prepare(conversation: Conversation, connectionID: String, model: SupportedModel,
-                        mode: AIInferenceIntegrationMode, billing: AIInferenceBillingState,
-                        consent: AIServiceConsentState, registry: ToolRegistry) async throws -> Self {
+    static func prepareBYOK(conversation: Conversation, connectionID: String, model: SupportedModel,
+                            mode: AIInferenceIntegrationMode, billing: AIInferenceBillingState,
+                            consent: AIServiceConsentState, registry: ToolRegistry) async throws -> Self {
         guard consent.hasAccepted(.byok) else { throw AIChatRoutingError.consentRequired }
         _ = try billing.credentials(connectionID: connectionID, model: model)
         guard let configuration = billing.profiles.first(where: { $0.id == connectionID })?.configuration else {
             throw AIInferenceBillingError.missingConnection
         }
         let isDirect = mode == .basic
+        let direct = isDirect ? AIDirectConversationRecord(connectionID: connectionID,
+            binding: .init(configuration: configuration, chatModel: SupportedModel(rawValue: model.rawValue))) : nil
+        let scheme: LLMSchemeConversationBinding? = isDirect ? nil : .init(
+            selection: .init(schemeID: AIChatSchemeCatalog.schemeID),
+            billing: .byok(model: SupportedModel(rawValue: model.rawValue)), connectionID: connectionID)
+        return try await prepare(conversation: conversation, direct: direct, scheme: scheme, registry: registry)
+    }
+
+    @MainActor
+    static func preparePlatform(conversation: Conversation, profileID: String,
+                                consent: AIServiceConsentState, registry: ToolRegistry) async throws -> Self {
+        guard consent.hasAccepted(.platform) else { throw AIChatRoutingError.consentRequired }
+        let scheme = LLMSchemeConversationBinding(
+            selection: .init(schemeID: AIChatSchemeCatalog.schemeID, profileID: profileID), billing: .platform
+        )
+        return try await prepare(conversation: conversation, direct: nil, scheme: scheme, registry: registry)
+    }
+
+    @MainActor
+    private static func prepare(conversation: Conversation, direct: AIDirectConversationRecord?,
+                                scheme: LLMSchemeConversationBinding?, registry: ToolRegistry) async throws -> Self {
+        let isDirect = direct != nil
         let config = isDirect
             ? ExcalidrawAgentConfig.basicConfig(tools: conversation.agentConfig.tools)
             : ExcalidrawAgentConfig.defaultConfig(tools: conversation.agentConfig.tools.filter { $0 != "read_me" })
@@ -35,11 +57,6 @@ struct AIChatBYOKTransportMigration: Sendable {
         var systemMessage = generatedSystem ?? .init(role: .system)
         systemMessage.content = prompt
         systemMessage.isCompactedOut = false
-        let direct = isDirect ? AIDirectConversationRecord(connectionID: connectionID,
-            binding: .init(configuration: configuration, chatModel: SupportedModel(rawValue: model.rawValue))) : nil
-        let scheme: LLMSchemeConversationBinding? = isDirect ? nil : .init(
-            selection: .init(schemeID: AIChatSchemeCatalog.schemeID),
-            billing: .byok(model: SupportedModel(rawValue: model.rawValue)), connectionID: connectionID)
         // Validate without persisting the request credential (which contains auxiliary hints).
         let routeData: Data
         if let direct { routeData = try AIChatRouteStorage.encodeDirect(direct) }

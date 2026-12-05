@@ -12,7 +12,6 @@ import LLMCore
 
 struct AISettingsView: View {
     @Environment(\.containerHorizontalSizeClass) var containerHorizontalSizeClass
-    @Environment(\.dismiss) var dismiss
     @EnvironmentObject var llmState: LLMStateObject
     @Environment(Store.self) var store
     @Bindable var prefs = AIChatPreferences.shared
@@ -20,6 +19,7 @@ struct AISettingsView: View {
     @Bindable var aiServiceConsent = AIServiceConsentState.shared
     @Bindable var router = SettingsRouter.shared
     @Bindable var mcpServerController = ExcalidrawZMCPServerController.shared
+    var onUpgrade: (@MainActor (Store.ReachPaywallReason) -> Void)?
     
     @State var selectedTab: SettingsTab = .usage
     @State var activityGrouping: ActivityGrouping = .recent
@@ -78,17 +78,11 @@ struct AISettingsView: View {
 
     @MainActor
     func presentPaywall(reason: Store.ReachPaywallReason) {
-#if os(iOS)
-        if usesCompactSettingsLayout {
-            dismiss()
-            Task { @MainActor in
-                try? await Task.sleep(nanoseconds: 350_000_000)
-                store.togglePaywall(reason: reason)
-            }
-            return
+        if let onUpgrade {
+            onUpgrade(reason)
+        } else {
+            store.togglePaywall(reason: reason)
         }
-#endif
-        store.togglePaywall(reason: reason)
     }
     
     var body: some View {

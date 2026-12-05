@@ -194,9 +194,7 @@ struct AIChatView: View {
             Text(localizable: .aiChatClearChatConfimationDialogMessage)
         }
 #if os(iOS)
-        .sheet(isPresented: $isAISettingsSheetPresented) {
-            aiSettingsSheet
-        }
+        .modifier(SettingsSheetModifier(isPresented: $isAISettingsSheetPresented))
 #endif
         .background {
             debugPublishProbe
@@ -271,20 +269,6 @@ struct AIChatView: View {
             layoutState.enterCompactAIChatInputEditing()
         }
     }
-
-#if os(iOS)
-    @ViewBuilder
-    private var aiSettingsSheet: some View {
-        if #available(iOS 16.4, *) {
-            SettingsView()
-                .presentationContentInteraction(.scrolls)
-                .swiftyAlert()
-        } else {
-            SettingsView()
-                .swiftyAlert()
-        }
-    }
-#endif
 
     @ViewBuilder
     private var debugPublishProbe: some View {

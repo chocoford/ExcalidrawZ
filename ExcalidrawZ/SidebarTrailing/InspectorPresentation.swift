@@ -7,6 +7,7 @@
 
 import SwiftUI
 import CoreData
+import SwiftyAlert
 
 import SFSafeSymbols
 import ChocofordEssentials
@@ -201,6 +202,10 @@ struct InspectorPresentationModifier: ViewModifier {
                     // editor behind it cannot take over until the sheet closes.
                     .modifier(ExcalidrawPresentationCoverModifier())
 #endif
+                case .library:
+                    inspectorContent()
+                        .disabled(shouldDisableInspectorContent)
+                        .swiftyAlert()
                 default:
                     inspectorContent()
                         .disabled(shouldDisableInspectorContent)
@@ -332,7 +337,7 @@ struct InspectorPresentationModifier: ViewModifier {
 
     private var shouldUseFloatingNavigationInspectorContent: Bool {
 #if os(iOS)
-        // Compact file history already owns a NavigationStack.
+        // File history owns the stack for its checkpoint detail pushes.
         !floatingInspectorContentHasOwnNavigationStack
 #else
         switch layoutState.activeInspectorTab {
@@ -358,7 +363,7 @@ struct InspectorPresentationModifier: ViewModifier {
 
     private var floatingInspectorContentHasOwnNavigationStack: Bool {
 #if os(iOS)
-        layoutState.activeInspectorTab == .history && isCompactIOS
+        layoutState.activeInspectorTab == .history
 #else
         false
 #endif

@@ -84,6 +84,7 @@ struct SidebarRowDropDelegate: SidebarRowDropable {
     var onDrop: (ItemDragState.DragItem, CGPoint) -> Void
     var resolveLocalDrag: (() -> ItemDragState.DragItem?)? = nil
     var onDragUpdated: ((DropInfo) -> Void)? = nil
+    var fileBatch: FileHomeBatchDrop? = nil
 
     func validateDrop(info: DropInfo) -> Bool {
         guard let resolveLocalDrag else { return true }
@@ -100,6 +101,9 @@ struct SidebarRowDropDelegate: SidebarRowDropable {
     
     func dropUpdated(info: DropInfo) -> DropProposal? {
         onDragUpdated?(info)
+        if let fileBatch, info.hasItemsConforming(to: [fileBatch.type]) {
+            return DropProposal(operation: .move)
+        }
         if info.hasItemsConforming(
             to: [
                 .excalidrawFileRow,
@@ -116,6 +120,11 @@ struct SidebarRowDropDelegate: SidebarRowDropable {
     
     func performDrop(info: DropInfo) -> Bool {
         let location = info.location
+        if let fileBatch, let provider = info.itemProviders(for: [fileBatch.type]).first {
+            onTargeted(false)
+            fileBatch.load(from: provider)
+            return true
+        }
         if let resolveLocalDrag {
             let item = resolveLocalDrag()
             onTargeted(false)
@@ -143,14 +152,21 @@ struct SidebarRowDropModifier: ViewModifier {
     var onTargeted: (_ isTargeted: Bool) -> Void
     var onDrop: (ItemDragState.DragItem, CGPoint) -> Void
     var onDragUpdated: ((DropInfo) -> Void)? = nil
+    var fileBatch: FileHomeBatchDrop? = nil
     
     @FetchRequest(sortDescriptors: [], predicate: NSPredicate(format: "parent == nil"))
     private var topLevelFolders: FetchedResults<LocalFolder>
 
     func body(content: Content) -> some View {
+        let batch = fileBatch.map { batch in
+            FileHomeBatchDrop(type: batch.type) { urls in
+                sidebarDragState.reset()
+                await batch.perform(urls)
+            }
+        }
         content
             .onDrop(
-                of: allow,
+                of: allow + (batch.map { [$0.type] } ?? []),
                 delegate: SidebarRowDropDelegate(
                     onTargeted: onTargeted,
                     onDrop: { item, location in
@@ -173,7 +189,8 @@ struct SidebarRowDropModifier: ViewModifier {
                                 self.onDrop(item, location)
                         }
                     },
-                    onDragUpdated: onDragUpdated
+                    onDragUpdated: onDragUpdated,
+                    fileBatch: batch
                 )
             )
     }

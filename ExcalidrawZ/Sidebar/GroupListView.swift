@@ -16,6 +16,7 @@ struct GroupListView: View {
     @AppStorage("FolderStructureStyle") private var folderStyle: FolderStructureStyle = .disclosureGroup
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.containerHorizontalSizeClass) private var containerHorizontalSizeClass
+    @Environment(\.usesTouchSidebarLayout) private var usesTouchSidebarLayout
     @Environment(\.alertToast) var alertToast
     @Environment(\.alert) var alert
     @Environment(\.searchExcalidrawAction) private var searchExcalidraw
@@ -37,6 +38,10 @@ struct GroupListView: View {
     private var sidebarFileReveal: SidebarFileReveal? {
         SidebarFileReveal(fileState: fileState, folderStyle: folderStyle)
     }
+
+    private var revealScrollAnchor: UnitPoint? {
+        usesTouchSidebarLayout ? nil : .center
+    }
     
     var body: some View {
         content
@@ -50,7 +55,7 @@ struct GroupListView: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(spacing: 0) {
-                            VStack(spacing: 8) {
+                            VStack(spacing: usesTouchSidebarLayout ? 12 : 8) {
                                 VStack(spacing: 0) {
                                     Button {
                                         fileState.setActiveFile(nil)
@@ -104,9 +109,10 @@ struct GroupListView: View {
                                             .id(SidebarGroupScrollTarget.temporary)
                                     }
                                 }
-                            
-                            
-                                Divider()
+
+                                if !usesTouchSidebarLayout {
+                                    Divider()
+                                }
                             
                                 // App-managed files, optionally synchronized through iCloud.
                                 DatabaseGroupsListView(sortField: sortField, fileState: fileState)
@@ -119,7 +125,7 @@ struct GroupListView: View {
 
                                 LinkedStorageSidebarSection()
                             }
-                            .padding(8)
+                            .padding(usesTouchSidebarLayout ? 12 : 8)
                         }
                         .frame(minHeight: viewport.size.height, alignment: .top)
                         .background {
@@ -169,14 +175,21 @@ struct GroupListView: View {
             
             contentToolbar()
                 .buttonStyle(.borderless)
-                .padding(8)
+                .padding(.horizontal, usesTouchSidebarLayout ? 12 : 8)
+                .padding(.vertical, usesTouchSidebarLayout ? 4 : 8)
         }
     }
     
     @ViewBuilder
     private func contentToolbar() -> some View {
         HStack {
-            SettingsViewButton()
+            if usesTouchSidebarLayout {
+                SettingsViewButton()
+                    .labelStyle(.titleAndIcon)
+                    .buttonStyle(.excalidrawSidebarRow(isSelected: false, isMultiSelected: false))
+            } else {
+                SettingsViewButton()
+            }
 
             Spacer()
             
@@ -188,7 +201,7 @@ struct GroupListView: View {
                     // .buttonStyle(.text(size: .small, square: true))
             }
         }
-        .padding(4)
+        .padding(usesTouchSidebarLayout ? 0 : 4)
         .controlSize(.regular)
         // .background(.ultraThickMaterial)
     }
@@ -216,6 +229,8 @@ struct GroupListView: View {
             if #available(macOS 13.0, *) {
                 Label(.localizable(.sortFileButtonLabelTitle), systemSymbol: .arrowUpAndDownTextHorizontal)
                     .labelStyle(.iconOnly)
+                    .frame(width: usesTouchSidebarLayout ? 44 : nil, height: usesTouchSidebarLayout ? 44 : nil)
+                    .contentShape(Rectangle())
             } else {
                 Label(.localizable(.sortFileButtonLabelTitle), systemSymbol: .arrowUpAndDownCircle)
                     .labelStyle(.iconOnly)
@@ -235,15 +250,15 @@ struct GroupListView: View {
                 if viewContext.object(with: groupID) is Group {
                     proxy.scrollTo(
                         SidebarGroupScrollTarget.group(groupID),
-                        anchor: .center
+                        anchor: revealScrollAnchor
                     )
                 } else if viewContext.object(with: groupID) is LocalFolder {
                     proxy.scrollTo(
                         SidebarGroupScrollTarget.localFolder(groupID),
-                        anchor: .center
+                        anchor: revealScrollAnchor
                     )
                 } else {
-                    proxy.scrollTo(groupID, anchor: .center)
+                    proxy.scrollTo(groupID, anchor: revealScrollAnchor)
                 }
             }
         }
@@ -257,8 +272,8 @@ struct GroupListView: View {
         lastRevealStep = step
         func scroll() {
             switch step.destination {
-                case .folder(let target): proxy.scrollTo(target, anchor: .center)
-                case .file(let target): proxy.scrollTo(target, anchor: .center)
+                case .folder(let target): proxy.scrollTo(target, anchor: revealScrollAnchor)
+                case .file(let target): proxy.scrollTo(target, anchor: revealScrollAnchor)
             }
         }
         withAnimation(.smooth(duration: 0.2)) { scroll() }
@@ -341,6 +356,7 @@ fileprivate struct ContentHeaderCreateButtonModifier: ViewModifier {
     @Environment(\.alertToast) private var alertToast
     @Environment(\.sidebarHoverSuppressed) private var hoverSuppressed
     @Environment(\.sidebarHoverAnimationsEnabled) private var hoverAnimationsEnabled
+    @Environment(\.usesTouchSidebarLayout) private var usesTouchSidebarLayout
 
     
     var groupType: NewGroupButton.GroupType
@@ -413,14 +429,15 @@ fileprivate struct ContentHeaderCreateButtonModifier: ViewModifier {
 #endif
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
-            .opacity(showsHover ? 1 : 0.4)
+            .opacity(usesTouchSidebarLayout || showsHover ? 1 : 0.4)
             .animation(
                 hoverAnimationsEnabled && !hoverSuppressed ? .smooth : nil,
                 value: showsHover
             )
         }
+        .padding(.leading, usesTouchSidebarLayout ? 10 : 0)
         .frame(maxWidth: .infinity)
-        .font(.callout.bold())
+        .font(usesTouchSidebarLayout ? .subheadline.weight(.semibold) : .callout.bold())
 
     }
     

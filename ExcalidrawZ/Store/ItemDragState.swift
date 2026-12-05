@@ -22,7 +22,22 @@ class ItemDragState {
         case temporaryFile(URL)
     }
     
-    var currentDragItem: DragItem?
+    var currentDragItem: DragItem? {
+        didSet { currentFileHomeBatchURLs.removeAll() }
+    }
+
+    private var currentFileHomeBatchURLs: Set<URL> = []
+
+    func beginFileHomeDrag(_ item: DragItem, batchURLs: [URL]) {
+        currentDragItem = item
+        if batchURLs.count > 1 {
+            currentFileHomeBatchURLs = Set(batchURLs)
+        }
+    }
+
+    func isDraggingFileHomeItem(_ item: DragItem, at url: URL) -> Bool {
+        currentDragItem == item || currentFileHomeBatchURLs.contains(url)
+    }
     
     enum FileRowDropTarget: Equatable {
         case after(DragItem)

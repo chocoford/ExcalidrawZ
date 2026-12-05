@@ -14,7 +14,11 @@ import LLMKit
 import SFSafeSymbols
 
 struct Paywall: View {
+    static let regularLayoutHeight: CGFloat = 550
+    static let regularContentPadding: CGFloat = 50
+#if os(iOS)
     private static let minimumRegularIOSWidth: CGFloat = 760
+#endif
 
     var onDismiss: (@MainActor () -> Void)? = nil
     var onInteractionChanged: (@MainActor (Bool) -> Void)? = nil
@@ -152,22 +156,13 @@ struct Paywall: View {
         return planDeltaTitle(for: supplementTargetPlan, maxCredits: maxCredits(for: supplementTargetPlan))
     }
 
-    var isCompactIOSPaywall: Bool {
 #if os(iOS)
-        horizontalSizeClass == .compact
-#else
-        false
-#endif
+    private func shouldUseCompactIOSPaywall(availableSize: CGSize) -> Bool {
+        horizontalSizeClass == .compact ||
+        availableSize.width < Self.minimumRegularIOSWidth ||
+        availableSize.height < Self.regularLayoutHeight + 2 * Self.regularContentPadding
     }
-
-    private func shouldUseCompactIOSPaywall(availableWidth: CGFloat) -> Bool {
-#if os(iOS)
-        isCompactIOSPaywall ||
-        (availableWidth > 0 && availableWidth < Self.minimumRegularIOSWidth)
-#else
-        false
 #endif
-    }
 
     var compactSelectedFeatureLines: [Feature] {
         guard let selectedSubscriptionItem else { return baseFeatureLines }
@@ -228,8 +223,8 @@ struct Paywall: View {
     @ViewBuilder
     private func content() -> some View {
 #if os(iOS)
-        ViewSizeReader { size in
-            if shouldUseCompactIOSPaywall(availableWidth: size.width) {
+        GeometryReader { geometry in
+            if shouldUseCompactIOSPaywall(availableSize: geometry.size) {
                 compactIOSContent()
             } else {
                 regularContent()
@@ -396,7 +391,7 @@ struct Paywall: View {
     
 #if APP_STORE
     @ViewBuilder
-    func purchaseButton() -> some View {
+    func purchaseButton(compact: Bool = false) -> some View {
         AsyncButton {
             try await purchaseSelectedPlan()
         } label: {
@@ -408,7 +403,7 @@ struct Paywall: View {
                 } else if let selectedBillingProduct {
                     let planName: String = selectedSubscriptionItem?.title ?? selectedBillingProduct.displayName
                     let period: String = selectedBillingProduct.subscription?.subscriptionPeriod.formatted(selectedBillingProduct.subscriptionPeriodFormatStyle) ?? ""
-                    if isCompactIOSPaywall {
+                    if compact {
                         Text(.localizable(.paywallButtonSubscribe(planName)))
                     } else {
                         Text(.localizable(.paywallButtonSubscribe(planName))) +
@@ -417,7 +412,7 @@ struct Paywall: View {
                 }
             }
             .padding(.horizontal)
-            .frame(maxWidth: isCompactIOSPaywall ? .infinity : nil)
+            .frame(maxWidth: compact ? .infinity : nil)
         }
         .controlSize({
             if #available(macOS 14.0, iOS 17.0, *) {
@@ -464,11 +459,12 @@ struct Paywall: View {
     @State private var isSwitchToAppStoreSheetPresented = false
     
     @ViewBuilder
-    func purchaseButton() -> some View {
+    func purchaseButton(compact: Bool = false) -> some View {
         Button {
             isSwitchToAppStoreSheetPresented.toggle()
         } label: {
             Text(localizable: .paywallButtonInstallAppStoreVersion)
+                .frame(maxWidth: compact ? .infinity : nil)
         }
         .modernButtonStyle(style: .glassProminent, size: .extraLarge, shape: .capsule)
         .modifier(SwitchAppStoreVersionViewViewModifier(isPresented: $isSwitchToAppStoreSheetPresented))

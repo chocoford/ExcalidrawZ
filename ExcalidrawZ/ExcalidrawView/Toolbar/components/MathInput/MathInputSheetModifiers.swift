@@ -211,8 +211,15 @@ private extension View {
     @ViewBuilder
     func mathInputNavigationContainer() -> some View {
 #if os(iOS)
-        NavigationStack {
+        let navigation = NavigationStack {
             self
+        }
+        if #available(iOS 18.0, *), UIDevice.current.userInterfaceIdiom == .pad {
+            navigation
+                .frame(idealWidth: 900, maxWidth: 900, idealHeight: 700, maxHeight: 700)
+                .presentationSizing(.fitted)
+        } else {
+            navigation
         }
 #else
         self

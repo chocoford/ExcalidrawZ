@@ -5,6 +5,18 @@ import XCTest
 @testable import ExcalidrawZ
 
 final class AIChatSchemeSwitchTests: XCTestCase {
+    func testExistingConversationRequiresAModelWhenChangingService() {
+        let platform = AIChatConversationRoute.platformScheme(schemeID: "excalidraw-canvas", profileID: "medium")
+        let optimized = AIChatConversationRoute.optimizedBYOK(schemeID: "excalidraw-canvas", connectionID: "provider", modelID: "custom")
+        let basic = AIChatConversationRoute.basicBYOK(connectionID: "provider", modelID: "custom")
+        XCTAssertTrue(platform.needsModelSelection(for: .byok))
+        XCTAssertFalse(platform.needsModelSelection(for: .platform))
+        for route in [basic, optimized] {
+            XCTAssertTrue(route.needsModelSelection(for: .platform))
+            XCTAssertFalse(route.needsModelSelection(for: .byok))
+        }
+    }
+
     @MainActor
     func testBasicSearchSettingsPreserveHistoryAndStayOutOfOptimizedRequests() async throws {
         try await AppSchemeSwitchFixture.validateSearch()
@@ -176,6 +188,7 @@ enum AppSchemeSwitchFixture {
         try billing.setModel("manual-model")
         let consent = AIServiceConsentState(defaults: defaults)
         consent.accept(.byok)
+        consent.accept(.platform)
         let registry = ToolRegistry()
         let user = ChatMessageContent(id: "original-user", role: .user, content: "Original question")
         let summary = ChatMessageContent(role: .system, content: "Keep this summary", isCompactSummary: true)
@@ -192,7 +205,7 @@ enum AppSchemeSwitchFixture {
         var previous = legacy
         for mode in [AIInferenceIntegrationMode.basic, .optimized, .basic] {
             try billing.setIntegrationMode(mode)
-            let migration = try await AIChatBYOKTransportMigration.prepare(conversation: previous,
+            let migration = try await AIChatTransportMigration.prepareBYOK(conversation: previous,
                 connectionID: connection.id, model: .other("manual-model"), mode: mode, billing: billing,
                 consent: consent, registry: registry)
             try require(migration.systemMessage.id == "generated-system")
@@ -230,6 +243,28 @@ enum AppSchemeSwitchFixture {
             previous = state.getConversation(by: legacy.id)!
             try require(previous.messages.contains { $0.id == user.id })
         }
+
+        try billing.setMode(.platform)
+        let migration = try await AIChatTransportMigration.preparePlatform(conversation: previous,
+            profileID: "medium", consent: consent, registry: registry)
+        try require(migration.systemMessage.id == "generated-system")
+        try require(migration.directRecord == nil && migration.schemeBinding?.billing == .platform)
+        try await persistence.migrate(migration)
+        let platformClient = LLMClient(authProvider: SwitchAuthProvider(),
+            baseURL: URL(string: "https://app-switch-test.invalid")!, session: session)
+        let platformState = LLMStateObject(llmClient: platformClient, toolRegistry: registry, persistenceProvider: persistence)
+        await platformState.refreshConversations()
+        guard let restored = platformState.getConversation(by: legacy.id) else { throw Failure.invalidResult }
+        try require(restored.title == legacy.title && restored.messages.contains(.content(user)))
+        try require(restored.messages.contains(.content(summary)))
+        try require(restored.directConnection == nil && restored.schemeConnection == migration.schemeBinding)
+        try await platformState.sendMessage(to: legacy.id, model: .other("hint-only"),
+            message: .content(.init(role: .user, content: "Continue on the platform")))
+        let request = SwitchProtocol.store.requests.last!
+        try require(request.url?.path == "/schemes/stream")
+        try require(request.value(forHTTPHeaderField: "X-LLM-BYOK-Key") == nil)
+        let body = try payload(request)
+        try require((body["scheme"] as? [String: Any])?["profileID"] as? String == "medium")
     }
 
     @MainActor
@@ -363,7 +398,7 @@ private actor SwitchPersistence: LLMSchemeConversationPersistenceProvider {
         saved.directConnection = try AIChatRouteStorage.decodeDirect(route)?.binding
         return [saved]
     }
-    func migrate(_ migration: AIChatBYOKTransportMigration) throws {
+    func migrate(_ migration: AIChatTransportMigration) throws {
         route = migration.routeData
         saved.schemeConnection = migration.schemeBinding
         saved.directConnection = migration.directRecord?.binding

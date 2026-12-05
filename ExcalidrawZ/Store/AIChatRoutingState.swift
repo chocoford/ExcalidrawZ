@@ -40,6 +40,10 @@ enum AIChatConversationRoute: Equatable, Sendable {
         }
     }
 
+    func needsModelSelection(for billingMode: AIInferenceBillingMode) -> Bool {
+        self != .legacy && usesBYOK != (billingMode == .byok)
+    }
+
     var isDirect: Bool {
         if case .basicBYOK = self { return true }
         return false
@@ -56,6 +60,7 @@ enum AIChatConversationRoute: Equatable, Sendable {
 
 enum AIChatRoutingError: LocalizedError {
     case profileUnavailable(String)
+    case platformProfileRequired
     case invalidRoute
     case consentRequired
     case catalog(String)
@@ -64,6 +69,8 @@ enum AIChatRoutingError: LocalizedError {
         switch self {
         case .profileUnavailable(let id):
             String(localizable: .aISchemeProfileUnavailable(id))
+        case .platformProfileRequired:
+            String(localizable: .aISchemeChooseProfile)
         case .invalidRoute: String(localizable: .aISchemeInvalidRoute)
         case .consentRequired: String(localizable: .aISchemeConsentRequired)
         case .catalog(let message): message
@@ -84,6 +91,16 @@ final class AIChatRoutingState {
     private(set) var updatingConversationIDs: Set<String> = []
 
     init() { defaultProfileID = UserDefaults.standard.string(forKey: Self.defaultProfileKey) }
+
+    var platformDefaultProfileID: String? {
+        defaultProfileID ?? AIChatSchemeCatalog.shared.scheme?.defaultProfileID
+    }
+
+    var availablePlatformDefaultProfileID: String? {
+        guard let id = platformDefaultProfileID,
+              (try? AIChatSchemeCatalog.shared.requireProfile(id)) != nil else { return nil }
+        return id
+    }
 
     func route(for conversation: Conversation) throws -> AIChatConversationRoute {
         if let binding = conversation.directConnection {
@@ -115,7 +132,7 @@ final class AIChatRoutingState {
             return .optimizedBYOK(schemeID: AIChatSchemeCatalog.schemeID, connectionID: connectionID,
                                   modelID: try billing.modelForChat().rawValue)
         }
-        guard let id = profileID ?? defaultProfileID ?? AIChatSchemeCatalog.shared.scheme?.defaultProfileID else {
+        guard let id = profileID ?? platformDefaultProfileID else {
             throw AIChatRoutingError.catalog(AIChatSchemeCatalog.shared.errorMessage
                 ?? String(localizable: .aISchemeProfilesNotLoaded))
         }
@@ -179,6 +196,10 @@ final class AIChatRoutingState {
     ) async throws -> Result {
         try requireSupportedTransport(route)
         let billing = AIInferenceBillingState.shared
+        if route.needsModelSelection(for: billing.mode) {
+            if billing.usesBYOK { throw AIInferenceBillingError.missingModel }
+            throw AIChatRoutingError.platformProfileRequired
+        }
         guard AIChatInferenceSessions.shared.session(for: conversationID).state === state else {
             throw AIInferenceBillingError.selectionChanged
         }

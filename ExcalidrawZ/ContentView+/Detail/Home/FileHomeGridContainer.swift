@@ -315,9 +315,13 @@ struct FileHomeContainer: View {
             // feed that height into parent state just to fill the empty space.
             .frame(minHeight: viewportHeight, alignment: .top)
             .padding(.bottom, config.bottomPadding)
+#if os(macOS)
+            .modifier(FileHomeMarqueeSelectionModifier(background: config.contentBackground))
+#else
             .background {
                 config.contentBackground
             }
+#endif
         }
 #if os(macOS)
         .modifier(FileHomeScrollHoverAnimationModifier())

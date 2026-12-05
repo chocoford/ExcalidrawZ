@@ -29,13 +29,14 @@ struct HomeFolderItemView: View {
             Image(systemSymbol: .folderFill)
                 .resizable()
                 .scaledToFit()
-                .frame(height: 24)
+                .frame(width: 30, height: 24)
                 .foregroundStyle(Color(red: 12/255.0, green: 157/255.0, blue: 229/255.0))
             
             VStack(alignment: .leading) {
                 Text(name)
                     .font(.headline)
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                 if #available(macOS 13.0, iOS 16.0, *) {
                     Text(localizable: .homeGroupItemsFormatter(itemsCount))
                         .font(.footnote)
@@ -44,8 +45,9 @@ struct HomeFolderItemView: View {
                    
                 }
             }
-                   
-            Spacer()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .layoutPriority(1)
+
             if let localFolder {
                 LocalFolderAvailabilityIndicator(folder: localFolder)
             }

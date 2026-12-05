@@ -29,6 +29,9 @@ struct CreateFolderModifier: ViewModifier {
     }
     
     @State private var initialNewGroupName = ""
+#if os(iOS)
+    @ScaledMetric(relativeTo: .body) private var regularSheetHeight: CGFloat = 200
+#endif
     
     func body(content: Content) -> some View {
         content
@@ -41,10 +44,12 @@ struct CreateFolderModifier: ViewModifier {
 #endif
                 } else if #available(iOS 18.0, macOS 13.0, *) {
                     createFolderSheetView()
+#if os(iOS)
+                        .frame(idealWidth: 400, maxWidth: 400, idealHeight: regularSheetHeight)
+                        .presentationSizing(.fitted)
+#else
                         .scrollDisabled(true)
                         .frame(width: 400, height: 140)
-#if os(iOS)
-                        .presentationSizing(.fitted)
 #endif
                 } else {
                     createFolderSheetView()

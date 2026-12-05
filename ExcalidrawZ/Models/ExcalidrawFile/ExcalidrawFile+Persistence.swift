@@ -110,9 +110,12 @@ extension ExcalidrawFile {
     }
     
     mutating func syncFiles(context: NSManagedObjectContext) async throws {
-        let mediasFetchRequest = NSFetchRequest<MediaItem>(entityName: "MediaItem")
-        mediasFetchRequest.predicate = NSPredicate(format: "file.id == %@", self.id as CVarArg)
-        let medias: [MediaItem] = try context.fetch(mediasFetchRequest)
+        let fileID = id
+        let medias = try await context.perform {
+            let request = NSFetchRequest<MediaItem>(entityName: "MediaItem")
+            request.predicate = NSPredicate(format: "file.id == %@", fileID as CVarArg)
+            return try context.fetch(request)
+        }
 
         // Load all ResourceFiles concurrently
         let resourceFiles = try await withThrowingTaskGroup(of: ExcalidrawFile.ResourceFile?.self) { group in

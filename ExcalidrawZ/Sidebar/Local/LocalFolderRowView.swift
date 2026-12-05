@@ -48,7 +48,7 @@ struct LocalFolderRowView: View {
 
     var body: some View {
         content()
-            .alert("Folder Not Found", isPresented: $showFolderNotFoundAlert) {
+            .alert("Unable to Open Folder", isPresented: $showFolderNotFoundAlert) {
                 LocalFolderMenuProvider(folder: folder) { trigger in
                     Button(.localizable(.sidebarLocalFolderRowContextMenuRemoveObservation), role: .destructive) {
                         trigger.onToggleRemoveObservation()

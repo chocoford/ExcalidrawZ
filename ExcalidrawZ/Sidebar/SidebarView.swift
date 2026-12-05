@@ -12,6 +12,7 @@ import CoreData
 import ChocofordUI
 
 struct SidebarView: View {
+    @Environment(\.containerHorizontalSizeClass) private var containerHorizontalSizeClass
     @Environment(\.alertToast) private var alertToast
     @Environment(\.searchExcalidrawAction) private var searchExcalidraw
     
@@ -19,8 +20,19 @@ struct SidebarView: View {
     @Environment(FileState.self) var fileState
     @Environment(ItemDragState.self) var dragState
 
+    private var usesTouchSidebarLayout: Bool {
+#if os(iOS)
+        containerHorizontalSizeClass == .regular
+#else
+        false
+#endif
+    }
+
     var body: some View {
-        if #available(macOS 26.0, iOS 26.0, *) {
+        if usesTouchSidebarLayout {
+            oneColumnSidebar()
+                .navigationSplitViewColumnWidth(min: 280, ideal: 300, max: 340)
+        } else if #available(macOS 26.0, iOS 26.0, *) {
             oneColumnSidebar()
                 .navigationSplitViewColumnWidth(min: 280, ideal: 280, max: 340)
         } else if #available(macOS 13.0, iOS 16.0, *) {
@@ -35,7 +47,14 @@ struct SidebarView: View {
     @ViewBuilder
     private func oneColumnSidebar() -> some View {
         GroupListView(sortField: fileState.sortField)
-            .border(.top, color: .separatorColor)
+            .environment(\.usesTouchSidebarLayout, usesTouchSidebarLayout)
+            .apply { sidebar in
+                if usesTouchSidebarLayout {
+                    sidebar
+                } else {
+                    sidebar.border(.top, color: .separatorColor)
+                }
+            }
 #if os(iOS)
             .background {
                 List(selection: fileState.activeFileBinding) {}

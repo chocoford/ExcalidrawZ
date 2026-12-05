@@ -26,73 +26,34 @@ public actor ICloudStatusChecker {
     /// - Returns: The current ICloudFileStatus
     /// - Throws: Error if unable to read resource values
     public func checkStatus(for url: URL) async throws -> ICloudFileStatus {
-        return try await withCheckedThrowingContinuation { continuation in
-            do {
-                // Check if file is in iCloud Drive
-                let ubiquitousValues = try url.resourceValues(forKeys: [.isUbiquitousItemKey])
-                guard ubiquitousValues.isUbiquitousItem == true else {
-                    continuation.resume(returning: .local)
-                    return
-                }
-
-                // Get iCloud-specific resource values for basic status
-                let keys: Set<URLResourceKey> = [
-                    .ubiquitousItemDownloadingStatusKey,
-                    .ubiquitousItemIsDownloadingKey,
-                    .ubiquitousItemIsUploadingKey,
-                    .ubiquitousItemHasUnresolvedConflictsKey,
-                ]
-
-                let values = try url.resourceValues(forKeys: keys)
-
-                // Check for conflicts first (fast check using resourceValues)
-                if values.ubiquitousItemHasUnresolvedConflicts == true {
-                    continuation.resume(returning: .conflict)
-                    return
-                }
-
-                // Check upload status
-                if values.ubiquitousItemIsUploading == true {
-                    continuation.resume(returning: .uploading)
-                    return
-                }
-
-                // Check downloading status
-                if values.ubiquitousItemIsDownloading == true {
-                    continuation.resume(returning: .downloading(progress: nil))
-                    return
-                }
-
-                // Check download status using ubiquitousItemDownloadingStatus
-                // This is the source of truth for file sync state:
-                // - .notDownloaded: File exists in cloud but not downloaded locally
-                // - .downloaded: File is downloaded but may not be current (outdated)
-                // - .current: File is up to date with iCloud
-                if let downloadStatus = values.ubiquitousItemDownloadingStatus {
-                    switch downloadStatus {
-                        case .notDownloaded:
-                            continuation.resume(returning: .notDownloaded)
-                            return
-                        case .downloaded:
-                            // File is downloaded but not current - cloud has newer version
-                            continuation.resume(returning: .outdated)
-                            return
-                        case .current:
-                            // File is up to date
-                            continuation.resume(returning: .downloaded)
-                            return
-                        default:
-                            break
-                    }
-                }
-
-                // Fallback: assume file is downloaded
-                continuation.resume(returning: .downloaded)
-
-            } catch {
-                logger.error("Failed to check iCloud status for \(url.lastPathComponent): \(error)")
-                continuation.resume(throwing: error)
+        var url = url
+        url.removeAllCachedResourceValues()
+        do {
+            let values = try url.resourceValues(forKeys: [
+                .isUbiquitousItemKey,
+                .ubiquitousItemDownloadingStatusKey,
+                .ubiquitousItemIsDownloadingKey,
+                .ubiquitousItemIsUploadingKey,
+                .ubiquitousItemHasUnresolvedConflictsKey,
+            ])
+            guard values.isUbiquitousItem == true || values.ubiquitousItemDownloadingStatus != nil else {
+                return .local
             }
+            if values.ubiquitousItemHasUnresolvedConflicts == true { return .conflict }
+            if values.ubiquitousItemIsDownloading == true { return .downloading(progress: nil) }
+            switch values.ubiquitousItemDownloadingStatus {
+                case .notDownloaded:
+                    return .notDownloaded
+                case .downloaded:
+                    return values.ubiquitousItemIsUploading == true ? .uploading : .outdated
+                case .current:
+                    return values.ubiquitousItemIsUploading == true ? .uploading : .downloaded
+                default:
+                    return values.ubiquitousItemIsUploading == true ? .uploading : .loading
+            }
+        } catch {
+            logger.error("Failed to check iCloud status for \(url.lastPathComponent): \(error)")
+            throw error
         }
     }
 

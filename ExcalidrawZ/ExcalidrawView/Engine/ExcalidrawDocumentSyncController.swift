@@ -401,12 +401,13 @@ final class ExcalidrawDocumentSyncController: @unchecked Sendable {
         )
     }
 
+    @discardableResult
     func flushPendingDirtySnapshotToCapturedTarget(
         reason: String,
         expectedFileID: String,
         target: FileState.CapturedCanvasSaveTarget,
         forceCurrentAppState: Bool = false
-    ) async {
+    ) async -> Bool {
         await snapshotCoordinator.flushPendingDirtySnapshotToCapturedTarget(
             reason: reason,
             expectedFileID: expectedFileID,

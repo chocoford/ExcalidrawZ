@@ -223,6 +223,20 @@ final class AppPreference {
     }
 
     // User Drawing Settings
+    @ObservationIgnored @AppStorage("freehandAutoCloseEnabled") private var persistedFreehandAutoCloseEnabled = true
+    var freehandAutoCloseEnabled: Bool {
+        get {
+            access(keyPath: \.freehandAutoCloseEnabled)
+            return persistedFreehandAutoCloseEnabled
+        }
+        set {
+            guard persistedFreehandAutoCloseEnabled != newValue else { return }
+            withMutation(keyPath: \.freehandAutoCloseEnabled) {
+                persistedFreehandAutoCloseEnabled = newValue
+            }
+        }
+    }
+
     @ObservationIgnored @AppStorage("useCustomDrawingSettings") private var persistedUseCustomDrawingSettings: Bool = false
     var useCustomDrawingSettings: Bool {
         get {

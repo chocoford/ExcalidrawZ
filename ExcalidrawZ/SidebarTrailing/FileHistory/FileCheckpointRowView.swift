@@ -16,19 +16,21 @@ struct FileCheckpointRowView<Checkpoint: FileCheckpointRepresentable>: View {
     @ObservedObject var checkpoint: Checkpoint
     var presentsDetail = true
     
-    @State private var file: ExcalidrawFile?
+    @State private var elementCount: Int?
     @State private var fileSize: Int = 0
     
     var body: some View {
         content()
             .task(id: checkpointMetadataLoadID, priority: .background) {
                 do {
+                    try Task.checkCancellation()
                     let content = try await loadContent(for: checkpoint)
-                    let file = try? JSONDecoder().decode(ExcalidrawFile.self, from: content)
-                    await MainActor.run {
-                        self.fileSize = content.count
-                        self.file = file
-                    }
+                    let elementCount = try? await FileCheckpointContentDecoder.shared.visibleElementCount(in: content)
+                    guard !Task.isCancelled else { return }
+                    self.fileSize = content.count
+                    self.elementCount = elementCount
+                } catch is CancellationError {
+                    return
                 } catch {
                     fileCheckpointRowLogger.warning("Failed to load checkpoint metadata: \(error)")
                 }
@@ -82,8 +84,7 @@ struct FileCheckpointRowView<Checkpoint: FileCheckpointRepresentable>: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 0) {
-                        if let file {
-                            let elementCount = file.elements.filter { !$0.isDeleted }.count
+                        if let elementCount {
                             if #available(macOS 13.0, iOS 16.0, *) {
                                 Text(.localizable(.checkpointsElementsDescription(elementCount)))
                             } else {

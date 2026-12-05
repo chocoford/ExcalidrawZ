@@ -302,16 +302,6 @@ struct PromptInputView<Background: View, Header: View>: View {
     }
 
     @MainActor
-    var modelPickerUsesBYOK: Bool {
-        if conversation?.directConnection != nil { return true }
-        if let binding = conversation?.schemeConnection {
-            if case .byok = binding.billing { return true }
-            return false
-        }
-        return inferenceBilling.usesBYOK
-    }
-
-    @MainActor
     var modelPickerConnectionID: String? {
         if let conversation, conversation.directConnection != nil {
             return AIChatInferenceSessions.shared.directRecords[conversation.id]?.connectionID
@@ -326,7 +316,16 @@ struct PromptInputView<Background: View, Header: View>: View {
         return nil
     }
 
-    var modelPickerUsesDirectSheet: Bool { modelPickerUsesBYOK && conversation?.schemeConnection == nil }
+    var needsModelSelection: Bool {
+        guard AIChatAvailability.supportsManagedInference, conversationID != nil,
+              let route = try? routeForSend() else { return false }
+        return route.needsModelSelection(for: inferenceBilling.mode)
+    }
+
+    var modelPickerOpensBYOKSheet: Bool {
+        inferenceBilling.usesBYOK
+            && (conversation?.schemeConnection == nil || AIChatAvailability.supportsManagedInference)
+    }
 
     var isUpdatingConversationRoute: Bool {
         conversationID.map { routing.updatingConversationIDs.contains($0) || inferenceSessions.updatingConversationIDs.contains($0) } ?? false
@@ -461,6 +460,7 @@ struct PromptInputView<Background: View, Header: View>: View {
         }
         .watch(value: inferenceBilling.mode) {
             if !inferenceBilling.usesBYOK {
+                byokModelPickerTarget = nil
                 Task { await loadSchemeIfNeeded() }
             }
         }

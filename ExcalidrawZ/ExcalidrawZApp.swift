@@ -41,7 +41,7 @@ extension LLMClient {
         authProvider: .xcode(bundleID: "com.chocoford.excalidraw-Debug"),
         uploadProvider: .none,
         uploadPolicy: .automatic,
-        baseURL: URL(string: "http://192.168.31.133:8080")!,
+        baseURL: URL(string: "http://192.168.31.114:8080")!,
         byokModelCredentialsProvider: { try await AIInferenceBilling.credentialsForRequest(for: $0) }
     )
 #else
@@ -74,6 +74,7 @@ struct ExcalidrawZApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 #elseif os(iOS)
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+    @Environment(\.scenePhase) private var scenePhase
 #endif
         
 #if os(macOS) && !APP_STORE
@@ -295,6 +296,11 @@ struct ExcalidrawZApp: App {
         }
         // prevent window being open by urls.
         .handlesExternalEvents(matching: ["*"])
+#if os(iOS)
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            IOSBackupCoordinator.shared.scenePhaseChanged(phase)
+        }
+#endif
 #if os(macOS) && !APP_STORE
         .commands {
             CommandGroup(after: .appInfo) {

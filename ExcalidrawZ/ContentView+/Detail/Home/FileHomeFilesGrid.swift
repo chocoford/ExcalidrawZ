@@ -198,6 +198,11 @@ struct FileHomeFilesGrid: View {
                         ? .cachedOnly : .standard
                 )
                 .id(file.fileHomeItemContentID)
+#if os(macOS)
+                .anchorPreference(key: FileHomeMarqueeCardBounds.self, value: .bounds) {
+                    [file: $0]
+                }
+#endif
             }
         }
         .animation(animatesChanges ? .smooth(duration: 0.22) : nil, value: files.map(\.id))

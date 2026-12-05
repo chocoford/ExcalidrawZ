@@ -233,7 +233,9 @@ struct ExcalidrawCanvasView: View {
     }
 
     private var canvasWithSettings: some View {
-        canvasWithDocumentUpdates
+        let freehandAutoCloseEnabled = excalidrawCore.isDocumentLoaded ? appPreference.freehandAutoCloseEnabled : nil
+
+        return canvasWithDocumentUpdates
             .watch(value: colorScheme) { newValue in
                 applyColorMode(colorScheme: newValue)
             }
@@ -245,6 +247,14 @@ struct ExcalidrawCanvasView: View {
             }
             .watch(value: nativeViewportInsets, initial: true) { _, _ in
                 applyNativeViewportInsets()
+            }
+            .task(id: freehandAutoCloseEnabled) {
+                guard let freehandAutoCloseEnabled, !Task.isCancelled else { return }
+                do {
+                    try await excalidrawCore.setFreehandAutoCloseEnabled(freehandAutoCloseEnabled)
+                } catch {
+                    logger.warning("Failed to apply freehand stroke closing preference: \(error)")
+                }
             }
             .watch(value: loadingState) { state in
                 if state == .loaded {

@@ -291,6 +291,22 @@
 			<key>UTTypeIdentifier</key>
 			<string>com.chocoford.excalidrawLinkedStorageRoot</string>
 		</dict>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeIdentifier</key>
+			<string>com.chocoford.excalidraw.library-file-batch</string>
+		</dict>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeIdentifier</key>
+			<string>com.chocoford.excalidraw.linked-file-batch</string>
+		</dict>
 	</array>
 	<key>UTImportedTypeDeclarations</key>
 	<array>

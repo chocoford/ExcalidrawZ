@@ -33,18 +33,7 @@ struct LocalFileRowView: View {
         self.fileState = fileState
     }
     
-    struct ICloudState {
-        var downloadStatus: URLUbiquitousItemDownloadingStatus = .notDownloaded
-        var isDownloading = false
-        var isUploading = false
-        var isUploaded = false
-    }
-    
     @State private var modifiedDate: Date = .distantPast
-    @State private var fileStatus: FileStatus?
-    private var iCloudState: ICloudFileStatus? {
-        fileStatus?.iCloudStatus
-    }
     
     
     @State private var isDeleteConfirmationDialogPresented = false
@@ -103,37 +92,19 @@ struct LocalFileRowView: View {
                 fileType: fileType,
                 updatedAt: modifiedDate
             ) {
-                if let iCloudState {
-                    if isWaitingForOpeningFile {
-                        ProgressView()
-                            .controlSize(.mini)
-                    } else if iCloudState != .downloaded && iCloudState != .local {
-                        Image(systemSymbol: .icloudAndArrowDown)
-                            .foregroundStyle(.secondary)
-                            .font(.footnote)
-                    } else if iCloudState == .uploading {
-                        if #available(macOS 15.0, iOS 18.0, *) {
-                            Image(systemSymbol: .icloudAndArrowUp)
-                                .foregroundStyle(.secondary)
-                                .font(.footnote)
-                                .symbolEffect(.breathe)
-                        } else if #available(macOS 14.0, iOS 17.0, *) {
-                            Image(systemSymbol: .icloudAndArrowUp)
-                                .foregroundStyle(.secondary)
-                                .font(.footnote)
-                                .symbolEffect(.pulse)
-                        } else {
-                            Image(systemSymbol: .icloudAndArrowUp)
-                                .foregroundStyle(.secondary)
-                                .font(.footnote)
-                        }
-                    }
+                if isWaitingForOpeningFile {
+                    ProgressView()
+                        .controlSize(.mini)
+                } else {
+                    FileICloudStatusIndicator(file: .localFile(file))
+                        .foregroundStyle(.secondary)
+                        .font(.footnote)
+                        .controlSize(.mini)
                 }
             }
         }
         .modifier(LocalFileRowContextMenuModifier(file: file))
         .modifier(LocalFileDragModifier(file: file))
-        .bindFileStatus(for: .localFile(file), status: $fileStatus)
         .watch(value: file) { newValue in
             updateModifiedDate()
             isWaitingForOpeningFile = false
@@ -141,7 +112,7 @@ struct LocalFileRowView: View {
         .watch(value: updateFlag) { _ in
             updateModifiedDate()
         }
-        .onAppear {
+        .watch(value: file, initial: true) {
             selectionState.bind(file: file, fileState: fileState)
         }
         .onChange(of: fileState.activeFiles, initial: true) { _, activeFiles in

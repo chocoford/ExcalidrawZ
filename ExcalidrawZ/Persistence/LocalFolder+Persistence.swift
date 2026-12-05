@@ -22,7 +22,11 @@ enum LocalFolderLocationChangeUserInfoKey {
 extension LocalFolder {
 
     static func refreshImmediateChildren(of folderID: NSManagedObjectID) async throws {
-        try await LinkedFolderDirectoryLoader.shared.refresh(folderID)
+        do {
+            try await LinkedFolderDirectoryLoader.shared.refresh(folderID)
+        } catch let pending as LinkedFolderScanner.PendingDownload {
+            await LocalFolderDownloadState.shared.notePending(pending.status, for: folderID)
+        }
     }
 
     struct ResolvedLocationChange: Sendable {
@@ -92,6 +96,7 @@ extension LocalFolder {
         let oldURL = (url ?? filePath.map { URL(fileURLWithPath: $0) })?.standardizedFileURL
         let locationChanged = oldURL != resolved.url
         guard locationChanged || resolved.isStale else { return nil }
+        if LinkedFolderScanner.pendingDownload(at: resolved.url) != nil { return nil }
 
         let change = try context.performAndWait { () throws -> ResolvedLocationChange? in
             let previousURL = (self.url ?? self.filePath.map { URL(fileURLWithPath: $0) })?
@@ -250,7 +255,7 @@ extension LocalFolder {
         return folder
     }
 
-    private func resolvedAccessURLs() throws -> (target: URL, scope: URL) {
+    func resolvedAccessURLs() throws -> (target: URL, scope: URL) {
         let root = securityScopeRoot
         guard let scopeURL = try root.scopedURL else {
             throw InvalidScopedURLError()
@@ -410,17 +415,25 @@ extension LocalFolder {
         recursively: Bool = false,
         cancellation: LinkedFolderScanCancellation? = nil
     ) throws {
-        try refreshResolvedLocation(context: context)
-        try self.withSecurityScopedURL { url in
-#if os(iOS)
-            if Self.isPendingUbiquitousDownload(url) {
-                try? FileManager.default.startDownloadingUbiquitousItem(at: url)
-                return
+        do {
+            try refreshResolvedLocation(context: context)
+        } catch {
+            if let pending = pendingDownloadAtSavedLocation {
+                if recursively { return }
+                throw pending
             }
-#endif
+            throw error
+        }
+        try withDirectoryAccess { url in
             // Keep only directories rather than retaining a URL for every build output.
-            let contents = try LinkedFolderScanner.immediateDirectories(at: url) {
-                cancellation?.isCancelled == true || Task.isCancelled
+            let contents: [URL]
+            do {
+                contents = try LinkedFolderScanner.immediateDirectories(at: url) {
+                    cancellation?.isCancelled == true || Task.isCancelled
+                }
+            } catch is LinkedFolderScanner.PendingDownload where recursively {
+                // Keep the cached children of a cloud-only subfolder.
+                return
             }
             if cancellation?.isCancelled == true { throw CancellationError() }
             try context.performAndWait {
@@ -507,16 +520,31 @@ extension LocalFolder {
         }
     }
 
+    var pendingDownloadAtSavedLocation: LinkedFolderScanner.PendingDownload? {
+        guard let url else { return nil }
+        return LinkedFolderScanner.pendingDownload(at: url)
+    }
+
+    func withDirectoryAccess<T>(_ action: (URL) throws -> T) throws -> T {
+        do {
+            return try withSecurityScopedURL(actions: action)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let pending as LinkedFolderScanner.PendingDownload {
+            throw pending
+        } catch {
+            if let pending = pendingDownloadAtSavedLocation { throw pending }
+            throw error
+        }
+    }
+
     /// Check if folder path exists and is accessible
     /// - Returns: Result with success or error with localized description
-    func checkPathExists() -> Result<Void, LocalFolderPathError> {
+    func checkPathExists(allowPendingDownload: Bool = false) -> Result<Void, LocalFolderPathError> {
         do {
-            return try withSecurityScopedURL { url in
-                var isDirectory: ObjCBool = false
-                if FileManager.default.fileExists(
-                    atPath: url.filePath,
-                    isDirectory: &isDirectory
-                ), isDirectory.boolValue {
+            return try withDirectoryAccess { url in
+                try LinkedFolderScanner.checkForPendingDownload(at: url)
+                if try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true {
                     return .success(())
                 }
                 return .failure(
@@ -525,6 +553,8 @@ extension LocalFolder {
                     )
                 )
             }
+        } catch is LinkedFolderScanner.PendingDownload where allowPendingDownload {
+            return .success(())
         } catch {
             return .failure(
                 LocalFolderPathError(

@@ -10,6 +10,9 @@ import SwiftUI
 #if canImport(PDFKit)
 import PDFKit
 #endif
+#if os(iOS)
+import UIKit
+#endif
 import ChocofordUI
 
 import SFSafeSymbols
@@ -39,7 +42,9 @@ enum PDFInsertMode: String, CaseIterable {
 
 struct PDFInsertSheet: View {
     @Environment(\.dismiss) private var dismiss
+#if os(iOS)
     @Environment(\.containerHorizontalSizeClass) private var containerHorizontalSizeClass
+#endif
     
     var pdfInfo: PDFDropInfo?
     var onCancel: (() -> Void)? = nil
@@ -66,42 +71,60 @@ struct PDFInsertSheet: View {
     @State private var errorMessage: String?
     
     var body: some View {
-        ZStack {
-            if usesCompactLayout {
-                compactSheetContent
-            } else {
-                regularSheetContent
+        sheetContent
+            .fileImporter(
+                isPresented: $isFilePickerPresented,
+                allowedContentTypes: [.pdf],
+                allowsMultipleSelection: false
+            ) { result in
+                handleFileSelection(result)
             }
-        }
-        .fileImporter(
-            isPresented: $isFilePickerPresented,
-            allowedContentTypes: [.pdf],
-            allowsMultipleSelection: false
-        ) { result in
-            handleFileSelection(result)
-        }
-        .watch(value: pdfInfo, initial: true) { _, pdfInfo in
-            // Load preloaded PDF data if available
-            if let pdfData = pdfInfo?.pdfData {
+            .watch(value: pdfInfo, initial: true) { _, pdfInfo in
+                // Load preloaded PDF data if available
+                if let pdfData = pdfInfo?.pdfData {
 #if canImport(PDFKit)
-                self.pdfDocument = PDFDocument(data: pdfData)
-                self.fileName = pdfInfo?.fileName
+                    self.pdfDocument = PDFDocument(data: pdfData)
+                    self.fileName = pdfInfo?.fileName
 #endif
-                self.pdfData = pdfData
-            } else {
-                self.fileName = nil
+                    self.pdfData = pdfData
+                } else {
+                    self.fileName = nil
+                }
             }
-        }
-        .interactiveDismissDisabled(isLoading)
+            .interactiveDismissDisabled(isLoading)
     }
 
-    private var usesCompactLayout: Bool {
+    @ViewBuilder
+    private var sheetContent: some View {
 #if os(iOS)
-        containerHorizontalSizeClass == .compact
+        if UIDevice.current.userInterfaceIdiom != .pad || containerHorizontalSizeClass == .compact {
+            compactSheetContent
+        } else if #available(iOS 18.0, *) {
+            adaptiveSheetContent
+                .frame(idealWidth: 900, maxWidth: 900, idealHeight: 700, maxHeight: 700)
+                .presentationSizing(.fitted)
+        } else {
+            adaptiveSheetContent
+        }
 #else
-        false
+        regularSheetContent
 #endif
     }
+
+#if os(iOS)
+    private var adaptiveSheetContent: some View {
+        GeometryReader { geometry in
+            if geometry.size.width < 680 {
+                compactSheetContent
+            } else {
+                NavigationStack {
+                    regularSheetContent
+                        .navigationBarTitleDisplayMode(.inline)
+                }
+            }
+        }
+    }
+#endif
 
     @ViewBuilder
     private var regularSheetContent: some View {
@@ -238,6 +261,13 @@ struct PDFInsertSheet: View {
                 
                 Spacer()
             }
+#if os(iOS)
+            .apply { settings in
+                ScrollView {
+                    settings
+                }
+            }
+#endif
             .frame(width: 300)
             .padding()
             
@@ -274,7 +304,7 @@ struct PDFInsertSheet: View {
             .background(Color.gray.opacity(0.05))
         }
         .navigationTitle(.localizable(.insertPDFSheetTitle))
-        .toolbar(content: regularPDFInsertToolbar)
+        .toolbar(content: pdfInsertToolbar)
 #if os(macOS)
         .frame(width: 800, height: 600)
 #endif
@@ -340,7 +370,7 @@ struct PDFInsertSheet: View {
             .formStyle(.grouped)
             .navigationTitle(.localizable(.insertPDFSheetTitle))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar(content: compactPDFInsertToolbar)
+            .toolbar(content: pdfInsertToolbar)
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
@@ -350,12 +380,21 @@ struct PDFInsertSheet: View {
     }
 
     @ToolbarContentBuilder
-    private func regularPDFInsertToolbar() -> some ToolbarContent {
+    private func pdfInsertToolbar() -> some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button(.localizable(.generalButtonCancel), role: .cancel, action: cancel)
-                .modernButtonStyle(style: .glass, shape: .capsule)
-                .keyboardShortcut(.cancelAction)
-                .disabled(isLoading)
+            Button(role: .cancel, action: cancel) {
+#if os(iOS)
+                Label(.localizable(.generalButtonCancel), systemSymbol: .xmark)
+                    .labelStyle(.iconOnly)
+#else
+                Text(.localizable(.generalButtonCancel))
+#endif
+            }
+#if os(macOS)
+            .modernButtonStyle(style: .glass, shape: .capsule)
+#endif
+            .keyboardShortcut(.cancelAction)
+            .disabled(isLoading)
         }
         ToolbarItem(placement: .confirmationAction) {
             Button {
@@ -363,35 +402,11 @@ struct PDFInsertSheet: View {
             } label: {
                 Text(.localizable(.insertPDFSheetButtonInsert))
             }
+#if os(macOS)
             .modernButtonStyle(style: .glassProminent, shape: .capsule)
+#endif
             .disabled(pdfData == nil || isLoading)
         }
-    }
-
-    @ToolbarContentBuilder
-    private func compactPDFInsertToolbar() -> some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) {
-            cancelButton
-        }
-        ToolbarItem(placement: .confirmationAction) {
-            Button {
-                insertPDF()
-            } label: {
-                Text(.localizable(.insertPDFSheetButtonInsert))
-            }
-            .modernButtonStyle(style: .glassProminent)
-            .disabled(pdfData == nil || isLoading)
-        }
-    }
-
-    private var cancelButton: some View {
-        Button(role: .cancel, action: cancel) {
-            Label(.localizable(.generalButtonCancel), systemImage: "xmark")
-                .labelStyle(.iconOnly)
-        }
-        .modernButtonStyle(style: .glass, size: .large, shape: .circle)
-        .keyboardShortcut(.cancelAction)
-        .disabled(isLoading)
     }
 
     private func cancel() {

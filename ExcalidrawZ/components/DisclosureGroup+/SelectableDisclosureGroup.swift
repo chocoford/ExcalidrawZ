@@ -14,6 +14,7 @@ struct SelectableDisclosureGroup: View {
     @Environment(\.disclosureGroupExpandFlagKey) private var expandFlag
     @Environment(\.diclosureGroupDepth) private var depth
     @Environment(\.disclosureGroupIndicatorVisibility) private var indicatorVisibility
+    @Environment(\.usesTouchSidebarLayout) private var usesTouchSidebarLayout
 
     @Binding var isSelected: Bool
     var content: AnyView
@@ -83,6 +84,49 @@ struct SelectableDisclosureGroup: View {
     
     @ViewBuilder
     private func labelView() -> some View {
+        if usesTouchSidebarLayout {
+            touchLabel
+        } else {
+            desktopLabel
+        }
+    }
+
+    private var touchLabel: some View {
+        HStack(spacing: 0) {
+            Button {
+                isSelected = true
+            } label: {
+                label
+                    .padding(.leading, CGFloat(depth) * depthPaddingBase)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+
+            if indicatorVisibility == .visible {
+                Button {
+                    withAnimation(.smooth(duration: 0.2)) {
+                        isExpanded.wrappedValue.toggle()
+                    }
+                } label: {
+                    Image(systemSymbol: isExpanded.wrappedValue ? .chevronDown : .chevronForward)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(
+                    Text(.localizable(isExpanded.wrappedValue ? .sidebarFolderCollapse : .sidebarFolderExpand))
+                )
+            }
+        }
+        .modifier(ExcalidrawZSidebarRowModifier(isSelected: isSelected, isMultiSelected: false))
+        .foregroundStyle(config.labelForegroundStyle)
+    }
+
+    private var desktopLabel: some View {
         Button {
             isSelected = true
         } label: {

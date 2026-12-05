@@ -54,7 +54,8 @@ actor FileRepository {
     /// - Returns: The objectID of the created file
     func createFileFromURL(
         _ url: URL,
-        groupObjectID: NSManagedObjectID
+        groupObjectID: NSManagedObjectID,
+        content: Data? = nil
     ) async throws -> NSManagedObjectID {
         // Extract filename
         let lastPathComponent = url.lastPathComponent
@@ -64,8 +65,7 @@ actor FileRepository {
         }
         let filename = fileNameURL.lastPathComponent
 
-        // Load file data
-        let data = try Data(contentsOf: url)
+        let data = try content ?? Data(contentsOf: url)
 
         return try await createFile(
             name: filename,

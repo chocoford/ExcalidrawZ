@@ -65,10 +65,8 @@ extension Paywall {
         ZStack {
             regularLayout()
         }
-        .padding(50)
-#if os(macOS)
+        .padding(Self.regularContentPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-#endif
         .background {
             if #available(iOS 26.0, macOS 26.0, *) {
                 PaywallAuroraBackground(colorScheme: colorScheme)
@@ -204,7 +202,7 @@ extension Paywall {
                 .frame(width: 390)
             }
         }
-        .frame(height: 550)
+        .frame(height: Self.regularLayoutHeight)
     }
 
     @ViewBuilder

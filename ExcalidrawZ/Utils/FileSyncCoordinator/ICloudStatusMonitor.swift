@@ -19,13 +19,9 @@ actor ICloudStatusMonitor {
     @MainActor
     private var query: NSMetadataQuery?
 #elseif os(iOS)
-    /// Polling tasks for different monitoring levels
-    private var activePollingTask: Task<Void, Never>?
     private var visiblePollingTask: Task<Void, Never>?
-    private var backgroundPollingTask: Task<Void, Never>?
-    
-    /// Track monitoring level for each file
-    private var fileMonitoringLevels: [URL: FileMonitoringLevel] = [:]
+    private var visibleFiles: Set<URL> = []
+    private var visibilityRevision: UInt64 = 0
 #endif
     
     private var isMonitoring = false
@@ -42,8 +38,6 @@ actor ICloudStatusMonitor {
         await MainActor.run {
             setupMetadataQuery()
         }
-#elseif os(iOS)
-        startIOSPolling()
 #endif
         
         isMonitoring = true
@@ -60,13 +54,9 @@ actor ICloudStatusMonitor {
             NotificationCenter.default.removeObserver(self)
         }
 #elseif os(iOS)
-        activePollingTask?.cancel()
         visiblePollingTask?.cancel()
-        backgroundPollingTask?.cancel()
-        activePollingTask = nil
         visiblePollingTask = nil
-        backgroundPollingTask = nil
-        fileMonitoringLevels.removeAll()
+        visibleFiles.removeAll()
 #endif
         
         isMonitoring = false
@@ -175,74 +165,32 @@ actor ICloudStatusMonitor {
 #endif
     
 #if os(iOS)
-    /// Set monitoring level for a specific file (iOS only)
-    func setFilesMonitoringLevel(_ filesURL: [URL], level: FileMonitoringLevel) async {
-        // Update monitoring level
-        for fileURL in filesURL {
-            let oldLevel = fileMonitoringLevels[fileURL]
-            fileMonitoringLevels[fileURL] = level
-            
-            logger.info(
-                "File monitoring level changed: \(fileURL.lastPathComponent) \(String(describing: oldLevel)) -> \(level)"
-            )
-        }
-        // Restart polling tasks if monitoring is active
-        if isMonitoring {
-            restartIOSPolling()
-        }
+    func setVisibleFiles(_ urls: Set<URL>, revision: UInt64) {
+        guard isMonitoring, revision >= visibilityRevision else { return }
+        visibilityRevision = revision
+        guard urls != visibleFiles else { return }
+        visibleFiles = urls
+        visiblePollingTask?.cancel()
+        visiblePollingTask = urls.isEmpty ? nil : startPollingTask()
     }
 #endif
     
     // MARK: - iOS Implementation (URLResourceValues Polling)
     
 #if os(iOS)
-    private func startIOSPolling() {
-        // Initialize all files as background level
-        let allFiles = getFilesInFolder()
-        for fileURL in allFiles {
-            if fileMonitoringLevels[fileURL] == nil {
-                fileMonitoringLevels[fileURL] = .never
-            }
-        }
-        
-        restartIOSPolling()
-        logger.info("iOS tiered polling started")
-    }
-    
-    private func restartIOSPolling() {
-        // Cancel existing tasks
-        activePollingTask?.cancel()
-        visiblePollingTask?.cancel()
-        backgroundPollingTask?.cancel()
-
-        // Start polling tasks for visible and background only
-        // Active files use auto-sync mechanism instead of polling
-        activePollingTask = nil
-        visiblePollingTask = startPollingTask(for: .visible)
-        backgroundPollingTask = startPollingTask(for: .background)
-    }
-    
-    private func startPollingTask(for level: FileMonitoringLevel) -> Task<Void, Never> {
+    private func startPollingTask() -> Task<Void, Never> {
         Task {
             while !Task.isCancelled {
-                await pollFilesAtLevel(level)
+                await pollVisibleFiles()
                 
                 // Wait for next polling interval
-                try? await Task.sleep(for: .seconds(level.pollingInterval))
+                try? await Task.sleep(for: .seconds(15))
             }
         }
     }
     
-    private func pollFilesAtLevel(_ level: FileMonitoringLevel) async {
-        // Get files at this monitoring level
-        let files = fileMonitoringLevels.filter { $0.value == level }.map { $0.key }
-        
-        guard !files.isEmpty else { return }
-        
-        logger.info("Polling \(files.count) \(level) files")
-        
-        // Check status for each file
-        for fileURL in files {
+    private func pollVisibleFiles() async {
+        for fileURL in visibleFiles {
             guard !Task.isCancelled else { break }
             
             let status: ICloudFileStatus
@@ -252,45 +200,9 @@ actor ICloudStatusMonitor {
                 logger.error("Failed to check status for \(fileURL.lastPathComponent): \(error)")
                 status = .error(error.localizedDescription)
             }
-            logger.info("  - \(fileURL.lastPathComponent) -- \(status)")
-            
-            // Update status registry
+            guard !Task.isCancelled, visibleFiles.contains(fileURL) else { continue }
             await FileSyncCoordinator.shared.updateFileStatus(for: fileURL, status: status)
         }
-        logger.info("Polling done.")
-    }
-    
-    private func getFilesInFolder() -> [URL] {
-        guard let enumerator = FileManager.default.enumerator(
-            at: folderURL,
-            includingPropertiesForKeys: [.isRegularFileKey],
-            options: [.skipsHiddenFiles, .skipsPackageDescendants]
-        ) else {
-            logger.error("Failed to create enumerator for folder: \(folderURL.filePath)")
-            return []
-        }
-        
-        var fileURLs: [URL] = []
-        
-        for case let fileURL as URL in enumerator {
-            // Check if it's a regular file
-            guard let resourceValues = try? fileURL.resourceValues(forKeys: [.isRegularFileKey]),
-                  resourceValues.isRegularFile == true else {
-                continue
-            }
-            
-            // Check file extension filter
-            if !options.fileExtensions.isEmpty {
-                let matchesExtension = options.fileExtensions.contains { ext in
-                    fileURL.pathExtension == ext
-                }
-                guard matchesExtension else { continue }
-            }
-            
-            fileURLs.append(fileURL)
-        }
-        
-        return fileURLs
     }
 #endif
     

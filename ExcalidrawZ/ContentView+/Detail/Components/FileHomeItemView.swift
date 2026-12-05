@@ -225,7 +225,7 @@ struct FileHomeItemView: View {
                     style: config.style
                 )
             )
-            .modifier(FileHomeItemDragModifier(file: file))
+            .modifier(FileHomeItemDragModifier(file: file, selectionSiblings: selectionSiblings))
             .modifier(FileHomeItemTransitionVisibilityModifier(fileID: fileID))
         }
     }
@@ -642,10 +642,8 @@ private struct FileHomeItemContentView: View {
                                     EmptyView()
                                     // ExcalidrawIconView().frame(height: 8)
                                 case .localFile:
-                                    FileICloudStatusIndicator(file: file) {
-                                        Image(systemSymbol: .externaldrive)
-                                    }
-                                    .controlSize(.mini)
+                                    FileICloudStatusIndicator(file: file)
+                                        .controlSize(.mini)
                                 case .temporaryFile:
                                     Image(systemSymbol: .clock)
                                 case .collaborationFile:
@@ -854,9 +852,44 @@ private struct FileHomeItemContextMenuModifier: ViewModifier {
 }
 
 private struct FileHomeItemDragModifier: ViewModifier {
+#if os(macOS)
+    @Environment(FileState.self) private var fileState
+    @Environment(ItemDragState.self) private var dragState
+#endif
     var file: FileState.ActiveFile
-    
+    var selectionSiblings: [FileState.ActiveFile]?
+
+    @ViewBuilder
     func body(content: Content) -> some View {
+#if os(macOS)
+        if let source = batchCapableSource {
+            content
+                .opacity(dragState.isDraggingFileHomeItem(source.item, at: source.url) ? 0.3 : 1)
+                .onDrag {
+                    let urls = selectedURLs()
+                    dragState.beginFileHomeDrag(source.item, batchURLs: urls)
+                    if urls.count > 1 {
+                        return FileHomeBatchDrop.itemProvider(urls: urls, type: source.batchType)
+                    }
+                    return NSItemProvider(item: source.url.dataRepresentation as NSData, typeIdentifier: source.singleType.identifier)
+                } preview: {
+                    let count = selectedURLs().count
+                    if count > 1 {
+                        FileHomeBatchDragPreview(file: file, count: count)
+                    } else {
+                        content
+                    }
+                }
+        } else {
+            singleFileDraggable(content)
+        }
+#else
+        singleFileDraggable(content)
+#endif
+    }
+
+    @ViewBuilder
+    private func singleFileDraggable(_ content: Content) -> some View {
         switch file {
             case .file(let file):
                 content
@@ -875,6 +908,38 @@ private struct FileHomeItemDragModifier: ViewModifier {
                 
         }
     }
+
+#if os(macOS)
+    private var batchCapableSource: (item: ItemDragState.DragItem, url: URL, singleType: UTType, batchType: UTType)? {
+        guard selectionSiblings != nil else { return nil }
+        switch file {
+            case .file(let file) where !file.inTrash:
+                return (.file(file.objectID), file.objectID.uriRepresentation(), .excalidrawFileRow, .excalidrawLibraryFileBatch)
+            case .localFile(let url):
+                return (.localFile(url), url, .fileURL, .excalidrawLinkedFileBatch)
+            default:
+                return nil
+        }
+    }
+
+    private func selectedURLs() -> [URL] {
+        guard let selectionSiblings else { return [] }
+        switch file {
+            case .file(let primary) where fileState.selectedFiles.contains(primary):
+                return selectionSiblings.compactMap {
+                    guard case .file(let file) = $0, !file.inTrash, fileState.selectedFiles.contains(file) else { return nil }
+                    return file.objectID.uriRepresentation()
+                }
+            case .localFile(let primary) where fileState.selectedLocalFiles.contains(primary):
+                return selectionSiblings.compactMap {
+                    guard case .localFile(let url) = $0, fileState.selectedLocalFiles.contains(url) else { return nil }
+                    return url
+                }
+            default:
+                return []
+        }
+    }
+#endif
 }
 
 private struct MissingFileHomeItemViewModifier: ViewModifier {

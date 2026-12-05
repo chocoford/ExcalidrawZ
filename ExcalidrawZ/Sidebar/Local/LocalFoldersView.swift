@@ -96,7 +96,7 @@ struct LocalFoldersView: View {
             folderChildren.contains { $0.sidebarGroupScrollTarget == target }
         }
         .animation(.smooth, value: folderStructStyle)
-        .alert("Folder Not Found", isPresented: $showFolderNotFoundAlert) {
+        .alert("Unable to Open Folder", isPresented: $showFolderNotFoundAlert) {
             LocalFolderMenuProvider(folder: folder) { trigger in
                 Button(.localizable(.sidebarLocalFolderRowContextMenuRemoveObservation), role: .destructive) {
                     trigger.onToggleRemoveObservation()

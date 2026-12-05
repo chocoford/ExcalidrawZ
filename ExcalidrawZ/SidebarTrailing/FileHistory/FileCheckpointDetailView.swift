@@ -19,7 +19,8 @@ struct FileCheckpointDetailView<Checkpoint: FileCheckpointRepresentable>: View {
 
     var checkpoint: Checkpoint
 
-    @State private var loadedContent: Data?
+    @State private var decodedPreview: (file: ExcalidrawFile, elementCount: Int)?
+    @State private var fileSize: Int?
     @State private var isRecoverAlertPresented = false
 
     init(checkpoint: Checkpoint) {
@@ -27,88 +28,9 @@ struct FileCheckpointDetailView<Checkpoint: FileCheckpointRepresentable>: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            ZStack {
-                if let data = loadedContent,
-                   let file = try? ExcalidrawFile(data: data, id: checkpoint.fileID),
-                   !file.elements.isEmpty {
-                     ExcalidrawRenderer(file: file)
-                } else {
-                    if colorScheme == .light {
-                        Color.white
-                    } else {
-                        Color.black
-                    }
-                }
-            }
-            .frame(width: 400, height: 300)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(checkpoint.checkpointDisplayTitle)
-                        .font(.title2.bold())
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                    Text(checkpoint.updatedAt?.formatted() ?? "")
-                        .font(.footnote)
-                }
-
-                Spacer()
-
-                if #available(macOS 26.0, iOS 26.0, *) {
-                    HStack {
-                        Button {
-                            viewContext.delete(checkpoint)
-                            dismiss()
-                        } label: {
-                            Image(systemSymbol: .trash)
-                                .foregroundStyle(.red)
-                        }
-                        .buttonBorderShape(.circle)
-                        .buttonStyle(.glass)
-                        
-                        Button { @MainActor in
-                            restoreCheckpoint()
-                        } label: {
-                            Text(.localizable(.checkpointButtonRestore))
-                        }
-                        .buttonBorderShape(.capsule)
-                        .buttonStyle(.glassProminent)
-                    }
-                    .controlSize(.extraLarge)
-                } else {
-                    HStack {
-                        Button {
-                            viewContext.delete(checkpoint)
-                            dismiss()
-                        } label: {
-                            Image(systemSymbol: .trash)
-                                .foregroundStyle(.red)
-                        }
-                        
-                        Button { @MainActor in
-                            restoreCheckpoint()
-                        } label: {
-                            Text(.localizable(.checkpointButtonRestore))
-                        }
-                        .buttonStyle(.borderedProminent)
-                    }
-                    .controlSize(.large)
-                }
-                
-                
-            }
-            .padding(20)
-        }
+        content
         .task {
-            // Load checkpoint content asynchronously
-            if let fileCheckpoint = checkpoint as? FileCheckpoint {
-                loadedContent = try? await fileCheckpoint.loadContent()
-            } else {
-                // Fallback for non-FileCheckpoint types (like CollaborationFileCheckpoint)
-                loadedContent = checkpoint.content
-            }
+            await loadPreview()
         }
         .alert(
             String(localizable: .deletedFileRecoverAlertTitle),
@@ -134,6 +56,136 @@ struct FileCheckpointDetailView<Checkpoint: FileCheckpointRepresentable>: View {
         } message: {
             Text(.localizable(.deletedFileRecoverAlertMessage))
         }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+#if os(iOS)
+        List {
+            Section {
+                checkpointInfoRows
+            } header: {
+                checkpointPreview
+                    .aspectRatio(4.0 / 3.0, contentMode: .fit)
+                    .frame(maxWidth: 400)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, 4)
+            }
+
+            Section {
+                restoreButton
+                Button(.localizable(.checkpointButtonDelete), role: .destructive, action: deleteCheckpoint)
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle(checkpoint.checkpointDisplayTitle)
+        .navigationBarTitleDisplayMode(.inline)
+#else
+        VStack(spacing: 0) {
+            checkpointPreview
+                .frame(width: 400, height: 300)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(checkpoint.checkpointDisplayTitle)
+                        .font(.title2.bold())
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                    Text(checkpoint.updatedAt?.formatted() ?? "")
+                        .font(.footnote)
+                }
+
+                Spacer()
+
+                if #available(macOS 26.0, *) {
+                    HStack {
+                        popoverDeleteButton
+                            .buttonBorderShape(.circle)
+                            .buttonStyle(.glass)
+                        restoreButton
+                            .buttonBorderShape(.capsule)
+                            .buttonStyle(.glassProminent)
+                    }
+                    .controlSize(.extraLarge)
+                } else {
+                    HStack {
+                        popoverDeleteButton
+                        restoreButton
+                            .buttonStyle(.borderedProminent)
+                    }
+                    .controlSize(.large)
+                }
+            }
+            .padding(20)
+        }
+#endif
+    }
+
+#if os(iOS)
+    @ViewBuilder
+    private var checkpointInfoRows: some View {
+        LabeledContent(.localizable(.generalName)) {
+            Text(checkpoint.filename ?? checkpoint.checkpointDisplayTitle)
+                .lineLimit(2)
+                .truncationMode(.middle)
+        }
+        LabeledContent(.localizable(.sortFileKeyUpdatedAt)) {
+            Text(checkpoint.updatedAt?.formatted(date: .abbreviated, time: .shortened) ?? "—")
+        }
+        LabeledContent(.localizable(.mediasInfoLabelFileSize)) {
+            Text(fileSize?.formatted(.byteCount(style: .file)) ?? "—")
+        }
+        LabeledContent(.localizable(.checkpointInfoElements)) {
+            Text(decodedPreview?.elementCount.formatted() ?? "—")
+        }
+    }
+#endif
+
+    private var checkpointPreview: some View {
+        ZStack {
+            if let decodedPreview, decodedPreview.elementCount > 0 {
+                ExcalidrawRenderer(file: decodedPreview.file)
+            } else {
+                colorScheme == .light ? Color.white : Color.black
+            }
+        }
+    }
+
+    private func loadPreview() async {
+        let data: Data?
+        if let fileCheckpoint = checkpoint as? FileCheckpoint {
+            data = try? await fileCheckpoint.loadContent()
+        } else {
+            data = checkpoint.content
+        }
+        guard let data, !Task.isCancelled else { return }
+
+        let preview = try? await FileCheckpointContentDecoder.shared.decodePreview(data, id: checkpoint.fileID)
+        guard !Task.isCancelled else { return }
+        fileSize = data.count
+        decodedPreview = preview
+    }
+
+#if os(macOS)
+    private var popoverDeleteButton: some View {
+        Button(action: deleteCheckpoint) {
+            Image(systemSymbol: .trash)
+                .foregroundStyle(.red)
+        }
+    }
+#endif
+
+    private var restoreButton: some View {
+        Button(action: restoreCheckpoint) {
+            Text(.localizable(.checkpointButtonRestore))
+        }
+    }
+
+    private func deleteCheckpoint() {
+        viewContext.delete(checkpoint)
+        dismiss()
     }
 
     private func restoreCheckpoint() {

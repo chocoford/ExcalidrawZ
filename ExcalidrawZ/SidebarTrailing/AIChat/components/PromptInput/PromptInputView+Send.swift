@@ -49,6 +49,14 @@ extension PromptInputView {
         pastedImages: [PendingPastedImage]
     ) -> Bool {
         guard AIChatAvailability.canUseAI else { return false }
+        if needsModelSelection {
+            if modelPickerOpensBYOKSheet {
+                openBYOKModelPicker()
+            } else {
+                alertToast.presentAIChatError(AIChatRoutingError.platformProfileRequired)
+            }
+            return false
+        }
         do {
             if let conversationID { try inferenceSessions.requireTransportReady(conversationID) }
             let route = try routeForSend()
@@ -78,7 +86,7 @@ extension PromptInputView {
         // when the value is loaded — `creditsInfo == nil` means "not fetched
         // yet" and we let the request go through (server will reject and the
         // catch-side dispatcher still routes to the paywall).
-        if !modelPickerUsesBYOK,
+        if !inferenceBilling.usesBYOK,
            let balance = llmState.creditsInfo?.balance, balance <= 0 {
             Store.shared.togglePaywall(reason: .aiInsufficientCredits)
             return false

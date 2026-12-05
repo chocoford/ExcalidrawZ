@@ -8,32 +8,6 @@ import SwiftyAlert
 import CoreData
 
 struct LinkedStorageSidebarSection: View {
-    private enum Root: Identifiable {
-        case local(LocalFolder)
-        case cloud(CloudStorageLocation)
-
-        var id: SidebarGroupScrollTarget {
-            switch self {
-                case .local(let folder): folder.sidebarGroupScrollTarget
-                case .cloud(let location): .cloudStorageFolder(locationID: location.id, itemID: location.rootItemID)
-            }
-        }
-
-        var orderID: String {
-            switch self {
-                case .local(let folder): "local:\(folder.objectID.uriRepresentation().absoluteString)"
-                case .cloud(let location): "cloud:\(location.id.uuidString)"
-            }
-        }
-
-        var dragItem: ItemDragState.DragItem {
-            switch self {
-                case .local(let folder): .localFolder(folder.objectID)
-                case .cloud(let location): .cloudStorageLocation(location.id)
-            }
-        }
-    }
-
     private enum SheetRoute: Identifiable {
         case serverCredentials(
             CloudStorageProviderDescriptor,
@@ -52,9 +26,10 @@ struct LinkedStorageSidebarSection: View {
     @Environment(\.containerHorizontalSizeClass) private var containerHorizontalSizeClass
     @Environment(\.sidebarHoverSuppressed) private var hoverSuppressed
     @Environment(\.sidebarHoverAnimationsEnabled) private var hoverAnimationsEnabled
+    @Environment(\.usesTouchSidebarLayout) private var usesTouchSidebarLayout
     @Environment(FileState.self) private var fileState
     @AppStorage("ShowLinkedStorageEmptyPlaceholder") private var showEmptyPlaceholder = true
-    @AppStorage("LinkedStorageSidebarRootOrder") private var savedRootOrder = ""
+    @AppStorage(LinkedStorageRootOrder.storageKey) private var savedRootOrder = ""
     @State private var connections = CloudStorageConnectionStore.shared
     @State private var sheetRoute: SheetRoute?
     @State private var preparingProviderID: CloudStorageProviderID?
@@ -62,20 +37,9 @@ struct LinkedStorageSidebarSection: View {
 
     private var showsHover: Bool { !hoverSuppressed && isHovered }
 
-    private var locations: [CloudStorageLocation] {
-        connections.locations.sorted { lhs, rhs in
-            let lhsProvider = descriptor(for: lhs.providerID)?.displayName ?? ""
-            let rhsProvider = descriptor(for: rhs.providerID)?.displayName ?? ""
-            if lhsProvider != rhsProvider {
-                return lhsProvider.localizedCaseInsensitiveCompare(rhsProvider) == .orderedAscending
-            }
-            return lhs.displayName.localizedCaseInsensitiveCompare(rhs.displayName) == .orderedAscending
-        }
-    }
-
     var body: some View {
         LocalFoldersProvider { folders in
-            let roots = orderedRoots(in: folders)
+            let roots = LinkedStorageRoot.ordered(defaultRoots(in: folders), savedOrder: savedRootOrder)
             let rootItems = Set(roots.map(\.dragItem))
             VStack(alignment: .leading, spacing: 0) {
                 header
@@ -125,19 +89,12 @@ struct LinkedStorageSidebarSection: View {
         }
     }
 
-    private func defaultRoots(in folders: FetchedResults<LocalFolder>) -> [Root] {
-        folders.map(Root.local) + locations.map(Root.cloud)
-    }
-
-    private func orderedRoots(in folders: FetchedResults<LocalFolder>) -> [Root] {
-        let roots = defaultRoots(in: folders)
-        let order = LinkedStorageRootOrder(savedOrder: savedRootOrder, defaultIDs: roots.map(\.orderID))
-        let rootsByID = Dictionary(uniqueKeysWithValues: roots.map { ($0.orderID, $0) })
-        return order.ids.compactMap { rootsByID[$0] }
+    private func defaultRoots(in folders: FetchedResults<LocalFolder>) -> [LinkedStorageRoot] {
+        LinkedStorageRoot.defaults(localFolders: Array(folders), connections: connections)
     }
 
     @ViewBuilder
-    private func rootRow(_ root: Root, folders: FetchedResults<LocalFolder>, rootItems: Set<ItemDragState.DragItem>) -> some View {
+    private func rootRow(_ root: LinkedStorageRoot, folders: FetchedResults<LocalFolder>, rootItems: Set<ItemDragState.DragItem>) -> some View {
         let reorder = SidebarRowReorderAction(
             item: root.dragItem,
             contains: { rootItems.contains($0) },
@@ -180,6 +137,10 @@ struct LinkedStorageSidebarSection: View {
                 if isAdding || preparingProviderID != nil {
                     ProgressView()
                         .controlSize(.mini)
+                        .frame(
+                            width: usesTouchSidebarLayout ? 44 : nil,
+                            height: usesTouchSidebarLayout ? 44 : nil
+                        )
                 } else {
                     SidebarSectionAddIcon(
                         accessibilityLabel: Text(.localizable(.linkedStorageAddStorage))
@@ -189,7 +150,7 @@ struct LinkedStorageSidebarSection: View {
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
             .disabled(preparingProviderID != nil)
-            .opacity(showsHover || isLoading ? 1 : 0.4)
+            .opacity(usesTouchSidebarLayout || showsHover || isLoading ? 1 : 0.4)
             .animation(
                 hoverAnimationsEnabled && !hoverSuppressed ? .smooth : nil,
                 value: showsHover
@@ -199,8 +160,9 @@ struct LinkedStorageSidebarSection: View {
             .padding(.trailing, 2)
 #endif
         }
+        .padding(.leading, usesTouchSidebarLayout ? 10 : 0)
         .frame(maxWidth: .infinity)
-        .font(.callout.bold())
+        .font(usesTouchSidebarLayout ? .subheadline.weight(.semibold) : .callout.bold())
     }
 
     private var isLoading: Bool {

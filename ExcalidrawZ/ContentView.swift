@@ -91,6 +91,12 @@ struct ContentView: View {
             .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
             .swiftyAlert(logs: true)
             .bindWindow($window)
+#if os(iOS)
+            .onChange(of: fileState.currentActiveFile?.id) { previous, current in
+                guard previous != nil, current == nil else { return }
+                IOSBackupCoordinator.shared.canvasDidClose()
+            }
+#endif
 #if os(macOS)
             .sheet(isPresented: applicationTerminationSheetBinding) {
                 ApplicationTerminationSheet(

@@ -254,6 +254,18 @@ struct LocalFolderMenuItems: View {
     
     
     var body: some View {
+        if let status = LocalFolderDownloadState.shared.statuses[folder.objectID],
+           status == .notDownloaded || status == .outdated {
+            Button {
+                Task {
+                    do { try await LocalFolderDownloadState.shared.download(folder.objectID) }
+                    catch { alertToast(error) }
+                }
+            } label: {
+                Label(.localizable(.generalButtonDownload), systemSymbol: .icloudAndArrowDown)
+            }
+        }
+
         if canExpand, folder.children?.allObjects.isEmpty == false {
             Button {
                 self.expandAllSubFolders(folder.objectID)

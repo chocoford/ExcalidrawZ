@@ -15,6 +15,11 @@ final class AIChatInferenceSessions {
         let client: LLMClient
         let state: LLMStateObject
     }
+    enum TransportDestination: Sendable {
+        case byok(AIInferenceIntegrationMode, selectedModel: (connectionID: String, model: SupportedModel)? = nil)
+        case platform(profileID: String)
+    }
+
     private struct DirectEntry {
         let connectionID: String
         let configuration: LLMBYOKConfiguration
@@ -136,7 +141,7 @@ final class AIChatInferenceSessions {
         serverConversationIDs.remove(id)
     }
 
-    private func needsTransportMigration(_ id: String) -> Bool {
+    private func needsBYOKTransportMigration(_ id: String) -> Bool {
         let billing = AIInferenceBillingState.shared
         guard billing.usesBYOK else { return false }
         let requestedMode = transportIntents[id]
@@ -150,20 +155,38 @@ final class AIChatInferenceSessions {
 
     func requireTransportReady(_ id: String) throws {
         if let error = transportErrors[id] { throw error }
-        guard !updatingConversationIDs.contains(id), !needsTransportMigration(id) else {
+        guard !updatingConversationIDs.contains(id), !needsBYOKTransportMigration(id) else {
             throw LLMSchemeStateError.generationInProgress
         }
     }
 
-    /// Settings choose the BYOK transport; migrate the active chat before giving it to a client.
+    /// Reconcile the active chat with the selected service and its available default.
     /// Unstructured work finishes an already committed migration even if SwiftUI replaces its task.
     func prepareTransport(for id: String, mode: AIInferenceIntegrationMode? = nil) async throws {
         try await ensureMetadataLoaded()
+        try Task.checkCancellation()
         if let mode { transportIntents[id] = mode }
         if let task = transportTasks[id] { try await task.value; return }
-        guard needsTransportMigration(id) else { transportErrors[id] = nil; transportIntents[id] = nil; return }
-        let mode = transportIntents[id] ?? AIInferenceBillingState.shared.integrationMode
-        let task = Task { @MainActor in try await migrateTransport(for: id, mode: mode) }
+        let billing = AIInferenceBillingState.shared
+        let destination: TransportDestination
+        if needsBYOKTransportMigration(id) {
+            destination = .byok(transportIntents[id] ?? billing.integrationMode)
+        } else if AIChatAvailability.supportsManagedInference, !billing.usesBYOK, !billing.requiresBillingSelection,
+                  directRecords[id] != nil || serverSchemeBindings[id]?.connectionID != nil,
+                  let profileID = AIChatRoutingState.shared.availablePlatformDefaultProfileID {
+            destination = .platform(profileID: profileID)
+        } else {
+            transportErrors[id] = nil
+            transportIntents[id] = nil
+            return
+        }
+        let task = Task { @MainActor in
+            if case .platform(let profileID) = destination {
+                try await selectPlatformProfile(profileID, for: id)
+            } else {
+                try await migrateTransport(for: id, to: destination)
+            }
+        }
         transportTasks[id] = task
         defer { transportTasks[id] = nil }
         do {
@@ -176,7 +199,26 @@ final class AIChatInferenceSessions {
         }
     }
 
-    private func migrateTransport(for id: String, mode: AIInferenceIntegrationMode) async throws {
+    func selectPlatformProfile(_ profileID: String, for id: String) async throws {
+        let billing = AIInferenceBillingState.shared
+        guard !billing.usesBYOK else { throw AIInferenceBillingError.selectionChanged }
+        if directRecords[id] != nil {
+            try await migrateTransport(for: id, to: .platform(profileID: profileID))
+            return
+        }
+        let state = session(for: id).state
+        if state.getConversation(by: id) == nil { await state.refreshConversations() }
+        guard !billing.usesBYOK, session(for: id).state === state else {
+            throw AIInferenceBillingError.selectionChanged
+        }
+        _ = try AIChatSchemeCatalog.shared.requireProfile(profileID)
+        let route = AIChatConversationRoute.platformScheme(schemeID: AIChatSchemeCatalog.schemeID, profileID: profileID)
+        try await AIChatRoutingState.shared.select(route, for: id, state: state)
+        transportErrors[id] = nil
+        transportIntents[id] = nil
+    }
+
+    func migrateTransport(for id: String, to destination: TransportDestination) async throws {
         let billing = AIInferenceBillingState.shared
         let source = session(for: id)
         guard !billing.isBusy, !source.state.isRunning(conversationID: id), !updatingConversationIDs.contains(id) else {
@@ -187,23 +229,34 @@ final class AIChatInferenceSessions {
         try await billing.withInferenceOperation {
             if source.state.getConversation(by: id) == nil { await source.state.refreshConversations() }
             guard let conversation = source.state.getConversation(by: id) else { throw AIChatRoutingError.invalidRoute }
-            let connectionID = directRecords[id]?.connectionID ?? conversation.schemeConnection?.connectionID
-                ?? billing.selectedProfileID
-            guard let connectionID else { throw AIInferenceBillingError.missingConnection }
-            let model: SupportedModel
-            if let direct = conversation.directConnection { model = direct.chatModel }
-            else if case .byok(let selected) = conversation.schemeConnection?.billing { model = selected }
-            else { model = try billing.modelForChat(conversationID: id, profileID: connectionID) }
-            let migration = try await AIChatBYOKTransportMigration.prepare(conversation: conversation,
-                connectionID: connectionID, model: model, mode: mode, billing: billing,
-                consent: .shared, registry: source.state.toolRegistry)
+            let migration: AIChatTransportMigration
+            switch destination {
+            case .byok(let mode, let selectedModel):
+                let connectionID = selectedModel?.connectionID ?? directRecords[id]?.connectionID
+                    ?? conversation.schemeConnection?.connectionID ?? billing.selectedProfileID
+                guard let connectionID else { throw AIInferenceBillingError.missingConnection }
+                let model: SupportedModel
+                if let selectedModel { model = selectedModel.model }
+                else if let direct = conversation.directConnection { model = direct.chatModel }
+                else if case .byok(let selected) = conversation.schemeConnection?.billing { model = selected }
+                else { model = try billing.modelForChat(conversationID: id, profileID: connectionID) }
+                migration = try await .prepareBYOK(conversation: conversation,
+                    connectionID: connectionID, model: model, mode: mode, billing: billing,
+                    consent: .shared, registry: source.state.toolRegistry)
+            case .platform(let profileID):
+                _ = try AIChatSchemeCatalog.shared.requireProfile(profileID)
+                migration = try await .preparePlatform(conversation: conversation, profileID: profileID,
+                    consent: .shared, registry: source.state.toolRegistry)
+            }
             try await PersistenceController.shared.aiConversationRepository.migrateInferenceTransport(migration)
             inserted(id, direct: migration.directRecord, scheme: migration.schemeBinding)
-            let destination = session(for: id)
-            await destination.state.refreshConversations()
-            guard let restored = destination.state.getConversation(by: id),
+            let restoredSession = session(for: id)
+            await restoredSession.state.refreshConversations()
+            guard let restored = restoredSession.state.getConversation(by: id),
                   restored.directConnection == migration.directRecord?.binding,
                   restored.schemeConnection == migration.schemeBinding else { throw AIChatRoutingError.invalidRoute }
+            transportErrors[id] = nil
+            transportIntents[id] = nil
         }
     }
 
@@ -236,9 +289,12 @@ struct AIChatInferenceEnvironment: ViewModifier {
     @Environment(\.alertToast) private var alertToast
     @Bindable private var sessions = AIChatInferenceSessions.shared
     @Bindable private var billing = AIInferenceBillingState.shared
+    @Bindable private var routing = AIChatRoutingState.shared
 
     func body(content: Content) -> some View {
-        let session = sessions.session(for: fileState.aiChatConversationID)
+        let conversationID = fileState.aiChatConversationID
+        let session = sessions.session(for: conversationID)
+        let platformProfileID = billing.usesBYOK ? nil : routing.availablePlatformDefaultProfileID
         content
             .llmProvider(state: session.state, client: session.client)
             .watch(value: billing.integrationMode) { _, mode in
@@ -248,15 +304,17 @@ struct AIChatInferenceEnvironment: ViewModifier {
                     catch { alertToast.presentAIChatError(error) }
                 }
             }
-            .task(id: "\(ObjectIdentifier(session.state)):\(fileState.aiChatConversationID ?? "new"):\(billing.modelCatalogRevision)") {
+            .task(id: "\(ObjectIdentifier(session.state)):\(conversationID ?? "new"):\(billing.modelCatalogRevision):\(platformProfileID ?? "")") {
                 guard AIChatAvailability.canUseAI else { return }
                 do {
                     try await sessions.ensureMetadataLoaded()
-                    if let id = fileState.aiChatConversationID { try await sessions.prepareTransport(for: id) }
+                    guard !Task.isCancelled, conversationID == fileState.aiChatConversationID else { return }
+                    if let conversationID { try await sessions.prepareTransport(for: conversationID) }
                     guard !Task.isCancelled else { return }
                     let resolved = sessions.session(for: fileState.aiChatConversationID)
-                    if !resolved.client.isDirectBYOK {
+                    if !resolved.client.isDirectBYOK || !billing.usesBYOK {
                         await LLMServiceActivationCoordinator.shared.restoreIfAIEnabled(reason: .savedServerConversation)
+                        if !Task.isCancelled, !billing.usesBYOK { await AIChatSchemeCatalog.shared.refresh() }
                     }
                 } catch {
                     if !Task.isCancelled { alertToast.presentAIChatError(error) }
