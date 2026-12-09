@@ -80,16 +80,17 @@ not executed or packaged. MCP Optimized resources remain separate from AIChat
 Optimized BYOK.
 
 The loader/copy boundary is the ignored `src/ExcalidrawZ.App/Config/ToolContracts/`
-directory. It accepts `macos-ai-tools.json` (full tool array using `parameters`),
-`macos-optimized-mcp-tools.json` (full tool array using `inputSchema`) and
-`macos-optimized-mcp-instructions.md`. Nested schema definitions are retained;
-duplicate/missing/unsupported tools are rejected. Build/publish copies supplied
-assets to the same relative output directory. These are derived bundles, not a
-request for the owner to invent schemas. The folder must remain untracked.
+directory. Optimized MCP loads the original schemas, descriptions, server
+instructions and guide directly from the verified `Apple/` tree. Only tools
+registered in the Windows runtime are advertised. AI Chat separately accepts
+`macos-ai-tools.json` (full tool array using `parameters`). Build/publish copies
+supplied assets to the same relative output directory. The folder stays untracked.
 
-AI stays Coming soon without the canonical AI bundle and identity configuration.
-Optimized MCP additionally requires its original instructions and paid access;
-the Free release still cannot enable it. `web_search` now independently follows
+Basic BYOK uses the verified `Apple/` resources and connects directly to the
+model provider. It works without Windows AI identity configuration. Platform
+Scheme conversations and Optimized BYOK require the full `macos-ai-tools.json`
+registry and Windows AI identity configuration. Optimized BYOK and Optimized
+MCP require Starter or higher. `web_search` independently follows
 the pinned LLMKit implementation: POST `/tools/web-search`, `{arguments: query}`,
 direct `{result, creditsUsed?, costUSD?}` response. Protocol tests do not establish
 live identity, billing or complete agent/tool parity.
@@ -234,10 +235,9 @@ The implemented routes are `GET auth`, `GET credits`,
 `GET credits/transactions`, `GET domain-agents/config/{id}`, `POST chat` and
 `POST chat/stream`. Messages, cumulative/delta SSE chunks, tool calls and credits
 follow the LLMKit/LLMCore contracts. The server supplies the chat agent's prompt.
-Please also provide the private optimized MCP schema/description and AI prompt
-resource bundle referenced by the Apple project if exact instruction and schema
-parity is required; those resources are absent from this checkout. Native tool
-schemas currently derive from the checked-in Swift tools and their input types.
+The owner-provided supplement already contains the private Optimized MCP
+schemas and instructions. The Windows AI Chat prompt bundle and tool registry
+are assembled separately from those MCP resources.
 
 ## Verification after configuration
 
@@ -251,6 +251,6 @@ conflicts conservatively rather than force an unconditional overwrite.
 For AI, verify account/credits/activity, allowed models, streamed text, image and
 canvas attachments, read-only mode, explicitly enabled edits and file access,
 formula generation, stop/retry, encrypted history and checkpoint restore. Verify
-the private optimized MCP schemas against real clients once supplied. Runtime
+Optimized MCP against real clients using a Windows build with a paid entitlement. Runtime
 tool calls and model selection must retain the Free plan restrictions until a
 real entitlement provider is implemented. Purchases remain Coming soon.

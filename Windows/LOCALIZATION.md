@@ -1,49 +1,48 @@
-# Windows localization approach
+# Windows localization
 
-## Current state
+Windows native UI strings live in `src/ExcalidrawZ.App/Localization/Strings.json`.
+The generator reads this catalog to produce WinUI `.resw` resources for
+18 languages. MRT Core falls back to English for missing translations.
 
-The WinUI app currently uses English strings in XAML and C#. There is no `.resw`
-catalog or centralized native localization service yet. The embedded drawing
-core is a separate localization surface.
+The app follows Windows resource selection at launch. The Store package
+declares its supported languages. The unpackaged build uses the Windows
+display language and both builds fall back to English. There is no in-app
+language setting. The local editor, Viewer and screen annotation start the
+bundled core with the language resolved from the same resource index.
+The Windows build also enables the existing Hindi, Thai and Vietnamese
+locales in the pinned canvas. Each canvas catalog retains its own English
+fallback for untranslated terms.
+The hosted collaboration page, provider web pages, and provider diagnostics
+use their own locale behavior. Protocol fields, file names, keyboard shortcuts
+and format identifiers retain their original values.
 
-The checked-in Apple `ExcalidrawZ/Localizable.xcstrings` catalog has 1,355 keys,
-with localization entries for 18 languages: English, Simplified/Traditional
-Chinese, Arabic, German, Spanish, French, Hindi, Italian, Japanese, Korean,
-Dutch, Polish, Portuguese, Russian, Thai, Turkish and Vietnamese. Entry counts
-do not establish translation quality or whether each translation is current.
+## Update strings
 
-## Proposed implementation
+1. Add or map a stable key in
+   `src/ExcalidrawZ.App/Localization/Strings.json`. Supply `en-US` and add each
+   translation under its Windows locale tag, such as `zh-Hans` or `ja`. For
+   formatted strings, use .NET composite placeholders such as `{0}`. The
+   generator checks that every translation uses the same argument indices as
+   the English entry. Keep machine-readable configuration examples in code.
+2. Reference the key with `AppText.Get` or `AppText.Format` in C#. For XAML,
+   set `x:Uid` and associate its property with a key in the map.
+3. Regenerate the checked-in resources with PowerShell 7. They are ordinary
+   WinUI build inputs, so Visual Studio and MSBuild can consume them directly.
 
-1. Use the Windows App SDK's native `Strings/<BCP-47>/Resources.resw` files.
-   Assign stable `x:Uid` identifiers to XAML controls and use one `Localization`
-   service based on `Microsoft.Windows.ApplicationModel.Resources.ResourceLoader`
-   for dynamic controls, menus, errors and accessibility names.
-2. Maintain a small explicit mapping from Windows semantic keys to the existing
-   Apple catalog keys. Generate `.resw` at build time from `.xcstrings`, with
-   Windows-only overrides for File Explorer, Ctrl shortcuts, platform-specific
-   account descriptions and native window actions. Do not parse an Apple catalog
-   at runtime or maintain a second independent set of shared translations.
-3. Convert placeholders deliberately (`%@`, `%lld`, positional arguments and
-   escaping), validate argument counts and handle plural variations explicitly.
-   Fail CI on broken placeholders or duplicate IDs. Report unmapped keys and
-   translation fallback coverage rather than silently discarding them.
-4. Follow Windows language preferences by default. An optional app-language
-   preference should be applied before resource loading through
-   `Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride`.
-   Recreate the window or restart the app after changing it so native XAML and
-   programmatic controls agree. Keep date/number formatting culture-aware.
-5. Add a locale message to the canvas bridge and connect it to the core's actual
-   supported language API after verifying that API. Native `.resw` changes alone
-   do not localize the WebView, math validation, embedded PDF controls or the
-   remote collaboration app. The remote collaboration locale contract needs to
-   be confirmed separately.
-6. Roll out en-US and zh-Hans first, then zh-Hant and the remaining Apple
-   languages after checking UI coverage. Test longer German text, large text
-   scaling, screen-reader labels and Arabic RTL. Native shell direction can
-   change; drawing coordinates and formulas retain their own direction.
+```powershell
+pwsh -NoProfile -File Windows/scripts/Generate-Localization.ps1
+pwsh -NoProfile -File Windows/scripts/Generate-Localization.ps1 -Check
+pwsh -NoProfile -File Windows/scripts/Generate-Localization.ps1 -Check -Report
+```
 
-This batch documents the approach; it does not claim the Windows UI has already
-been translated.
+The same script updates the MSIX language declarations and checks that the
+matching canvas language assets exist. `-Report` shows how many native
+strings are available in each language and which keys fall back to English.
+The generated resources are checked in for Visual Studio and MSBuild.
+`dotnet publish` copies the project's PRI into the publish directory, and
+`Build-Msix.ps1` requires it in the package payload.
 
-References: [WinUI 3 localization](https://learn.microsoft.com/en-us/windows/apps/winui/winui3/localize-winui3-app),
-[PrimaryLanguageOverride](https://learn.microsoft.com/en-us/windows/windows-app-sdk/api/winrt/microsoft.windows.globalization.applicationlanguages.primarylanguageoverride).
+The Debug app accepts `--verify-localization-<language>`, for example
+`--verify-localization-zh-Hant`, for a hidden smoke test of native strings, XAML
+resources and the real canvas. The test language override applies to the
+diagnostic process.

@@ -11,7 +11,11 @@ Implemented against macOS `dev` at `8858404d`:
 - Canvas drops of drawings, PDFs and library files show a cancellable read stage. Drawings then offer preview, import or replacement with a history recovery point. PDFs and libraries continue to their own confirmation sheets. Plain image drops continue through the existing canvas behavior.
 - Linked Storage and Connected Accounts offer Google Drive. Windows uses Google Picker for scoped folder linking and additional file grants, with desktop loopback OAuth and the existing linked-folder cache. A configured Desktop OAuth client is required for live sign-in.
 
-Remaining gaps include cloud folder moves and remote-origin identity reconciliation, an in-app resolution flow for queued metadata conflicts, complete AI Scheme/BYOK and Optimized MCP execution, native/canvas localization, and signed distribution and updates. My Files cross-device sync and paid entitlement/purchases remain intentionally deferred. Native pointer drag on an interactive desktop, Windows Hello and live cloud accounts still need acceptance.
+The cloud comparison was refined against the same macOS source. macOS exposes renaming a cloud subfolder in place, and its cloud index follows provider item IDs across remote path changes. A cross-parent folder move and a dedicated queued-metadata conflict resolver were not found in the macOS UI.
+
+Windows now queues subfolder renames for replay and follows remote renames and moves for providers with stable IDs. A move keeps the existing cached drawing and its edits, and does not replace an occupied destination. WebDAV uses URL identities, so external changes cannot generally be correlated by ID. Cloud deletes now require a persisted in-app delete request for the recorded remote revision. Missing cache files and folders are restored from the provider.
+
+Remaining gaps include complete AI Scheme/BYOK and Optimized MCP execution, native/canvas localization, and signed distribution and updates. My Files cross-device sync and paid entitlement/purchases remain intentionally deferred. Native pointer drag on an interactive desktop, Windows Hello and live cloud accounts still need acceptance.
 
 ## Current source audit — 2026-11-30
 
