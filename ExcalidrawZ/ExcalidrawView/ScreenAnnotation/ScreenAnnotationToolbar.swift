@@ -133,7 +133,7 @@ struct ScreenAnnotationToolbar: View {
                 .foregroundStyle(.primary)
         }
         .buttonStyle(.borderless)
-        .help("Exit screen annotation")
+        .help(String(localizable: .screenAnnotationExitHelp))
     }
 
     private var clearButton: some View {
@@ -153,7 +153,7 @@ struct ScreenAnnotationToolbar: View {
             }
             .frame(width: 20, height: 20)
         }
-        .help("Clear annotations")
+        .help(String(localizable: .screenAnnotationClearHelp))
         .disabled(isSaving || session.isClearingCanvas)
         .modernButtonStyle(style: .glass, size: .large, shape: .circle)
     }
@@ -177,7 +177,7 @@ struct ScreenAnnotationToolbar: View {
                 }
             }
         }
-        .help(session.isFrozen ? "Resume live screen" : "Freeze screen")
+        .help(String(localizable: session.isFrozen ? .screenAnnotationResumeHelp : .screenAnnotationFreezeHelp))
         .disabled(session.isCapturingBackground)
         .modernButtonStyle(
             style: session.isFrozen ? .glassProminent : .glass,
@@ -199,7 +199,11 @@ struct ScreenAnnotationToolbar: View {
             Text(
                 isSaving
                     ? "Saving \(saveConfiguration.format.title) (\(saveConfiguration.imageQuality.title))"
-                    : "Save to \(saveConfiguration.title) as \(saveConfiguration.format.title) (\(saveConfiguration.imageQuality.title))"
+                    : String(localizable: .screenAnnotationSaveSummary(
+                        saveConfiguration.title,
+                        saveConfiguration.format.title,
+                        saveConfiguration.imageQuality.title
+                    ))
             )
             .font(.callout)
             .lineLimit(1)

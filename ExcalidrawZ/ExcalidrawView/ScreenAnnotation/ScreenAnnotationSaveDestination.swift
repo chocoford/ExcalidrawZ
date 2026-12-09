@@ -15,11 +15,11 @@ enum ScreenAnnotationSaveDestination: Hashable {
     var title: String {
         switch self {
             case .newFile:
-                "New Excalidraw File"
+                String(localizable: .screenAnnotationDestinationNewFile)
             case .clipboard:
-                "Clipboard"
+                String(localizable: .screenAnnotationDestinationClipboard)
             case .customLocation:
-                "Custom Location"
+                String(localizable: .screenAnnotationDestinationCustomLocation)
             case .libraryFile(_, let name):
                 name
             case .localFile(let url):
@@ -45,7 +45,7 @@ enum ScreenAnnotationSaveFormat: String, CaseIterable, Codable, Hashable {
     var title: String {
         switch self {
             case .raw:
-                "Raw"
+                String(localizable: .screenAnnotationFormatRaw)
             case .png:
                 "PNG"
             case .jpeg:
@@ -115,11 +115,11 @@ enum ScreenAnnotationImageQuality: String, CaseIterable, Codable, Hashable {
     var title: String {
         switch self {
             case .original:
-                "Original"
+                String(localizable: .screenAnnotationQualityOriginal)
             case .balanced:
-                "Balanced"
+                String(localizable: .screenAnnotationQualityBalanced)
             case .compact:
-                "Compact"
+                String(localizable: .screenAnnotationQualityCompact)
         }
     }
 
