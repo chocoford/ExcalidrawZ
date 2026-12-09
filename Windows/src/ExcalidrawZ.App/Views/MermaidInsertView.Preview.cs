@@ -19,7 +19,7 @@ public sealed partial class MermaidInsertView
         rendererHost.MessageReceived += Renderer_MessageReceived;
         rendererHost.MessageRejected += Renderer_MessageRejected;
         // A separate loopback origin keeps preview storage, scene and camera isolated from the open drawing.
-        await rendererHost.InitializeAsync(Path.Combine(AppContext.BaseDirectory, "CanvasContent"), port: 0);
+        await rendererHost.InitializeAsync(Path.Combine(AppContext.BaseDirectory, "CanvasContent"), port: 0, language: AppText.CanvasLanguage);
         lifetime.Token.ThrowIfCancellationRequested();
         await rendererReady.Task.WaitAsync(TimeSpan.FromSeconds(45), lifetime.Token);
     }
@@ -29,7 +29,7 @@ public sealed partial class MermaidInsertView
         await rendererGate.WaitAsync(token);
         try
         {
-            if (rendererTimedOut) throw new InvalidOperationException("Preview timed out. Close and reopen Mermaid to try again.");
+            if (rendererTimedOut) throw new InvalidOperationException(AppText.Get("PreviewTimedOutCloseAnd_b0b6416"));
             rendererInitialization ??= InitializeRendererAsync();
             await rendererInitialization.WaitAsync(token);
             token.ThrowIfCancellationRequested();
@@ -50,7 +50,7 @@ public sealed partial class MermaidInsertView
         catch (TimeoutException)
         {
             rendererTimedOut = true;
-            throw new InvalidOperationException("Preview timed out. Close and reopen Mermaid to try again.");
+            throw new InvalidOperationException(AppText.Get("PreviewTimedOutCloseAnd_b0b6416"));
         }
         finally { rendererGate.Release(); }
     }

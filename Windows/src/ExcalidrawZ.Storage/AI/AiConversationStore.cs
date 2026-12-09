@@ -4,12 +4,17 @@ using ExcalidrawZ.Domain.Documents;
 
 namespace ExcalidrawZ.Storage.AI;
 
-public sealed record AiConversation(string Id, string Title, DateTimeOffset UpdatedAt, string Model, JsonArray Messages, string[] FileOrigins);
+public sealed record AiConversation(string Id, string Title, DateTimeOffset UpdatedAt, string Model, JsonArray Messages,
+    string[] FileOrigins, AiConversationRoute? Route = null);
+
+public sealed record AiConversationRoute(string Mode, string? ConnectionId = null, string? Endpoint = null,
+    string? Provider = null, string? SchemeId = null, string? ProfileId = null);
 public sealed record AiConversationSummary(string Id, string Title, DateTimeOffset UpdatedAt);
 public sealed class LockedConversationException() : IOException("This conversation is locked. Enter its recovery key to view it.");
 
 public sealed class AiConversationStore(string directory, IAtomicDocumentStore writer) : IDisposable
 {
+    private const string LockedSummaryTitle = "Locked conversation";
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> unlocked = new(StringComparer.Ordinal);
     private volatile bool readsRevoked;
@@ -17,6 +22,7 @@ public sealed class AiConversationStore(string directory, IAtomicDocumentStore w
     private long accessEpoch;
     public void RevokeReadAccess() { lock (accessSync) { accessEpoch++; readsRevoked = true; } }
     public bool HasUnlockedContent => !unlocked.IsEmpty;
+    public bool IsSaved(string id) => File.Exists(PathFor(id));
     public bool IsLocked(string id) => File.Exists(PathFor(id)) && LockedContentEnvelope.IsLocked(File.ReadAllBytes(PathFor(id)));
     public void RelockAll() { lock (accessSync) { accessEpoch++; unlocked.Clear(); readsRevoked = false; } }
     public void Dispose() { unlocked.Clear(); gate.Dispose(); }
@@ -41,7 +47,12 @@ public sealed class AiConversationStore(string directory, IAtomicDocumentStore w
             bytes = LockedContentEnvelope.Decrypt(bytes, key, "aiConversation", id);
             lock (accessSync)
             {
-                if (epoch != accessEpoch) { System.Security.Cryptography.CryptographicOperations.ZeroMemory(bytes); throw new LockedConversationException(); }
+                if (epoch != accessEpoch || token.IsCancellationRequested)
+                {
+                    System.Security.Cryptography.CryptographicOperations.ZeroMemory(bytes);
+                    token.ThrowIfCancellationRequested();
+                    throw new LockedConversationException();
+                }
                 if (recoveryKey is not null) { if (readsRevoked) unlocked.Clear(); readsRevoked = false; }
                 unlocked[id] = key;
             }
@@ -61,7 +72,7 @@ public sealed class AiConversationStore(string directory, IAtomicDocumentStore w
             if (protectedContent) bytes = LockedContentEnvelope.Encrypt(bytes, unlocked.GetValueOrDefault(conversation.Id) ?? throw new LockedConversationException(), "aiConversation", conversation.Id);
             var index = await ReadIndexAsync(token).ConfigureAwait(false);
             await writer.WriteAsync(path, bytes, token).ConfigureAwait(false);
-            index.RemoveAll(item => item.Id == conversation.Id); index.Add(new(conversation.Id, protectedContent ? "Locked conversation" : conversation.Title, conversation.UpdatedAt));
+            index.RemoveAll(item => item.Id == conversation.Id); index.Add(new(conversation.Id, protectedContent ? LockedSummaryTitle : conversation.Title, conversation.UpdatedAt));
             await writer.WriteAsync(IndexPath, JsonSerializer.SerializeToUtf8Bytes(index), token).ConfigureAwait(false);
         }
         finally { gate.Release(); }
@@ -82,16 +93,22 @@ public sealed class AiConversationStore(string directory, IAtomicDocumentStore w
         try
         {
             var index = await ReadIndexAsync(token).ConfigureAwait(false);
-            foreach (var item in index.ToArray())
+            for (int offset = 0; offset < index.Count; offset++)
             {
+                var item = index[offset];
                 string path = PathFor(item.Id); if (!File.Exists(path)) continue;
-                byte[] bytes = await File.ReadAllBytesAsync(path, token).ConfigureAwait(false); if (LockedContentEnvelope.IsLocked(bytes)) continue;
+                byte[] bytes = await File.ReadAllBytesAsync(path, token).ConfigureAwait(false);
+                if (LockedContentEnvelope.IsLocked(bytes))
+                {
+                    await MaskSummaryAsync(index, offset, token).ConfigureAwait(false);
+                    continue;
+                }
                 var conversation = JsonSerializer.Deserialize<AiConversation>(bytes);
                 if (conversation?.FileOrigins.Any(origin => origin.Equals(filePath, StringComparison.OrdinalIgnoreCase)) != true) continue;
-                await writer.WriteAsync(path, LockedContentEnvelope.Encrypt(bytes, key, "aiConversation", item.Id), token).ConfigureAwait(false);
-                index[index.IndexOf(item)] = item with { Title = "Locked conversation" };
+                byte[] encrypted = LockedContentEnvelope.Encrypt(bytes, key, "aiConversation", item.Id);
+                await MaskSummaryAsync(index, offset, token).ConfigureAwait(false);
+                await writer.WriteAsync(path, encrypted, token).ConfigureAwait(false);
             }
-            await writer.WriteAsync(IndexPath, JsonSerializer.SerializeToUtf8Bytes(index), token).ConfigureAwait(false);
         }
         finally { gate.Release(); }
     }
@@ -102,13 +119,22 @@ public sealed class AiConversationStore(string directory, IAtomicDocumentStore w
         {
             var index = await ReadIndexAsync(token).ConfigureAwait(false); string path = PathFor(id);
             byte[] bytes = await File.ReadAllBytesAsync(path, token).ConfigureAwait(false);
-            if (!LockedContentEnvelope.IsLocked(bytes)) await writer.WriteAsync(path, LockedContentEnvelope.Encrypt(bytes, key, "aiConversation", id), token).ConfigureAwait(false);
+            byte[]? encrypted = LockedContentEnvelope.IsLocked(bytes) ? null : LockedContentEnvelope.Encrypt(bytes, key, "aiConversation", id);
+            await MaskSummaryAsync(index, index.FindIndex(item => item.Id == id), token).ConfigureAwait(false);
+            if (encrypted is not null) await writer.WriteAsync(path, encrypted, token).ConfigureAwait(false);
             unlocked.TryRemove(id, out _);
-            int offset = index.FindIndex(item => item.Id == id); if (offset >= 0) index[offset] = index[offset] with { Title = "Locked conversation" };
-            await writer.WriteAsync(IndexPath, JsonSerializer.SerializeToUtf8Bytes(index), token).ConfigureAwait(false);
         }
         finally { gate.Release(); }
     }
+
+    private async Task MaskSummaryAsync(List<AiConversationSummary> index, int offset, CancellationToken token)
+    {
+        if (offset < 0 || index[offset].Title == LockedSummaryTitle) return;
+        // Publish the redacted title before replacing the conversation with its encrypted envelope.
+        index[offset] = index[offset] with { Title = LockedSummaryTitle };
+        await writer.WriteAsync(IndexPath, JsonSerializer.SerializeToUtf8Bytes(index), token).ConfigureAwait(false);
+    }
+
     private async Task<List<AiConversationSummary>> ReadIndexAsync(CancellationToken token) => File.Exists(IndexPath)
         ? JsonSerializer.Deserialize<List<AiConversationSummary>>(await File.ReadAllTextAsync(IndexPath, token).ConfigureAwait(false)) ?? throw new InvalidDataException("The conversation index is damaged.") : [];
 }

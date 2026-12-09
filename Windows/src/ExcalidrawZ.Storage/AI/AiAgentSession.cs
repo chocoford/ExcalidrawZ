@@ -3,25 +3,39 @@ using System.Text.Json.Nodes;
 namespace ExcalidrawZ.Storage.AI;
 
 /// <summary>LLMKit-compatible streamed tool loop. The client owns file permissions and tool execution.</summary>
-public sealed class AiAgentSession(AiServiceClient client)
+public sealed class AiAgentSession(Func<JsonObject, CancellationToken, IAsyncEnumerable<JsonObject>> stream, int maxSteps = 16,
+    Func<CancellationToken, Task<bool>>? compact = null)
 {
+    public AiAgentSession(AiServiceClient client) : this(client.StreamAsync) { }
+
     public async Task RunAsync(string model, string agentId, JsonArray messages, JsonArray tools,
         Func<string, JsonObject, CancellationToken, Task<JsonObject>> execute,
         Func<JsonObject, Task> updated, CancellationToken token)
     {
         var available = tools.Select(tool => tool?["name"]?.GetValue<string>()).OfType<string>().ToHashSet(StringComparer.Ordinal);
-        for (int step = 0; step < 16; step++)
+        bool recoveredOverflow = false;
+        for (int step = 0; step < maxSteps; step++)
         {
             token.ThrowIfCancellationRequested(); JsonObject? accumulated = null;
-            var request = new JsonObject { ["model"] = model, ["agentID"] = agentId, ["messages"] = messages.DeepClone(), ["tools"] = tools.DeepClone() };
-            await foreach (var chunk in client.StreamAsync(request, token).ConfigureAwait(false))
+            var request = new JsonObject { ["model"] = model, ["agentID"] = agentId, ["messages"] = AiConversationContext.ForInference(messages), ["tools"] = tools.DeepClone() };
+            try
             {
-                if (chunk.ContainsKey("consumed") && chunk.ContainsKey("remains"))
+                await foreach (var chunk in stream(request, token).ConfigureAwait(false))
                 {
-                    if (accumulated is not null) accumulated["usage"] = chunk.DeepClone();
+                    if (chunk.ContainsKey("consumed") && chunk.ContainsKey("remains"))
+                    {
+                        if (accumulated is not null) accumulated["usage"] = chunk.DeepClone();
+                    }
+                    else accumulated = Merge(accumulated, chunk);
+                    if (accumulated is not null) await updated(accumulated).ConfigureAwait(false);
                 }
-                else accumulated = Merge(accumulated, chunk);
-                if (accumulated is not null) await updated(accumulated).ConfigureAwait(false);
+            }
+            catch (AiContextOverflowException) when (!recoveredOverflow && compact is not null)
+            {
+                if (!await compact(token).ConfigureAwait(false)) throw;
+                recoveredOverflow = true;
+                step--;
+                continue;
             }
             if (accumulated is null) throw new IOException("The AI service returned no message.");
             messages.Add(accumulated.DeepClone());
@@ -45,8 +59,10 @@ public sealed class AiAgentSession(AiServiceClient client)
                 catch (OperationCanceledException) { throw; }
                 catch (Exception exception) { result = new JsonObject { ["error"] = exception.Message }; }
                 var summary = result.DeepClone().AsObject(); summary.Remove("files");
+                var proposal = summary["proposal"]?.DeepClone(); summary.Remove("proposal");
                 var observation = new JsonObject { ["id"] = Guid.NewGuid().ToString("N"), ["role"] = "tool", ["toolCallId"] = call["id"]?.GetValue<string>(), ["content"] = summary.ToJsonString() };
                 if (result["files"] is JsonArray images) observation["files"] = images.DeepClone();
+                if (proposal is not null) observation["proposal"] = proposal;
                 messages.Add(observation); await updated(observation).ConfigureAwait(false);
             }
         }

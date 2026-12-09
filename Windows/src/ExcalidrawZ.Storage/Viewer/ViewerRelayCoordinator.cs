@@ -54,7 +54,7 @@ public sealed partial class ViewerRelayCoordinator
                 SetOptions(message.Payload);
                 foreach (var other in editors.Where(other => !ReferenceEquals(other.Peer, peer))) other.Peer.Send(new("options", Options)); return;
         }
-        if (!ReferenceEquals(active, editor) || !ready || !editor.Ready) return;
+        if (!ReferenceEquals(active, editor) || !ready || !editor.Ready || editor.Locked || boundContext is null) return;
         if (!Matches(message.Payload)) return;
         if (message.Kind is "scene" or "pointer" or "failed") Audience?.Invoke(message);
     }
@@ -77,7 +77,7 @@ public sealed partial class ViewerRelayCoordinator
     {
         if (!ready) return;
         Editor? next = editors.OrderByDescending(editor => editor.Focus).FirstOrDefault();
-        string? context = next?.Ready == true ? next.Context : null;
+        string? context = next is { HasDrawing: true, Ready: true, Locked: false } ? next.Context : null;
         string state = next?.Locked == true ? "locked" : context is not null ? "ready" : next?.HasDrawing == true ? "connecting" : "waiting";
         if (ReferenceEquals(active, next) && boundContext == context && availability == state) return;
         active?.Peer.Send(ViewerMessage.Create("stop", new { sessionId = SessionId }));

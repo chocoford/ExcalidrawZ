@@ -20,34 +20,32 @@
   </UserControl.KeyboardAccelerators>
   <Grid RowDefinitions="Auto,*,Auto" RowSpacing="20">
     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-      <TextBlock Text="Cloud sync" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-      <Button Grid.Column="1" Width="32" Height="32" MinWidth="32" Padding="0"
-        Style="{StaticResource SubtleButtonStyle}" Click="Close_Click"
-        AutomationProperties.Name="Close" ToolTipService.ToolTip="Close (Esc)">
+      <TextBlock x:Uid="CloudSyncSetupView_1" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+      <Button x:Uid="CloudSyncSetupView_2" Grid.Column="1" Width="32" Height="32" MinWidth="32" Padding="0"
+        Style="{StaticResource SubtleButtonStyle}" Click="Close_Click">
         <FontIcon Glyph="&#xE711;" FontSize="12" />
       </Button>
     </Grid>
     <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" VerticalScrollBarVisibility="Auto">
       <StackPanel Spacing="20">
-        <TextBlock Text="Keep My Files available across your devices."
+        <TextBlock x:Uid="CloudSyncSetupView_3"
           TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
         <Border Style="{StaticResource SettingsCardStyle}">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
             <StackPanel Spacing="3" VerticalAlignment="Center">
-              <TextBlock Text="Enable cloud sync" FontWeight="SemiBold" TextWrapping="Wrap" />
-              <TextBlock Text="Available in a future update." Style="{StaticResource ProviderDescriptionStyle}" />
+              <TextBlock x:Uid="CloudSyncSetupView_4" FontWeight="SemiBold" TextWrapping="Wrap" />
+              <TextBlock x:Uid="CloudSyncSetupView_5" Style="{StaticResource ProviderDescriptionStyle}" />
             </StackPanel>
-            <ToggleSwitch Grid.Column="1" IsOn="False" IsEnabled="False" VerticalAlignment="Center"
-              AutomationProperties.Name="Enable cloud sync" />
+            <ToggleSwitch x:Uid="CloudSyncSetupView_6" Grid.Column="1" IsOn="False" IsEnabled="False" VerticalAlignment="Center" />
           </Grid>
         </Border>
-        <RadioButtons Header="Cloud provider" MaxColumns="1" SelectedIndex="0" AutomationProperties.Name="Cloud provider">
+        <RadioButtons x:Uid="CloudSyncSetupView_7" MaxColumns="1" SelectedIndex="0">
           <RadioButton Style="{StaticResource ProviderOptionStyle}" AutomationProperties.Name="OneDrive">
             <Grid ColumnDefinitions="32,*" ColumnSpacing="12" Padding="4,8">
               <Image Width="32" Height="32" Source="ms-appx:///Assets/CloudStorage/OneDrive.png" AutomationProperties.AccessibilityView="Raw" />
               <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
                 <TextBlock Text="OneDrive" FontWeight="SemiBold" />
-                <TextBlock Text="Use your OneDrive folder." Style="{StaticResource ProviderDescriptionStyle}" />
+                <TextBlock x:Uid="CloudSyncSetupView_8" Style="{StaticResource ProviderDescriptionStyle}" />
               </StackPanel>
             </Grid>
           </RadioButton>
@@ -56,27 +54,27 @@
               <Image Width="32" Height="32" Source="ms-appx:///Assets/CloudStorage/Dropbox.png" AutomationProperties.AccessibilityView="Raw" />
               <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
                 <TextBlock Text="Dropbox" FontWeight="SemiBold" />
-                <TextBlock Text="Use your Dropbox folder." Style="{StaticResource ProviderDescriptionStyle}" />
+                <TextBlock x:Uid="CloudSyncSetupView_9" Style="{StaticResource ProviderDescriptionStyle}" />
               </StackPanel>
             </Grid>
           </RadioButton>
-          <RadioButton Style="{StaticResource ProviderOptionStyle}" AutomationProperties.Name="iCloud Drive">
+          <RadioButton x:Uid="CloudSyncSetupView_10" Style="{StaticResource ProviderOptionStyle}">
             <Grid ColumnDefinitions="32,*" ColumnSpacing="12" Padding="4,8">
               <FontIcon Glyph="&#xE753;" FontSize="28" Foreground="#007AFF" AutomationProperties.AccessibilityView="Raw" />
               <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                <TextBlock Text="iCloud Drive" FontWeight="SemiBold" />
-                <TextBlock Text="Use iCloud for Windows." Style="{StaticResource ProviderDescriptionStyle}" />
+                <TextBlock x:Uid="CloudSyncSetupView_11" FontWeight="SemiBold" />
+                <TextBlock x:Uid="CloudSyncSetupView_12" Style="{StaticResource ProviderDescriptionStyle}" />
               </StackPanel>
             </Grid>
           </RadioButton>
         </RadioButtons>
-        <TextBlock Text="Your files stay on this device until cloud sync is available."
+        <TextBlock x:Uid="CloudSyncSetupView_13"
           Style="{StaticResource ProviderDescriptionStyle}" />
       </StackPanel>
     </ScrollViewer>
     <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-      <Button Content="Close" Click="Close_Click" />
-      <Button Content="Coming soon" IsEnabled="False" Style="{StaticResource AccentButtonStyle}" />
+      <Button x:Uid="CloudSyncSetupView_14" Click="Close_Click" />
+      <Button x:Uid="CloudSyncSetupView_15" IsEnabled="False" Style="{StaticResource AccentButtonStyle}" />
     </StackPanel>
   </Grid>
 </UserControl>

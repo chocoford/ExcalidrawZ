@@ -18,7 +18,7 @@ public sealed class BackupBrowserView : Grid
     private readonly ListView dates = new() { SelectionMode = ListViewSelectionMode.None };
     private readonly TreeView files = new() { SelectionMode = TreeViewSelectionMode.Single };
     private readonly Button back = new() { Content = BackupViewFormatting.IconLabel(Symbol.Back, "All snapshots"), HorizontalAlignment = HorizontalAlignment.Left, Padding = new(8, 6, 8, 6) };
-    private readonly TextBlock empty = SettingsFormLayout.Text("No snapshots saved");
+    private readonly TextBlock empty = SettingsFormLayout.Text(AppText.Get("NoSnapshotsSaved_7ee32d0"));
     private LibraryBackupRecord? selected;
     private LibraryBackupFile? selectedFile;
     private bool browsing, updating;
@@ -47,7 +47,7 @@ public sealed class BackupBrowserView : Grid
         detailScroll.Content = detail; Grid.SetColumn(detailScroll, 1); Children.Add(detailScroll);
         Border divider = new() { Style = (Style)Application.Current.Resources["SettingsFormSeparatorStyle"], Width = 1, Height = double.NaN, Margin = new(0), HorizontalAlignment = HorizontalAlignment.Right };
         Children.Add(divider);
-        AutomationProperties.SetName(dates, "Backup dates"); AutomationProperties.SetName(files, "Backup files");
+        AutomationProperties.SetName(dates, AppText.Get("BackupDates_6c91a3e")); AutomationProperties.SetName(files, AppText.Get("BackupFiles_045b38a"));
         back.Style = (Style)Application.Current.Resources["SubtleButtonStyle"];
         files.ItemTemplate = (DataTemplate)XamlReader.Load("""
             <DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
@@ -129,8 +129,8 @@ public sealed class BackupBrowserView : Grid
         back.Visibility = files.Visibility = browsing ? Visibility.Visible : Visibility.Collapsed;
         dates.Visibility = !browsing && dates.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         empty.Visibility = !browsing && dates.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        heading.Text = browsing && selected is not null ? BackupViewFormatting.Day(selected.CreatedAt) + " · " + BackupViewFormatting.Time(selected.CreatedAt) : "Snapshots";
-        caption.Text = browsing && selected is not null ? BackupViewFormatting.Files(selected.Files.Count) + " · " + BackupViewFormatting.Size(selected.Files.Sum(file => file.Length)) : $"{dates.Items.Count:N0} saved";
+        heading.Text = browsing && selected is not null ? BackupViewFormatting.Day(selected.CreatedAt) + " · " + BackupViewFormatting.Time(selected.CreatedAt) : AppText.Get("Snapshots_f187f78");
+        caption.Text = browsing && selected is not null ? BackupViewFormatting.Files(selected.Files.Count) + " · " + BackupViewFormatting.Size(selected.Files.Sum(file => file.Length)) : AppText.Format("NSaved_c5d062f", dates.Items.Count);
     }
 
     private void SelectBackup(LibraryBackupRecord record)

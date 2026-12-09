@@ -9,7 +9,7 @@ public sealed class ContentUnlockView : StackPanel
 {
     private readonly StackPanel systemPanel = new() { Spacing = 12 };
     private readonly StackPanel recoveryPanel = new() { Spacing = 10 };
-    private readonly PasswordBox recovery = new() { PlaceholderText = "EDZ2-…", PasswordRevealMode = PasswordRevealMode.Peek };
+    private readonly PasswordBox recovery = new() { PlaceholderText = AppText.Get("EDZ_ad82c22"), PasswordRevealMode = PasswordRevealMode.Peek };
     private readonly InfoBar error = new() { IsOpen = false, Severity = InfoBarSeverity.Error, IsClosable = false };
     private readonly TextBlock fallback = SettingsFormLayout.Text("");
     private readonly Button close;
@@ -31,17 +31,17 @@ public sealed class ContentUnlockView : StackPanel
         TextBlock caption = new() { Text = title, FontSize = 20, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(caption, 1); header.Children.Add(caption);
         close = new() { Content = new FontIcon { Glyph = "\uE711", FontSize = 12 }, Style = (Style)Application.Current.Resources["SubtleButtonStyle"] };
-        AutomationProperties.SetName(close, "Close"); close.Click += (_, _) => CloseRequested?.Invoke(); Grid.SetColumn(close, 2); header.Children.Add(close);
+        AutomationProperties.SetName(close, AppText.Get("Close")); close.Click += (_, _) => CloseRequested?.Invoke(); Grid.SetColumn(close, 2); header.Children.Add(close);
         Children.Add(header); Children.Add(SettingsFormLayout.Text(description));
-        systemPanel.Children.Add(SettingsFormLayout.Text("Use Windows Hello to unlock this content."));
-        useRecovery = new() { Content = "Use Recovery Key", Padding = new(0), HorizontalAlignment = HorizontalAlignment.Left };
+        systemPanel.Children.Add(SettingsFormLayout.Text(AppText.Get("UseWindowsHelloToUnlock_f552099")));
+        useRecovery = new() { Content = AppText.Get("UseRecoveryKey_b10a76e"), Padding = new(0), HorizontalAlignment = HorizontalAlignment.Left };
         useRecovery.Click += (_, _) => ShowRecoveryKey(focus: true); systemPanel.Children.Add(useRecovery); Children.Add(systemPanel);
         recoveryPanel.Children.Add(fallback);
         recovery.PasswordChanged += (_, _) => StateChanged?.Invoke(); recoveryPanel.Children.Add(recovery);
-        useSystem = new() { Content = "Back to Windows Hello", Padding = new(0), HorizontalAlignment = HorizontalAlignment.Left };
+        useSystem = new() { Content = AppText.Get("BackToWindowsHello_6233294"), Padding = new(0), HorizontalAlignment = HorizontalAlignment.Left };
         useSystem.Click += (_, _) => ShowSystem(); recoveryPanel.Children.Add(useSystem); Children.Add(recoveryPanel);
         Children.Add(progress); Children.Add(error);
-        delete = new() { Content = "Delete this file", Padding = new(0), Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Left, Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"] };
+        delete = new() { Content = AppText.Get("DeleteThisFile_8314cd6"), Padding = new(0), Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Left, Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"] };
         delete.Click += (_, _) => DeleteRequested?.Invoke(); Children.Add(delete);
         fallback.Text = fallbackReason ?? "Enter the Recovery Key for this content.";
         recoveryMode = recoveryOnly || !systemAvailable; RenderMode();
@@ -49,7 +49,7 @@ public sealed class ContentUnlockView : StackPanel
 
     internal ContentDialog CreateDialog(XamlRoot root, ElementTheme theme)
     {
-        ContentDialog dialog = new() { XamlRoot = root, RequestedTheme = theme, Content = this, PrimaryButtonText = "Unlock", CloseButtonText = "Cancel" };
+        ContentDialog dialog = new() { XamlRoot = root, RequestedTheme = theme, Content = this, PrimaryButtonText = AppText.Get("Unlock_4ac709a"), CloseButtonText = AppText.Get("Cancel") };
         DialogButtonRoles.Apply(dialog);
         dialog.IsPrimaryButtonEnabled = CanUnlock;
         StateChanged += () => dialog.IsPrimaryButtonEnabled = CanUnlock;

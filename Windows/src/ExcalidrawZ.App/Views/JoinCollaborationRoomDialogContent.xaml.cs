@@ -43,7 +43,7 @@ public sealed partial class JoinCollaborationRoomDialogContent : UserControl
         }
         else
         {
-            ValidationText.Text = "This invitation link or room ID isn’t valid.";
+            ValidationText.Text = AppText.Get("ThisInvitationLinkOrRoom_69110f8");
         }
         ValidationChanged?.Invoke(this, EventArgs.Empty);
     }

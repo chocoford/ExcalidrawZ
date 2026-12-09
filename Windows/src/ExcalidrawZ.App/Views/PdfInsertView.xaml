@@ -9,9 +9,9 @@
   </UserControl.KeyboardAccelerators>
   <Grid RowDefinitions="Auto,*,Auto,Auto">
     <Grid ColumnDefinitions="*,32" ColumnSpacing="12" Margin="0,0,0,16">
-      <TextBlock Text="Insert PDF" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
-      <Button x:Name="CloseButton" Grid.Column="1" Width="32" Height="32" MinWidth="32" Padding="0"
-        Style="{StaticResource SubtleButtonStyle}" Click="Close_Click" AutomationProperties.Name="Close" ToolTipService.ToolTip="Close (Esc)">
+      <TextBlock x:Uid="PdfInsertView_1" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+      <Button x:Uid="PdfInsertView_CloseButton" x:Name="CloseButton" Grid.Column="1" Width="32" Height="32" MinWidth="32" Padding="0"
+        Style="{StaticResource SubtleButtonStyle}" Click="Close_Click">
         <FontIcon FontSize="14" Glyph="&#xE711;" />
       </Button>
     </Grid>
@@ -19,8 +19,8 @@
       <ScrollViewer x:Name="SettingsScroll" Grid.RowSpan="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Spacing="18" Padding="0,0,4,0">
           <StackPanel Spacing="8">
-            <TextBlock Text="PDF file" FontWeight="SemiBold" />
-            <Button x:Name="ChooseButton" Content="Select PDF file" Click="Choose_Click" HorizontalAlignment="Stretch" />
+            <TextBlock x:Uid="PdfInsertView_2" FontWeight="SemiBold" />
+            <Button x:Uid="PdfInsertView_ChooseButton" x:Name="ChooseButton" Click="Choose_Click" HorizontalAlignment="Stretch" />
             <Border x:Name="FileCard" Padding="12" CornerRadius="8" BorderThickness="1" Visibility="Collapsed"
               BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" Background="{ThemeResource ControlFillColorSecondaryBrush}">
               <StackPanel Spacing="8">
@@ -29,41 +29,41 @@
                   <TextBlock x:Name="FileNameLabel" Grid.Column="1" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                 </Grid>
                 <TextBlock x:Name="FileDetailsLabel" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                <Button x:Name="ChangeButton" Content="Change" Click="Choose_Click" HorizontalAlignment="Left" />
+                <Button x:Uid="PdfInsertView_ChangeButton" x:Name="ChangeButton" Click="Choose_Click" HorizontalAlignment="Left" />
               </StackPanel>
             </Border>
           </StackPanel>
           <StackPanel Spacing="8">
-            <TextBlock Text="Display mode" FontWeight="SemiBold" />
+            <TextBlock x:Uid="PdfInsertView_3" FontWeight="SemiBold" />
             <RadioButton x:Name="ViewerMode" GroupName="PdfInsertMode" IsChecked="True" Checked="Mode_Changed" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
               <StackPanel Spacing="3" Padding="0,4">
-                <TextBlock Text="PDF viewer" />
-                <TextBlock Text="One object with page controls. Keeps the original PDF." FontSize="12" TextWrapping="WrapWholeWords"
+                <TextBlock x:Uid="PdfInsertView_4" />
+                <TextBlock x:Uid="PdfInsertView_5" FontSize="12" TextWrapping="WrapWholeWords"
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
               </StackPanel>
             </RadioButton>
             <RadioButton x:Name="TilesMode" GroupName="PdfInsertMode" Checked="Mode_Changed" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
               <StackPanel Spacing="3" Padding="0,4">
-                <TextBlock Text="Page images" />
-                <TextBlock Text="One image per page, arranged on the canvas." FontSize="12" TextWrapping="WrapWholeWords"
+                <TextBlock x:Uid="PdfInsertView_6" />
+                <TextBlock x:Uid="PdfInsertView_7" FontSize="12" TextWrapping="WrapWholeWords"
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
               </StackPanel>
             </RadioButton>
           </StackPanel>
           <StackPanel x:Name="TileOptions" Spacing="12" Visibility="Collapsed">
             <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
-            <TextBlock Text="Layout options" FontWeight="SemiBold" />
-            <ComboBox x:Name="DirectionBox" Header="Direction" SelectedIndex="0" HorizontalAlignment="Stretch" SelectionChanged="Direction_Changed">
-              <ComboBoxItem Content="Vertical" /><ComboBoxItem Content="Horizontal" />
+            <TextBlock x:Uid="PdfInsertView_8" FontWeight="SemiBold" />
+            <ComboBox x:Uid="PdfInsertView_DirectionBox" x:Name="DirectionBox" SelectedIndex="0" HorizontalAlignment="Stretch" SelectionChanged="Direction_Changed">
+              <ComboBoxItem x:Uid="PdfInsertView_9" /><ComboBoxItem x:Uid="PdfInsertView_10" />
             </ComboBox>
-            <NumberBox x:Name="WrapBox" Header="Pages per column" Minimum="1" Maximum="10" Value="1" SmallChange="1"
+            <NumberBox x:Uid="PdfInsertView_WrapBox" x:Name="WrapBox" Minimum="1" Maximum="10" Value="1" SmallChange="1"
               SpinButtonPlacementMode="Compact" ValueChanged="Wrap_Changed" />
             <TextBlock x:Name="LayoutHint" FontSize="12" TextWrapping="WrapWholeWords" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
           </StackPanel>
         </StackPanel>
       </ScrollViewer>
       <Grid x:Name="PreviewPanel" Grid.Column="1" Grid.RowSpan="2" RowDefinitions="Auto,*,Auto" RowSpacing="8">
-        <TextBlock Text="Preview" FontWeight="SemiBold" />
+        <TextBlock x:Uid="PdfInsertView_11" FontWeight="SemiBold" />
         <Border Grid.Row="1" CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
           Background="{ThemeResource ControlAltFillColorSecondaryBrush}">
           <Grid>
@@ -75,7 +75,7 @@
             <StackPanel x:Name="Placeholder" Spacing="14" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="320">
               <FontIcon x:Name="PlaceholderIcon" Glyph="&#xEA90;" FontSize="48" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
               <ProgressRing x:Name="LoadingRing" Width="24" Height="24" IsActive="False" Visibility="Collapsed" />
-              <TextBlock x:Name="PlaceholderLabel" Text="Select a PDF file to preview its pages." TextWrapping="WrapWholeWords" TextAlignment="Center"
+              <TextBlock x:Uid="PdfInsertView_PlaceholderLabel" x:Name="PlaceholderLabel" TextWrapping="WrapWholeWords" TextAlignment="Center"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             </StackPanel>
           </Grid>
@@ -87,8 +87,8 @@
     <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,16,0,0">
       <TextBlock x:Name="ProgressLabel" FontSize="12" TextWrapping="WrapWholeWords" VerticalAlignment="Center"
         Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.LiveSetting="Polite" />
-      <Button x:Name="InsertButton" Grid.Column="1" Content="Insert PDF" MinWidth="120" IsEnabled="False"
-        Style="{StaticResource AccentButtonStyle}" Click="Insert_Click" ToolTipService.ToolTip="Insert PDF (Ctrl+Enter)" />
+      <Button x:Uid="PdfInsertView_InsertButton" x:Name="InsertButton" Grid.Column="1" MinWidth="120" IsEnabled="False"
+        Style="{StaticResource AccentButtonStyle}" Click="Insert_Click" />
     </Grid>
   </Grid>
 </UserControl>

@@ -100,9 +100,9 @@ public sealed partial class MainWindow
         bool canvas = currentPage == MainPage.Canvas;
         AppTitleText.Text = currentPage switch
         {
-            MainPage.Collaboration => "Collaboration",
-            MainPage.Settings => "Settings",
-            MainPage.Trash => "Recently Deleted",
+            MainPage.Collaboration => AppText.Get("Collaboration"),
+            MainPage.Settings => AppText.Get("Settings"),
+            MainPage.Trash => AppText.Get("RecentlyDeleted"),
             _ => string.Empty,
         };
         AppTitleText.Visibility = AppTitleText.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;

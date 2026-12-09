@@ -16,10 +16,11 @@ public sealed partial class MainWindow
         HomeFolderItem[] desired = folders.OrderBy(folder => folder.Name, StringComparer.CurrentCultureIgnoreCase).Select(folder =>
         {
             var item = ViewModel.GroupFolders.FirstOrDefault(item => item.Path.Equals(folder.Path, StringComparison.OrdinalIgnoreCase))
-                ?? new HomeFolderItem(folder.Name, folder.Path, "Folder");
+                ?? new HomeFolderItem(folder.Name, folder.Path, AppText.Get("FileHomeFolderLabel"));
             item.DisplayName = folder.Name;
             item.Details = linkedFolderEntries.TryGetValue(folder.Path, out var contents)
-                ? contents.Count == 1 ? "1 item" : $"{contents.Count} items" : "Folder";
+                ? contents.Count == 1 ? AppText.Get("FileHomeSingleItem") : AppText.Format("Items_07726fb", contents.Count)
+                : AppText.Get("FileHomeFolderLabel");
             return item;
         }).ToArray();
         for (int index = 0; index < desired.Length; index++)

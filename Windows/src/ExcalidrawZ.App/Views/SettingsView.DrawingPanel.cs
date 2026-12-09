@@ -9,7 +9,7 @@ public sealed partial class SettingsView
 {
     private void BuildDrawingPanel()
     {
-        StackPanel section = Section("Default drawing settings");
+        StackPanel section = Section(AppText.Get("DefaultDrawingSettings_13826f2"));
         DrawingSettingsPanel panel = new()
         {
             Width = 260,
@@ -25,7 +25,7 @@ public sealed partial class SettingsView
         };
 
         StackPanel actions = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
-        actions.Children.Add(Command("Capture current settings", CaptureDrawingSettings is null ? null : () =>
+        actions.Children.Add(Command(AppText.Get("CaptureCurrentSettings_b1ffcf8"), CaptureDrawingSettings is null ? null : () =>
         {
             if (CaptureDrawingSettings.Invoke() is not JsonObject captured)
             {
@@ -35,7 +35,7 @@ public sealed partial class SettingsView
             SavePreferences();
             panel.SetSettings(Preferences.DrawingDefaults);
         }, "\uE896"));
-        actions.Children.Add(Command("Reset", () =>
+        actions.Children.Add(Command(AppText.Get("Reset_daee760"), () =>
         {
             Preferences.DrawingDefaults = new();
             SavePreferences();
@@ -45,6 +45,6 @@ public sealed partial class SettingsView
             args.NewSize.Width < 440 ? Orientation.Vertical : Orientation.Horizontal;
         StackPanel drawing = new() { Spacing = 12, Margin = new(12) }; drawing.Children.Add(actions); drawing.Children.Add(panel);
         section.Children.Add(new SettingsFormGroup(drawing));
-        section.Children.Add(Text("These defaults apply to new canvases."));
+        section.Children.Add(Text(AppText.Get("TheseDefaultsApplyToNew_0d299ed")));
     }
 }

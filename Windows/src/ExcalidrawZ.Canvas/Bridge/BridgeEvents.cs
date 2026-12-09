@@ -47,6 +47,7 @@ public static class BridgeEvents
     public const string RequestCanvasPreferences = "canvas.requestPreferences";
     public const string SetCanvasPreferences = "canvas.setPreferences";
     public const string SetDrawingSettings = "canvas.setDrawingSettings";
+    public const string SetFreehandAutoClose = "canvas.setFreehandAutoClose";
     public const string Search = "canvas.search";
     public const string FocusSearchResult = "canvas.focusSearchResult";
     public const string ClearSearch = "canvas.clearSearch";
@@ -144,6 +145,7 @@ public static class BridgeEvents
         RequestCanvasPreferences,
         SetCanvasPreferences,
         SetDrawingSettings,
+        SetFreehandAutoClose,
         Search,
         FocusSearchResult,
         ClearSearch,

@@ -11,8 +11,8 @@ namespace ExcalidrawZ.App.ViewModels;
 
 public sealed class MainWindowViewModel : ObservableObject
 {
-    private string documentName = "No document";
-    private string statusText = "Starting WebView2…";
+    private string documentName = AppText.Get("NoDocument");
+    private string statusText = AppText.Get("StartingWebView_419f202");
     private bool isCanvasReady;
     private bool isDirty;
     private readonly DocumentSearchResults<SidebarDocumentItem> homeSearch;

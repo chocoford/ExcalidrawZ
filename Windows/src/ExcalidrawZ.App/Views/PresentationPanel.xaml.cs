@@ -30,7 +30,7 @@ public sealed partial class PresentationPanel : UserControl
     {
         ErrorBar.Message = message; ErrorBar.IsOpen = true;
         LoadingRing.IsActive = false; LoadingRing.Visibility = Visibility.Collapsed;
-        if (items.Count == 0) { EmptyText.Text = "Could not load presentation"; EmptyState.Visibility = Visibility.Visible; RetryButton.Visibility = Visibility.Visible; }
+        if (items.Count == 0) { EmptyText.Text = AppText.Get("CouldNotLoadPresentation_c7bb8eb"); EmptyState.Visibility = Visibility.Visible; RetryButton.Visibility = Visibility.Visible; }
     }
     public void SetLoading(bool clear)
     {
@@ -45,7 +45,7 @@ public sealed partial class PresentationPanel : UserControl
     {
         items.Clear(); canEdit = false;
         LoadingRing.IsActive = false; LoadingRing.Visibility = Visibility.Collapsed;
-        EmptyText.Text = hasCanvas ? "No frames" : "Open a drawing to view its presentation";
+        EmptyText.Text = hasCanvas ? AppText.Get("NoFrames_4ed79b8") : AppText.Get("OpenADrawingToView_9112a2c");
         EmptyState.Visibility = Visibility.Visible; SlidesList.Visibility = Visibility.Collapsed;
         RetryButton.Visibility = Visibility.Collapsed; ErrorBar.IsOpen = false;
     }
@@ -66,7 +66,7 @@ public sealed partial class PresentationPanel : UserControl
         while (items.Count > configuration.Pages.Count) items.RemoveAt(items.Count - 1);
         SlidesList.SelectedItem = items.FirstOrDefault(item => item.Page.FrameId == selected) ?? items.FirstOrDefault();
         canEdit = true; LoadingRing.IsActive = false; LoadingRing.Visibility = Visibility.Collapsed;
-        EmptyText.Text = "No frames"; EmptyState.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        EmptyText.Text = AppText.Get("NoFrames_4ed79b8"); EmptyState.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         SlidesList.Visibility = items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ErrorBar.IsOpen = false; RetryButton.Visibility = Visibility.Collapsed;
     }
@@ -104,7 +104,7 @@ public sealed partial class PresentationPanel : UserControl
         if (sender is not Button { Tag: PresentationSlideItem item } button || !canEdit) return;
         SlidesList.SelectedItem = item;
         StackPanel content = new() { Width = 230, Spacing = 12 };
-        content.Children.Add(new TextBlock { Text = "Transition duration", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        content.Children.Add(new TextBlock { Text = AppText.Get("TransitionDuration_e17611b"), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         Slider slider = new() { Minimum = 0.1, Maximum = 3, StepFrequency = 0.1, Value = item.Page.TransitionDuration };
         slider.ValueChanged += (_, _) => { if (canEdit && items.Contains(item)) item.Page = item.Page with { TransitionDuration = slider.Value }; };
         content.Children.Add(slider);
@@ -117,17 +117,17 @@ public sealed partial class PresentationPanel : UserControl
         if (sender is not Button { Tag: PresentationSlideItem item } button || !canEdit) return;
         SlidesList.SelectedItem = item;
         MenuFlyout menu = new();
-        ToggleMenuFlyoutItem hidden = new() { Text = "Hide from presentation", IsChecked = item.Page.IsHidden, Icon = new FontIcon { Glyph = "\uED1A" } };
+        ToggleMenuFlyoutItem hidden = new() { Text = AppText.Get("HideFromPresentation_6fd96ce"), IsChecked = item.Page.IsHidden, Icon = new FontIcon { Glyph = "\uED1A" } };
         hidden.Click += (_, _) => { if (!canEdit || !items.Contains(item)) return; item.Page = item.Page with { IsHidden = !item.Page.IsHidden }; Changed(); };
         menu.Items.Add(hidden);
-        MenuFlyoutItem notes = new() { Text = "Speaker notes", Icon = new FontIcon { Glyph = "\uE70B" } };
+        MenuFlyoutItem notes = new() { Text = AppText.Get("SpeakerNotes_29e0947"), Icon = new FontIcon { Glyph = "\uE70B" } };
         notes.Click += (_, _) => ShowNotes(button, item);
         menu.Items.Add(notes);
         menu.Items.Add(new MenuFlyoutSeparator());
         foreach (int direction in new[] { -1, 1 })
         {
             int target = items.IndexOf(item) + direction;
-            MenuFlyoutItem move = new() { Text = direction < 0 ? "Move up" : "Move down", Icon = new FontIcon { Glyph = direction < 0 ? "\uE74A" : "\uE74B" }, IsEnabled = target >= 0 && target < items.Count };
+            MenuFlyoutItem move = new() { Text = direction < 0 ? AppText.Get("MoveUp_c66feb5") : AppText.Get("MoveDown_40bb50d"), Icon = new FontIcon { Glyph = direction < 0 ? "\uE74A" : "\uE74B" }, IsEnabled = target >= 0 && target < items.Count };
             move.Click += (_, _) => { if (!canEdit) return; int source = items.IndexOf(item); int destination = source + direction; if (source >= 0 && destination >= 0 && destination < items.Count) { items.Move(source, destination); Changed(); } };
             menu.Items.Add(move);
         }
@@ -136,7 +136,7 @@ public sealed partial class PresentationPanel : UserControl
     private void ShowNotes(Button button, PresentationSlideItem item)
     {
         if (!canEdit || !items.Contains(item)) return;
-        TextBox editor = new() { Header = "Speaker notes", Text = item.Page.SpeakerNotes, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Width = 240, Height = 180, MaxLength = 100000 };
+        TextBox editor = new() { Header = AppText.Get("SpeakerNotes_29e0947"), Text = item.Page.SpeakerNotes, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Width = 240, Height = 180, MaxLength = 100000 };
         Flyout flyout = new() { Content = editor };
         // Persist each edit against the captured page/file, even if focus leaves during a file switch.
         editor.TextChanged += (_, _) => { if (!canEdit || !items.Contains(item)) return; item.Page = item.Page with { SpeakerNotes = editor.Text }; Changed(); };
@@ -199,5 +199,5 @@ public sealed class PresentationSlideItem(PresentationFrame frame, PresentationP
     public string TransitionLabel => Label(Page.Transition);
     public string DurationLabel => Page.TransitionDuration.ToString("0.0", CultureInfo.CurrentCulture) + " s";
     private void NotifyTransitionInteraction() { OnPropertyChanged(nameof(TransitionOpacity)); OnPropertyChanged(nameof(IsTransitionInteractive)); }
-    public static string Label(string transition) => transition switch { "fade" => "Fade", "slide" => "Slide", "zoom" => "Zoom", _ => "None" };
+    public static string Label(string transition) => transition switch { "fade" => AppText.Get("Fade_9efb597"), "slide" => AppText.Get("Slide_6bb4c11"), "zoom" => AppText.Get("Zoom_509c517"), _ => AppText.Get("NoMargins") };
 }

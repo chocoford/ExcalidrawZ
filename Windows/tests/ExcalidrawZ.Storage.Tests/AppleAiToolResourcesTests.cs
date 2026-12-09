@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using ExcalidrawZ.Storage.AI;
+using ExcalidrawZ.Storage.Mcp;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace ExcalidrawZ.Storage.Tests;
@@ -65,6 +66,12 @@ public sealed class AppleAiToolResourcesTests
         Assert.IsTrue(mcp.Any(tool => tool!["name"]!.GetValue<string>() == "read_me"));
         Assert.IsTrue(resources.LoadOptimizedInstructions().Length > 100);
         Assert.IsTrue(resources.LoadOptimizedReadMe().Length > 1000);
+        var tools = mcp.Select(tool => tool!["name"]!.GetValue<string>()).ToHashSet(StringComparer.Ordinal);
+        var contract = McpOptimizedContract.Load(directory, tools);
+        Assert.HasCount(28, contract.Tools);
+        Assert.AreEqual(resources.LoadOptimizedReadMe(), contract.ReadMe);
+        tools.Add("missing_handler_schema");
+        Assert.ThrowsExactly<InvalidDataException>(() => McpOptimizedContract.Load(directory, tools));
     }
 
     private sealed class Fixture : IDisposable

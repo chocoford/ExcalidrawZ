@@ -26,6 +26,13 @@ public partial class App : Application
 
     public App()
     {
+#if DEBUG
+        string? language = Diagnostics.LocalizationCheck.Language;
+        if (language is null && Environment.GetCommandLineArgs().Contains("--verify-native-parity", StringComparer.Ordinal))
+            language = "en-US";
+        if (language is not null)
+            Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = language;
+#endif
         InitializeComponent();
     }
 
@@ -34,6 +41,12 @@ public partial class App : Application
         if (await TryStartViewerAsync()) return;
         if (TryStartDocumentRegistrationCommand()) return;
 #if DEBUG
+        if (Diagnostics.LocalizationCheck.Language is not null)
+        {
+            await Diagnostics.LocalizationCheck.RunAsync();
+            Exit();
+            return;
+        }
         if (TryStartExternalFileDiagnostic()) return;
         if (TryStartTitleBarDiagnostic()) return;
         if (TryStartAnnotationDiagnostic()) return;
@@ -59,7 +72,7 @@ public partial class App : Application
         string? fileRegistrationError = NativeDocumentRegistration.TryRegister();
         if (fileRegistrationError is not null) mainWindow.ViewModel.StatusText = fileRegistrationError;
         string? registrationError = NativeAuthorizationActivation.RegisterConfiguredCallbacks();
-        if (callback is not null) mainWindow.NotifyAuthorizationStartup("This sign-in attempt has expired. Connect the account again to open a new authorization page.");
+        if (callback is not null) mainWindow.NotifyAuthorizationStartup(AppText.Get("ThisSignInAttemptHas_a1898c6"));
         else if (registrationError is not null) mainWindow.NotifyAuthorizationStartup(registrationError);
     }
 
@@ -78,6 +91,6 @@ public partial class App : Application
         }
         if (nativeOAuthCallbacks?.TryReceive(callback) == true) return;
         if (!await NativeOAuthCallbackBroker.ForwardAsync(callback, NativeAuthorizationActivation.GrantForeground))
-            mainWindow?.DispatcherQueue.TryEnqueue(() => mainWindow.NotifyAuthorizationStartup("This sign-in link is no longer active. Connect the account again."));
+            mainWindow?.DispatcherQueue.TryEnqueue(() => mainWindow.NotifyAuthorizationStartup(AppText.Get("ThisSignInLinkIs_88a375d")));
     }
 }

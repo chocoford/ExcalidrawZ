@@ -15,7 +15,26 @@
   <Dependencies>
     <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.22000.0" MaxVersionTested="10.0.26100.0" />
   </Dependencies>
-  <Resources><Resource Language="en-US" /></Resources>
+  <Resources>
+    <Resource Language="en-US" />
+    <Resource Language="zh-Hans" />
+    <Resource Language="zh-Hant" />
+    <Resource Language="ar" />
+    <Resource Language="de" />
+    <Resource Language="es" />
+    <Resource Language="fr" />
+    <Resource Language="hi" />
+    <Resource Language="it" />
+    <Resource Language="ja" />
+    <Resource Language="ko" />
+    <Resource Language="nl" />
+    <Resource Language="pl" />
+    <Resource Language="pt" />
+    <Resource Language="ru" />
+    <Resource Language="th" />
+    <Resource Language="tr" />
+    <Resource Language="vi" />
+  </Resources>
   <Applications>
     <Application Id="App" Executable="ExcalidrawZ.App.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements DisplayName="ExcalidrawZ" Description="Create and edit Excalidraw drawings."

@@ -45,7 +45,8 @@ public sealed partial class ScreenAnnotationToolbar : UserControl
             icon.Children.Add(new BitmapIcon { UriSource = new Uri($"ms-appx:///Assets/Toolbar/{tool}.png"), Width = 20, Height = 20 });
             if (shortcut is not null) icon.Children.Add(new TextBlock { Text = shortcut, FontSize = 9, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom });
             ToggleButton button = new() { Content = icon, Width = 34, Height = 32, MinWidth = 34, Padding = new Thickness(0), CornerRadius = new CornerRadius(6) };
-            string label = shortcut is null ? tool : $"{tool} ({shortcut})";
+            string title = AppText.Get("Tool_" + tool);
+            string label = shortcut is null ? title : $"{title} ({shortcut})";
             ToolTipService.SetToolTip(button, label); AutomationProperties.SetName(button, label);
             button.Click += (_, _) => { SelectTool(tool); ToolRequested?.Invoke(this, tool); };
             toolButtons.Add(tool, button); Tools.Children.Add(button);
@@ -79,7 +80,7 @@ public sealed partial class ScreenAnnotationToolbar : UserControl
         FreezeButton.IsChecked = frozen;
         FreezeIcon.Visibility = frozen ? Visibility.Collapsed : Visibility.Visible;
         LiveIcon.Visibility = frozen ? Visibility.Visible : Visibility.Collapsed;
-        string label = frozen ? "Resume live screen" : "Freeze screen";
+        string label = AppText.Get(frozen ? "AnnotationResume" : "AnnotationFreeze");
         ToolTipService.SetToolTip(FreezeButton, label);
         AutomationProperties.SetName(FreezeButton, label);
     }
@@ -114,13 +115,13 @@ public sealed partial class ScreenAnnotationToolbar : UserControl
     {
         if (error)
         {
-            message = string.IsNullOrWhiteSpace(message) ? "The operation failed. Please try again." : message;
+            message = string.IsNullOrWhiteSpace(message) ? AppText.Get("AnnotationRetryFailed") : message;
             ErrorNotice.Message = message;
             ErrorNotice.IsOpen = true;
         }
         StatusText.Text = message;
         StatusText.Style = (Style)Resources[error ? "AnnotationErrorStatusStyle" : "AnnotationStatusStyle"];
-        ToolTipService.SetToolTip(DragHandle, message + " · Drag to move toolbar");
+        ToolTipService.SetToolTip(DragHandle, message + AppText.Get("DragToMoveToolbar_7f5599d"));
     }
 
     public void UpdateViewport()
@@ -147,9 +148,9 @@ public sealed partial class ScreenAnnotationToolbar : UserControl
     private void BuildOptions()
     {
         options.Items.Clear();
-        AddSection("Capture range", [("full", "Full screen"), ("area", "Area…")], hasCaptureArea ? "area" : "full",
+        AddSection(AppText.Get("AnnotationCaptureRange"), [("full", AppText.Get("AnnotationFullScreen")), ("area", AppText.Get("AnnotationArea"))], hasCaptureArea ? "area" : "full",
             value => CaptureAreaRequested?.Invoke(this, value == "area"), persist: false);
-        AddSection("Save to", [("my-files", "New Excalidraw file"), ("clipboard", "Clipboard"), ("location", "Custom location…")], preferences.Destination,
+        AddSection(AppText.Get("AnnotationSaveTo"), [("my-files", AppText.Get("AnnotationNewFile")), ("clipboard", AppText.Get("AnnotationClipboard")), ("location", AppText.Get("AnnotationLocation"))], preferences.Destination,
             value => preferences.SelectDestination(value));
         foreach (string path in preferences.RecentFiles.Where(File.Exists))
         {
@@ -158,10 +159,10 @@ public sealed partial class ScreenAnnotationToolbar : UserControl
             ToolTipService.SetToolTip(recent, path);
             recent.Click += (_, _) => SelectFile(path); options.Items.Add(recent);
         }
-        MenuFlyoutItem choose = new() { Text = "Choose drawing…", Icon = new FontIcon { Glyph = "\uE8B7" } };
+        MenuFlyoutItem choose = new() { Text = AppText.Get("AnnotationChooseDrawing"), Icon = new FontIcon { Glyph = "\uE8B7" } };
         choose.Click += (_, _) => ChooseFileRequested?.Invoke(this, EventArgs.Empty); options.Items.Add(choose);
-        AddSection("Format", [("raw", "Raw · editable drawing"), ("png", "PNG"), ("jpeg", "JPEG")], preferences.Format, value => preferences.Format = value);
-        AddSection("Image quality", [("original", "Original"), ("balanced", "Balanced"), ("compact", "Compact")], preferences.Quality, value => preferences.Quality = value);
+        AddSection(AppText.Get("Format"), [("raw", AppText.Get("AnnotationEditable")), ("png", "PNG"), ("jpeg", "JPEG")], preferences.Format, value => preferences.Format = value);
+        AddSection(AppText.Get("AnnotationQuality"), [("original", AppText.Get("AnnotationOriginal")), ("balanced", AppText.Get("AnnotationBalanced")), ("compact", AppText.Get("AnnotationCompact"))], preferences.Quality, value => preferences.Quality = value);
     }
 
     private void AddSection(string title, (string Key, string Label)[] choices, string selected, Action<string> update, bool persist = true)
@@ -178,11 +179,21 @@ public sealed partial class ScreenAnnotationToolbar : UserControl
 
     private void RefreshDescription()
     {
-        string destination = preferences.Destination switch { "clipboard" => "Clipboard", "location" => "Custom Location",
-            "file" => Path.GetFileNameWithoutExtension(preferences.FilePath) ?? "Drawing", _ => "New Excalidraw File" };
-        string format = preferences.Format == "raw" ? "Raw" : preferences.Format.ToUpperInvariant();
-        string quality = preferences.Quality switch { "original" => "Original", "compact" => "Compact", _ => "Balanced" };
-        ShowStatus($"Save to {destination} as {format} ({quality})");
+        string destination = preferences.Destination switch
+        {
+            "clipboard" => AppText.Get("AnnotationClipboard"),
+            "location" => AppText.Get("AnnotationLocation"),
+            "file" => Path.GetFileNameWithoutExtension(preferences.FilePath) ?? AppText.Get("DrawingFile"),
+            _ => AppText.Get("AnnotationNewFile"),
+        };
+        string format = preferences.Format == "raw" ? AppText.Get("AnnotationRaw") : preferences.Format.ToUpperInvariant();
+        string quality = AppText.Get(preferences.Quality switch
+        {
+            "original" => "AnnotationOriginal",
+            "compact" => "AnnotationCompact",
+            _ => "AnnotationBalanced",
+        });
+        ShowStatus(AppText.Format("AnnotationStatus", destination, format, quality));
     }
 
     private void Reposition()

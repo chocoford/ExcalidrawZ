@@ -25,7 +25,9 @@ public sealed partial class DrawingFileBrowserView : UserControl, IDisposable
     private DrawingBrowserLocation? currentRoot;
     private long folderGeneration;
     private bool isDisposed;
-    private string actionLabel = "Create room", busyLabel = "Creating…", errorTitle = "Could not create room";
+    private string actionLabel = AppText.Get("CreateRoom_30abf96"),
+        busyLabel = AppText.Get("DrawingBrowserCreating"),
+        errorTitle = AppText.Get("CouldnTCreateTheRoom_04403f2");
 
     public DrawingFileBrowserView(
         IReadOnlyList<DrawingBrowserLocation> groups,
@@ -34,11 +36,11 @@ public sealed partial class DrawingFileBrowserView : UserControl, IDisposable
     {
         this.createRoom = createRoom;
         InitializeComponent();
-        Locations.MenuItems.Add(new NavigationViewItemHeader { Content = "My files" });
+        Locations.MenuItems.Add(new NavigationViewItemHeader { Content = AppText.Get("MyFiles") });
         foreach (DrawingBrowserLocation group in groups) AddRoot(group);
         if (localFolders.Count > 0)
         {
-            Locations.MenuItems.Add(new NavigationViewItemHeader { Content = "Local folders" });
+            Locations.MenuItems.Add(new NavigationViewItemHeader { Content = AppText.Get("LocalFolders_fb5025d") });
             foreach (DrawingBrowserLocation folder in localFolders) AddRoot(folder);
         }
         CompactLocations.ItemsSource = groups.Concat(localFolders).ToArray();
@@ -49,9 +51,11 @@ public sealed partial class DrawingFileBrowserView : UserControl, IDisposable
 
     public void ConfigureAsFilePicker()
     {
-        TitleLabel.Text = "Save annotation to drawing";
-        SubtitleLabel.Text = "Insert the annotation into an existing drawing.";
-        CreateButton.Content = actionLabel = "Select"; busyLabel = "Selecting…"; errorTitle = "Could not select drawing";
+        TitleLabel.Text = AppText.Get("SaveAnnotationToDrawing_f5c4450");
+        SubtitleLabel.Text = AppText.Get("InsertTheAnnotationIntoAn_7f22be1");
+        CreateButton.Content = actionLabel = AppText.Get("ActionSelect");
+        busyLabel = AppText.Get("DrawingBrowserSelecting");
+        errorTitle = AppText.Get("DrawingBrowserSelectFailed");
         BrowseButton.Visibility = Visibility.Visible;
     }
 
@@ -64,7 +68,7 @@ public sealed partial class DrawingFileBrowserView : UserControl, IDisposable
         DrawingBrowserLocation? initial = roots.Values.FirstOrDefault(root => SamePath(root.Path, initialPath)) ?? roots.Values.FirstOrDefault();
         if (initial is null)
         {
-            EmptyLabel.Text = "There are no folders available.";
+            EmptyLabel.Text = AppText.Get("ThereAreNoFoldersAvailable_425a3cc");
             EmptyLabel.Visibility = Visibility.Visible;
             return;
         }
@@ -116,14 +120,14 @@ public sealed partial class DrawingFileBrowserView : UserControl, IDisposable
             IReadOnlyList<DrawingBrowserEntry> entries = await DrawingFileBrowser.ReadFolderAsync(path, token);
             if (isDisposed || generation != folderGeneration) return;
             FilesGrid.ItemsSource = entries.Select(entry => new DrawingBrowserItem(entry)).ToArray();
-            EmptyLabel.Text = "No drawings in this folder.";
+            EmptyLabel.Text = AppText.Get("NoDrawingsInThisFolder_685d8d1");
             EmptyLabel.Visibility = entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             if (location is not null) PopulateChildren(location, entries, root);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception exception)
         {
-            if (!isDisposed && generation == folderGeneration) ShowError("Could not open folder", exception.Message);
+            if (!isDisposed && generation == folderGeneration) ShowError(AppText.Get("CouldNotOpenFolder_8f6c587"), exception.Message);
         }
         finally
         {
@@ -153,7 +157,7 @@ public sealed partial class DrawingFileBrowserView : UserControl, IDisposable
             if (!isDisposed) PopulateChildren(item, entries, folder.Root);
         }
         catch (OperationCanceledException) when (isDisposed) { }
-        catch (Exception exception) { if (!isDisposed) ShowError("Could not open folder", exception.Message); }
+        catch (Exception exception) { if (!isDisposed) ShowError(AppText.Get("CouldNotOpenFolder_8f6c587"), exception.Message); }
     }
 
     private async void Location_Invoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
@@ -187,7 +191,7 @@ public sealed partial class DrawingFileBrowserView : UserControl, IDisposable
         DrawingBrowserItem? selected = FilesGrid.SelectedItem as DrawingBrowserItem;
         bool canCreate = selected is { Entry.IsDirectory: false } && !IsCreating;
         CreateButton.IsEnabled = canCreate;
-        SelectionLabel.Text = selected is { Entry.IsDirectory: false } ? selected.Name : "Select a drawing";
+        SelectionLabel.Text = selected is { Entry.IsDirectory: false } ? selected.Name : AppText.Get("SelectADrawing_5c20b74");
     }
 
     private async Task CreateAsync()

@@ -11,7 +11,7 @@ public sealed class FontsSettingsView : UserControl
     private readonly StackPanel body = new() { Spacing = 8 };
     private readonly ListView fonts = new() { SelectionMode = ListViewSelectionMode.Extended, MaxHeight = 420 };
     private readonly Grid fontContent = new();
-    private readonly TextBlock empty = SettingsFormLayout.Text("Add your custom fonts here...");
+    private readonly TextBlock empty = SettingsFormLayout.Text(AppText.Get("AddYourCustomFontsHere_7aa766d"));
     private readonly Button remove = new() { Content = new FontIcon { Glyph = "\uE738", FontSize = 14 }, IsEnabled = false, Style = (Style)Application.Current.Resources["SubtleButtonStyle"], Width = 32, Height = 32, MinWidth = 0, Padding = new(0) };
     private readonly InfoBar error = new() { IsOpen = false, Severity = InfoBarSeverity.Error, Visibility = Visibility.Collapsed };
     private readonly IReadOnlyList<string> installed;
@@ -22,19 +22,19 @@ public sealed class FontsSettingsView : UserControl
     public FontsSettingsView(IReadOnlyList<string> installed, IEnumerable<string> added, Func<IReadOnlyList<string>, Task> save, Func<Task> openSystemFonts)
     {
         this.installed = installed; this.added = Normalize(added); this.save = save; Content = body;
-        body.Children.Add(SettingsFormLayout.Text("Added Fonts", "SettingsSectionHeaderStyle"));
+        body.Children.Add(SettingsFormLayout.Text(AppText.Get("AddedFonts_c3176c3"), "SettingsSectionHeaderStyle"));
         empty.FontSize = 22; empty.FontWeight = Microsoft.UI.Text.FontWeights.Bold; empty.HorizontalAlignment = HorizontalAlignment.Center; empty.VerticalAlignment = VerticalAlignment.Center;
         fontContent.Children.Add(fonts); fontContent.Children.Add(empty);
         body.Children.Add(new SettingsFormGroup(fontContent));
         fonts.ItemContainerStyle = new Style(typeof(ListViewItem)) { Setters = { new Setter(Control.MinHeightProperty, 28d), new Setter(Control.PaddingProperty, new Thickness(12, 4, 12, 4)), new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch) } };
-        AutomationProperties.SetName(fonts, "Added Fonts"); fonts.SelectionChanged += (_, _) => remove.IsEnabled = fonts.SelectedItems.Count > 0;
+        AutomationProperties.SetName(fonts, AppText.Get("AddedFonts_c3176c3")); fonts.SelectionChanged += (_, _) => remove.IsEnabled = fonts.SelectedItems.Count > 0;
         fonts.KeyDown += async (_, args) => { if (args.Key is VirtualKey.Delete or VirtualKey.Back) { args.Handled = true; await RemoveAsync(); } };
         Grid footer = new() { ColumnDefinitions = { new() { Width = new(1, GridUnitType.Star) }, new() { Width = GridLength.Auto } }, Margin = new(0, 4, 0, 0) };
-        Button system = new() { Content = "Open Windows font settings", HorizontalAlignment = HorizontalAlignment.Left };
+        Button system = new() { Content = AppText.Get("OpenWindowsFontSettings_341bc40"), HorizontalAlignment = HorizontalAlignment.Left };
         system.Click += async (_, _) => await RunAsync(openSystemFonts); footer.Children.Add(system);
         StackPanel actions = new() { Orientation = Orientation.Horizontal, Spacing = 4 }; Grid.SetColumn(actions, 1); footer.Children.Add(actions);
-        remove.Click += async (_, _) => await RemoveAsync(); AutomationProperties.SetName(remove, "Remove selected fonts"); actions.Children.Add(remove);
-        Button add = new() { Content = new FontIcon { Glyph = "\uE710", FontSize = 14 }, Style = (Style)Application.Current.Resources["SubtleButtonStyle"], Width = 32, Height = 32, MinWidth = 0, Padding = new(0) }; AutomationProperties.SetName(add, "Add fonts");
+        remove.Click += async (_, _) => await RemoveAsync(); AutomationProperties.SetName(remove, AppText.Get("RemoveSelectedFonts_9b3b2b8")); actions.Children.Add(remove);
+        Button add = new() { Content = new FontIcon { Glyph = "\uE710", FontSize = 14 }, Style = (Style)Application.Current.Resources["SubtleButtonStyle"], Width = 32, Height = 32, MinWidth = 0, Padding = new(0) }; AutomationProperties.SetName(add, AppText.Get("AddFonts_420422d"));
         add.Click += async (_, _) => await ShowPickerAsync(); actions.Children.Add(add); body.Children.Add(footer); body.Children.Add(error);
         Refresh();
     }

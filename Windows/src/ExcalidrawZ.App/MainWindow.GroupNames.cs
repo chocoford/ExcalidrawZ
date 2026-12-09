@@ -17,7 +17,7 @@ public sealed partial class MainWindow
         if (Directory.EnumerateDirectories(parent).Any(path =>
             !string.Equals(path, sourcePath, StringComparison.OrdinalIgnoreCase) &&
             string.Equals(GetGroupDisplayName(path), validName, StringComparison.OrdinalIgnoreCase)))
-            throw new IOException($"A group named '{validName}' already exists.");
+            throw new IOException(AppText.Format("AGroupNamedAlreadyExists_1601954", validName));
     }
 
     private async Task RenameDefaultGroupAsync(string name)
@@ -39,6 +39,6 @@ public sealed partial class MainWindow
         if (string.Equals(activeGroupPath, defaultGroupPath, StringComparison.OrdinalIgnoreCase))
             FileHomeTitleText.Text = GetGroupDisplayName(activeGroupPath);
         UpdateWindowHeader();
-        ViewModel.StatusText = $"Renamed group to {preferencesService.Preferences.DefaultGroupName}";
+        ViewModel.StatusText = AppText.Format("RenamedGroupTo_562d503", preferencesService.Preferences.DefaultGroupName);
     }
 }

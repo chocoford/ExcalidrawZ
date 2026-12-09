@@ -119,8 +119,10 @@ public sealed class DocumentSyncSessionTests
 
         Assert.IsTrue(session.IsDirty);
         Assert.IsFalse(session.IsContentDirty);
+        Assert.IsTrue(session.CanPersistAppState(viewportSave));
         Assert.IsTrue(session.MarkCommitted(viewportSave, snapshotRevision: null, includesContent: false));
         Assert.IsFalse(session.IsDirty);
+        Assert.IsFalse(session.CanPersistAppState(viewportSave));
     }
 
     [TestMethod]
@@ -133,9 +135,32 @@ public sealed class DocumentSyncSessionTests
         DocumentSaveTarget viewportSave = session.CaptureSaveTarget("drawing")!;
         session.MarkChanged("drawing", 2, contentDirty: true);
 
+        Assert.IsFalse(session.CanPersistAppState(viewportSave));
         Assert.IsFalse(session.MarkCommitted(viewportSave, snapshotRevision: null, includesContent: false));
         Assert.IsTrue(session.IsDirty);
         Assert.IsTrue(session.IsContentDirty);
+    }
+
+    [TestMethod]
+    public void DelayedViewportSaveCannotWriteAfterANewerChangeOrFileSwitch()
+    {
+        DocumentSyncSession session = new();
+        session.BeginLoad("first", "first-open", "first.excalidraw");
+        session.TryConfirmLoad("first-open", "first");
+        session.MarkChanged("first", 1, contentDirty: false);
+        DocumentSaveTarget oldViewport = session.CaptureSaveTarget("first.excalidraw")!;
+
+        session.MarkChanged("first", 2, contentDirty: false);
+        DocumentSaveTarget newViewport = session.CaptureSaveTarget("first.excalidraw")!;
+        Assert.IsFalse(session.CanPersistAppState(oldViewport));
+        Assert.IsTrue(session.CanPersistAppState(newViewport));
+
+        session.BeginLoad("second", "second-open", "second.excalidraw");
+        Assert.IsFalse(session.CanPersistAppState(newViewport));
+        session.TryConfirmLoad("second-open", "second");
+        session.MarkChanged("second", 1, contentDirty: false);
+        Assert.IsFalse(session.CanPersistAppState(newViewport));
+        Assert.IsTrue(session.CanPersistAppState(session.CaptureSaveTarget("second.excalidraw")!));
     }
 
     [TestMethod]
@@ -172,6 +197,25 @@ public sealed class DocumentSyncSessionTests
         Assert.IsFalse(session.TryConfirmLoad("target-open", "target"));
         Assert.IsFalse(session.MarkChanged("first", 1));
         Assert.IsFalse(session.MarkChanged("target", 2));
+    }
+
+    [TestMethod]
+    public void FailedLoadRequiresReopeningThePreviousDrawingBeforeItCanBeSavedAgain()
+    {
+        DocumentSyncSession session = new();
+        session.BeginLoad("first", "first-open", "A.excalidraw");
+        Assert.IsTrue(session.TryConfirmLoad("first-open", "first"));
+        session.BeginLoad("target", "target-open", "B.excalidraw");
+
+        session.FailLoad("target-open");
+
+        Assert.IsNull(session.LoadedPath);
+        Assert.IsNull(session.CaptureSaveTarget("A.excalidraw"));
+        Assert.IsFalse(session.MarkChanged("first", 1));
+        session.BeginLoad("retry", "retry-open", "A.excalidraw");
+        session.FailLoad("target-open");
+        Assert.IsTrue(session.TryConfirmLoad("retry-open", "retry"));
+        Assert.AreEqual("retry", session.CaptureSaveTarget("A.excalidraw")?.FileId);
     }
 
     [TestMethod]

@@ -9,6 +9,40 @@ namespace ExcalidrawZ.Storage.Tests;
 public sealed class ProtectedDocumentStoreTests
 {
     [TestMethod]
+    public async Task RecoveringADeletedLockedDrawingKeepsItsCopyEncryptedAndNeverOverwrites()
+    {
+        using TestDirectory directory = new();
+        using ProtectedDocumentStore store = new(new AtomicFileDocumentStore());
+        string source = Path.Combine(directory.Path, "Original.excalidraw");
+        string destination = Path.Combine(directory.Path, "Recovered.excalidraw");
+        string key = LockedContentEnvelope.GenerateRecoveryKey();
+        string drawing = ExcalidrawDocument.CreateEmpty().ToJson();
+        await File.WriteAllTextAsync(source, drawing);
+        await store.LockAsync(source, key, (_, _) => Task.CompletedTask);
+        await store.UnlockAsync(source, key);
+        string? protectionId = (await store.ReadAsync(source)).ProtectionId;
+        Assert.IsNotNull(protectionId);
+        File.Delete(source);
+
+        await File.WriteAllTextAsync(destination, "occupied");
+        await Assert.ThrowsAsync<IOException>(() => store.WriteRecoveredCopyAsync(destination, Encoding.UTF8.GetBytes(drawing), protectionId));
+        Assert.AreEqual("occupied", await File.ReadAllTextAsync(destination));
+        File.Delete(destination);
+
+        string version = await store.WriteRecoveredCopyAsync(destination, Encoding.UTF8.GetBytes(drawing), protectionId);
+        byte[] written = await File.ReadAllBytesAsync(destination);
+        Assert.IsTrue(LockedContentEnvelope.IsLocked(written));
+        Assert.AreEqual(version, DocumentFileAccess.ComputeVersion(written));
+        Assert.AreEqual(drawing, Encoding.UTF8.GetString((await store.ReadAsync(destination)).Content));
+        Assert.IsFalse(File.Exists(source));
+
+        store.RevokeReadAccess();
+        string blocked = Path.Combine(directory.Path, "Blocked.excalidraw");
+        await Assert.ThrowsExactlyAsync<LockedDocumentException>(() => store.WriteRecoveredCopyAsync(blocked, Encoding.UTF8.GetBytes(drawing), protectionId));
+        Assert.IsFalse(File.Exists(blocked));
+    }
+
+    [TestMethod]
     public async Task RevokingReadsImmediatelyDeniesCachedAccessWhilePendingSavesRemainEncrypted()
     {
         using TestDirectory directory = new(); string path = Path.Combine(directory.Path, "A.excalidraw"), key = LockedContentEnvelope.GenerateRecoveryKey();

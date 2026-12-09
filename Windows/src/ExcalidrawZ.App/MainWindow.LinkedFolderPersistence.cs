@@ -26,7 +26,7 @@ public sealed partial class MainWindow
         }
         catch (Exception exception)
         {
-            ViewModel.StatusText = $"Couldn’t restore local folders: {exception.Message}";
+            ViewModel.StatusText = AppText.Format("CouldnTRestoreLocalFolders_3869ff8", exception.Message);
             return;
         }
 
@@ -76,7 +76,7 @@ public sealed partial class MainWindow
             if (item.DataContext is not SidebarLinkedFolderItem folder) continue;
             if (UpdateCloudFolderIndicator(item, folder)) continue;
             bool unavailable = unavailableLinkedFolders.TryGetValue(path, out string? reason);
-            item.Content = unavailable ? $"{folder.DisplayName} (unavailable)" : folder.DisplayName;
+            item.Content = unavailable ? AppText.Format("Unavailable_3cdfb51", folder.DisplayName) : folder.DisplayName;
             ToolTipService.SetToolTip(item, unavailable ? $"{path}\n{reason}" : path);
         }
     }
@@ -85,7 +85,7 @@ public sealed partial class MainWindow
     {
         if (!linkedFolderCatalogLoaded)
         {
-            ViewModel.StatusText = "Couldn’t save local folders because the saved index could not be read. The original index has been retained.";
+            ViewModel.StatusText = AppText.Get("CouldnTSaveLocalFolders_8059b3d");
             return Task.FromResult(false);
         }
         LinkedFolderCatalog snapshot = new()
@@ -111,7 +111,7 @@ public sealed partial class MainWindow
         }
         catch (Exception exception)
         {
-            if (!isDisposed) ViewModel.StatusText = $"Couldn’t save local folders: {exception.Message}";
+            if (!isDisposed) ViewModel.StatusText = AppText.Format("CouldnTSaveLocalFolders_f94ceeb", exception.Message);
             return false;
         }
     }
@@ -144,7 +144,7 @@ public sealed partial class MainWindow
             catch (Exception exception)
             {
                 // The file operation has already succeeded; keep it usable even if indexing fails.
-                if (!isDisposed) ViewModel.StatusText = $"Couldn’t refresh the local folder index: {exception.Message}";
+                if (!isDisposed) ViewModel.StatusText = AppText.Format("CouldnTRefreshTheLocal_ecb7e06", exception.Message);
             }
         }
     }

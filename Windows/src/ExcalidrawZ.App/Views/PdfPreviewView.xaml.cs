@@ -80,7 +80,7 @@ public sealed partial class PdfPreviewView : UserControl, IAsyncDisposable
             writer.DetachStream();
         }
         source.Seek(0);
-        StatusLabel.Text = "Preparing preview...";
+        StatusLabel.Text = AppText.Get("PreparingPreview");
         document = await PdfDocument.LoadFromStreamAsync(source).AsTask(token);
         token.ThrowIfCancellationRequested();
         sourceToken = token;
@@ -98,7 +98,7 @@ public sealed partial class PdfPreviewView : UserControl, IAsyncDisposable
     public void ShowUnavailable(string message, InfoBarSeverity severity = InfoBarSeverity.Warning)
     {
         LoadingRing.IsActive = false;
-        StatusLabel.Text = "Preview unavailable";
+        StatusLabel.Text = AppText.Get("PreviewUnavailable_b99fa6c");
         Placeholder.Visibility = PageImage.Source is null ? Visibility.Visible : Visibility.Collapsed;
         RetryButton.Visibility = Visibility.Visible;
         ShowMessage(message, severity);
@@ -235,7 +235,7 @@ public sealed partial class PdfPreviewView : UserControl, IAsyncDisposable
         {
             if (!closed && generation == version && !token.IsCancellationRequested)
             {
-                ShowUnavailable($"The PDF is ready to save, but its preview could not be displayed. {exception.Message}");
+                ShowUnavailable(AppText.Format("ThePDFIsReadyTo_64c191f", exception.Message));
             }
         }
         finally

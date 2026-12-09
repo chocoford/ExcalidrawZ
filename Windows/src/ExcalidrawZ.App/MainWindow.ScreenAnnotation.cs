@@ -29,7 +29,7 @@ public sealed partial class MainWindow
         try
         {
             annotationShortcut = new(WinRT.Interop.WindowNative.GetWindowHandle(this), desired.AnnotationShortcutModifiers, desired.AnnotationShortcutKey,
-                () => _ = RunMenuActionAsync("Screen annotation", () => StartScreenAnnotationAsync(region: false)));
+                () => _ = RunMenuActionAsync(AppText.Get("ScreenAnnotation_9582e24"), () => StartScreenAnnotationAsync(region: false)));
         }
         catch (Exception exception) { ViewModel.StatusText = exception.Message; }
     }
@@ -56,10 +56,10 @@ public sealed partial class MainWindow
             AuxiliaryCanvasWindow window = new("Screen annotation", async document =>
             {
                 var created = await defaultLibraryDocuments.CreateFromDocumentAsync(document, defaultGroupPath);
-                LoadDefaultLibraryDocuments(); ViewModel.StatusText = "Saved screen annotation to My Files: " + created.DisplayName;
+                LoadDefaultLibraryDocuments(); ViewModel.StatusText = AppText.Get("SavedScreenAnnotationToMy_63ee082") + created.DisplayName;
             }, CanvasKeyboardShortcuts.GetScreenAnnotationTools(preferencesService.Preferences.ToolOrder));
             annotationWindow = window; window.Closed += (_, _) => { if (ReferenceEquals(annotationWindow, window)) annotationWindow = null; };
-            string preparationStage = "Preparing the annotation window";
+            string preparationStage = AppText.Get("PreparingTheAnnotationWindow_dcb7b3c");
             try
             {
                 string displayKey = FormattableString.Invariant($"{displayBounds.X},{displayBounds.Y},{displayBounds.Width},{displayBounds.Height}");
@@ -77,6 +77,7 @@ public sealed partial class MainWindow
                 });
                 window.Activate();
                 preparationStage = "Starting the annotation canvas";
+                window.SetFreehandAutoClose(preferencesService.Preferences.FreehandAutoCloseEnabled);
                 await window.InitializeAsync(CancellationToken.None);
                 preparationStage = "Preparing the live annotation surface";
                 JsonObject scene = JsonNode.Parse(ExcalidrawDocument.CreateEmpty().ToJson())!.AsObject();
@@ -93,9 +94,9 @@ public sealed partial class MainWindow
                 if (!isDisposed)
                 {
                     Activate();
-                    string message = $"{preparationStage} failed.\n\n{exception.Message}";
-                    ViewModel.StatusText = "Screen annotation: " + exception.Message;
-                    await ShowErrorDialogAsync("Couldn’t start screen annotation", message);
+                    string message = AppText.Format("Failed_3c756f0", preparationStage, exception.Message);
+                    ViewModel.StatusText = AppText.Get("ScreenAnnotation_9fb866d") + exception.Message;
+                    await ShowErrorDialogAsync(AppText.Get("CouldnTStartScreenAnnotation_3206949"), message);
                 }
             }
         }
@@ -105,7 +106,7 @@ public sealed partial class MainWindow
     private async Task RecordAnnotationShortcutAsync()
     {
         uint modifiers = preferencesService.Preferences.AnnotationShortcutModifiers, key = preferencesService.Preferences.AnnotationShortcutKey;
-        TextBox recorder = new() { Header = "Press a shortcut with Ctrl, Alt or Windows", IsReadOnly = true, Text = ShortcutLabel(modifiers, key), MinWidth = 280 };
+        TextBox recorder = new() { Header = AppText.Get("PressAShortcutWithCtrl_139d6d0"), IsReadOnly = true, Text = ShortcutLabel(modifiers, key), MinWidth = 280 };
         recorder.KeyDown += (_, args) =>
         {
             args.Handled = true;
@@ -115,7 +116,7 @@ public sealed partial class MainWindow
             if ((captured & 11) == 0) return;
             modifiers = captured; key = (uint)args.Key; recorder.Text = ShortcutLabel(modifiers, key);
         };
-        if (!await ShowCloudFormAsync("Screen annotation shortcut", recorder, "Save")) return;
+        if (!await ShowCloudFormAsync(AppText.Get("ScreenAnnotationShortcut_8850e12"), recorder, AppText.Get("Save"))) return;
         preferencesService.Preferences.AnnotationShortcutEnabled = true; preferencesService.Preferences.AnnotationShortcutModifiers = modifiers; preferencesService.Preferences.AnnotationShortcutKey = key;
         await preferencesService.SaveAsync(); InitializeAnnotationShortcut();
     }

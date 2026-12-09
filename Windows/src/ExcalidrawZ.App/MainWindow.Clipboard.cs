@@ -11,7 +11,7 @@ namespace ExcalidrawZ.App;
 public sealed partial class MainWindow
 {
     private async void NewFileFromClipboard_Click(object sender, RoutedEventArgs args) =>
-        await RunMenuActionAsync("New file from clipboard", CreateFileFromClipboardAsync);
+        await RunMenuActionAsync(AppText.Get("NewFileFromClipboard_f94206f"), CreateFileFromClipboardAsync);
 
     private async Task CreateFileFromClipboardAsync()
     {
@@ -21,13 +21,13 @@ public sealed partial class MainWindow
         {
             DataPackageView clipboard = Clipboard.GetContent();
             if (!clipboard.Contains(StandardDataFormats.Bitmap))
-                throw new InvalidOperationException("Copy an image to the clipboard first.");
+                throw new InvalidOperationException(AppText.Get("CopyAnImageToThe_3fcd254"));
             RandomAccessStreamReference reference = await clipboard.GetBitmapAsync();
             using IRandomAccessStreamWithContentType input = await reference.OpenReadAsync();
-            if (input.Size > 32 * 1024 * 1024) throw new InvalidOperationException("The clipboard image is too large.");
+            if (input.Size > 32 * 1024 * 1024) throw new InvalidOperationException(AppText.Get("TheClipboardImageIsToo_d97e836"));
             BitmapDecoder decoder = await BitmapDecoder.CreateAsync(input);
             if (decoder.PixelWidth > 32768 || decoder.PixelHeight > 32768 || (long)decoder.PixelWidth * decoder.PixelHeight > 64_000_000)
-                throw new InvalidOperationException("The clipboard image is too large.");
+                throw new InvalidOperationException(AppText.Get("TheClipboardImageIsToo_d97e836"));
             using SoftwareBitmap bitmap = await decoder.GetSoftwareBitmapAsync();
             using InMemoryRandomAccessStream output = new();
             BitmapEncoder encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, output);
@@ -37,7 +37,7 @@ public sealed partial class MainWindow
             stream.Position = 0;
             byte[] png = new byte[checked((int)output.Size)];
             await stream.ReadExactlyAsync(png);
-            if (isDisposed || !await FlushCurrentDocumentAsync("newFileFromClipboard")) return;
+            if (isDisposed || !await FlushCurrentDocumentAsync()) return;
             ExcalidrawDocument document = ImageDrawingFactory.Create(png, bitmap.PixelWidth is > 0 ? (uint)bitmap.PixelWidth : 0,
                 (uint)bitmap.PixelHeight, JsonNode.Parse(preferencesService.Preferences.CreateInitialAppState().GetRawText())!.AsObject());
             InvalidateCurrentDocumentCoverIfNeeded();

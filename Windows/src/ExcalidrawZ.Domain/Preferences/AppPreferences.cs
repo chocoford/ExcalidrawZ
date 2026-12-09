@@ -5,6 +5,10 @@ namespace ExcalidrawZ.Domain.Preferences;
 
 public sealed class AppPreferences
 {
+    public AiByokProfile[] AiByokProfiles { get; set; } = [];
+    public string? SelectedAiByokProfile { get; set; }
+    public bool AiOptimizedByok { get; set; }
+    public string? AiSchemeDefaultProfile { get; set; }
     public static IReadOnlyList<string> DefaultToolOrder { get; } = Array.AsReadOnly(new[]
     {
         "selection", "rectangle", "diamond", "ellipse", "arrow", "line", "freedraw", "text",
@@ -22,6 +26,7 @@ public sealed class AppPreferences
     public bool McpOptimized { get; set; }
     public int McpPort { get; set; } = 8490;
     public string? McpReadMe { get; set; }
+    public HashSet<string> AutomationExcludedDrawings { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public bool AnnotationShortcutEnabled { get; set; } = true;
     public uint AnnotationShortcutModifiers { get; set; } = 3;
     public uint AnnotationShortcutKey { get; set; } = 65;
@@ -36,10 +41,19 @@ public sealed class AppPreferences
     public Dictionary<string, long> FileRanks { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, long> FolderRanks { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public string[] ToolOrder { get; set; } = DefaultToolOrder.ToArray();
+    public bool FreehandAutoCloseEnabled { get; set; } = true;
     public JsonObject DrawingDefaults { get; set; } = new();
 
     public void Normalize()
     {
+        AiByokProfiles = (AiByokProfiles ?? []).Where(profile => profile is not null && Guid.TryParseExact(profile.Id, "N", out _) &&
+            profile.BaseUrl is not null && profile.Provider is not null && !string.IsNullOrEmpty(profile.Model))
+            .DistinctBy(profile => profile.Id).ToArray();
+        if (!AiByokProfiles.Any(profile => profile.Id == SelectedAiByokProfile))
+        {
+            SelectedAiByokProfile = null;
+            AiOptimizedByok = false;
+        }
         AppTheme = NormalizeTheme(AppTheme);
         ViewerPointerColor = ViewerPointerColor is { Length: 7 } && ViewerPointerColor[0] == '#' && ViewerPointerColor.Skip(1).All(Uri.IsHexDigit)
             ? ViewerPointerColor.ToLowerInvariant() : "#ffa8a8";
@@ -51,6 +65,7 @@ public sealed class AppPreferences
         DismissedFeatureTips = (DismissedFeatureTips ?? []).Where(id => !string.IsNullOrWhiteSpace(id) && id.Length <= 100).Distinct(StringComparer.Ordinal).Take(100).ToArray();
         McpPort = McpPort is >= 1024 and <= 65535 ? McpPort : 8490;
         if (McpReadMe?.Length > 256 * 1024) McpReadMe = null;
+        AutomationExcludedDrawings = (AutomationExcludedDrawings ?? []).Where(path => !string.IsNullOrWhiteSpace(path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         AnnotationShortcutModifiers &= 15;
         if (AnnotationShortcutKey is 0 or > 255) AnnotationShortcutKey = 65;
         AnnotationSave ??= new();

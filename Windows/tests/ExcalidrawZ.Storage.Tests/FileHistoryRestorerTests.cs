@@ -48,6 +48,25 @@ public sealed class FileHistoryRestorerTests
     }
 
     [TestMethod]
+    public async Task ClosedDrawingRestoreWritesOnlyItsTargetAndRetainsTheRecoveryAnchor()
+    {
+        var original = await WriteOriginalAsync();
+        string activeDrawing = Path.Combine(directory, "Active.excalidraw");
+        await File.WriteAllTextAsync(activeDrawing, Original.ToJson());
+        using FileHistoryStore history = new(HistoryPath);
+        FileHistoryRestorer restorer = new(history, new AtomicFileDocumentStore());
+
+        await restorer.RestoreAsync(DrawingPath, Earlier, original.Version);
+
+        Assert.AreEqual(Earlier.ToJson(), await File.ReadAllTextAsync(DrawingPath));
+        Assert.AreEqual(Original.ToJson(), await File.ReadAllTextAsync(activeDrawing));
+        var checkpoint = (await history.LoadAsync(DrawingPath)).Single();
+        Assert.IsTrue(JsonElement.DeepEquals(Original.Root, (await history.ReadDocumentAsync(DrawingPath, checkpoint)).Root));
+        await Assert.ThrowsAsync<DocumentFileConflictException>(() => restorer.RestoreAsync(DrawingPath, Original, original.Version));
+        Assert.AreEqual(Earlier.ToJson(), await File.ReadAllTextAsync(DrawingPath));
+    }
+
+    [TestMethod]
     public async Task ExistingCompleteRecoveryAnchorIsNotDuplicated()
     {
         var original = await WriteOriginalAsync();
@@ -59,15 +78,20 @@ public sealed class FileHistoryRestorerTests
     }
 
     [TestMethod]
-    public async Task MissingRecoveryPayloadIsReplacedBeforeRestoring()
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task UnusableRecoveryPayloadIsReplacedBeforeRestoring(bool corrupt)
     {
         var original = await WriteOriginalAsync();
         using FileHistoryStore history = new(HistoryPath);
         var checkpoint = await history.RecordAsync(DrawingPath, Original);
-        File.Delete(Path.Combine(HistoryPath, "snapshots", $"{checkpoint.ContentId:N}.excalidraw"));
+        string path = Path.Combine(HistoryPath, "snapshots", $"{checkpoint.ContentId:N}.excalidraw");
+        if (corrupt) File.WriteAllText(path, "corrupt snapshot");
+        else File.Delete(path);
         FileHistoryRestorer restorer = new(history, new AtomicFileDocumentStore());
         await restorer.RestoreAsync(DrawingPath, Earlier, original.Version, (_, _) => Task.CompletedTask);
         var recovery = (await history.LoadAsync(DrawingPath))[0];
+        Assert.AreNotEqual(checkpoint.ContentId, recovery.ContentId);
         Assert.IsTrue(JsonElement.DeepEquals(Original.Root, (await history.ReadDocumentAsync(DrawingPath, recovery)).Root));
     }
 

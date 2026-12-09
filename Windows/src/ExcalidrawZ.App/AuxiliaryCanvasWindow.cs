@@ -28,6 +28,8 @@ public sealed partial class AuxiliaryCanvasWindow : Window, IDisposable
     private readonly IReadOnlyList<string> toolOrder;
     private readonly Dictionary<string, Button> toolButtons = new(StringComparer.Ordinal);
     private bool hasLoadedDocument;
+    private bool supportsFreehandAutoClose;
+    private bool freehandAutoCloseEnabled = true;
     private ScreenAnnotationPresentation? annotationPresentation;
     private bool closed;
     public bool IsClosed => closed;
@@ -36,7 +38,7 @@ public sealed partial class AuxiliaryCanvasWindow : Window, IDisposable
 
     public AuxiliaryCanvasWindow(string title, Func<ExcalidrawDocument, Task>? save, IReadOnlyList<string>? orderedTools = null)
     {
-        this.save = save; Title = title + " — ExcalidrawZ"; host = new(view);
+        this.save = save; Title = title + AppText.Get("ExcalidrawZ_05ea93a"); host = new(view);
         toolOrder = orderedTools?.ToArray() ?? ["selection", "rectangle", "ellipse", "arrow", "freedraw", "text", "eraser", "hand"];
         root.Background = (Brush)Application.Current.Resources["ApplicationPageBackgroundThemeBrush"];
         toolbar = new() { ColumnDefinitions = { new() { Width = new GridLength(1, GridUnitType.Star) }, new() { Width = GridLength.Auto } }, Padding = new Thickness(8), ColumnSpacing = 8 };
@@ -59,11 +61,11 @@ public sealed partial class AuxiliaryCanvasWindow : Window, IDisposable
         }
         ScrollViewer toolScroll = new() { Content = tools, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled };
         toolbar.Children.Add(toolScroll);
-        Button add = new() { Content = "Save to My Files", Style = (Style)Application.Current.Resources["AccentButtonStyle"], IsEnabled = save is not null };
+        Button add = new() { Content = AppText.Get("SaveToMyFiles_8a42ecf"), Style = (Style)Application.Current.Resources["AccentButtonStyle"], IsEnabled = save is not null };
         add.Click += async (_, _) =>
         {
             add.IsEnabled = false;
-            try { if (this.save is not null) await this.save(ExcalidrawDocument.Parse((await SnapshotAsync(cancellation.Token)).ToJsonString())); status.Message = "Saved to My Files."; status.Severity = InfoBarSeverity.Success; status.IsOpen = true; }
+            try { if (this.save is not null) await this.save(ExcalidrawDocument.Parse((await SnapshotAsync(cancellation.Token)).ToJsonString())); status.Message = AppText.Get("SavedToMyFiles_74c1118"); status.Severity = InfoBarSeverity.Success; status.IsOpen = true; }
             catch (Exception exception) { if (!closed) { status.Message = exception.Message; status.Severity = InfoBarSeverity.Error; status.IsOpen = true; } }
             finally { if (!closed) { add.IsEnabled = this.save is not null; if (annotationPresentation is not null) view.Focus(FocusState.Programmatic); } }
         };
@@ -71,7 +73,12 @@ public sealed partial class AuxiliaryCanvasWindow : Window, IDisposable
         Grid.SetRow(status, 2); root.Children.Add(status); Content = root;
         host.MessageReceived += (_, message) =>
         {
-            if (message.EventName == BridgeEvents.CanvasReady) ready.TrySetResult();
+            if (message.EventName == BridgeEvents.CanvasReady)
+            {
+                supportsFreehandAutoClose = message.HasCapability(BridgeEvents.SetFreehandAutoClose);
+                SetFreehandAutoClose(freehandAutoCloseEnabled);
+                ready.TrySetResult();
+            }
             else if (message.EventName == BridgeEvents.DocumentChanged) SceneChanged?.Invoke(this, EventArgs.Empty);
             else if (message.EventName == BridgeEvents.KeyboardAction && hasLoadedDocument && !annotationBusy)
             {
@@ -109,10 +116,18 @@ public sealed partial class AuxiliaryCanvasWindow : Window, IDisposable
         Closed += (_, _) => Dispose(); AppWindow.Resize(new SizeInt32(960, 680));
     }
 
+    internal void SetFreehandAutoClose(bool enabled)
+    {
+        freehandAutoCloseEnabled = enabled;
+        if (!closed && supportsFreehandAutoClose)
+            host.Send(BridgeMessage.Create(BridgeEvents.SetFreehandAutoClose, new { enabled }));
+    }
+
     public async Task InitializeAsync(CancellationToken token)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, cancellation.Token);
-        await host.InitializeAsync(Path.Combine(AppContext.BaseDirectory, "CanvasContent"), port: 0, screenAnnotation: annotationPresentation is not null);
+        await host.InitializeAsync(Path.Combine(AppContext.BaseDirectory, "CanvasContent"), port: 0,
+            screenAnnotation: annotationPresentation is not null, language: AppText.CanvasLanguage);
         await ready.Task.WaitAsync(TimeSpan.FromSeconds(30), linked.Token);
         if (annotationPresentation is null)
             await LoadAsync(JsonNode.Parse(ExcalidrawDocument.CreateEmpty().ToJson())!.AsObject(), linked.Token);
@@ -194,7 +209,7 @@ public sealed partial class AuxiliaryCanvasWindow : Window, IDisposable
         JsonObject document = annotationDocument ?? await SnapshotAsync(token);
         if (annotationToolbar is not null)
         {
-            if (annotationDocument is null) throw new InvalidOperationException("An annotation export requires its captured desktop background.");
+            if (annotationDocument is null) throw new InvalidOperationException(AppText.Get("AnAnnotationExportRequiresIts_b3c3a12"));
             var rendered = await host.Client.RequestAsync(BridgeMessage.Create(BridgeEvents.RequestPreview, new { document, theme = "light", fitToElements = false }),
                 BridgeEvents.DocumentPreview, TimeSpan.FromSeconds(60), token);
             return DecodeImage(rendered.GetProperty("blobData").GetString()!);

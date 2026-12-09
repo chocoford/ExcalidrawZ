@@ -15,7 +15,7 @@ public sealed partial class MainWindow
     private async Task<bool> ReviewCloudConflictAsync(CloudSyncSession session, Guid id, Func<bool> isCurrent)
     {
         if (isDisposed || cloudConflictSheetOpen || !isCurrent()) return false;
-        if (!await FlushCurrentDocumentAsync("cloudConflict") || !await FlushPresentationSettingsAsync() || isDisposed) return false;
+        if (!await FlushCurrentDocumentAsync() || !await FlushPresentationSettingsAsync() || isDisposed) return false;
         using CancellationTokenSource lifetime = CancellationTokenSource.CreateLinkedTokenSource(session.Cancellation.Token);
         var pending = (await session.Synchronizer.ListConflictsAsync(lifetime.Token)).FirstOrDefault(item => item.Id == id);
         if (pending is null || cloudConflictSheetOpen || isDisposed || !isCurrent()) return false;
@@ -51,7 +51,7 @@ public sealed partial class MainWindow
                 if (snapshot is null) return; content.SetBusy(true);
                 try { await session.Synchronizer.ResolveConflictAsync(snapshot, choice, lifetime.Token); resolved = true; dialog.Hide(); }
                 catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
-                catch (Exception failure) { if (!lifetime.IsCancellationRequested) content.ShowError(failure is CloudConflictException ? "One of the versions changed. Refresh the versions before choosing again." : failure.Message); snapshot = null; }
+                catch (Exception failure) { if (!lifetime.IsCancellationRequested) content.ShowError(failure is CloudConflictException ? AppText.Get("OneOfTheVersionsChanged_4b6b346") : failure.Message); snapshot = null; }
                 finally { if (!lifetime.IsCancellationRequested) content.SetBusy(false); }
             }
             content.Loaded += (_, _) => work.Add(Load());
@@ -69,7 +69,7 @@ public sealed partial class MainWindow
         if (resolved && !isDisposed && !session.Cancellation.IsCancellationRequested)
         {
             session.PendingConflicts = await session.Synchronizer.ListConflictsAsync(session.Cancellation.Token);
-            session.NextAttempt = DateTimeOffset.MinValue; ViewModel.StatusText = "Cloud conflict resolved";
+            session.NextAttempt = DateTimeOffset.MinValue; ViewModel.StatusText = AppText.Get("CloudConflictResolved_802bb83");
             string path = Path.GetFullPath(Path.Combine(session.Synchronizer.CacheRoot, pending.RelativePath.Replace('/', Path.DirectorySeparatorChar)));
             if (!File.Exists(path))
             {
@@ -93,9 +93,14 @@ public sealed partial class MainWindow
         var session = CloudSessionForPath(path);
         if (session is null) return CloudConflictReview.None;
         var pending = await session.Synchronizer.ListConflictsAsync(session.Cancellation.Token);
-        string relative = Path.GetRelativePath(session.Synchronizer.CacheRoot, path).Replace('\\', '/');
-        var conflict = pending.FirstOrDefault(item => item.RelativePath.Equals(relative, StringComparison.OrdinalIgnoreCase));
+        var conflict = FindCloudConflict(session, path, pending);
         if (conflict is null) return CloudConflictReview.None;
         return await ReviewCloudConflictAsync(session, conflict.Id, isCurrent) ? CloudConflictReview.Resolved : CloudConflictReview.Unresolved;
+    }
+
+    private static CloudPendingConflict? FindCloudConflict(CloudSyncSession session, string path, IReadOnlyList<CloudPendingConflict> conflicts)
+    {
+        string relative = Path.GetRelativePath(session.Synchronizer.CacheRoot, path).Replace('\\', '/');
+        return conflicts.FirstOrDefault(item => item.RelativePath.Equals(relative, StringComparison.OrdinalIgnoreCase));
     }
 }

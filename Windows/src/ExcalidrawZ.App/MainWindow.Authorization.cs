@@ -22,7 +22,7 @@ public sealed partial class MainWindow
 
     private async Task<T> AuthorizeInBrowserAsync<T>(string provider, Func<Func<Uri, Task>, CancellationToken, Task<T>> authorize, CancellationToken token = default)
     {
-        if (authorizationCancellation is not null) throw new InvalidOperationException("Finish or cancel the current sign-in attempt first.");
+        if (authorizationCancellation is not null) throw new InvalidOperationException(AppText.Get("FinishOrCancelTheCurrent_d11a0cb"));
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token, authorizationLifetime.Token);
         OAuthConnectionView content = new(provider);
         content.Width = Math.Max(220, Math.Min(360, RootGrid.XamlRoot.Size.Width - 112));
@@ -50,9 +50,9 @@ public sealed partial class MainWindow
                 {
                     var result = await authorize(async uri =>
                     {
-                        if (!await Windows.System.Launcher.LaunchUriAsync(uri)) throw new IOException("Windows could not open the sign-in page. Check your default browser and try again.");
+                        if (!await Windows.System.Launcher.LaunchUriAsync(uri)) throw new IOException(AppText.Get("WindowsCouldNotOpenThe_2c1de7e"));
                     }, cancellation.Token);
-                    ViewModel.StatusText = provider + " authorized"; return result;
+                    ViewModel.StatusText = provider + AppText.Get("Authorized_431cc27"); return result;
                 }
                 catch (OperationCanceledException) { throw; }
                 catch (Exception exception)
@@ -64,7 +64,7 @@ public sealed partial class MainWindow
             }
         }
         catch (OperationCanceledException)
-        { if (!isDisposed) ViewModel.StatusText = "Connection cancelled"; throw; }
+        { if (!isDisposed) ViewModel.StatusText = AppText.Get("ConnectionCancelled_5f24f65"); throw; }
         finally
         {
             try
@@ -82,9 +82,9 @@ public sealed partial class MainWindow
         if (AppWindow.Presenter is OverlappedPresenter presenter && presenter.State == OverlappedPresenterState.Minimized) presenter.Restore();
         Activate();
         if (notification.Status == NativeOAuthCallbackStatus.Accepted)
-        { authorizationView?.Completing(); ViewModel.StatusText = "Finishing account connection…"; }
+        { authorizationView?.Completing(); ViewModel.StatusText = AppText.Get("FinishingAccountConnection_ec8549e"); }
         else if (notification.Status is NativeOAuthCallbackStatus.Expired or NativeOAuthCallbackStatus.Invalid)
-        { authorizationView?.ShowExpiredLink(); ViewModel.StatusText = "This sign-in link is no longer active. Use the current authorization page or connect again."; }
+        { authorizationView?.ShowExpiredLink(); ViewModel.StatusText = AppText.Get("ThisSignInLinkIs_f6727bc"); }
     }
 
     internal void NotifyAuthorizationStartup(string message)
@@ -93,7 +93,7 @@ public sealed partial class MainWindow
         {
             if (isDisposed) return;
             ViewModel.StatusText = message;
-            _ = ShowErrorDialogAsync("Account connection", message);
+            _ = ShowErrorDialogAsync(AppText.Get("AccountConnection_556c90d"), message);
         }
         if (RootGrid.XamlRoot is not null) DispatcherQueue.TryEnqueue(Notify);
         else

@@ -27,9 +27,14 @@
   let shouldHandleKeyboard = true;
   let documentMetadata = {};
   let loadedFileId = null;
+  let documentOpenQueue = null;
   let isInsertingContent = false;
   let mathRuntimePromise;
   const snapshotRequests = new Map();
+  const snapshotContextChanged = "The requested snapshot does not match the loaded document.";
+  const ensureSnapshotContext = fileId => {
+    if (isApplyingDocument || !hasDocument || fileId !== loadedFileId) throw new Error(snapshotContextChanged);
+  };
   const systemThemeQuery = window.matchMedia("(prefers-color-scheme: dark)");
   let followsSystemTheme = false;
   const toolbarActions = {
@@ -292,6 +297,7 @@
           "canvas.keyboardAction",
           "canvas.preferences",
           "canvas.drawingSettings",
+          ...(typeof window.excalidrawZHelper?.setFreehandAutoCloseEnabled === "function" ? ["canvas.setFreehandAutoClose"] : []),
           "canvas.search",
           "canvas.insertContent",
           "canvas.requestMermaidPreview",
@@ -536,10 +542,11 @@
     // Use the same core scene-application API directly, preserving the native viewport.
     const release = helper._beginStateChangeSuppression?.();
     try {
+      const setFileId = () => { helper.currentFileId = fileId; };
       const result = await api._excalidrawZ.applyFileScene({
         elements: [], appState: document.appState ?? {}, files: {},
-      });
-      helper.currentFileId = fileId;
+      }, setFileId);
+      setFileId();
       return { ...result, fileId, requestId };
     } finally { release?.(); }
   };
@@ -894,7 +901,13 @@
           if (payload.contextId !== context || !api || isApplyingDocument || isInsertingContent || !Array.isArray(payload.ops) || payload.ops.length > 200)
             throw new Error("The canvas changed or the operation batch is invalid.");
           const original = JSON.stringify(api.getSceneElementsIncludingDeleted?.() ?? api.getSceneElements());
-          let elements = JSON.parse(original); const files = Object.create(null), createdIds = [];
+          let elements = payload.replace === true ? [] : JSON.parse(original);
+          const files = Object.create(null), createdIds = [];
+          const view = api.getAppState?.() ?? {};
+          const viewZoom = view.zoom?.value ?? 1;
+          const viewportWidth = () => view.width ?? globalThis.innerWidth ?? 960;
+          const viewportHeight = () => view.height ?? globalThis.innerHeight ?? 680;
+          let nextView;
           const number = (value, fallback = 0) => { const result = value ?? fallback; if (typeof result !== "number" || !Number.isFinite(result) || Math.abs(result) > 10000000) throw new Error("Use finite drawing coordinates within the canvas limits."); return result; };
           const find = id => { const element = elements.find(item => item.id === id && !item.isDeleted); if (!element) throw new Error(`Element not found: ${id}`); return element; };
           const touch = item => { item.version = (item.version ?? 0) + 1; item.versionNonce = Math.floor(Math.random() * 2147483647); item.updated = Date.now(); };
@@ -904,6 +917,11 @@
             for (const key of ["strokeWidth","roughness","opacity","fontSize","fontFamily"]) if (result[key] !== undefined) result[key] = number(result[key]);
             if (result.opacity !== undefined && (result.opacity < 0 || result.opacity > 100) || result.fontSize !== undefined && (result.fontSize < 1 || result.fontSize > 1000)) throw new Error("Invalid drawing style.");
             return result;
+          };
+          const shapeStyle = (preset, value) => {
+            const colors = preset === "accent" ? {strokeColor:"#1d4ed8",backgroundColor:"#dbeafe"} :
+              preset === "note" ? {strokeColor:"#92400e",backgroundColor:"#fef3c7"} : {};
+            return style({strokeWidth:2, roughness:1, opacity:100, fontSize:20, fontFamily:5, ...colors, ...value});
           };
           const addFiles = input => { for (const [id,file] of Object.entries(input ?? {})) {
             if (["__proto__","constructor","prototype"].includes(id) || !file || file.id !== id || typeof file.dataURL !== "string" || !/^data:image\/(png|jpeg|webp|gif|svg\+xml);base64,/i.test(file.dataURL) || file.dataURL.length > 32000000) throw new Error("Image files must contain inline image data and a matching identifier.");
@@ -916,11 +934,55 @@
               for (const [x,y] of [[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]]) { xs.push(cx+x*c-y*s); ys.push(cy+x*s+y*c); } }
             return {x:Math.min(...xs),y:Math.min(...ys),width:Math.max(...xs)-Math.min(...xs),height:Math.max(...ys)-Math.min(...ys)};
           };
+          const placement = (position, area, previous, autoRight = false) => {
+            if (typeof position === "object") {
+              const anchor = position.anchor ?? "top-left";
+              if (!["top-left", "center"].includes(anchor) || position.x == null || position.y == null)
+                throw new Error("Use a position with x and y and a valid anchor.");
+              return {x:number(position.x) - (anchor === "center" ? area.width / 2 : 0),
+                y:number(position.y) - (anchor === "center" ? area.height / 2 : 0)};
+            }
+            if (!["auto", "viewport-center", "scene-center"].includes(position)) throw new Error("Use a valid position.");
+            const scene = previous.filter(item => !item.isDeleted);
+            if (position === "auto" && autoRight && scene.length) {
+              const box = bounds(scene);
+              return {x:box.x + box.width + 40, y:box.y};
+            }
+            const target = position === "scene-center" && scene.length ? bounds(scene) : {
+              x:-(view.scrollX ?? 0), y:-(view.scrollY ?? 0), width:viewportWidth() / viewZoom, height:viewportHeight() / viewZoom,
+            };
+            return {x:target.x + (target.width - area.width) / 2, y:target.y + (target.height - area.height) / 2};
+          };
+          const placeElements = (added, position, previous, autoRight) => {
+            if (!added.length) return;
+            const box = bounds(added), target = placement(position, box, previous, autoRight);
+            for (const item of added) { item.x += target.x - box.x; item.y += target.y - box.y; }
+          };
+          const focusElements = (focus, added) => {
+            if (!focus || !added.length) return;
+            const area = bounds(added);
+            const factor = number(focus?.viewportZoomFactor, 1);
+            if (factor <= 0) throw new Error("The viewport zoom factor must be positive.");
+            const zoom = Math.max(0.1, Math.min(30, viewZoom * factor));
+            nextView = {zoom: {value:zoom}, scrollX:viewportWidth() / (2 * zoom) - area.x - area.width / 2,
+              scrollY:viewportHeight() / (2 * zoom) - area.y - area.height / 2};
+          };
           const add = async (skeleton, options = {}) => {
             if (!Array.isArray(skeleton) || skeleton.length > 5000) throw new Error("Expected an element array.");
             const normalized = skeleton.map(item => {
               if (!item || typeof item !== "object" || !["rectangle","diamond","ellipse","line","arrow","freedraw","text","image","frame","embeddable"].includes(item.type)) throw new Error("Unsupported drawing element.");
               const result = {...item, ...style(item.style)}; delete result.style;
+              if (result.type === "image" && result.source != null) {
+                const source = result.source;
+                const dataURL = source.kind === "dataURL" ? source.dataURL :
+                  source.kind === "base64" ? `data:${source.mimeType};base64,${source.data}` : null;
+                if (!dataURL) throw new Error("Use inline image data or a matching image file entry.");
+                const id = crypto.randomUUID();
+                addFiles({[id]: {id, dataURL, mimeType:dataURL.slice(5, dataURL.indexOf(";")), created:Date.now()}});
+                result.fileId = id;
+                result.status = "saved";
+                delete result.source;
+              }
               for (const key of ["x","y","width","height"]) if (result[key] !== undefined) result[key] = number(result[key]);
               if (result.width < 0 || result.height < 0) throw new Error("Element dimensions cannot be negative.");
               if (typeof result.label === "string") result.label = {text:result.label,textAlign:"center",verticalAlign:"middle"};
@@ -937,14 +999,28 @@
             switch (op.op) {
               case "add": {
                 const input = typeof op.elements === "string" ? JSON.parse(op.elements) : op.elements;
+                const previous = elements.slice();
                 const added = await add(input, {layout:op.layout,layoutOptions:op.layoutOptions,regenerateIds:op.regenerateIds === true}); addFiles(op.files);
-                if (op.position && typeof op.position === "object") { const b=bounds(added); for(const item of added){item.x+=number(op.position.x)-b.x;item.y+=number(op.position.y)-b.y;} }
-                if (op.place?.relativeToId) { const base = find(op.place.relativeToId), b = bounds(added), gap = number(op.place.gap,40); let x=base.x+base.width+gap, y=base.y;
+                if (op.position != null) placeElements(added, op.position, previous, true);
+                else if (op.place?.relativeToId) { const base = find(op.place.relativeToId), b = bounds(added), gap = number(op.place.gap,40); let x=base.x+base.width+gap, y=base.y;
                   if (op.place.position === "left") x=base.x-b.width-gap; else if (op.place.position === "above") {x=base.x;y=base.y-b.height-gap;} else if (op.place.position === "below") {x=base.x;y=base.y+base.height+gap;}
                   for (const item of added) { item.x += x-b.x; item.y += y-b.y; } }
+                focusElements(op.focus, added);
                 break;
               }
-              case "addLabeledShape": await add([{type:op.shape??"rectangle",id:op.id,x:number(op.x),y:number(op.y),width:number(op.width,180),height:number(op.height,80),label:{text:op.text??"",textAlign:"center",verticalAlign:"middle"},...style(op.style)}]); break;
+              case "addLabeledShape": {
+                if (typeof op.text !== "string" || !op.text.trim()) throw new Error("Enter a label for the shape.");
+                const preset = shapeStyle(op.stylePreset, op.style);
+                const lines = op.text.split("\n");
+                const width = Math.max(120, Math.max(...lines.map(line => line.length)) * (preset.fontSize * 0.65) + 40);
+                const height = Math.max(64, lines.length * (preset.fontSize * 1.25) + 32);
+                const existing = elements.filter(item => !item.isDeleted);
+                const area = existing.length ? bounds(existing) : {x:-40,y:0,width:0};
+                await add([{type:op.shape??"rectangle",x:number(op.x,area.x+area.width+40),y:number(op.y,area.y),
+                  width:number(op.width,width),height:number(op.height,height),
+                  label:{text:op.text,textAlign:"center",verticalAlign:"middle",fontSize:preset.fontSize,fontFamily:preset.fontFamily},...preset}]);
+                break;
+              }
               case "update": {
                 const item = find(op.id), patch = op.patch ?? {};
                 Object.assign(item, style(patch.style));
@@ -958,31 +1034,84 @@
               }
               case "move": { const item=find(op.id), dx=number(op.dx),dy=number(op.dy); item.x+=dx;item.y+=dy;touch(item); for(const bound of elements.filter(text=>text.type==="text"&&text.containerId===item.id)){bound.x+=dx;bound.y+=dy;touch(bound);} break; }
               case "resize": { const item=find(op.id), w=number(op.width,item.width+number(op.dw)),h=number(op.height,item.height+number(op.dh)); if(w<0||h<0)throw new Error("Element dimensions cannot be negative.");
-                if(op.anchor==="center"){item.x+=(item.width-w)/2;item.y+=(item.height-h)/2;} if(item.points){const sx=item.width?w/item.width:1,sy=item.height?h/item.height:1;item.points=item.points.map(([x,y])=>[x*sx,y*sy]);} item.width=w;item.height=h;touch(item);break; }
+                const anchor = op.anchor ?? "topLeft";
+                if (!["center","topLeft","topRight","bottomLeft","bottomRight"].includes(anchor)) throw new Error("Invalid resize anchor.");
+                if(anchor==="center"){item.x+=(item.width-w)/2;item.y+=(item.height-h)/2;}
+                if(anchor.endsWith("Right"))item.x+=item.width-w;
+                if(anchor.startsWith("bottom"))item.y+=item.height-h;
+                if(item.points){const sx=item.width?w/item.width:1,sy=item.height?h/item.height:1;item.points=item.points.map(([x,y])=>[x*sx,y*sy]);} item.width=w;item.height=h;touch(item);break; }
               case "delete": { const item=find(op.id);item.isDeleted=true;touch(item);for(const child of elements){if(child.containerId===item.id){child.isDeleted=true;touch(child);}if(child.frameId===item.id){child.frameId=null;touch(child);}}break; }
               case "wrap": case "createFrame": { const targets=(op.targetIds??[]).map(find), b=bounds(targets), padding=number(op.padding,24), type=op.op==="createFrame"?"frame":op.shape??"rectangle";
-                const added=await add([{type,x:b.x-padding,y:b.y-padding,width:b.width+2*padding,height:b.height+2*padding,name:op.name,label:op.label?{text:op.label}:undefined,...style(op.style)}]); const wrapper=added.find(item=>item.type===type);
+                const preset = shapeStyle(op.stylePreset, op.style);
+                const skeleton = [{type,x:b.x-padding,y:b.y-padding,width:b.width+2*padding,height:b.height+2*padding,name:op.name,...preset}];
+                if (typeof op.label === "string" && op.label.trim()) {
+                  const above = op.labelPosition === "above";
+                  skeleton.push({type:"text", text:op.label,x:b.x-padding+(above?0:8),
+                    y:b.y-padding+(above?-preset.fontSize-8:8),fontSize:preset.fontSize,fontFamily:preset.fontFamily,
+                    strokeColor:preset.strokeColor});
+                }
+                const added=await add(skeleton); const wrapper=added.find(item=>item.type===type);
                 if(type==="frame")for(const target of targets){target.frameId=wrapper.id;touch(target);} else {const group=crypto.randomUUID();for(const target of [...targets,...added]){target.groupIds=[...(target.groupIds??[]),group];touch(target);}}
                 elements=elements.filter(item=>!added.includes(item));const index=Math.min(...targets.map(item=>elements.indexOf(item)));elements.splice(Math.max(0,index),0,...added);break; }
               case "setFrame": { if(op.frameId!==null&&find(op.frameId).type!=="frame")throw new Error("Choose a frame element.");for(const id of op.targetIds??[]){const item=find(id);if(item.id===op.frameId||item.type==="frame")throw new Error("Frames cannot contain themselves or other frames.");item.frameId=op.frameId;touch(item);}break; }
               case "connect": { const from=find(op.from),to=find(op.to),fx=from.x+from.width/2,fy=from.y+from.height/2,tx=to.x+to.width/2,ty=to.y+to.height/2,dx=tx-fx,dy=ty-fy;
                 const edge=item=>Math.min(Math.abs(dx)>0?item.width/2/Math.abs(dx):Infinity,Math.abs(dy)>0?item.height/2/Math.abs(dy):Infinity);
                 const a=Math.min(edge(from),0.45),b=Math.min(edge(to),0.45),x=fx+dx*a,y=fy+dy*a,ex=tx-dx*b,ey=ty-dy*b;
-                const [arrow]=await add([{type:"arrow",x,y,width:Math.abs(ex-x),height:Math.abs(ey-y),points:[[0,0],[ex-x,ey-y]],endArrowhead:"arrow",...style(op.arrow)}]);arrow.startBinding={elementId:from.id,focus:0,gap:0};arrow.endBinding={elementId:to.id,focus:0,gap:0};
+                const settings = op.arrow ?? {};
+                const [arrow]=await add([{type:"arrow",x,y,width:Math.abs(ex-x),height:Math.abs(ey-y),points:[[0,0],[ex-x,ey-y]],
+                  startArrowhead: Object.hasOwn(settings,"startArrowhead") ? settings.startArrowhead : null,
+                  endArrowhead: Object.hasOwn(settings,"endArrowhead") ? settings.endArrowhead : "arrow",
+                  label: settings.label, elbowed: settings.elbowed === true, ...style(settings)}]);
+                arrow.startBinding={elementId:from.id,focus:0,gap:0};arrow.endBinding={elementId:to.id,focus:0,gap:0};
                 for(const item of [from,to]){item.boundElements=[...(item.boundElements??[]),{id:arrow.id,type:"arrow"}];touch(item);}break; }
-              case "mermaid": { const convert=helper.mermaidToElements??helper.convertMermaidToExcalidraw;if(typeof convert!=="function")throw new Error("Mermaid conversion is unavailable.");const result=await convert.call(helper,op.definition);const offset=typeof op.position==="object"?op.position:{x:0,y:0};
-                await add(result.elements.map(item=>({...item,x:item.x+number(offset.x),y:item.y+number(offset.y)})));addFiles(result.files);break; }
-              case "latex": { const math=await(await mathRenderer()).render({workspace:"formula",source:op.latex,color:op.color??"#1e1e1e"}),id=crypto.randomUUID();
-                files[id]={id,mimeType:"image/svg+xml",dataURL:"data:image/svg+xml;base64,"+btoa(unescape(encodeURIComponent(math.svg))),created:Date.now()};await add([{type:"image",x:number(op.x),y:number(op.y),width:math.width,height:math.height,fileId:id,status:"saved",scale:[1,1]}]);break; }
+              case "mermaid": {
+                const convert = helper.mermaidToElements ?? helper.convertMermaidToExcalidraw;
+                if (typeof convert !== "function") throw new Error("Mermaid conversion is unavailable.");
+                if (typeof op.definition !== "string" || !op.definition.trim() || op.definition.length > 100000)
+                  throw new Error("Enter a Mermaid definition of at most 100,000 characters.");
+                const previous = elements.slice();
+                const result = await convert.call(helper, op.definition.trim(), {regenerateIds:op.regenerateIds !== false});
+                const added = await add(result.elements);
+                addFiles(result.files);
+                placeElements(added, op.position ?? "auto", previous, true);
+                focusElements(op.focus, added);
+                break;
+              }
+              case "latex":
+              case "math": {
+                const request = op.op === "latex" ? {workspace:"formula",source:op.latex,color:op.color??"#1e1e1e"} : op.math;
+                const math = await (await mathRenderer()).render(request);
+                const width = Math.max(1, Math.min(10000, number(op.width, op.height == null ? math.width : math.width * op.height / math.height)));
+                const height = Math.max(1, Math.min(10000, number(op.height, math.height * width / math.width)));
+                const {x,y} = op.op === "math" ? placement(op.position ?? "auto", {width,height}, elements) : {x:number(op.x),y:number(op.y)};
+                const id = crypto.randomUUID();
+                files[id] = {id,mimeType:"image/svg+xml",dataURL:"data:image/svg+xml;base64,"+btoa(unescape(encodeURIComponent(math.svg))),created:Date.now()};
+                const added = await add([{type:"image",x,y,width,height,fileId:id,status:"saved",scale:[1,1]}]);
+                focusElements(op.focus, added);
+                break;
+              }
               default: throw new Error(`Unsupported operation: ${op.op}`);
             }
+          }
+          if (payload.camera) {
+            const {x,y,width,height} = payload.camera;
+            if (!(number(width) > 0) || !(number(height) > 0)) throw new Error("Camera dimensions must be positive.");
+            const zoom = Math.max(0.1, Math.min(30, Math.min(viewportWidth() / width, viewportHeight() / height)));
+            nextView = {zoom: {value: zoom}, scrollX: viewportWidth() / (2 * zoom) - number(x) - width / 2,
+              scrollY: viewportHeight() / (2 * zoom) - number(y) - height / 2};
           }
           if (canvasContextId() !== context || JSON.stringify(api.getSceneElementsIncludingDeleted?.() ?? api.getSceneElements()) !== original)
             throw new Error("The drawing changed while preparing edits. Read it again before retrying.");
           if(elements.length>50000)throw new Error("The drawing would contain too many elements.");
           const live=new Set(elements.filter(item=>!item.isDeleted).map(item=>item.id));
           for(const item of elements){if(item.boundElements)item.boundElements=item.boundElements.filter(bound=>live.has(bound.id));if(item.startBinding&&!live.has(item.startBinding.elementId))item.startBinding=null;if(item.endBinding&&!live.has(item.endBinding.elementId))item.endBinding=null;}
-          api.addFiles(Object.values(files));api.updateScene({elements,captureUpdate:"IMMEDIATELY"});
+          if (payload.dryRun === true) {
+            post("canvas.operationsApplied", {contextId:context,dryRun:true,createdIds,operationCount:payload.ops.length}, message.messageId);
+            break;
+          }
+          api.addFiles(Object.values(files));
+          api.updateScene({elements, ...(nextView ? {appState:nextView} : {}),captureUpdate:"IMMEDIATELY"});
+          if (loadedFileId) post("document.changed", { fileId: loadedFileId, isDirty: true, contentDirty: true });
           post("canvas.operationsApplied",{contextId:context,createdIds},message.messageId);break;
         }
         case "canvas.createElements": {
@@ -1160,6 +1289,15 @@
           }
 
           isApplyingDocument = true;
+          // A failed load may have already replaced elements. Release the old save identity
+          // now and publish the new identity only once the target scene has painted.
+          hasDocument = false;
+          loadedFileId = null;
+          documentMetadata = {};
+          for (const streamId of snapshotRequests.keys()) {
+            post("document.snapshotStreamFailed", { streamId, message: snapshotContextChanged });
+          }
+          snapshotRequests.clear();
           const result = isScreenAnnotation
             ? await loadScreenAnnotation(helper, document, fileId, message.messageId)
             : await helper.loadFileBuffer(new TextEncoder().encode(JSON.stringify(document)), fileId, message.messageId);
@@ -1170,9 +1308,6 @@
           ) {
             throw new Error("Excalidraw returned an invalid file load acknowledgement.");
           }
-          documentMetadata = retainMetadata(document);
-          loadedFileId = fileId;
-          hasDocument = true;
           if (isScreenAnnotation) {
             // Complete preparation before acknowledging the scene, so native can reveal it atomically.
             await helper.toggleColorTheme("light");
@@ -1185,6 +1320,9 @@
             trackAnnotationSelection(helper);
           }
           await waitForCanvasPaint();
+          documentMetadata = retainMetadata(document);
+          loadedFileId = fileId;
+          hasDocument = true;
           post("document.loaded", {
             fileId,
             requestId: result.requestId,
@@ -1200,24 +1338,27 @@
 
         case "document.requestSnapshot": {
           const { fileId, streamId, chunkSize, includeFiles } = message.payload;
-          if (isApplyingDocument || !hasDocument || fileId !== loadedFileId) {
-            throw new Error("The requested snapshot does not match the loaded document.");
-          }
+          ensureSnapshotContext(fileId);
 
           if (typeof helper.requestCurrentFileSaveStream === "function") {
-            snapshotRequests.set(streamId, { fileId, requestId: message.messageId });
-            const acknowledgement = await helper.requestCurrentFileSaveStream({
-              streamId,
-              chunkSize,
-              includeFiles,
-            });
-            if (acknowledgement?.supported !== false) {
-              break;
+            const request = { fileId };
+            snapshotRequests.set(streamId, request);
+            try {
+              const acknowledgement = await helper.requestCurrentFileSaveStream({ streamId, chunkSize, includeFiles });
+              // A completed or cancelled stream has already notified native.
+              if (snapshotRequests.get(streamId) !== request) break;
+              ensureSnapshotContext(fileId);
+              if (acknowledgement?.supported !== false) break;
+            } catch (error) {
+              if (snapshotRequests.get(streamId) !== request) break;
+              snapshotRequests.delete(streamId);
+              throw error;
             }
             snapshotRequests.delete(streamId);
           }
 
           const snapshot = await helper.getCurrentFileSnapshot();
+          ensureSnapshotContext(fileId);
           const document = {
             ...documentMetadata,
             type: documentMetadata.type ?? "excalidraw",
@@ -1356,12 +1497,25 @@
         }
 
         case "canvas.setPreferences": {
+          const context = message.payload.contextId;
+          if (context != null && (context !== canvasContextId() || isApplyingDocument))
+            throw new Error("The active drawing changed.");
           await helper.setCanvasPreferences(message.payload.preferences);
+          if (context != null) {
+            const preferences = await helper.getCanvasPreferences();
+            if (context !== canvasContextId()) throw new Error("The active drawing changed.");
+            post("canvas.preferencesChanged", { preferences: preferences ?? {} }, message.messageId);
+          }
           break;
         }
 
         case "canvas.setDrawingSettings": {
           await helper.applyUserSettings(message.payload.settings);
+          break;
+        }
+
+        case "canvas.setFreehandAutoClose": {
+          helper.setFreehandAutoCloseEnabled?.(message.payload.enabled);
           break;
         }
 
@@ -1395,6 +1549,17 @@
   };
 
   window.chrome?.webview?.addEventListener("message", (event) => {
-    void receive(event.data);
+    const message = event.data;
+    if (message?.event !== "document.open") {
+      void receive(message);
+      return;
+    }
+
+    // Native can retry after a timeout even while the core is still applying the old scene.
+    const open = () => receive(message);
+    const pending = documentOpenQueue ? documentOpenQueue.then(open, open) : open();
+    documentOpenQueue = pending;
+    const clear = () => { if (documentOpenQueue === pending) documentOpenQueue = null; };
+    void pending.then(clear, clear);
   });
 })();

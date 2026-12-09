@@ -77,7 +77,7 @@ public sealed partial class PdfInsertView
     {
         Image image = new() { Stretch = Stretch.Uniform };
         ProgressRing ring = new() { Width = 16, Height = 16, IsActive = true, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        TextBlock error = new() { Text = "Preview unavailable", FontSize = 11, TextWrapping = TextWrapping.Wrap,
+        TextBlock error = new() { Text = AppText.Get("PreviewUnavailable_b99fa6c"), FontSize = 11, TextWrapping = TextWrapping.Wrap,
             TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
             Visibility = Visibility.Collapsed, Foreground = new SolidColorBrush(Microsoft.UI.Colors.DimGray) };
         Grid page = new();
@@ -89,11 +89,11 @@ public sealed partial class PdfInsertView
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(16) });
         root.Children.Add(paper);
-        TextBlock number = new() { Text = $"Page {index + 1}", FontSize = 11, TextAlignment = TextAlignment.Center,
+        TextBlock number = new() { Text = AppText.Format("Page_502a795", index + 1), FontSize = 11, TextAlignment = TextAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis };
         Grid.SetRow(number, 1);
         root.Children.Add(number);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(root, $"PDF page {index + 1}");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(root, AppText.Format("PDFPage_e4eb8f3", index + 1));
         return new(root, paper, image, ring, error);
     }
 

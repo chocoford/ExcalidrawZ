@@ -18,6 +18,15 @@ public sealed class FileHistoryStore(string directory, IAtomicDocumentStore? doc
     public LibraryCatalog? Catalog { get; set; }
 
     public void Dispose() => gate.Dispose();
+    public async Task FinishTrashHistoryCleanupAsync(CancellationToken token = default)
+    {
+        if (Catalog is not { IsInitialized: true } catalog) return;
+        var candidates = catalog.PendingTrashHistoryCleanup();
+        if (candidates.Count == 0) return;
+        await DeleteDetachedSnapshotsAsync(candidates, token).ConfigureAwait(false);
+        catalog.AcknowledgeTrashHistoryCleanup(candidates);
+    }
+
     public async Task DeleteDetachedSnapshotsAsync(IEnumerable<Guid> candidates, CancellationToken token = default)
     {
         await gate.WaitAsync(token).ConfigureAwait(false);
@@ -26,7 +35,13 @@ public sealed class FileHistoryStore(string directory, IAtomicDocumentStore? doc
             var index = await ReadIndexAsync(token).ConfigureAwait(false);
             var retained = index.Values.SelectMany(items => items).Select(item => item.ContentId).ToHashSet();
             if (Catalog is not null) retained.UnionWith(Catalog.HistoryContentIds());
-            foreach (Guid id in candidates) { token.ThrowIfCancellationRequested(); if (id != Guid.Empty && !retained.Contains(id)) File.Delete(ContentPath(id)); }
+            foreach (Guid id in candidates)
+            {
+                token.ThrowIfCancellationRequested();
+                if (id == Guid.Empty || retained.Contains(id)) continue;
+                try { File.Delete(ContentPath(id)); }
+                catch (DirectoryNotFoundException) { }
+            }
         }
         finally { gate.Release(); }
     }

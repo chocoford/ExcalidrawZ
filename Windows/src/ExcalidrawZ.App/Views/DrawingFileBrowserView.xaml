@@ -11,13 +11,12 @@
   <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="16">
     <Grid ColumnDefinitions="*,32" ColumnSpacing="16">
       <StackPanel Spacing="4">
-        <TextBlock x:Name="TitleLabel" Text="Create room from file" FontSize="20" FontWeight="SemiBold" TextWrapping="WrapWholeWords" />
-        <TextBlock x:Name="SubtitleLabel" Text="Choose a drawing to copy into a new room." TextWrapping="WrapWholeWords"
+        <TextBlock x:Uid="DrawingFileBrowserView_TitleLabel" x:Name="TitleLabel" FontSize="20" FontWeight="SemiBold" TextWrapping="WrapWholeWords" />
+        <TextBlock x:Uid="DrawingFileBrowserView_SubtitleLabel" x:Name="SubtitleLabel" TextWrapping="WrapWholeWords"
           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
       </StackPanel>
-      <Button x:Name="CloseButton" Grid.Column="1" Width="32" Height="32" MinWidth="32" Padding="0" VerticalAlignment="Top"
-        Style="{StaticResource SubtleButtonStyle}" Click="Close_Click"
-        AutomationProperties.Name="Close" ToolTipService.ToolTip="Close (Esc)">
+      <Button x:Uid="DrawingFileBrowserView_CloseButton" x:Name="CloseButton" Grid.Column="1" Width="32" Height="32" MinWidth="32" Padding="0" VerticalAlignment="Top"
+        Style="{StaticResource SubtleButtonStyle}" Click="Close_Click">
         <FontIcon FontSize="14" Glyph="&#xE711;" />
       </Button>
     </Grid>
@@ -27,11 +26,11 @@
         IsTitleBarAutoPaddingEnabled="False" SelectionFollowsFocus="Disabled"
         ItemInvoked="Location_Invoked" Expanding="Location_Expanding" />
       <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*" RowSpacing="12">
-        <ComboBox x:Name="CompactLocations" HorizontalAlignment="Stretch" DisplayMemberPath="Name"
-          SelectionChanged="CompactLocation_Changed" Visibility="Collapsed" AutomationProperties.Name="File location" />
+        <ComboBox x:Uid="DrawingFileBrowserView_CompactLocations" x:Name="CompactLocations" HorizontalAlignment="Stretch" DisplayMemberPath="Name"
+          SelectionChanged="CompactLocation_Changed" Visibility="Collapsed" />
         <Grid Grid.Row="1" ColumnDefinitions="32,*,Auto" ColumnSpacing="8">
-          <Button x:Name="UpButton" Width="32" Height="32" MinWidth="32" Padding="0" IsEnabled="False"
-            Style="{StaticResource SubtleButtonStyle}" Click="Up_Click" AutomationProperties.Name="Parent folder" ToolTipService.ToolTip="Parent folder">
+          <Button x:Uid="DrawingFileBrowserView_UpButton" x:Name="UpButton" Width="32" Height="32" MinWidth="32" Padding="0" IsEnabled="False"
+            Style="{StaticResource SubtleButtonStyle}" Click="Up_Click">
             <FontIcon FontSize="14" Glyph="&#xE74A;" />
           </Button>
           <TextBlock x:Name="LocationHeading" Grid.Column="1" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
@@ -40,9 +39,9 @@
         <Border Grid.Row="2" Background="{ThemeResource ControlFillColorSecondaryBrush}"
           BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
           <Grid>
-            <GridView x:Name="FilesGrid" Padding="8" SelectionMode="Single" IsMultiSelectCheckBoxEnabled="False"
+            <GridView x:Uid="DrawingFileBrowserView_FilesGrid" x:Name="FilesGrid" Padding="8" SelectionMode="Single" IsMultiSelectCheckBoxEnabled="False"
               IsItemClickEnabled="True" ItemClick="Entry_Click" SelectionChanged="File_SelectionChanged" DoubleTapped="File_DoubleTapped"
-              ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Drawings">
+              ScrollViewer.HorizontalScrollBarVisibility="Disabled">
               <GridView.ItemContainerStyle>
                 <Style TargetType="GridViewItem" BasedOn="{StaticResource DefaultGridViewItemStyle}">
                   <Setter Property="Margin" Value="4" />
@@ -61,7 +60,7 @@
                 </DataTemplate>
               </GridView.ItemTemplate>
             </GridView>
-            <TextBlock x:Name="EmptyLabel" Text="No drawings in this folder." Margin="24" TextAlignment="Center"
+            <TextBlock x:Uid="DrawingFileBrowserView_EmptyLabel" x:Name="EmptyLabel" Margin="24" TextAlignment="Center"
               TextWrapping="WrapWholeWords" HorizontalAlignment="Center" VerticalAlignment="Center"
               Foreground="{ThemeResource TextFillColorSecondaryBrush}" Visibility="Collapsed" />
           </Grid>
@@ -71,12 +70,12 @@
     <InfoBar x:Name="ErrorBar" Grid.Row="2" IsOpen="False" Visibility="Collapsed" IsClosable="True"
       Severity="Error" Closed="Error_Closed" />
     <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="16">
-      <TextBlock x:Name="SelectionLabel" Text="Select a drawing" VerticalAlignment="Center" FontSize="12"
+      <TextBlock x:Uid="DrawingFileBrowserView_SelectionLabel" x:Name="SelectionLabel" VerticalAlignment="Center" FontSize="12"
         Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-        <Button x:Name="BrowseButton" Content="Browse…" Visibility="Collapsed" Click="Browse_Click" />
-        <Button x:Name="CancelButton" Content="Cancel" Click="Close_Click" />
-        <Button x:Name="CreateButton" Content="Create room" MinWidth="112" Style="{StaticResource AccentButtonStyle}"
+        <Button x:Uid="DrawingFileBrowserView_BrowseButton" x:Name="BrowseButton" Visibility="Collapsed" Click="Browse_Click" />
+        <Button x:Uid="DrawingFileBrowserView_CancelButton" x:Name="CancelButton" Click="Close_Click" />
+        <Button x:Uid="DrawingFileBrowserView_CreateButton" x:Name="CreateButton" MinWidth="112" Style="{StaticResource AccentButtonStyle}"
           IsEnabled="False" Click="Create_Click" />
       </StackPanel>
     </Grid>

@@ -4,14 +4,11 @@
   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <StackPanel Width="420" Spacing="12">
-    <TextBlock
+    <TextBlock x:Uid="CreateCollaborationRoomDialogContent_1"
       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-      Text="Create a blank, end-to-end encrypted collaboration room."
       TextWrapping="Wrap" />
-    <TextBox
+    <TextBox x:Uid="CreateCollaborationRoomDialogContent_RoomNameTextBox"
       x:Name="RoomNameTextBox"
-      Header="Room name"
-      PlaceholderText="Untitled"
       TextChanged="RoomNameTextBox_TextChanged" />
   </StackPanel>
 </UserControl>

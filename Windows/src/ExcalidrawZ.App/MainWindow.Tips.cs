@@ -22,81 +22,81 @@ public sealed partial class MainWindow
     private async void AiTip_Click(object sender, RoutedEventArgs e)
     {
         await ShowTipDialogAsync(
-            "AI chat",
+            AppText.Get("AiChat"),
             new TipDetailView(
-                "Work with AI on your canvas",
-                "AI Chat is designed for the drawing you are already viewing, so the conversation and generated changes stay tied to that file.",
+                AppText.Get("WorkWithAIOnYour_f487862"),
+                AppText.Get("AIChatIsDesignedFor_5bc4f11"),
                 new TipDetailSection(
-                    "Start from the AI tab",
-                    "Open a drawing, then switch to the AI tab from the trailing controls. Ask AI to summarize the canvas, clean up a diagram, generate new elements, or explain what is already on the board."),
+                    AppText.Get("StartFromTheAITab_67f615c"),
+                    AppText.Get("OpenADrawingThenSwitch_d73b292")),
                 new TipDetailSection(
-                    "Give it useful context",
-                    "Describe the result you want in natural language. When a prompt depends on external material, attach images or screenshots so AI can use them together with the current canvas."),
+                    AppText.Get("GiveItUsefulContext_b4febde"),
+                    AppText.Get("DescribeTheResultYouWant_bd88b8a")),
                 new TipDetailSection(
-                    "Review generated changes",
-                    "Generated edits may update the current file or appear as proposals. Review proposals before applying them, and revert AI-made changes when a result is not what you wanted."),
+                    AppText.Get("ReviewGeneratedChanges_e26a755"),
+                    AppText.Get("GeneratedEditsMayUpdateThe_f8fd01f")),
                 new TipDetailSection(
-                    "Prompt ideas",
-                    "• Organize this flowchart into clear sections.\n• Turn this rough sketch into a tidy architecture diagram.\n• Explain this canvas and list the open questions.\n• Add labels and clarify the relationships.")));
+                    AppText.Get("PromptIdeas_168e0f7"),
+                    AppText.Get("OrganizeThisFlowchartIntoClear_f34fa97"))));
     }
 
     private async void OrganizeFilesTip_Click(object sender, RoutedEventArgs e)
     {
         await ShowTipDialogAsync(
-            "Organize files",
+            AppText.Get("OrganizeFiles"),
             new TipDetailView(
-                "How to organize your files in ExcalidrawZ",
-                "Groups and sorting tools keep related drawings easy to find.",
+                AppText.Get("HowToOrganizeYourFiles_7adbdee"),
+                AppText.Get("GroupsAndSortingToolsKeep_6728726"),
                 new TipDetailSection(
-                    "View files your way",
-                    "Sort by time to find recent work, sort by name for an alphabetical library, or use your own custom order."),
+                    AppText.Get("ViewFilesYourWay_698e9c3"),
+                    AppText.Get("SortByTimeToFind_031a828")),
                 new TipDetailSection(
-                    "Create groups for clarity",
-                    "Use groups to keep drafts, finished projects, and reference material separate. Create a group from the My files menu, then move drawings with their context menu.",
+                    AppText.Get("CreateGroupsForClarity_d110cba"),
+                    AppText.Get("UseGroupsToKeepDrafts_34f77aa"),
                     new Uri("https://pub-2983ae3d3c894bd08530707492e919db.r2.dev/ExcalidrawZ%20-%20Organize%20files.mov")),
                 new TipDetailSection(
-                    "Move across spaces",
-                    "Drawings can move between the local library and linked storage. Use a row’s context menu to choose the destination.")));
+                    AppText.Get("MoveAcrossSpaces_a7622ff"),
+                    AppText.Get("DrawingsCanMoveBetweenThe_3434dc1"))));
     }
 
     private async void FileHistoryTip_Click(object sender, RoutedEventArgs e)
     {
         await ShowTipDialogAsync(
-            "File history",
+            AppText.Get("FileHistory"),
             new TipDetailView(
-                "Restore earlier drawing versions",
-                "File history keeps snapshots tied to the drawing you are working on.",
+                AppText.Get("RestoreEarlierDrawingVersions_3f6734b"),
+                AppText.Get("FileHistoryKeepsSnapshotsTied_1369ad1"),
                 new TipDetailSection(
-                    "Open file history",
-                    "Open a drawing and choose File history from the trailing canvas controls. Select a snapshot to inspect it, then restore it when you need to recover an earlier state.",
+                    AppText.Get("OpenFileHistory_09ac70c"),
+                    AppText.Get("OpenADrawingAndChoose_82967c6"),
                     new Uri("https://pub-2983ae3d3c894bd08530707492e919db.r2.dev/ExcalidrawZ%20File%20History%20guide.mov")),
                 new TipDetailSection(
-                    "Keep snapshots in mind",
-                    "History belongs to its drawing, so removing the drawing also removes its history. A file can currently retain up to 50 snapshots.")));
+                    AppText.Get("KeepSnapshotsInMind_60ca60e"),
+                    AppText.Get("HistoryBelongsToItsDrawing_3ec4a6f"))));
     }
 
     private async void ShareTip_Click(object sender, RoutedEventArgs e)
     {
         await ShowTipDialogAsync(
-            "Share",
+            AppText.Get("Share"),
             new TipDetailView(
-                "Sharing your work in ExcalidrawZ",
-                "Export your drawings in the format that best fits where they are going next.",
+                AppText.Get("SharingYourWorkInExcalidrawZ_61e3da0"),
+                AppText.Get("ExportYourDrawingsInThe_1c20194"),
                 new TipDetailSection(
-                    "Export an image",
-                    "Use the Share control to export a PNG, choose light or dark appearance, keep a transparent background, or embed the source so the image can be edited again later.",
+                    AppText.Get("ExportAnImage_296d66a"),
+                    AppText.Get("UseTheShareControlTo_5e5acea"),
                     new Uri("https://pub-2983ae3d3c894bd08530707492e919db.r2.dev/ExcalidrawZ%20-%20Share%20image.mov")),
                 new TipDetailSection(
-                    "Export a drawing file",
-                    "Export an Excalidraw-compatible file when another person needs to continue editing the drawing.",
+                    AppText.Get("ExportADrawingFile_c8929fa"),
+                    AppText.Get("ExportAnExcalidrawCompatibleFile_06de2c7"),
                     new Uri("https://pub-2983ae3d3c894bd08530707492e919db.r2.dev/ExcalidrawZ%20-%20Share%20file.mov")),
                 new TipDetailSection(
-                    "Export a PDF",
-                    "Vector PDF export preserves sharp lines at any zoom level and can be saved from the system print dialog.",
+                    AppText.Get("ExportAPDF_7fc443b"),
+                    AppText.Get("VectorPDFExportPreservesSharp_04c19e4"),
                     new Uri("https://pub-2983ae3d3c894bd08530707492e919db.r2.dev/ExcalidrawZ%20-%20Share%20PDF.mov")),
                 new TipDetailSection(
-                    "Archive your library",
-                    "Archive collects the drawings stored in the local library and exports them together to a folder.")));
+                    AppText.Get("ArchiveYourLibrary_6c3daec"),
+                    AppText.Get("ArchiveCollectsTheDrawingsStored_74a7fd6"))));
     }
 
     private async Task ShowTipDialogAsync(

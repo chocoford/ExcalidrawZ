@@ -1,9 +1,29 @@
+using System.IO.Pipes;
 using ExcalidrawZ.Storage.Viewer;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace ExcalidrawZ.Storage.Tests;
 [TestClass]
 public sealed class ViewerPipeTests
 {
+    [TestMethod]
+    public async Task InvalidFrameDisconnectsAndDisposesTheViewerPipe()
+    {
+        string name = "ExcalidrawZ.Viewer.Test." + Guid.NewGuid().ToString("N");
+        await using NamedPipeServerStream server = new(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        await using NamedPipeClientStream client = new(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
+        await Task.WhenAll(server.WaitForConnectionAsync(), client.ConnectAsync(5000));
+        TaskCompletionSource disconnected = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using ViewerPipe peer = new(server);
+        peer.Disconnected += () => disconnected.TrySetResult();
+        peer.Start();
+
+        await client.WriteAsync(new byte[4]);
+        await disconnected.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await peer.DisposeAsync();
+
+        Assert.IsFalse(peer.Send(ViewerMessage.Create("activate", new { })));
+    }
+
     [TestMethod]
     public async Task ViewerRelaySupportsIndependentEditorsAckAndReconnect()
     {

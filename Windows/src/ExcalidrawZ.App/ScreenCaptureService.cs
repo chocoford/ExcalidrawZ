@@ -39,7 +39,7 @@ internal static class ScreenCaptureService
     public static async Task<DesktopCapture> CaptureAsync(RectInt32 bounds)
     {
         if (bounds.Width <= 0 || bounds.Height <= 0 || (long)bounds.Width * bounds.Height > 64_000_000)
-            throw new InvalidOperationException("The selected screen is too large to capture.");
+            throw new InvalidOperationException(AppText.Get("TheSelectedScreenIsToo_0859164"));
         nint screen = GetDC(0), memory = 0, bitmap = 0, previous = 0;
         byte[] pixels = new byte[checked(bounds.Width * bounds.Height * 4)];
         try

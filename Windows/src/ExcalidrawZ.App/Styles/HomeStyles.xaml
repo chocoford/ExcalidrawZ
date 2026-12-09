@@ -101,14 +101,14 @@
         HorizontalAlignment="Right" VerticalAlignment="Bottom"
         Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
         Visibility="{Binding LockPlaceholderVisibility}">
-        <FontIcon Glyph="&#xE72E;" FontSize="8" AutomationProperties.Name="Locked drawing"
+        <FontIcon x:Uid="HomeStyles_1" Glyph="&#xE72E;" FontSize="8"
           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
       </Border>
       <Border Width="11" Height="11" CornerRadius="6" Margin="0,0,-2,-2"
         HorizontalAlignment="Right" VerticalAlignment="Bottom"
         Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
         Visibility="{Binding TemporaryUnlockVisibility}">
-        <FontIcon Glyph="&#xE8D7;" FontSize="8" AutomationProperties.Name="Temporarily unlocked"
+        <FontIcon x:Uid="HomeStyles_2" Glyph="&#xE8D7;" FontSize="8"
           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
       </Border>
     </Grid>

@@ -47,7 +47,7 @@ public sealed partial class MainWindow
         }
         catch (Exception exception)
         {
-            ViewModel.StatusText = $"Open failed: {exception.Message}";
+            ViewModel.StatusText = AppText.Format("OpenFailed_e86bd5f", exception.Message);
         }
         finally
         {

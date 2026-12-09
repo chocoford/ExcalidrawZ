@@ -13,7 +13,7 @@ using Windows.UI.Core;
 
 namespace ExcalidrawZ.App.Views;
 
-public sealed record LibraryTrashCard(LibraryTrashItem Item, SidebarDocumentItem Document, string PlaceholderGlyph);
+public sealed record LibraryTrashCard(LibraryTrashItem Item, SidebarDocumentItem Document, string PlaceholderGlyph, bool HasRetainedContent);
 
 public sealed partial class LibraryTrashView : UserControl
 {
@@ -21,18 +21,26 @@ public sealed partial class LibraryTrashView : UserControl
     private bool busy;
     internal event Action<IReadOnlyList<Guid>>? RecoverRequested, DeleteRequested;
     internal event Action? EmptyRequested;
-    internal IEnumerable<SidebarDocumentItem> CoverDocuments => cards.Where(card => card.Item.Kind == LibraryItemKind.File).Select(card => card.Document);
+    internal IEnumerable<SidebarDocumentItem> CoverDocuments => cards.Where(card => card.HasRetainedContent && card.Item.Kind == LibraryItemKind.File).Select(card => card.Document);
     public LibraryTrashView()
     {
         InitializeComponent(); ItemsGrid.ItemsSource = cards;
         SizeChanged += (_, _) => PageContent.Padding = ActualWidth < 500 ? new Thickness(24, 32, 24, 40) : new Thickness(48, 42, 48, 56);
     }
-    internal void SetItems(IReadOnlyList<LibraryTrashItem> entries, Func<LibraryTrashItem, SidebarDocumentItem>? document = null)
+    internal void SetItems(IReadOnlyList<LibraryTrashItem> entries, Func<LibraryTrashItem, SidebarDocumentItem?>? document = null)
     {
         var selected = SelectedIds().ToHashSet();
-        var desired = entries.Select(item => cards.FirstOrDefault(card => card.Item == item) ?? new(item,
-            document?.Invoke(item) ?? SidebarDocumentItem.FromPath(item.OriginalPath, modifiedAt: item.DeletedAt.UtcDateTime, displayName: item.Name),
-            item.Kind == LibraryItemKind.Group ? "\uE8B7" : "\uE8A5")).ToArray();
+        var existing = cards.ToDictionary(card => card.Item.Id);
+        var desired = entries.Select(item =>
+        {
+            var retained = item.IsPurging ? null : document?.Invoke(item);
+            bool hasRetainedContent = retained is not null;
+            if (existing.TryGetValue(item.Id, out var card) && card.Item == item && card.HasRetainedContent == hasRetainedContent)
+                return card;
+            return new LibraryTrashCard(item,
+                retained ?? SidebarDocumentItem.FromPath(item.OriginalPath, modifiedAt: item.DeletedAt.UtcDateTime, displayName: item.Name),
+                item.Kind == LibraryItemKind.Group ? "\uE8B7" : "\uE8A5", hasRetainedContent);
+        }).ToArray();
         for (int index = 0; index < desired.Length; index++)
         {
             int previous = cards.IndexOf(desired[index]);
@@ -49,13 +57,14 @@ public sealed partial class LibraryTrashView : UserControl
     private void UpdateActions()
     {
         int count = ItemsGrid.SelectedItems.Count;
-        RecoverMenuItem.Text = count > 1 ? $"Recover {count} items" : "Recover";
-        DeleteMenuItem.Text = count > 1 ? $"Delete {count} items permanently" : "Delete permanently";
-        RecoverMenuItem.IsEnabled = DeleteMenuItem.IsEnabled = !busy && count > 0;
+        RecoverMenuItem.Text = count > 1 ? AppText.Format("RecoverItems_3f030c8", count) : AppText.Get("Recover_0c5327f");
+        DeleteMenuItem.Text = count > 1 ? AppText.Format("DeleteItemsPermanently_a1a08f1", count) : AppText.Get("DeletePermanently_280b10c");
+        DeleteMenuItem.IsEnabled = !busy && count > 0;
+        RecoverMenuItem.IsEnabled = DeleteMenuItem.IsEnabled && ItemsGrid.SelectedItems.OfType<LibraryTrashCard>().All(card => !card.Item.IsPurging);
         EmptyMenuItem.IsEnabled = !busy && cards.Count > 0;
     }
     private void Items_SelectionChanged(object sender, SelectionChangedEventArgs args) => UpdateActions();
-    private void Recover_Click(object sender, RoutedEventArgs args) { if (!busy && SelectedIds() is { Length: > 0 } ids) RecoverRequested?.Invoke(ids); }
+    private void Recover_Click(object sender, RoutedEventArgs args) { if (RecoverMenuItem.IsEnabled && SelectedIds() is { Length: > 0 } ids) RecoverRequested?.Invoke(ids); }
     private void Delete_Click(object sender, RoutedEventArgs args) { if (!busy && SelectedIds() is { Length: > 0 } ids) DeleteRequested?.Invoke(ids); }
     private void Empty_Click(object sender, RoutedEventArgs args) { if (!busy && cards.Count > 0) EmptyRequested?.Invoke(); }
     private void Items_ContextRequested(UIElement sender, ContextRequestedEventArgs args)

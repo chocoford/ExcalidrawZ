@@ -22,7 +22,7 @@ internal static class SystemFontCatalog
                 return 1;
             };
             _ = EnumFontFamiliesEx(context, ref query, callback, 0, 0); GC.KeepAlive(callback);
-            if (names.Count == 0) throw new IOException("Windows could not enumerate installed fonts.");
+            if (names.Count == 0) throw new IOException(AppText.Get("WindowsCouldNotEnumerateInstalled_a86bd28"));
             return names.Order(StringComparer.CurrentCultureIgnoreCase).ToArray();
         }
         finally { _ = DeleteDC(context); }

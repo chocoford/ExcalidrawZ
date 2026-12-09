@@ -20,7 +20,7 @@ try {
         if ($receiver.HasExited -or [DateTime]::UtcNow -gt $deadline) { throw 'The isolated receiver did not become ready.' }
         Start-Sleep -Milliseconds 100
     }
-    $sender = Start-Process -FilePath $executable -ArgumentList @('--verify-external-files', 'sender', ('"' + $testRoot + '"'), ('"' + $warm + '"'), ('"' + $warm + '"')) -WindowStyle Hidden -WorkingDirectory $directory -PassThru
+    $sender = Start-Process -FilePath $executable -ArgumentList @('--verify-external-files', 'sender', ('"' + $testRoot + '"'), ('"' + $warm + '"'), ('"' + $warm.ToUpperInvariant() + '"')) -WindowStyle Hidden -WorkingDirectory $directory -PassThru
     if (-not $sender.WaitForExit(35000)) { throw 'The second invisible canvas check timed out.' }
     if (-not $receiver.WaitForExit(50000)) { throw 'The invisible canvas check timed out.' }
     $sent = Get-Content -LiteralPath (Join-Path $testRoot 'sender.report.json') -Raw | ConvertFrom-Json

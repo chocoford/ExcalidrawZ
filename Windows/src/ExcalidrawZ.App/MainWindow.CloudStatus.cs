@@ -76,8 +76,8 @@ public sealed partial class MainWindow
         FileHomeLoadingRing.IsActive = loading;
         FileHomeLoadingRing.Visibility = loading ? Visibility.Visible : Visibility.Collapsed;
         FileHomeEmptyIcon.Visibility = loading ? Visibility.Collapsed : Visibility.Visible;
-        FileHomeEmptyText.Text = loading ? "Loading cloud folder…" : failed
-            ? "Couldn’t sync this cloud folder." : isTemporaryFileHome ? "No temporary files open." : "No files in this folder yet.";
+        FileHomeEmptyText.Text = loading ? AppText.Get("LoadingCloudFolder_c0409d0") : failed
+            ? AppText.Get("CouldnTSyncThisCloud_677bef3") : isTemporaryFileHome ? AppText.Get("NoTemporaryFilesOpen_8582e59") : AppText.Get("NoFilesInThisFolder_e09d9c6");
     }
 
     private bool UpdateCloudFolderIndicator(NavigationViewItem item, SidebarLinkedFolderItem folder)
@@ -116,13 +116,35 @@ public sealed partial class MainWindow
     {
         string root = session.Synchronizer.CacheRoot;
         if (session.State.HasSynced && result.Downloaded + result.Removed == 0 && !result.FoldersChanged && linkedFolderEntries.ContainsKey(root)) return;
+        var relocations = result.Relocations ?? [];
+        IEnumerable<string> changedParents = relocations.SelectMany(move =>
+            new[] { Path.GetDirectoryName(move.Source), Path.GetDirectoryName(move.Destination) }).OfType<string>();
+        string[] expandedFolders = linkedFolderNavigationItems
+            .Where(pair => pair.Value.IsExpanded && relocations.Any(move => move.IsFolder && move.DestinationFor(pair.Key) is not null))
+            .Select(pair =>
+            {
+                string path = pair.Key;
+                foreach (var move in relocations.Where(move => move.IsFolder))
+                    path = move.DestinationFor(path) ?? path;
+                return path;
+            }).OrderBy(path => path.Length).ToArray();
         string[] paths = linkedFolderEntries.Keys.Where(path => IsPathInside(path, root))
-            .Append(root).Append(activeGroupPath).Where(path => IsPathInside(path, root))
+            .Concat(changedParents).Concat(expandedFolders).Append(root).Append(activeGroupPath)
+            .Where(path => IsPathInside(path, root))
             .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(path => path.Length).ToArray();
         foreach (string path in paths)
         {
             if (isDisposed || session.Cancellation.IsCancellationRequested) return;
             if (Directory.Exists(path) && FindLinkedFolderRoot(path) is not null) await LoadLinkedFolderContentsAsync(path);
+        }
+        if (result.Relocations is { Count: > 0 } && !isDisposed)
+        {
+            foreach (string path in expandedFolders)
+                if (FindLinkedFolderNavigationItem(path) is { } folder) folder.IsExpanded = true;
+            if (!isTemporaryFileHome) SetActiveGroup(activeGroupPath);
+            UpdateSidebarSelection();
+            if (currentDocumentPath is { } active && IsPathInside(active, root))
+                SelectActiveDocumentNavigationItem(reveal: true);
         }
     }
 

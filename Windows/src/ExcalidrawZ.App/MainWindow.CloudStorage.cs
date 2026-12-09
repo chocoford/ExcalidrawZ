@@ -59,7 +59,7 @@ public sealed partial class MainWindow
     {
         try { await action(); }
         catch (OperationCanceledException) { }
-        catch (Exception exception) { if (!isDisposed) await ShowErrorDialogAsync("Cloud storage", exception.Message); }
+        catch (Exception exception) { if (!isDisposed) await ShowErrorDialogAsync(AppText.Get("CloudStorage_9644abb"), exception.Message); }
         finally { if (!isDisposed) refreshCloudAccounts?.Invoke(); }
     }
 
@@ -73,7 +73,7 @@ public sealed partial class MainWindow
             foreach (var connection in cloudConnections) StartCloudConnection(connection);
             refreshCloudAccounts?.Invoke();
         }
-        catch (Exception exception) { if (!isDisposed) ViewModel.StatusText = "Cloud connections could not be restored: " + exception.Message; }
+        catch (Exception exception) { if (!isDisposed) ViewModel.StatusText = AppText.Get("CloudConnectionsCouldNotBe_7562b8a") + exception.Message; }
     }
 
     private string? CloudCredential(string id)
@@ -86,27 +86,80 @@ public sealed partial class MainWindow
     private ICloudStorageProvider ProviderFor(CloudConnection connection)
     {
         if (connection.Provider == "webdav")
-            return new WebDavProvider(cloudHttp, new Uri(connection.ServerUrl!), connection.Username ?? "", CloudCredential(connection.Id) ?? throw new UnauthorizedAccessException("Reconnect this WebDAV account."));
+            return new WebDavProvider(cloudHttp, new Uri(connection.ServerUrl!), connection.Username ?? "", CloudCredential(connection.Id) ?? throw new UnauthorizedAccessException(AppText.Get("ReconnectThisWebDAVAccount_aba942f")));
         Task<string> Token(CancellationToken token) => CloudAccessTokenAsync(connection, token);
         return connection.Provider switch
         {
             "onedrive" => new OneDriveProvider(cloudHttp, Token),
             "dropbox" => new DropboxProvider(cloudHttp, Token),
             "googledrive" => new GoogleDriveProvider(cloudHttp, Token),
-            _ => throw new IOException("This cloud provider is unavailable."),
+            _ => throw new IOException(AppText.Get("ThisCloudProviderIsUnavailable_a003834")),
         };
     }
 
     private async Task<string> CloudAccessTokenAsync(CloudConnection connection, CancellationToken token)
     {
-        string saved = CloudCredential(connection.Id) ?? throw new UnauthorizedAccessException("Reconnect this cloud account.");
-        var tokens = JsonSerializer.Deserialize<CloudTokens>(saved) ?? throw new UnauthorizedAccessException("Reconnect this cloud account.");
-        if (tokens.ExpiresAt <= DateTimeOffset.UtcNow.AddMinutes(1))
+        string saved = CloudCredential(connection.Id) ?? throw new UnauthorizedAccessException(AppText.Get("ReconnectThisCloudAccount_c9f5709"));
+        var tokens = JsonSerializer.Deserialize<CloudTokens>(saved) ?? throw new UnauthorizedAccessException(AppText.Get("ReconnectThisCloudAccount_c9f5709"));
+        CloudTokens current = await ResolveCloudTokenAsync(connection.Provider, tokens, token);
+        if (current != tokens && string.Equals(CloudCredential(connection.Id), saved, StringComparison.Ordinal))
         {
-            tokens = await OAuthPkce.RefreshAsync(cloudHttp, PrivateServiceConfiguration.CloudOAuth(connection.Provider), tokens, token);
-            SaveCloudCredential(connection.Id, JsonSerializer.Serialize(tokens));
+            token.ThrowIfCancellationRequested();
+            SaveCloudCredential(connection.Id, JsonSerializer.Serialize(current));
         }
-        return tokens.AccessToken;
+        return current.AccessToken;
+    }
+
+    private async Task<CloudTokens> ResolveCloudTokenAsync(string provider, CloudTokens tokens, CancellationToken token)
+    {
+        if (tokens.ExpiresAt <= DateTimeOffset.UtcNow.AddMinutes(1))
+            tokens = await OAuthPkce.RefreshAsync(cloudHttp, PrivateServiceConfiguration.CloudOAuth(provider), tokens, token);
+        if (provider is "onedrive" or "dropbox" && string.IsNullOrWhiteSpace(tokens.ProviderAccountId))
+            tokens = await BindCloudTokenAsync(provider, tokens, token);
+        return tokens;
+    }
+
+    private async Task<CloudTokens> BindCloudTokenAsync(string provider, CloudTokens tokens, CancellationToken token)
+    {
+        Task<string> AccessToken(CancellationToken _) => Task.FromResult(tokens.AccessToken);
+        string accountId = provider == "onedrive"
+            ? await new OneDriveProvider(cloudHttp, AccessToken).GetAccountDriveIdAsync(token)
+            : await new DropboxProvider(cloudHttp, AccessToken).GetAccountIdAsync(token);
+        return tokens with { ProviderAccountId = accountId };
+    }
+
+    private async Task ReconnectCloudAccountAsync(CloudConnection connection, CloudTokens authorized, CancellationToken token)
+    {
+        string? saved = CloudCredential(connection.Id);
+        CloudTokens? original = saved is null ? null : JsonSerializer.Deserialize<CloudTokens>(saved);
+        if (original is not null && string.IsNullOrWhiteSpace(original.ProviderAccountId))
+        {
+            try
+            {
+                original = await ResolveCloudTokenAsync(connection.Provider, original, token);
+                if (string.Equals(CloudCredential(connection.Id), saved, StringComparison.Ordinal))
+                    SaveCloudCredential(connection.Id, JsonSerializer.Serialize(original));
+            }
+            catch (Exception exception) when (exception is IOException or HttpRequestException or UnauthorizedAccessException or JsonException)
+            {
+                throw new IOException(AppText.Get("CloudOriginalAccountUnavailable"), exception);
+            }
+        }
+        if (original is null) throw new IOException(AppText.Get("CloudOriginalAccountUnavailable"));
+        CloudTokens replacement = original.AcceptReconnect(authorized)
+            ?? throw new UnauthorizedAccessException(AppText.Format("CloudReconnectSameAccount", CloudProviderName(connection.Provider)));
+
+        // A running refresh must finish before we replace credentials for this cache.
+        await StopCloudConnectionAsync(connection.Id);
+        if (isDisposed || !cloudConnections.Contains(connection)) return;
+        try
+        {
+            token.ThrowIfCancellationRequested();
+            SaveCloudCredential(connection.Id, JsonSerializer.Serialize(replacement));
+        }
+        finally { StartCloudConnection(connection); }
+        if (cloudSyncSessions.TryGetValue(connection.Id, out var session) && session.Running.IsCompleted)
+            session.Running = SyncCloudSessionAsync(session);
     }
 
     private async Task ConnectCloudStorageAsync(string providerName, CloudConnection? reconnect = null)
@@ -117,21 +170,23 @@ public sealed partial class MainWindow
             return;
         }
         if (!CloudProviderConfigured(providerName))
-        { await ShowCloudFormAsync("Coming soon", new TextBlock { Text = "This cloud connection will be available in a future update.", TextWrapping = TextWrapping.Wrap }, "Done"); return; }
-        if (!cloudConnectionsLoaded) throw new IOException("The saved cloud connection catalog could not be read. Restart the app before connecting an account.");
+        { await ShowCloudFormAsync(AppText.Get("ComingSoon_4f7d640"), new TextBlock { Text = AppText.Get("ThisCloudConnectionWillBe_1bcccfe"), TextWrapping = TextWrapping.Wrap }, AppText.Get("Done_11a6767")); return; }
+        if (!cloudConnectionsLoaded) throw new IOException(AppText.Get("TheSavedCloudConnectionCatalog_a713ba1"));
         string id = reconnect?.Id ?? Guid.NewGuid().ToString("N");
         CloudConnection connection;
+        ICloudStorageProvider? pickerProvider = null;
+        CloudTokens? authorized = null;
         if (providerName == "webdav")
         {
             StackPanel body = new() { Spacing = 12, MinWidth = 280 };
-            TextBox server = new() { Header = "Server folder", PlaceholderText = "https://server.example/dav/", Text = reconnect?.ServerUrl ?? "" };
-            TextBox username = new() { Header = "Username", Text = reconnect?.Username ?? "" }; PasswordBox password = new() { Header = "Password" };
+            TextBox server = new() { Header = AppText.Get("ServerFolder_65d69ce"), PlaceholderText = "https://server.example/dav/", Text = reconnect?.ServerUrl ?? "" };
+            TextBox username = new() { Header = AppText.Get("Username_e3b89e9"), Text = reconnect?.Username ?? "" }; PasswordBox password = new() { Header = AppText.Get("Password_e7cf3ef") };
             body.Children.Add(server); body.Children.Add(username); body.Children.Add(password);
-            if (!await ShowCloudFormAsync("Connect WebDAV", body, "Connect")) return;
+            if (!await ShowCloudFormAsync(AppText.Get("ConnectWebDAV_30e87f0"), body, AppText.Get("Connect_1a2303e"))) return;
             if (!Uri.TryCreate(server.Text, UriKind.Absolute, out var address)) throw new ArgumentException("Enter a WebDAV folder address.");
             connection = new(id, providerName, "WebDAV", address.AbsoluteUri, address.AbsoluteUri, username.Text);
             if (reconnect is not null && (connection.ServerUrl != reconnect.ServerUrl || connection.Username != reconnect.Username))
-                throw new InvalidOperationException("Connect a new WebDAV folder to change its server or account.");
+                throw new InvalidOperationException(AppText.Get("ConnectANewWebDAVFolder_7fdcf9f"));
             // Validate before persisting the password or adding a connection.
             await new WebDavProvider(cloudHttp, address, username.Text, password.Password).ListAsync(address.AbsoluteUri);
             SaveCloudCredential(id, password.Password); password.Password = "";
@@ -139,22 +194,35 @@ public sealed partial class MainWindow
         else
         {
             OAuthPublicClient configuration = PrivateServiceConfiguration.CloudOAuth(providerName);
-            CloudTokens tokens = await AuthorizeAccountAsync(cloudHttp, configuration, providerName == "onedrive" ? "OneDrive" : "Dropbox");
-            SaveCloudCredential(id, JsonSerializer.Serialize(tokens)); Activate();
-            connection = new(id, providerName, providerName == "onedrive" ? "OneDrive" : "Dropbox", "root");
+            string title = CloudProviderName(providerName);
+            CloudTokens tokens = await AuthorizeAccountAsync(cloudHttp, configuration, title);
+            authorized = await BindCloudTokenAsync(providerName, tokens, authorizationLifetime.Token);
+            if (isDisposed) return;
+            Activate();
+            if (reconnect is not null)
+            {
+                await ReconnectCloudAccountAsync(reconnect, authorized, authorizationLifetime.Token);
+                return;
+            }
+            connection = new(id, providerName, title, "root");
+            Task<string> AccessToken(CancellationToken _) => Task.FromResult(tokens.AccessToken);
+            pickerProvider = providerName == "onedrive"
+                ? new OneDriveProvider(cloudHttp, AccessToken)
+                : new DropboxProvider(cloudHttp, AccessToken);
         }
         if (reconnect is not null)
         {
             await StopCloudConnectionAsync(id); StartCloudConnection(reconnect); return;
         }
-        using CloudFolderPickerView picker = new(ProviderFor(connection));
+        using CloudFolderPickerView picker = new(pickerProvider ?? ProviderFor(connection));
         var selected = await PickCloudFolderAsync(picker, connection.RootId, "Root");
-        if (selected is null) { RemoveCloudCredential(id); return; }
+        if (selected is null) { if (authorized is null) RemoveCloudCredential(id); return; }
         connection = connection with
         {
             RootId = selected.Value.Id,
             DisplayName = selected.Value.Id == connection.RootId ? connection.DisplayName : $"{connection.DisplayName} · {selected.Value.Name}",
         };
+        if (authorized is not null) SaveCloudCredential(id, JsonSerializer.Serialize(authorized));
         await AddAndOpenCloudConnectionAsync(connection);
     }
 
@@ -199,17 +267,17 @@ public sealed partial class MainWindow
 
     private async Task MoveDrawingWithinCloudAsync(SidebarDocumentItem document)
     {
-        var session = CloudSessionForPath(document.Path) ?? throw new IOException("Reconnect cloud storage before moving this drawing.");
+        var session = CloudSessionForPath(document.Path) ?? throw new IOException(AppText.Get("ReconnectCloudStorageBeforeMoving_c843158"));
         string root = session.Synchronizer.CacheRoot;
         using CloudFolderPickerView picker = new(async (path, token) =>
         {
-            if (!IsPathInside(path, root)) throw new IOException("Choose a folder in the same cloud connection.");
+            if (!IsPathInside(path, root)) throw new IOException(AppText.Get("ChooseAFolderInThe_b988f6d"));
             var entries = await DrawingFileBrowser.ReadFolderAsync(path, token);
             return entries.Where(entry => entry.IsDirectory).Select(entry => new CloudItem(entry.Path, entry.Name, true, null)).ToArray();
         });
         var selected = await PickCloudFolderAsync(picker, root, session.Connection.GetLocationName(CloudProviderName(session.Connection.Provider)));
         if (selected is null || string.Equals(selected.Value.Id, Path.GetDirectoryName(document.Path), StringComparison.OrdinalIgnoreCase)) return;
-        if (!ReferenceEquals(session, CloudSessionForPath(document.Path))) throw new IOException("The cloud connection changed.");
+        if (!ReferenceEquals(session, CloudSessionForPath(document.Path))) throw new IOException(AppText.Get("TheCloudConnectionChanged_4eb1f52"));
         await MoveDocumentAsync(document, selected.Value.Id);
     }
 
@@ -236,16 +304,18 @@ public sealed partial class MainWindow
             icon.Width = icon.Height = 18;
             root.Icon = icon;
             MenuFlyout menu = new();
-            menu.Items.Add(MenuItem("Reconnect", "\uE8D7", async () => await RunCloudActionAsync(() => ConnectCloudStorageAsync(connection.Provider, connection))));
+            menu.Items.Add(MenuItem(AppText.Get("Reconnect_bf8a9ea"), "\uE8D7", async () => await RunCloudActionAsync(() => ConnectCloudStorageAsync(connection.Provider, connection))));
             if (connection.Provider == "googledrive")
-                menu.Items.Add(MenuItem("Grant access to files…", "\uE8D7", async () => await RunCloudActionAsync(() => GrantGoogleDriveAccessAsync(connection))));
+                menu.Items.Add(MenuItem(AppText.Get("GrantAccessToFiles_d307bcf"), "\uE8D7", async () => await RunCloudActionAsync(() => GrantGoogleDriveAccessAsync(connection))));
             if (connection.Provider == "onedrive" || CloudTrashWebDestination.ForConnection(connection) is not null)
-                menu.Items.Add(MenuItem("Open cloud recycle bin", "\uE74D", async () => await RunCloudActionAsync(() => OpenCloudTrashAsync(connection))));
-            menu.Items.Add(MenuItem("Disconnect", "\uE8BB", async () => await RunCloudActionAsync(() => DisconnectCloudAsync(connection)))); root.ContextFlyout = menu;
+                menu.Items.Add(MenuItem(AppText.Get("OpenCloudRecycleBin_9cfbc16"), "\uE74D", async () => await RunCloudActionAsync(() => OpenCloudTrashAsync(connection))));
+            menu.Items.Add(MenuItem(AppText.Get("Disconnect_acfc5be"), "\uE8BB", async () => await RunCloudActionAsync(() => DisconnectCloudAsync(connection)))); root.ContextFlyout = menu;
         }
         try
         {
-            CloudWorkspaceSynchronizer sync = new(ProviderFor(connection), connection.RootId, cache, Path.Combine(CloudDataPath, connection.Id, "sync.json"), new AtomicFileDocumentStore(), documentSaveGate);
+            CloudWorkspaceSynchronizer sync = new(ProviderFor(connection), connection.RootId, cache,
+                Path.Combine(CloudDataPath, connection.Id, "sync.json"), new AtomicFileDocumentStore(),
+                documentSaveGate, documentTransitionGate, OnCloudCacheRelocatedAsync);
             cloudSyncSessions[connection.Id] = new(connection, sync);
             cloudTimer ??= CreateCloudTimer(); cloudTimer.Start();
             QueueCloudStatusRefresh();
@@ -266,7 +336,7 @@ public sealed partial class MainWindow
             ? CloudTrashWebDestination.ForOneDrive(await ((OneDriveProvider)ProviderFor(connection)).GetWebUrlAsync(connection.RootId))
             : CloudTrashWebDestination.ForConnection(connection);
         if (address is null || !await Windows.System.Launcher.LaunchUriAsync(address))
-            throw new IOException("The cloud recycle bin could not be opened.");
+            throw new IOException(AppText.Get("TheCloudRecycleBinCould_53a00c2"));
     }
     private async Task SyncCloudSessionAsync(CloudSyncSession session)
     {
@@ -278,18 +348,21 @@ public sealed partial class MainWindow
             long openGeneration = documentOpenRequestGeneration;
             long navigationGeneration = linkedFolderNavigationGeneration;
             bool IsStillViewingDrawing() => !isDisposed && !session.Cancellation.IsCancellationRequested &&
-                currentPage == MainPage.Canvas && currentCollaborationRoom is null &&
+                currentPage == MainPage.Canvas && currentCollaborationRoom is null && securityLockedDocumentPath is null &&
                 openIntentGeneration == documentOpenIntentGeneration &&
                 openGeneration == documentOpenRequestGeneration && navigationGeneration == linkedFolderNavigationGeneration &&
                 string.Equals(activePath, currentDocumentPath, StringComparison.OrdinalIgnoreCase) &&
                 activeFileOpenTransition is null && pendingDocumentLoad is null && !cloudConflictSheetOpen;
 
-            if (activePath is not null && IsPathInside(activePath, session.Synchronizer.CacheRoot) && ViewModel.IsDirty && !await FlushCurrentDocumentAsync("cloudSync")) return;
+            if (activePath is not null && IsPathInside(activePath, session.Synchronizer.CacheRoot) && ViewModel.IsDirty && !await FlushCurrentDocumentAsync()) return;
             CloudSyncResult result = await session.Synchronizer.SyncAsync(new CloudProgress(update =>
             { if (session.State.Report(update)) QueueCloudStatusRefresh(); }), session.Cancellation.Token);
             if (isDisposed || session.Cancellation.IsCancellationRequested) return;
+            if (activePath is not null && result.Relocations is { } relocations)
+                foreach (CloudCacheRelocation relocation in relocations)
+                    activePath = relocation.DestinationFor(activePath) ?? activePath;
             session.PendingConflicts = await session.Synchronizer.ListConflictsAsync(session.Cancellation.Token);
-            if (result.Conflicts.Count > 0) ViewModel.StatusText = $"{result.Conflicts.Count} cloud drawings need a version choice. Open a drawing to review it.";
+            if (result.Conflicts.Count > 0) ViewModel.StatusText = AppText.Format("CloudDrawingsNeedAVersion_745fc0e", result.Conflicts.Count);
             await RefreshCloudCacheIndexAsync(session, result);
             if (activePath is not null && IsPathInside(activePath, session.Synchronizer.CacheRoot) && IsStillViewingDrawing() &&
                 documentTransitionGate.CurrentCount != 0 && File.Exists(activePath) && !ViewModel.IsDirty &&
@@ -302,7 +375,7 @@ public sealed partial class MainWindow
             if (activePath is not null && IsStillViewingDrawing() && !isInsertDialogOpen && exportDialog is null &&
                 Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(RootGrid.XamlRoot).Count == 0)
             {
-                var pending = session.PendingConflicts.FirstOrDefault(item => Path.GetFullPath(Path.Combine(session.Synchronizer.CacheRoot, item.RelativePath.Replace('/', Path.DirectorySeparatorChar))).Equals(activePath, StringComparison.OrdinalIgnoreCase));
+                var pending = FindCloudConflict(session, activePath, session.PendingConflicts);
                 if (pending is not null && session.NotifiedConflicts.Add(pending.Id))
                     _ = RunCloudActionAsync(async () =>
                     {
@@ -349,7 +422,7 @@ public sealed partial class MainWindow
         panel.DisconnectRequested += async id =>
         {
             if (cloudConnections.FirstOrDefault(item => item.Id == id) is not { } connection) return;
-            ContentDialog confirm = new() { XamlRoot = RootGrid.XamlRoot, RequestedTheme = RootGrid.ActualTheme, Title = "Disconnect account?", Content = "This removes the account, its linked folders and local caches from ExcalidrawZ. Files stored in the cloud are not deleted.", PrimaryButtonText = "Disconnect", CloseButtonText = "Cancel" };
+            ContentDialog confirm = new() { XamlRoot = RootGrid.XamlRoot, RequestedTheme = RootGrid.ActualTheme, Title = AppText.Get("DisconnectAccount_0d9d1fe"), Content = AppText.Get("ThisRemovesTheAccountIts_fff7861"), PrimaryButtonText = AppText.Get("Disconnect_acfc5be"), CloseButtonText = AppText.Get("Cancel") };
             DialogButtonRoles.Apply(confirm, destructive: true);
             if (await confirm.ShowAsync() == ContentDialogResult.Primary) await RunCloudActionAsync(() => DisconnectCloudAsync(connection));
         };

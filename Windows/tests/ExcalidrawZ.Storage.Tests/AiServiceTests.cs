@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
+using ExcalidrawZ.Domain.Documents;
 using ExcalidrawZ.Storage.AI;
 using ExcalidrawZ.Storage.Documents;
 using ExcalidrawZ.Storage.Mcp;
@@ -70,6 +71,59 @@ public sealed class AiServiceTests
     }
 
     [TestMethod]
+    public async Task NextAiTurnCompletesInterruptedToolBatchWithoutRepeatingTools()
+    {
+        using var stop = new CancellationTokenSource();
+        JsonArray messages = [new JsonObject { ["role"] = "user", ["content"] = "Read the drawing" }];
+        JsonArray tools = AiToolCatalog.Create(false, false);
+        JsonArray? sentHistory = null;
+        int requests = 0, executions = 0;
+        AiAgentSession session = new(Stream);
+
+        await Assert.ThrowsExactlyAsync<OperationCanceledException>(() => session.RunAsync("model", "agent", messages, tools,
+            (_, _, _) =>
+            {
+                executions++;
+                return Task.FromResult(new JsonObject { ["message"] = "Drawing read." });
+            },
+            message =>
+            {
+                if (message["toolCallId"]?.GetValue<string>() == "first") stop.Cancel();
+                return Task.CompletedTask;
+            }, stop.Token));
+
+        messages.Add(new JsonObject { ["role"] = "user", ["content"] = "Continue" });
+        await session.RunAsync("model", "agent", messages, tools,
+            (_, _, _) => throw new InvalidOperationException("Previous tools must not be replayed."),
+            _ => Task.CompletedTask, CancellationToken.None);
+
+        Assert.AreEqual(1, executions);
+        Assert.IsNotNull(sentHistory);
+        Assert.AreEqual("first", sentHistory[2]!["toolCallId"]!.GetValue<string>());
+        Assert.AreEqual("second", sentHistory[3]!["toolCallId"]!.GetValue<string>());
+        Assert.AreEqual("No result was recorded for this tool call.", sentHistory[3]!["content"]!.GetValue<string>());
+        Assert.AreEqual("Continue", sentHistory[4]!["content"]!.GetValue<string>());
+        Assert.IsFalse(messages.Any(message => message?["toolCallId"]?.GetValue<string>() == "second"));
+
+        async IAsyncEnumerable<JsonObject> Stream(JsonObject request, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken token)
+        {
+            await Task.Yield();
+            token.ThrowIfCancellationRequested();
+            if (requests++ == 0)
+            {
+                yield return JsonNode.Parse("""
+                    {"role":"assistant","toolCalls":[{"id":"first","name":"read_file","arguments":"{}"},{"id":"second","name":"datetime","arguments":"{}"}]}
+                    """)!.AsObject();
+            }
+            else
+            {
+                sentHistory = request["messages"]!.AsArray();
+                yield return new JsonObject { ["role"] = "assistant", ["content"] = "Done." };
+            }
+        }
+    }
+
+    [TestMethod]
     public void MergeHandlesCumulativeAndDeltaChunksAndPermissionsNarrowToolCatalog()
     {
         var message = AiAgentSession.Merge(null, new JsonObject { ["content"] = "Hello" });
@@ -113,6 +167,34 @@ public sealed class AiServiceTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task LockingWaitsForTitleRedactionAndCanBeRetried(bool relatedDrawing)
+    {
+        string directory = Directory.CreateTempSubdirectory("ExcalidrawZ.ChatLockRedaction.").FullName;
+        try
+        {
+            string id = Guid.NewGuid().ToString("N"), key = LockedContentEnvelope.GenerateRecoveryKey();
+            string drawing = Path.Combine(directory, "drawing.excalidraw");
+            var conversation = new AiConversation(id, "Private title", DateTimeOffset.UtcNow, "model", [], [drawing]);
+            using AiConversationStore store = new(directory, new AtomicFileDocumentStore());
+            await store.SaveAsync(conversation);
+            using AiConversationStore interrupted = new(directory, new FailingConversationIndexWriter());
+            await Assert.ThrowsExactlyAsync<IOException>(() => LockAsync(interrupted));
+            Assert.IsFalse(store.IsLocked(id));
+
+            await LockAsync(store);
+            Assert.IsTrue(store.IsLocked(id));
+            Assert.AreEqual("Locked conversation", (await store.ListAsync()).Single().Title);
+            Assert.AreEqual(conversation.Title, (await store.LoadAsync(id, key))!.Title);
+
+            Task LockAsync(AiConversationStore target) =>
+                relatedDrawing ? target.ProtectRelatedAsync(drawing, key) : target.LockAsync(id, key);
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
+    [TestMethod]
     public void WebFetchRejectsPrivateMappedAndTransitionAddresses()
     {
         foreach (string address in new[] { "127.0.0.1", "10.1.2.3", "172.20.1.1", "192.168.1.1", "169.254.169.254", "100.64.1.1", "::1", "fe80::1", "fc00::1", "::ffff:192.168.1.1", "2002:0a00:0001::1", "64:ff9b::a00:1" })
@@ -137,6 +219,15 @@ public sealed class AiServiceTests
         }
         finally { Directory.Delete(directory, true); }
     }
+    private sealed class FailingConversationIndexWriter : IAtomicDocumentStore
+    {
+        private readonly AtomicFileDocumentStore inner = new();
+        public Task WriteAsync(string destinationPath, ReadOnlyMemory<byte> content, CancellationToken cancellationToken = default) =>
+            Path.GetFileName(destinationPath) == "index.json"
+                ? throw new IOException("Could not update the conversation index.")
+                : inner.WriteAsync(destinationPath, content, cancellationToken);
+    }
+
     private sealed class Handler(Func<HttpRequestMessage, Task<HttpResponseMessage>> send) : HttpMessageHandler
     { protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => send(request); }
 }

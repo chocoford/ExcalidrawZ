@@ -11,7 +11,7 @@ internal sealed class FolderStructurePreview : Grid
         for (int index = 0; index < 2; index++)
         {
             StackPanel sample = new() { Spacing = 6, MaxWidth = 200, HorizontalAlignment = HorizontalAlignment.Left };
-            sample.Children.Add(SettingsFormLayout.Text(index == 0 ? "Disclosure groups" : "Tree structure", "SettingsSectionHeaderStyle"));
+            sample.Children.Add(SettingsFormLayout.Text(index == 0 ? AppText.Get("DisclosureGroups_3ee330d") : AppText.Get("TreeStructure_4a7fa41"), "SettingsSectionHeaderStyle"));
             sample.Children.Add(Line("Folder", "\uE8B7", 0)); sample.Children.Add(Line("Subfolder", "\uE8B7", 16));
             if (index == 0) sample.Children.Add(Line("Drawing", "\uE8A5", 32));
             else sample.Children.Add(Line("Subfolder", "\uE8B7", 32));

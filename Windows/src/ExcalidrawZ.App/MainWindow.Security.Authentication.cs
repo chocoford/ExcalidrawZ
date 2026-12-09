@@ -22,12 +22,12 @@ public sealed partial class MainWindow
         token.ThrowIfCancellationRequested();
         var availability = await SystemUnlockAvailabilityAsync();
         if (!availability.Available) throw new SystemUnlockUnavailableException(availability.Fallback!);
-        var result = await UserConsentVerifierInterop.RequestVerificationForWindowAsync(owner ?? WinRT.Interop.WindowNative.GetWindowHandle(this), "Unlock locked content in ExcalidrawZ");
+        var result = await UserConsentVerifierInterop.RequestVerificationForWindowAsync(owner ?? WinRT.Interop.WindowNative.GetWindowHandle(this), AppText.Get("UnlockLockedContentInExcalidrawZ_b58118a"));
         token.ThrowIfCancellationRequested();
         if (result == UserConsentVerificationResult.Canceled) return null;
         if (result is UserConsentVerificationResult.DeviceNotPresent or UserConsentVerificationResult.NotConfiguredForUser)
             throw new SystemUnlockUnavailableException("Windows Hello is not available. Use your Recovery Key instead.");
-        if (result != UserConsentVerificationResult.Verified) throw new InvalidOperationException("Windows Hello could not verify your identity. Try again or use your Recovery Key.");
+        if (result != UserConsentVerificationResult.Verified) throw new InvalidOperationException(AppText.Get("WindowsHelloCouldNotVerify_977fcce"));
         return SavedRecoveryKey() ?? throw new SystemUnlockUnavailableException("No Recovery Key is saved on this device. Enter it once to enable system unlock for future use.");
     }
 

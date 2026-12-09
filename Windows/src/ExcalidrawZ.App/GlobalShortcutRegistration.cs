@@ -16,7 +16,7 @@ internal sealed class GlobalShortcutRegistration : IDisposable
         this.window = window; this.invoke = invoke; procedure = Handle;
         if (!SetWindowSubclass(window, procedure, ShortcutId, 0)) throw new Win32Exception(Marshal.GetLastWin32Error());
         if (!RegisterHotKey(window, ShortcutId, modifiers | 0x4000, key))
-        { RemoveWindowSubclass(window, procedure, ShortcutId); throw new InvalidOperationException("This shortcut is already in use. Choose another screen annotation shortcut."); }
+        { RemoveWindowSubclass(window, procedure, ShortcutId); throw new InvalidOperationException(AppText.Get("ThisShortcutIsAlreadyIn_fd2ab7a")); }
     }
     private nint Handle(nint handle, uint message, nuint wParam, nint lParam, nuint id, nuint data)
     {

@@ -25,41 +25,38 @@
   <Grid RowDefinitions="Auto,Auto" RowSpacing="24">
     <Grid ColumnDefinitions="*,32" ColumnSpacing="16">
       <StackPanel Spacing="6">
-        <TextBlock Text="Create a new room" FontSize="20" FontWeight="SemiBold" TextWrapping="WrapWholeWords" />
-        <TextBlock Text="Choose a starting canvas for your room." TextWrapping="WrapWholeWords"
+        <TextBlock x:Uid="CreateCollaborationRoomChoiceView_1" FontSize="20" FontWeight="SemiBold" TextWrapping="WrapWholeWords" />
+        <TextBlock x:Uid="CreateCollaborationRoomChoiceView_2" TextWrapping="WrapWholeWords"
           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
       </StackPanel>
-      <Button Grid.Column="1" Width="32" Height="32" MinWidth="32" Padding="0" VerticalAlignment="Top"
-        Style="{StaticResource SubtleButtonStyle}" Click="Close_Click"
-        AutomationProperties.Name="Close" ToolTipService.ToolTip="Close (Esc)">
+      <Button x:Uid="CreateCollaborationRoomChoiceView_3" Grid.Column="1" Width="32" Height="32" MinWidth="32" Padding="0" VerticalAlignment="Top"
+        Style="{StaticResource SubtleButtonStyle}" Click="Close_Click">
         <FontIcon FontSize="14" Glyph="&#xE711;" />
       </Button>
     </Grid>
     <StackPanel Grid.Row="1" Spacing="8">
-      <Button x:Name="BlankRoomButton" Style="{StaticResource RoomChoiceButtonStyle}" Click="BlankRoom_Click"
-        AutomationProperties.Name="Blank room" AutomationProperties.HelpText="Start with an empty canvas.">
+      <Button x:Uid="CreateCollaborationRoomChoiceView_BlankRoomButton" x:Name="BlankRoomButton" Style="{StaticResource RoomChoiceButtonStyle}" Click="BlankRoom_Click">
         <Grid ColumnDefinitions="40,*,12" ColumnSpacing="16">
           <Border Style="{StaticResource RoomChoiceIconStyle}">
             <FontIcon FontSize="20" Glyph="&#xE8A5;" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
           </Border>
           <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
-            <TextBlock Text="Blank room" FontWeight="SemiBold" TextWrapping="WrapWholeWords" />
-            <TextBlock Text="Start with an empty canvas." FontSize="12" TextWrapping="WrapWholeWords"
+            <TextBlock x:Uid="CreateCollaborationRoomChoiceView_4" FontWeight="SemiBold" TextWrapping="WrapWholeWords" />
+            <TextBlock x:Uid="CreateCollaborationRoomChoiceView_5" FontSize="12" TextWrapping="WrapWholeWords"
               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
           </StackPanel>
           <FontIcon Grid.Column="2" FontSize="12" Glyph="&#xE76C;" VerticalAlignment="Center"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
         </Grid>
       </Button>
-      <Button Style="{StaticResource RoomChoiceButtonStyle}" Click="FromFile_Click"
-        AutomationProperties.Name="From file" AutomationProperties.HelpText="Copy an existing drawing into a new room.">
+      <Button x:Uid="CreateCollaborationRoomChoiceView_6" Style="{StaticResource RoomChoiceButtonStyle}" Click="FromFile_Click">
         <Grid ColumnDefinitions="40,*,12" ColumnSpacing="16">
           <Border Style="{StaticResource RoomChoiceIconStyle}">
             <FontIcon FontSize="20" Glyph="&#xE8E5;" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
           </Border>
           <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
-            <TextBlock Text="From file" FontWeight="SemiBold" TextWrapping="WrapWholeWords" />
-            <TextBlock Text="Copy an existing drawing into a new room." FontSize="12" TextWrapping="WrapWholeWords"
+            <TextBlock x:Uid="CreateCollaborationRoomChoiceView_7" FontWeight="SemiBold" TextWrapping="WrapWholeWords" />
+            <TextBlock x:Uid="CreateCollaborationRoomChoiceView_8" FontSize="12" TextWrapping="WrapWholeWords"
               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
           </StackPanel>
           <FontIcon Grid.Column="2" FontSize="12" Glyph="&#xE76C;" VerticalAlignment="Center"

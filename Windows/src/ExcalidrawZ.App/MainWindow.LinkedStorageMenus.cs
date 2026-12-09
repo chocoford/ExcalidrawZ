@@ -13,10 +13,10 @@ public sealed partial class MainWindow
     private MenuFlyout CreateLinkedStorageAddFlyout(FlyoutPlacementMode placement = FlyoutPlacementMode.BottomEdgeAlignedRight)
     {
         MenuFlyout menu = new() { Placement = placement };
-        MenuFlyoutItem local = new() { Text = "Link local folder", Icon = new FontIcon { Glyph = "\uE8B7" } };
+        MenuFlyoutItem local = new() { Text = AppText.Get("LinkLocalFolder_b823308"), Icon = new FontIcon { Glyph = "\uE8B7" } };
         local.Click += LinkLocalFolderMenuItem_Click; menu.Items.Add(local);
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(new MenuFlyoutItem { Text = "Or cloud storage", Style = (Style)Application.Current.Resources["MenuSectionHeaderStyle"] });
+        menu.Items.Add(new MenuFlyoutItem { Text = AppText.Get("OrCloudStorage_ae31bcd"), Style = (Style)Application.Current.Resources["MenuSectionHeaderStyle"] });
         foreach (var (id, title, icon) in CloudProviders)
         {
             MenuFlyoutItem provider = new()
@@ -31,7 +31,7 @@ public sealed partial class MainWindow
             foreach (var item in menu.Items.OfType<MenuFlyoutItem>().Where(item => item.Tag is string))
             {
                 item.IsEnabled = (string)item.Tag == "googledrive" || CloudProviderConfigured((string)item.Tag);
-                ToolTipService.SetToolTip(item, item.IsEnabled ? null : "Coming soon");
+                ToolTipService.SetToolTip(item, item.IsEnabled ? null : AppText.Get("ComingSoon_4f7d640"));
             }
         };
         return menu;

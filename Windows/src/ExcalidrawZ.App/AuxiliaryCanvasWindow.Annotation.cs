@@ -87,8 +87,8 @@ public sealed partial class AuxiliaryCanvasWindow
         annotationToolbar.RestoreCanvasFocus += (_, _) => { if (!closed && !annotationBusy) view.Focus(FocusState.Programmatic); };
         annotationToolbar.SaveRequested += (_, _) => SaveAnnotation();
         annotationToolbar.SetCaptureArea(annotationCaptureRegion is not null);
-        annotationToolbar.CaptureAreaRequested += (_, area) => _ = RunAnnotationActionAsync("Choosing capture range…", () => ChooseAnnotationAreaAsync(area));
-        annotationToolbar.ChooseFileRequested += (_, _) => _ = RunAnnotationActionAsync("Choosing a drawing…", async () =>
+        annotationToolbar.CaptureAreaRequested += (_, area) => _ = RunAnnotationActionAsync(AppText.Get("ChoosingCaptureRange_6fee3f9"), () => ChooseAnnotationAreaAsync(area));
+        annotationToolbar.ChooseFileRequested += (_, _) => _ = RunAnnotationActionAsync(AppText.Get("ChoosingADrawing_be2315d"), async () =>
         {
             if (options.ChooseFileAsync is not null && await options.ChooseFileAsync() is { } path) annotationToolbar.SelectFile(path);
             return null;
@@ -97,9 +97,9 @@ public sealed partial class AuxiliaryCanvasWindow
         {
             // ToggleButton clicks change IsChecked before the capture has succeeded.
             annotationToolbar.SetFrozen(frozenCapture is not null);
-            _ = RunAnnotationActionAsync(frozenCapture is null ? "Freezing screen…" : "Resuming live screen…", ToggleAnnotationFreezeAsync);
+            _ = RunAnnotationActionAsync(frozenCapture is null ? AppText.Get("FreezingScreen_bb283e5") : AppText.Get("ResumingLiveScreen_d044823"), ToggleAnnotationFreezeAsync);
         };
-        annotationToolbar.ClearRequested += (_, _) => _ = RunAnnotationActionAsync("Clearing annotations…", async () =>
+        annotationToolbar.ClearRequested += (_, _) => _ = RunAnnotationActionAsync(AppText.Get("ClearingAnnotations_bab1ae1"), async () =>
         {
             await UpdateAnnotationAsync("clear"); return "Annotations cleared";
         });
@@ -175,12 +175,12 @@ public sealed partial class AuxiliaryCanvasWindow
     {
         if (annotationToolbar is null || annotationOptions is null) return;
         var preferences = annotationToolbar.Preferences;
-        _ = RunAnnotationActionAsync("Saving annotation…", () => SaveAndCloseAnnotationAsync(preferences));
+        _ = RunAnnotationActionAsync(AppText.Get("SavingAnnotation_b16db02"), () => SaveAndCloseAnnotationAsync(preferences));
     }
 
     internal async Task<string?> SaveAndCloseAnnotationAsync(ExcalidrawZ.Domain.Preferences.ScreenAnnotationPreferences preferences)
     {
-        SetAnnotationSaveStage("Preparing to save");
+        SetAnnotationSaveStage(AppText.Get("PreparingToSave_afd8752"));
         CancellationToken token = cancellation.Token;
         annotationPresentation!.Conceal();
         try
@@ -207,7 +207,7 @@ public sealed partial class AuxiliaryCanvasWindow
         {
             RecordAnnotationSaveEvent("Save failed", exception);
             string detail = string.IsNullOrWhiteSpace(exception.Message) ? exception.GetType().Name : exception.Message;
-            throw new IOException($"{annotationSaveStage} failed. {detail} (0x{exception.HResult:X8})", exception);
+            throw new IOException(AppText.Format("FailedXX_33de6e3", annotationSaveStage, detail, exception.HResult), exception);
         }
         finally
         {
@@ -276,7 +276,7 @@ public sealed partial class AuxiliaryCanvasWindow
             frozenBackground!.Source = null;
             frozenCapture = null;
             annotationToolbar!.SetFrozen(false);
-            return "Live screen";
+            return AppText.Get("AnnotationLiveScreen");
         }
         CancellationToken token = cancellation.Token;
         DesktopCapture captured = await annotationOptions!.CaptureAsync(token);

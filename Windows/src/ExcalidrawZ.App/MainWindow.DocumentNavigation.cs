@@ -235,7 +235,7 @@ public sealed partial class MainWindow
         catch (Exception exception)
         {
             // The drawing is already usable. A sidebar read must not undo the open.
-            if (IsCurrent()) ViewModel.StatusText = $"Couldn’t locate the drawing in the sidebar: {exception.Message}";
+            if (IsCurrent()) ViewModel.StatusText = AppText.Format("CouldnTLocateTheDrawing_103126d", exception.Message);
         }
         if (IsCurrent()) SelectActiveDocumentNavigationItem(reveal: true);
     }

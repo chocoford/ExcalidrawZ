@@ -30,6 +30,7 @@ internal static class PrivateServiceConfiguration
     private static bool AiEndpointConfigured => Uri.TryCreate(Read("AI_BASE_URL"), UriKind.Absolute, out var uri) &&
         (uri.Scheme == "https" || uri.Scheme == "http" && uri.IsLoopback);
     internal static string ToolContractsDirectory => Path.Combine(AppContext.BaseDirectory, "Config", "ToolContracts");
+    internal static bool BasicByokConfigured => ExcalidrawZ.Storage.AI.AiToolContracts.BasicAvailable(ToolContractsDirectory);
     internal static string DevelopmentAiAccessToken =>
 #if DEBUG
         Read("AI_ACCESS_TOKEN");

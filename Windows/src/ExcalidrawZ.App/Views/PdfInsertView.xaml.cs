@@ -112,11 +112,11 @@ public sealed partial class PdfInsertView : UserControl, IAsyncDisposable
         loading = true;
         UpdateButtons();
         ClearMessage();
-        ProgressLabel.Text = "Loading PDF...";
+        ProgressLabel.Text = AppText.Get("LoadingPDF_4235e95");
         LoadingRing.IsActive = true;
         LoadingRing.Visibility = Visibility.Visible;
         PlaceholderIcon.Visibility = Visibility.Collapsed;
-        PlaceholderLabel.Text = "Loading PDF...";
+        PlaceholderLabel.Text = AppText.Get("LoadingPDF_4235e95");
         Placeholder.Visibility = Visibility.Visible;
         try
         {
@@ -168,9 +168,9 @@ public sealed partial class PdfInsertView : UserControl, IAsyncDisposable
         {
             if (!closed)
             {
-                PlaceholderLabel.Text = "Select another PDF file to continue.";
+                PlaceholderLabel.Text = AppText.Get("SelectAnotherPDFFileTo_80e1fa8");
                 ProgressLabel.Text = string.Empty;
-                ShowMessage("Could not load the PDF. " + exception.Message, InfoBarSeverity.Error);
+                ShowMessage(AppText.Get("CouldNotLoadThePDF_708d197") + exception.Message, InfoBarSeverity.Error);
             }
             sourceStream?.Dispose();
             sourceStream = null;
@@ -214,14 +214,14 @@ public sealed partial class PdfInsertView : UserControl, IAsyncDisposable
             ? "Fill each column from top to bottom, then continue to the right."
             : "Fill each row from left to right, then continue below.");
         InsertButton.IsEnabled = !Busy && !closed && !lifetime.IsCancellationRequested && document is not null && pdfBytes is not null && error is null && canRetry;
-        InsertButton.Content = IsInserting ? "Inserting..." : "Insert PDF";
+        InsertButton.Content = IsInserting ? AppText.Get("Inserting_8941bee") : AppText.Get("InsertPDF_155b670");
     }
 
     private void Mode_Changed(object sender, RoutedEventArgs args) { if (initialized) { UpdateButtons(); RebuildGallery(); } }
     private void Direction_Changed(object sender, SelectionChangedEventArgs args)
     {
         if (!initialized) return;
-        WrapBox.Header = Direction == PdfInsertDirection.Vertical ? "Pages per column" : "Pages per row";
+        WrapBox.Header = Direction == PdfInsertDirection.Vertical ? AppText.Get("PagesPerColumn_7b8e986") : AppText.Get("PagesPerRow_07e7add");
         UpdateButtons();
         RebuildGallery();
     }
@@ -256,7 +256,7 @@ public sealed partial class PdfInsertView : UserControl, IAsyncDisposable
                 for (int index = 0; index < pageSizes.Count; index++)
                 {
                     lifetime.Token.ThrowIfCancellationRequested();
-                    ProgressLabel.Text = $"Rendering page {index + 1} of {pageSizes.Count}...";
+                    ProgressLabel.Text = AppText.Format("RenderingPageOf_5613947", index + 1, pageSizes.Count);
                     byte[] png = await RenderPageAsync(index, PdfInsertLayout.TileWidth, 2, lifetime.Token);
                     bytesCount += png.Length;
                     if (bytesCount > PdfInsertLayout.MaximumTileBytes)
@@ -268,7 +268,7 @@ public sealed partial class PdfInsertView : UserControl, IAsyncDisposable
                     ["direction"] = Direction == PdfInsertDirection.Vertical ? "vertical" : "horizontal", ["itemsPerLine"] = (int)WrapBox.Value };
             }
             lifetime.Token.ThrowIfCancellationRequested();
-            ProgressLabel.Text = "Inserting PDF...";
+            ProgressLabel.Text = AppText.Get("InsertingPDF_b6fa86c");
             await insert(payload, lifetime.Token);
             succeeded = true;
         }
@@ -276,7 +276,7 @@ public sealed partial class PdfInsertView : UserControl, IAsyncDisposable
         catch (Exception exception)
         {
             canRetry = exception is not TimeoutException;
-            if (!closed) ShowMessage(canRetry ? exception.Message : "The canvas has not confirmed the insertion. Close this sheet and check the canvas before trying again.", InfoBarSeverity.Error);
+            if (!closed) ShowMessage(canRetry ? exception.Message : AppText.Get("TheCanvasHasNotConfirmed_c6ba6b5"), InfoBarSeverity.Error);
         }
         finally
         {

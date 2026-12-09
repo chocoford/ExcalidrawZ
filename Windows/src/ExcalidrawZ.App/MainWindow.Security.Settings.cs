@@ -83,7 +83,7 @@ public sealed partial class MainWindow
     }
 
     private Task<string?> RequestSecurityUnlockAsync(LockedLibraryFile? file = null, bool useRecoveryKey = false) =>
-        RequestRecoveryKeyAsync(useRecoveryKey ? "Use Recovery Key" : "Unlock File", file is null ? "Unlock to view and manage locked content." : $"Unlock “{file.Name}” to continue.", allowSaved: !useRecoveryKey,
+        RequestRecoveryKeyAsync(useRecoveryKey ? AppText.Get("UseRecoveryKey_b10a76e") : AppText.Get("UnlockFile_818573e"), file is null ? AppText.Get("UnlockToViewAndManage_9598d8f") : AppText.Format("UnlockToContinue_eb7480e", file.Name), allowSaved: !useRecoveryKey,
             validate: key => UnlockSecurityWithKeyAsync(key, file), deleteLockedFile: file is null ? null : () => DeleteSecurityFileAsync(file));
 
     private async Task UnlockSecurityWithKeyAsync(string key, LockedLibraryFile? file = null)
@@ -100,7 +100,7 @@ public sealed partial class MainWindow
 
     private async Task RemoveSecurityFileLockAsync(LockedLibraryFile file)
     {
-        if (!await FlushCurrentDocumentAsync("removeFileLock") || !await FlushPresentationSettingsAsync()) return;
+        if (!await FlushCurrentDocumentAsync() || !await FlushPresentationSettingsAsync()) return;
         var token = securityAccessCancellation.Token;
         var protection = LibraryBackupStore.ProtectionGate(libraryRootPath); await protection.WaitAsync(token);
         try
@@ -115,7 +115,11 @@ public sealed partial class MainWindow
                 }, token);
                 SetFileCoverAccess(file.Path, FileCoverAccess.Plaintext);
                 if (localCanvasSession.DocumentPath is { } current && Path.GetFullPath(current).Equals(file.Path, StringComparison.OrdinalIgnoreCase))
-                    localCanvasSession.DiskVersion = (await documentStore.ReadAsync(file.Path, token)).Version;
+                {
+                    string version = (await documentStore.ReadAsync(file.Path, token)).Version;
+                    localCanvasSession.SetDocumentBaseline(localCanvasSession.DocumentBase, version);
+                    localCanvasSession.DocumentProtectionId = null;
+                }
             }
             finally { documentSaveGate.Release(); }
         }
@@ -138,7 +142,7 @@ public sealed partial class MainWindow
 
     private async Task DeleteSecurityFileAsync(LockedLibraryFile file)
     {
-        if (!await FlushCurrentDocumentAsync("deleteLockedFile") || !await FlushPresentationSettingsAsync()) return;
+        if (!await FlushCurrentDocumentAsync() || !await FlushPresentationSettingsAsync()) return;
         var protection = LibraryBackupStore.ProtectionGate(libraryRootPath); await protection.WaitAsync();
         try
         {
@@ -150,7 +154,9 @@ public sealed partial class MainWindow
         if (localCanvasSession.DocumentPath is { } path && path.Equals(file.Path, StringComparison.OrdinalIgnoreCase))
         {
             if (ReferenceEquals(activeCanvasSession, localCanvasSession)) ResetCurrentDocumentState();
-            localCanvasSession.DocumentPath = null; localCanvasSession.DocumentBase = null; localCanvasSession.DiskVersion = null; securityLockedDocumentPath = null;
+            else localCanvasSession.ResetDocumentSync();
+            localCanvasSession.DocumentPath = null;
+            securityLockedDocumentPath = null;
         }
         LoadDefaultLibraryDocuments(); RefreshTrash();
     }

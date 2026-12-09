@@ -29,15 +29,15 @@ public sealed partial class CloudSyncStatusView : UserControl
         if (!visible) return;
         string text = Status!.Phase switch
         {
-            CloudSyncPhase.Queued => Status.Direction == CloudSyncDirection.Download ? "Waiting to download…" : "Waiting to upload…",
-            CloudSyncPhase.Checking => "Checking cloud files…",
-            CloudSyncPhase.Downloading => "Downloading…",
-            CloudSyncPhase.Uploading => "Uploading…",
-            CloudSyncPhase.Processing => "Syncing changes…",
-            CloudSyncPhase.Conflict => "Conflict copies saved",
-            CloudSyncPhase.Offline => "Waiting for connection…",
-            CloudSyncPhase.Failed => "Sync failed",
-            _ => "Up to date",
+            CloudSyncPhase.Queued => Status.Direction == CloudSyncDirection.Download ? AppText.Get("WaitingToDownload_1573e61") : AppText.Get("WaitingToUpload_a8431b7"),
+            CloudSyncPhase.Checking => AppText.Get("CheckingCloudFiles_54a80d5"),
+            CloudSyncPhase.Downloading => AppText.Get("Downloading_a778d34"),
+            CloudSyncPhase.Uploading => AppText.Get("Uploading_5ce44dd"),
+            CloudSyncPhase.Processing => AppText.Get("SyncingChanges_02211c6"),
+            CloudSyncPhase.Conflict => AppText.Get("ConflictCopiesSaved_c556fe8"),
+            CloudSyncPhase.Offline => AppText.Get("WaitingForConnection_28ee760"),
+            CloudSyncPhase.Failed => AppText.Get("SyncFailed_abf3e80"),
+            _ => AppText.Get("UpToDate_ce29b7f"),
         };
         StateIcon.Glyph = Status.Phase switch
         {

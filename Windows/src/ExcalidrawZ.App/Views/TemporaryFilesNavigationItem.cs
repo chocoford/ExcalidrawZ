@@ -10,7 +10,7 @@ public sealed class TemporaryFilesNavigationItem : SidebarNavigationItem
 
     public TemporaryFilesNavigationItem()
     {
-        Content = "Temporary";
+        Content = AppText.Get("Temporary_a29c13b");
         Tag = "Temporary";
         Icon = new FontIcon { Glyph = ClockGlyph };
         IsExpanded = true;

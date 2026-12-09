@@ -12,15 +12,15 @@ public sealed partial class SettingsView : UserControl, IAsyncDisposable
 {
     private static readonly (string Id, string Title, string Description, string Glyph)[] Categories =
     [
-        ("general", "General", "App and canvas appearance, folders, and help", "\uE713"),
-        ("excalidraw", "Excalidraw", "Toolbar order and default drawing settings", "\uE70F"),
-        ("media", "Media", "Images in your drawings and media cleanup", "\uEB9F"),
-        ("backups", "Backups", "Browse, export, and manage library backups", "\uE81C"),
-        ("security", "Security", "Locked files and recovery keys", "\uEA18"),
-        ("storage", "Connected accounts", "Cloud storage accounts and connections", "\uE753"),
-        ("ai", "AI", "Usage, models, MCP, and account information", "\uE945"),
-        ("fonts", "Fonts", "Fonts added to Excalidraw", "\uE8D2"),
-        ("about", "About", "Version, developer, and legal information", "\uE946"),
+        ("general", AppText.Get("General_c910d47"), AppText.Get("AppAndCanvasAppearanceFolders_8104ae5"), "\uE713"),
+        ("excalidraw", "Excalidraw", AppText.Get("ToolbarOrderAndDefaultDrawing_c3e4e7c"), "\uE70F"),
+        ("media", AppText.Get("Media_d357175"), AppText.Get("ImagesInYourDrawingsAnd_ef6964d"), "\uEB9F"),
+        ("backups", AppText.Get("Backups_3334fee"), AppText.Get("BrowseExportAndManageLibrary_e2e6d0c"), "\uE81C"),
+        ("security", AppText.Get("Security_8f6fb4e"), AppText.Get("LockedFilesAndRecoveryKeys_edc4970"), "\uEA18"),
+        ("storage", AppText.Get("ConnectedAccounts_2fc385c"), AppText.Get("CloudStorageAccountsAndConnections_015a245"), "\uE753"),
+        ("ai", "AI", AppText.Get("UsageModelsMCPAndAccount_8caa425"), "\uE945"),
+        ("fonts", AppText.Get("Fonts_3680fca"), AppText.Get("FontsAddedToExcalidraw_f6c2994"), "\uE8D2"),
+        ("about", AppText.Get("About_4efca0d"), AppText.Get("VersionDeveloperAndLegalInformation_46c2f49"), "\uE946"),
     ];
 
     private PreferencesService preferencesService = null!;
@@ -84,8 +84,8 @@ public sealed partial class SettingsView : UserControl, IAsyncDisposable
         SettingsFixedViewport.Visibility = category == "backups" ? Visibility.Visible : Visibility.Collapsed;
         SettingsScroll.ChangeView(null, 0, null, disableAnimation: true);
         SettingsBreadcrumb.ItemsSource = category is null
-            ? new[] { "Settings" }
-            : new[] { "Settings", Categories.First(item => item.Id == category).Title };
+            ? new[] { AppText.Get("Settings") }
+            : new[] { AppText.Get("Settings"), Categories.First(item => item.Id == category).Title };
         switch (category)
         {
             case null: BuildHome(); break;
@@ -103,9 +103,9 @@ public sealed partial class SettingsView : UserControl, IAsyncDisposable
 
     private void BuildHome()
     {
-        var plan = Section("Plan");
-        Row(plan, "Free", "Compare Starter, Pro and Max plans.",
-            Command("View plans", () => SubscriptionPlansRequested?.Invoke(this, EventArgs.Empty)));
+        var plan = Section(AppText.Get("Plan_fa8ed0b"));
+        Row(plan, AppText.Get("Free_f411a1f"), AppText.Get("CompareStarterProAndMax_ffc802e"),
+            Command(AppText.Get("ViewPlans_a72e2bd"), () => SubscriptionPlansRequested?.Invoke(this, EventArgs.Empty)));
         StackPanel list = new() { Spacing = 4 };
         foreach (var category in Categories)
         {

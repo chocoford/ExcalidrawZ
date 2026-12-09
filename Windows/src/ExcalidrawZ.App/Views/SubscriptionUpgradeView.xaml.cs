@@ -20,6 +20,7 @@ public enum SubscriptionUpgradeReason
     ConnectedRoomLimit,
     Presentation,
     Mcp,
+    OptimizedByok,
 }
 
 public sealed partial class SubscriptionUpgradeView : UserControl, IDisposable
@@ -43,11 +44,12 @@ public sealed partial class SubscriptionUpgradeView : UserControl, IDisposable
         InitializeComponent();
         AutomationProperties.SetHelpText(PaywallSurface, reason switch
         {
-            SubscriptionUpgradeReason.Manual => "Compare Starter, Pro and Max plans.",
-            SubscriptionUpgradeReason.SavedRoomLimit => "Free includes one saved collaboration room. Remove a room to add another, or upgrade for unlimited rooms.",
-            SubscriptionUpgradeReason.ConnectedRoomLimit => "Free supports one connected room. Disconnect it to open another, or upgrade for unlimited connections.",
-            SubscriptionUpgradeReason.Presentation => "Presentation is included with Starter and above.",
-            SubscriptionUpgradeReason.Mcp => "Optimized MCP services are included with Starter and above.",
+            SubscriptionUpgradeReason.Manual => AppText.Get("CompareStarterProAndMax_ffc802e"),
+            SubscriptionUpgradeReason.SavedRoomLimit => AppText.Get("FreeIncludesOneSavedCollaboration_fffe8c2"),
+            SubscriptionUpgradeReason.ConnectedRoomLimit => AppText.Get("FreeSupportsOneConnectedRoom_8167685"),
+            SubscriptionUpgradeReason.Presentation => AppText.Get("PresentationIsIncludedWithStarter_ad1a217"),
+            SubscriptionUpgradeReason.Mcp => AppText.Get("OptimizedMCPServicesAreIncluded_2aee954"),
+            SubscriptionUpgradeReason.OptimizedByok => AppText.Get("CompareStarterProAndMax_ffc802e"),
             _ => throw new ArgumentOutOfRangeException(nameof(reason)),
         });
         foreach (SubscriptionPlan plan in new[] { SubscriptionPlan.Starter, SubscriptionPlan.Pro, SubscriptionPlan.Max })
@@ -71,7 +73,7 @@ public sealed partial class SubscriptionUpgradeView : UserControl, IDisposable
             layout.ColumnDefinitions.Add(new() { Width = width });
         layout.RowDefinitions.Add(new() { Height = GridLength.Auto });
         layout.RowDefinitions.Add(new() { Height = GridLength.Auto });
-        TextBlock title = new() { Text = plan == SubscriptionPlan.Max ? "Max" : product.Title, FontSize = 18, FontWeight = FontWeights.SemiBold };
+        TextBlock title = new() { Text = plan == SubscriptionPlan.Max ? AppText.Get("Max_a1a5936") : product.Title, FontSize = 18, FontWeight = FontWeights.SemiBold };
         TextBlock badgeText = new() { FontSize = 9, FontWeight = FontWeights.SemiBold };
         Border badge = new() { Child = badgeText, Padding = new(7, 3, 7, 3), CornerRadius = new(12), VerticalAlignment = VerticalAlignment.Center };
         StackPanel heading = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
@@ -107,7 +109,7 @@ public sealed partial class SubscriptionUpgradeView : UserControl, IDisposable
                 };
                 Grid.SetColumn(toggle, maxTierButtons.Count);
                 toggle.Click += (_, _) => { selection.SelectMaxTier(tier); RenderSelection(); };
-                AutomationProperties.SetName(toggle, tier == PaywallMaxTier.Standard ? "Max 3x, 1,800 AI credits" : "Max 10x, 5,400 AI credits");
+                AutomationProperties.SetName(toggle, tier == PaywallMaxTier.Standard ? AppText.Get("MaxXAICredits_ca70158") : AppText.Get("MaxXAICredits_2cf066e"));
                 segments.Children.Add(toggle); maxTierButtons.Add(toggle);
             }
             surface.Children.Add(segments);
@@ -128,14 +130,14 @@ public sealed partial class SubscriptionUpgradeView : UserControl, IDisposable
             Color accent = PlanAccent(card.Plan);
             card.Description.Text = PaywallSelection.GetPlan(card.Plan).Description;
             card.Description.Foreground = card.Period.Foreground = ThemeBrush("TextFillColorSecondaryBrush");
-            card.Price.Text = Usd(plan.MonthlyEquivalent(selection.BillingPeriod)) + "/mo";
-            card.Period.Text = selection.BillingPeriod == PaywallBillingPeriod.Yearly ? "billed yearly" : "billed monthly";
+            card.Price.Text = Usd(plan.MonthlyEquivalent(selection.BillingPeriod)) + AppText.Get("Mo_dcc9543");
+            card.Period.Text = selection.BillingPeriod == PaywallBillingPeriod.Yearly ? AppText.Get("BilledYearly_3e1e3a3") : AppText.Get("BilledMonthly_69ea677");
             card.Button.Background = PlanFill(accent, selected);
             card.Button.BorderBrush = PlanStroke(accent, selected);
             bool current = selection.IsCurrentCard(card.Plan);
             bool recommended = card.Plan == SubscriptionPlan.Pro && selection.CurrentPlan < SubscriptionPlan.Pro;
             card.Badge.Visibility = current || recommended ? Visibility.Visible : Visibility.Collapsed;
-            card.BadgeText.Text = current ? "Current Plan" : "Recommended";
+            card.BadgeText.Text = current ? AppText.Get("CurrentPlan_5d85632") : AppText.Get("Recommended_d70604e");
             card.BadgeText.Foreground = ActualTheme == ElementTheme.Dark ? ThemeBrush("TextFillColorPrimaryBrush") : new SolidColorBrush(accent);
             card.Badge.Background = new SolidColorBrush(WithAlpha(accent, ActualTheme == ElementTheme.Dark ? (byte)90 : (byte)30));
             if (new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast)
@@ -151,10 +153,10 @@ public sealed partial class SubscriptionUpgradeView : UserControl, IDisposable
             toggle.Foreground = ThemeBrush(toggle.IsChecked == true ? "TextFillColorPrimaryBrush" : "TextFillColorSecondaryBrush");
         MonthlyButton.Foreground = ThemeBrush(MonthlyButton.IsChecked == true ? "TextFillColorPrimaryBrush" : "TextFillColorSecondaryBrush");
         YearlyButton.Foreground = ThemeBrush(YearlyButton.IsChecked == true ? "TextFillColorPrimaryBrush" : "TextFillColorSecondaryBrush");
-        CurrentPlanLabel.Text = "Current Plan · " + (selection.CurrentPlan == SubscriptionPlan.Free ? "Free" : PaywallSelection.GetPlan(selection.CurrentPlan).Title);
+        CurrentPlanLabel.Text = AppText.Get("CurrentPlan_aeb724a") + (selection.CurrentPlan == SubscriptionPlan.Free ? AppText.Get("Free_f411a1f") : PaywallSelection.GetPlan(selection.CurrentPlan).Title);
         BillingSummary.Text = selection.BillingPeriod == PaywallBillingPeriod.Yearly
-            ? $"{Usd(selection.Selected.YearlyReferencePrice)} billed yearly"
-            : $"{Usd(selection.Selected.MonthlyReferencePrice)} billed monthly";
+            ? AppText.Format("BilledYearly_62793da", Usd(selection.Selected.YearlyReferencePrice))
+            : AppText.Format("BilledMonthly_c2c6407", Usd(selection.Selected.MonthlyReferencePrice));
         RenderFeatures();
     }
 
@@ -168,8 +170,8 @@ public sealed partial class SubscriptionUpgradeView : UserControl, IDisposable
         if (!optimizedBaseline && selection.SupplementPlan >= SubscriptionPlan.Starter) AddMcpFeature(SupplementFeatures, optimized: true);
         foreach (PaywallFeature feature in selection.SupplementFeatures) AddFeature(SupplementFeatures, feature);
         PlanDelta.Visibility = SupplementFeatures.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        string title = selection.SupplementPlan == SubscriptionPlan.Max ? "Max 3x" : PaywallSelection.GetPlan(selection.SupplementPlan).Title;
-        SupplementTitle.Text = "WITH " + title.ToUpperInvariant();
+        string title = selection.SupplementPlan == SubscriptionPlan.Max ? AppText.Get("MaxX_834955f") : PaywallSelection.GetPlan(selection.SupplementPlan).Title;
+        SupplementTitle.Text = AppText.Get("WITH_8872ee1") + title.ToUpperInvariant();
     }
 
     private void AddMcpFeature(StackPanel panel, bool optimized) => AddFeature(panel, optimized
@@ -190,8 +192,8 @@ public sealed partial class SubscriptionUpgradeView : UserControl, IDisposable
         {
             Button help = new() { Content = new FontIcon { Glyph = "\uE897", FontSize = 11 }, Padding = new(0), Width = 18, Height = 18, MinWidth = 18, MinHeight = 18,
                 Style = (Style)Application.Current.Resources["SubtleButtonStyle"] };
-            help.Flyout = new Flyout { Content = new TextBlock { Text = feature.Description + "\n\nMCP services are not available on Windows yet.", TextWrapping = TextWrapping.WrapWholeWords, MaxWidth = 260 } };
-            AutomationProperties.SetName(help, "About MCP services"); Grid.SetColumn(help, 1); heading.Children.Add(help);
+            help.Flyout = new Flyout { Content = new TextBlock { Text = feature.Description + AppText.Get("MCPServicesAreNotAvailable_6def04f"), TextWrapping = TextWrapping.WrapWholeWords, MaxWidth = 260 } };
+            AutomationProperties.SetName(help, AppText.Get("AboutMCPServices_24bffaa")); Grid.SetColumn(help, 1); heading.Children.Add(help);
         }
         text.Children.Add(heading);
         TextBlock description = new() { Text = feature.Description, FontSize = 12, LineHeight = 16, TextWrapping = TextWrapping.WrapWholeWords };

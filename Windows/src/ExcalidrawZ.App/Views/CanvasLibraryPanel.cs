@@ -22,7 +22,7 @@ public sealed class CanvasLibraryPanel : UserControl
 
     public const string DragFormat = "ExcalidrawZ.LibraryItem";
     private readonly Grid root = new() { RowSpacing = 8 };
-    private readonly TextBox search = new() { PlaceholderText = "Search library items", Margin = new Thickness(12, 8, 12, 0) };
+    private readonly TextBox search = new() { PlaceholderText = AppText.Get("SearchLibraryItems_69a1a24"), Margin = new Thickness(12, 8, 12, 0) };
     private readonly StackPanel sections = new() { Spacing = 12, Padding = new Thickness(12, 0, 12, 16) };
     private readonly TextBlock count = new() { Margin = new Thickness(12, 0, 12, 8) };
     private readonly ScrollViewer scroll;
@@ -155,11 +155,11 @@ public sealed class CanvasLibraryPanel : UserControl
             scroll.VerticalContentAlignment = VerticalAlignment.Center;
             StackPanel empty = new() { Spacing = 16, Margin = new Thickness(8), HorizontalAlignment = HorizontalAlignment.Center };
             empty.Children.Add(new FontIcon { Glyph = "\uE8F1", FontSize = 40 });
-            empty.Children.Add(new TextBlock { Text = "No library items", TextAlignment = TextAlignment.Center, FontSize = 20 });
-            Button import = new() { Content = "Import library", HorizontalAlignment = HorizontalAlignment.Center };
+            empty.Children.Add(new TextBlock { Text = AppText.Get("NoLibraryItems_bd2f62e"), TextAlignment = TextAlignment.Center, FontSize = 20 });
+            Button import = new() { Content = AppText.Get("ImportLibrary_09691e9"), HorizontalAlignment = HorizontalAlignment.Center };
             import.Click += (_, _) => ImportRequested?.Invoke(this, EventArgs.Empty);
             empty.Children.Add(import);
-            HyperlinkButton browse = new() { Content = "Browse Excalidraw libraries", HorizontalAlignment = HorizontalAlignment.Center };
+            HyperlinkButton browse = new() { Content = AppText.Get("BrowseExcalidrawLibraries_ea7cd3a"), HorizontalAlignment = HorizontalAlignment.Center };
             browse.Click += (_, _) => BrowseRequested?.Invoke(this, EventArgs.Empty);
             empty.Children.Add(browse);
             sections.Children.Add(empty);
@@ -179,8 +179,8 @@ public sealed class CanvasLibraryPanel : UserControl
                 header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 header.Children.Add(new TextBlock { Text = library.Name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
                 Button options = new() { Content = new FontIcon { Glyph = "\uE712", FontSize = 14 }, Padding = new Thickness(4), MinWidth = 24 };
-                AutomationProperties.SetName(options, $"{library.Name} options");
-                ToolTipService.SetToolTip(options, "Library options");
+                AutomationProperties.SetName(options, AppText.Format("Options_eb67916", library.Name));
+                ToolTipService.SetToolTip(options, AppText.Get("LibraryOptions_d7cd251"));
                 options.Click += (_, _) => SectionMenuFactory?.Invoke(library).ShowAt(options);
                 Grid.SetColumn(options, 1);
                 header.Children.Add(options);
@@ -205,7 +205,7 @@ public sealed class CanvasLibraryPanel : UserControl
                 section.Collapsed += (_, _) => collapsed.Add(library.Id);
                 sections.Children.Add(section);
             }
-            if (sections.Children.Count == 0) sections.Children.Add(new TextBlock { Text = "No matching library items", TextWrapping = TextWrapping.Wrap });
+            if (sections.Children.Count == 0) sections.Children.Add(new TextBlock { Text = AppText.Get("NoMatchingLibraryItems_6bf21ef"), TextWrapping = TextWrapping.Wrap });
         }
         UpdateSelectionSummary();
         PreviewsRequested?.Invoke(this, EventArgs.Empty);
@@ -228,7 +228,7 @@ public sealed class CanvasLibraryPanel : UserControl
 
     private void UpdateSelectionSummary()
     {
-        count.Text = selectionMode ? $"{selected.Count} selected" : $"{Items.Count} items";
+        count.Text = selectionMode ? AppText.Format("Selected_acc5536", selected.Count) : AppText.Format("Items_07726fb", Items.Count);
         count.Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
         SelectionChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -347,7 +347,7 @@ public sealed class CanvasLibraryPanel : UserControl
                 args.Cancel = true;
                 ReleaseDragPreview();
                 ItemDragCompleted?.Invoke(this, EventArgs.Empty);
-                ShowError($"Could not start the library drag: {exception.Message}");
+                ShowError(AppText.Format("CouldNotStartTheLibrary_50068f3", exception.Message));
             }
             finally { deferral.Complete(); }
         };

@@ -64,7 +64,7 @@ public sealed class LibraryManagementView : UserControl, IDisposable
             browser.RestoreRequested += async (record, file) => await RunAsync(async () =>
             {
                 string path = await backups.RestoreCopyAsync(record, file.RelativePath, lifetime.Token);
-                if (Path.GetExtension(path).Equals(".excalidraw", StringComparison.OrdinalIgnoreCase)) await openDrawing(path); else ShowStatus("Restored copy to " + path);
+                if (Path.GetExtension(path).Equals(".excalidraw", StringComparison.OrdinalIgnoreCase)) await openDrawing(path); else ShowStatus(AppText.Get("RestoredCopyTo_28cbac5") + path);
             });
             browser.ExportRequested += async record => await RunAsync(() => ExportBackupAsync(record));
             browser.DeleteRequested += async record => await RunAsync(async () =>
@@ -119,18 +119,18 @@ public sealed class LibraryManagementView : UserControl, IDisposable
             entries.Add(new(item, image));
         }
         lifetime.Token.ThrowIfCancellationRequested(); gallery!.SetItems(entries);
-        if (scan.UnreadableFiles.Count > 0) ShowStatus($"{scan.UnreadableFiles.Count} drawings could not be read. Locked or unreadable drawings were skipped.", InfoBarSeverity.Warning);
+        if (scan.UnreadableFiles.Count > 0) ShowStatus(AppText.Format("DrawingsCouldNotBeRead_2ce0c3e", scan.UnreadableFiles.Count), InfoBarSeverity.Warning);
     }
     private async Task CleanMediaAsync()
     {
         var scan = await media.ScanAsync(lifetime.Token); int unused = scan.Items.Count(item => item.References.All(reference => !reference.IsUsed));
-        if (unused == 0) { ShowStatus("No unused media found."); return; }
+        if (unused == 0) { ShowStatus(AppText.Get("NoUnusedMediaFound_785846e")); return; }
         if (!await ConfirmAsync("Clean Up Media", $"{unused} unused images can be cleaned up. A backup will be created first. Images referenced by undoable elements are retained; unreadable drawings are skipped.", "Clean Up")) return;
         if (!await flush()) return;
         await backups.CreateAsync(lifetime.Token); int count;
         try { count = await media.CleanUnusedAsync(lifetime.Token); }
         finally { if (libraryChanged is not null) await libraryChanged(); }
-        await LoadMediaAsync(); ShowStatus($"Removed {count} unused media entries. A backup was created first.");
+        await LoadMediaAsync(); ShowStatus(AppText.Format("RemovedUnusedMediaEntriesA_48822a4", count));
     }
     private async Task SaveMediaAsync(EmbeddedMediaItem item)
     {
@@ -148,7 +148,7 @@ public sealed class LibraryManagementView : UserControl, IDisposable
         protectedPreview = null;
         try
         {
-            if (previewDrawing is null) throw new IOException("Preview is unavailable.");
+            if (previewDrawing is null) throw new IOException(AppText.Get("PreviewIsUnavailable_8d864d0"));
             byte[] bytes = await backups.ReadFileAsync(record, file.RelativePath, cancellation.Token);
             encrypted = LockedContentEnvelope.IsLocked(bytes);
             if (encrypted)
@@ -188,7 +188,7 @@ public sealed class LibraryManagementView : UserControl, IDisposable
     }
     private async Task<bool> ConfirmAsync(string title, string message, string action)
     {
-        ContentDialog dialog = new() { XamlRoot = XamlRoot, RequestedTheme = ActualTheme, Title = title, Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap }, PrimaryButtonText = action, CloseButtonText = "Cancel" };
+        ContentDialog dialog = new() { XamlRoot = XamlRoot, RequestedTheme = ActualTheme, Title = title, Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap }, PrimaryButtonText = action, CloseButtonText = AppText.Get("Cancel") };
         DialogButtonRoles.Apply(dialog, destructive: true);
         return await dialog.ShowAsync() == ContentDialogResult.Primary;
     }

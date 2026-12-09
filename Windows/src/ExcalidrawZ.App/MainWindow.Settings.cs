@@ -20,6 +20,15 @@ public sealed partial class MainWindow
         QueueAutomaticBackup();
         QueueFeatureTip();
         RefreshCanvasDrawingSettingsForGlobalPreferences();
+        foreach (CanvasSession session in CanvasSessions) ApplyFreehandAutoClose(session);
+        annotationWindow?.SetFreehandAutoClose(preferencesService.Preferences.FreehandAutoCloseEnabled);
+    }
+
+    private void ApplyFreehandAutoClose(CanvasSession session)
+    {
+        if (session is { IsReady: true, SupportsFreehandAutoClose: true })
+            session.Host.Send(BridgeMessage.Create(BridgeEvents.SetFreehandAutoClose,
+                new { enabled = preferencesService.Preferences.FreehandAutoCloseEnabled }));
     }
 
     private void ApplySettings()

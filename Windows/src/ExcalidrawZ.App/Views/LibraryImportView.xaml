@@ -25,12 +25,12 @@
   </UserControl.Resources>
   <Grid RowDefinitions="Auto,*,Auto" RowSpacing="16">
     <Grid x:Name="ImportHeader" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto,*" RowSpacing="8">
-      <TextBlock
-        x:Name="ImportTitle" Grid.Column="1" Text="Import library items"
+      <TextBlock x:Uid="LibraryImportView_ImportTitle"
+        x:Name="ImportTitle" Grid.Column="1"
         FontSize="24" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap"
         VerticalAlignment="Center" />
-      <CheckBox
-        x:Name="SelectAllBox" Grid.Column="2" Content="Select all" Click="SelectAllBox_Click"
+      <CheckBox x:Uid="LibraryImportView_SelectAllBox"
+        x:Name="SelectAllBox" Grid.Column="2" Click="SelectAllBox_Click"
         HorizontalAlignment="Right" VerticalAlignment="Center" IsThreeState="False" />
     </Grid>
     <Border
@@ -42,10 +42,10 @@
         HorizontalAlignment="Stretch" VerticalAlignment="Center">
         <TextBlock x:Name="DownloadTitle" FontSize="20" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" />
         <TextBlock x:Name="DownloadName" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextAlignment="Center" TextWrapping="Wrap" />
-        <ProgressBar x:Name="DownloadProgressBar" IsIndeterminate="True" Maximum="100" AutomationProperties.Name="Library download progress" />
+        <ProgressBar x:Uid="LibraryImportView_DownloadProgressBar" x:Name="DownloadProgressBar" IsIndeterminate="True" Maximum="100" />
         <TextBlock x:Name="DownloadDetail" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextAlignment="Center" TextWrapping="Wrap" />
         <InfoBar x:Name="DownloadError" Severity="Error" IsClosable="False" />
-        <Button x:Name="RetryDownloadButton" Content="Retry download" HorizontalAlignment="Center" Visibility="Collapsed" Click="RetryDownloadButton_Click" />
+        <Button x:Uid="LibraryImportView_RetryDownloadButton" x:Name="RetryDownloadButton" HorizontalAlignment="Center" Visibility="Collapsed" Click="RetryDownloadButton_Click" />
       </StackPanel>
       <ListView
         x:Name="ImportItemsList" SelectionMode="None" Padding="0,0,0,8"
@@ -79,8 +79,8 @@
                   Background="{ThemeResource SolidBackgroundFillColorQuarternaryBrush}">
                   <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                   <TextBlock Grid.Column="1" Text="{Binding CountText}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12" VerticalAlignment="Center" />
-                  <CheckBox
-                    Grid.Column="2" Content="Select all" FontSize="12" IsThreeState="False"
+                  <CheckBox x:Uid="LibraryImportView_1"
+                    Grid.Column="2" FontSize="12" IsThreeState="False"
                     IsChecked="{Binding IsSelected, Mode=OneWay}" Tag="{Binding}" Click="GroupSelectAllBox_Click" />
                 </Grid>
               </DataTemplate>
@@ -130,8 +130,8 @@
     </Border>
     <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
       <TextBlock x:Name="SelectionCountText" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-      <Button Grid.Column="1" Content="Cancel" MinWidth="90" Click="CancelButton_Click" />
-      <Button x:Name="ImportButton" Grid.Column="2" Content="Import" MinWidth="90" Click="ImportButton_Click" Style="{StaticResource AccentButtonStyle}" />
+      <Button x:Uid="LibraryImportView_2" Grid.Column="1" MinWidth="90" Click="CancelButton_Click" />
+      <Button x:Uid="LibraryImportView_ImportButton" x:Name="ImportButton" Grid.Column="2" MinWidth="90" Click="ImportButton_Click" Style="{StaticResource AccentButtonStyle}" />
     </Grid>
   </Grid>
 </UserControl>

@@ -150,11 +150,10 @@
       <Grid x:Name="PaywallLayout" Padding="44,48,44,36" ColumnDefinitions="*,390" ColumnSpacing="52" RowDefinitions="Auto,Auto">
         <StackPanel x:Name="FeatureShowcase" Spacing="26">
           <StackPanel Spacing="12">
-            <TextBlock x:Name="Headline" Text="Upgrade your plan" FontSize="44" FontWeight="SemiBold" FontFamily="Segoe UI Variable Display"
+            <TextBlock x:Uid="SubscriptionUpgradeView_Headline" x:Name="Headline" FontSize="44" FontWeight="SemiBold" FontFamily="Segoe UI Variable Display"
               CharacterSpacing="-20" TextWrapping="WrapWholeWords" />
-            <TextBlock x:Name="Subtitle" FontSize="18" LineHeight="25" TextWrapping="WrapWholeWords"
-              Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-              Text="Pick the amount of AI power you need. Every paid plan keeps the core drawing, sync, export, library, and collaboration features unlocked." />
+            <TextBlock x:Uid="SubscriptionUpgradeView_Subtitle" x:Name="Subtitle" FontSize="18" LineHeight="25" TextWrapping="WrapWholeWords"
+              Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
           </StackPanel>
           <StackPanel x:Name="BaselineFeatures" Spacing="14" />
           <StackPanel x:Name="PlanDelta" Spacing="12">
@@ -166,9 +165,8 @@
             <StackPanel x:Name="SupplementFeatures" Spacing="12" />
           </StackPanel>
           <Grid ColumnDefinitions="*,Auto">
-            <Button IsEnabled="False" Background="Transparent" BorderThickness="0" FontSize="12" Padding="0"
-              ToolTipService.ToolTip="AI accounts and usage are not available on Windows yet.">
-              <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xE713;" FontSize="12" /><TextBlock Text="AI Usage" FontSize="12" /></StackPanel>
+            <Button x:Uid="SubscriptionUpgradeView_1" IsEnabled="False" Background="Transparent" BorderThickness="0" FontSize="12" Padding="0">
+              <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xE713;" FontSize="12" /><TextBlock x:Uid="SubscriptionUpgradeView_2" FontSize="12" /></StackPanel>
             </Button>
             <TextBlock x:Name="CurrentPlanLabel" Grid.Column="1" FontSize="12" VerticalAlignment="Center"
               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
@@ -179,36 +177,33 @@
           <Border Background="{ThemeResource PaywallSurfaceBrush}" BorderBrush="{ThemeResource PaywallLineBrush}"
             BorderThickness="1" Padding="4" CornerRadius="24">
             <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
-              <ToggleButton x:Name="MonthlyButton" Tag="Monthly" Content="Monthly" Style="{StaticResource PaywallSegmentStyle}" Click="BillingPeriod_Click" />
-              <ToggleButton x:Name="YearlyButton" Grid.Column="1" Tag="Yearly" Content="Yearly" Style="{StaticResource PaywallSegmentStyle}" Click="BillingPeriod_Click" />
+              <ToggleButton x:Uid="SubscriptionUpgradeView_MonthlyButton" x:Name="MonthlyButton" Tag="Monthly" Style="{StaticResource PaywallSegmentStyle}" Click="BillingPeriod_Click" />
+              <ToggleButton x:Uid="SubscriptionUpgradeView_YearlyButton" x:Name="YearlyButton" Grid.Column="1" Tag="Yearly" Style="{StaticResource PaywallSegmentStyle}" Click="BillingPeriod_Click" />
             </Grid>
           </Border>
           <StackPanel x:Name="PlanCards" Spacing="12" Margin="3,0" />
           <StackPanel Spacing="8">
-            <Button x:Name="PurchaseButton" Content="Coming soon" IsEnabled="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-              MinHeight="44" CornerRadius="22" Style="{StaticResource AccentButtonStyle}"
-              ToolTipService.ToolTip="Subscriptions are coming soon." />
+            <Button x:Uid="SubscriptionUpgradeView_PurchaseButton" x:Name="PurchaseButton" IsEnabled="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+              MinHeight="44" CornerRadius="22" Style="{StaticResource AccentButtonStyle}" />
             <TextBlock x:Name="BillingSummary" FontSize="11" TextAlignment="Center" TextWrapping="WrapWholeWords"
               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
           </StackPanel>
           <StackPanel Spacing="6">
             <StackPanel x:Name="LegalLinks" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right">
-              <HyperlinkButton Content="Restore purchases" IsEnabled="False" FontSize="11" Padding="0"
-                ToolTipService.ToolTip="Restoring subscriptions is not available on Windows yet." />
-              <HyperlinkButton Content="Privacy Policy" NavigateUri="https://excalidrawz.chocoford.com/privacy/" FontSize="11" Padding="0" />
-              <HyperlinkButton Content="Terms of Use" NavigateUri="https://excalidrawz.chocoford.com/terms/" FontSize="11" Padding="0" />
-              <HyperlinkButton Content="Sponsor author ›" NavigateUri="https://www.chocoford.com/donation" FontSize="11" Padding="0" />
+              <HyperlinkButton x:Uid="SubscriptionUpgradeView_3" IsEnabled="False" FontSize="11" Padding="0" />
+              <HyperlinkButton x:Uid="SubscriptionUpgradeView_4" NavigateUri="https://excalidrawz.chocoford.com/privacy/" FontSize="11" Padding="0" />
+              <HyperlinkButton x:Uid="SubscriptionUpgradeView_5" NavigateUri="https://excalidrawz.chocoford.com/terms/" FontSize="11" Padding="0" />
+              <HyperlinkButton x:Uid="SubscriptionUpgradeView_6" NavigateUri="https://www.chocoford.com/donation" FontSize="11" Padding="0" />
             </StackPanel>
-            <TextBlock FontSize="10" TextWrapping="WrapWholeWords" TextAlignment="Center"
-              Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-              Text="AI requests are processed by ExcalidrawZ cloud AI services and may be routed to third-party model providers." />
+            <TextBlock x:Uid="SubscriptionUpgradeView_7" FontSize="10" TextWrapping="WrapWholeWords" TextAlignment="Center"
+              Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
           </StackPanel>
         </StackPanel>
       </Grid>
     </ScrollViewer>
-    <Button x:Name="CloseButton" Width="32" Height="32" MinWidth="32" Padding="0" Margin="14"
+    <Button x:Uid="SubscriptionUpgradeView_CloseButton" x:Name="CloseButton" Width="32" Height="32" MinWidth="32" Padding="0" Margin="14"
       HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource SubtleButtonStyle}"
-      Click="Close_Click" AutomationProperties.Name="Close" ToolTipService.ToolTip="Close (Esc)">
+      Click="Close_Click">
       <FontIcon FontSize="14" Glyph="&#xE711;" />
     </Button>
   </Grid>

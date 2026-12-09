@@ -4,15 +4,12 @@
   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <StackPanel Width="460" Spacing="10">
-    <TextBox
+    <TextBox x:Uid="JoinCollaborationRoomDialogContent_InvitationTextBox"
       x:Name="InvitationTextBox"
-      Header="Invitation link or room ID"
       PlaceholderText="https://excalidraw.com/#room=…"
       TextChanged="InvitationTextBox_TextChanged" />
-    <TextBox
+    <TextBox x:Uid="JoinCollaborationRoomDialogContent_RoomNameTextBox"
       x:Name="RoomNameTextBox"
-      Header="Name"
-      PlaceholderText="Untitled"
       TextChanged="RoomNameTextBox_TextChanged" />
     <TextBlock
       x:Name="ValidationText"

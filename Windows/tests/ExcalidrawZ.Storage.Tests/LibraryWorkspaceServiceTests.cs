@@ -1,3 +1,4 @@
+using ExcalidrawZ.Domain.Documents;
 using ExcalidrawZ.Storage.Documents;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -32,6 +33,54 @@ public sealed class LibraryWorkspaceServiceTests
 
         Assert.AreEqual("Drawing.excalidraw", Path.GetFileName(first[0]));
         Assert.AreEqual("Drawing-1.excalidraw", Path.GetFileName(second[0]));
+    }
+
+    [TestMethod]
+    public async Task ConcurrentImportsAndCreationReserveDistinctCompleteFiles()
+    {
+        using TemporaryDirectory library = new();
+        using TemporaryDirectory outside = new();
+        var targetDirectory = Directory.CreateDirectory(Path.Combine(library.Path, "Drawing.excalidraw"));
+        string[] sources = new string[12];
+        for (int i = 0; i < sources.Length; i++)
+        {
+            string folder = Directory.CreateDirectory(Path.Combine(outside.Path, $"Source-{i}")).FullName;
+            sources[i] = Path.Combine(folder, "Drawing.excalidraw");
+            await File.WriteAllTextAsync(sources[i], $"{{\"elements\":[],\"source\":\"source-{i}\"}}");
+        }
+
+        var workspace = new LibraryWorkspaceService(library.Path);
+        using ProtectedDocumentStore store = new(new AtomicFileDocumentStore());
+        var create = new DefaultLibraryDocumentService(store, library.Path);
+        Task<string> createTask = CreateAsync();
+        async Task<string> CreateAsync() => (await create.CreateNamedDocumentAsync(ExcalidrawDocument.Parse("""{"elements":[],"source":"created"}"""), "Drawing")).Path;
+        string[] imported = await Task.WhenAll(sources.Select(async source => (await workspace.ImportAsync([source], library.Path)).Single()));
+        string created = await createTask;
+
+        Assert.HasCount(sources.Length + 1, imported.Append(created).ToHashSet(StringComparer.OrdinalIgnoreCase));
+        for (int i = 0; i < sources.Length; i++)
+            Assert.AreEqual($"source-{i}", ExcalidrawDocument.Parse(await File.ReadAllTextAsync(imported[i])).Root.GetProperty("source").GetString());
+        Assert.AreEqual("created", ExcalidrawDocument.Parse(await File.ReadAllTextAsync(created)).Root.GetProperty("source").GetString());
+        Assert.IsTrue(targetDirectory.Exists);
+        Assert.HasCount(sources.Length + 1, Directory.GetFiles(library.Path));
+    }
+
+    [TestMethod]
+    public async Task ImportKeepsAProtectedDrawingEncryptedAndRejectsNonDrawingEnvelopes()
+    {
+        using TemporaryDirectory library = new();
+        using TemporaryDirectory outside = new();
+        string key = LockedContentEnvelope.GenerateRecoveryKey();
+        string drawing = Path.Combine(outside.Path, "Drawing.excalidraw"), invalid = Path.Combine(outside.Path, "Notes.excalidraw");
+        byte[] encrypted = LockedContentEnvelope.Encrypt("{\"elements\":[]}"u8, key, "file", "drawing");
+        await File.WriteAllBytesAsync(drawing, encrypted);
+        await File.WriteAllBytesAsync(invalid, LockedContentEnvelope.Encrypt("{}"u8, key, "presentation", "drawing"));
+        var workspace = new LibraryWorkspaceService(library.Path);
+
+        string copy = (await workspace.ImportAsync([drawing], library.Path)).Single();
+        CollectionAssert.AreEqual(encrypted, await File.ReadAllBytesAsync(copy));
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => workspace.ImportAsync([invalid], library.Path));
+        Assert.HasCount(1, Directory.GetFiles(library.Path));
     }
 
     [TestMethod]

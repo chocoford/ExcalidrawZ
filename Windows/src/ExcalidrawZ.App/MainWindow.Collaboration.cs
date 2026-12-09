@@ -23,7 +23,7 @@ public sealed partial class MainWindow
     {
         ++collaborationLoadingGeneration;
         CollaborationLoadingCover.Source = room.PreviewDocument?.CoverImage;
-        CollaborationLoadingText.Text = $"Opening {room.Name}…";
+        CollaborationLoadingText.Text = AppText.Format("Opening_17e2087", room.Name);
         CollaborationLoadingRing.IsActive = true;
         CollaborationLoadingLayer.Visibility = Visibility.Visible;
         CanvasToolbar.Opacity = 0;
@@ -65,7 +65,7 @@ public sealed partial class MainWindow
         catch (Exception exception)
         {
             if (isDisposed) return;
-            CollaborationStatusBar.Title = "Couldn’t create the room";
+            CollaborationStatusBar.Title = AppText.Get("CouldnTCreateTheRoom_04403f2");
             CollaborationStatusBar.Message = exception.Message;
             CollaborationStatusBar.Severity = InfoBarSeverity.Error;
             CollaborationStatusBar.IsOpen = true;
@@ -128,10 +128,10 @@ public sealed partial class MainWindow
         ContentDialog dialog = new()
         {
             XamlRoot = RootGrid.XamlRoot,
-            Title = "Create collaboration room",
+            Title = AppText.Get("CreateCollaborationRoom_1e73225"),
             Content = content,
-            PrimaryButtonText = "Create",
-            CloseButtonText = "Cancel",
+            PrimaryButtonText = AppText.Get("Create_4759498"),
+            CloseButtonText = AppText.Get("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(content.RoomName),
         };
@@ -169,10 +169,10 @@ public sealed partial class MainWindow
         ContentDialog dialog = new()
         {
             XamlRoot = RootGrid.XamlRoot,
-            Title = "Join collaboration room",
+            Title = AppText.Get("JoinCollaborationRoom_e36ec42"),
             Content = content,
-            PrimaryButtonText = "Join",
-            CloseButtonText = "Cancel",
+            PrimaryButtonText = AppText.Get("Join_fd30fe6"),
+            CloseButtonText = AppText.Get("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             IsPrimaryButtonEnabled = false,
         };
@@ -231,8 +231,8 @@ public sealed partial class MainWindow
         if (isDisposed) return;
         if (!localCanvasSession.IsReady && collaborationSessions.Count == 0)
         {
-            CollaborationStatusBar.Title = "Canvas is still starting";
-            CollaborationStatusBar.Message = "Try entering the room again when the canvas is ready.";
+            CollaborationStatusBar.Title = AppText.Get("CanvasIsStillStarting_8f54223");
+            CollaborationStatusBar.Message = AppText.Get("TryEnteringTheRoomAgain_127fe21");
             CollaborationStatusBar.Severity = InfoBarSeverity.Warning;
             CollaborationStatusBar.IsOpen = true;
             return;
@@ -254,7 +254,7 @@ public sealed partial class MainWindow
                 loadingGeneration = ShowCollaborationLoading(room);
                 ShowPage(MainPage.Canvas);
             }
-            if (!activeCanvasSession.IsFaulted && !await FlushCurrentDocumentAsync("enterCollaboration"))
+            if (!activeCanvasSession.IsFaulted && !await FlushCurrentDocumentAsync())
             {
                 HideCollaborationLoading(loadingGeneration);
                 ShowPage(previousPage);
@@ -289,7 +289,7 @@ public sealed partial class MainWindow
                 return;
             }
 
-            ViewModel.StatusText = $"Joining {room.Name}…";
+            ViewModel.StatusText = AppText.Format("Joining_5a2b16b", room.Name);
             await session!.Host.InitializeRoomAsync(Path.Combine(AppContext.BaseDirectory, "CanvasContent"), room.RoomId, username);
             if (isDisposed) return;
             // Seed a copied drawing only for its initial creation, never on reconnect/reentry.
@@ -300,8 +300,7 @@ public sealed partial class MainWindow
                     System.Text.Encoding.UTF8.GetString(content.Content).TrimStart('\uFEFF'));
                 await LoadDocumentIntoCanvasAsync(path, document);
                 session.DocumentPath = path;
-                session.DocumentBase = document;
-                session.DiskVersion = content.Version;
+                session.SetDocumentBaseline(document, content.Version);
             }
             ActivateCanvasSession(session);
             RefreshCanvasDrawingSettingsFromDocument();
@@ -323,7 +322,7 @@ public sealed partial class MainWindow
                 DisposeCanvasSession(session);
             }
             if (currentPage == MainPage.Canvas) ShowPage(MainPage.Collaboration);
-            CollaborationStatusBar.Title = "Couldn’t enter the room";
+            CollaborationStatusBar.Title = AppText.Get("CouldnTEnterTheRoom_4805dc8");
             CollaborationStatusBar.Message = exception.Message;
             CollaborationStatusBar.Severity = InfoBarSeverity.Error;
             CollaborationStatusBar.IsOpen = true;
@@ -342,7 +341,7 @@ public sealed partial class MainWindow
             if (!collaborationSessions.TryGetValue(room.RoomId, out CanvasSession? session)) return;
             if (!session.IsFaulted)
             {
-                if (!await SaveCanvasDocumentAsync(session, "disconnectRoom")) return;
+                if (!await SaveCanvasDocumentAsync(session)) return;
                 await CacheCollaborationPreviewAsync(session);
             }
             collaborationSessions.Remove(room.RoomId);
@@ -412,7 +411,7 @@ public sealed partial class MainWindow
     {
         string directory = Path.Combine(
             Path.GetDirectoryName(collaborationRoomsPath) ??
-                throw new InvalidOperationException("The collaboration folder is unavailable."),
+                throw new InvalidOperationException(AppText.Get("TheCollaborationFolderIsUnavailable_005d709")),
             "documents");
         Directory.CreateDirectory(directory);
         string destination = Path.Combine(directory, $"{Guid.NewGuid():N}.excalidraw");
@@ -453,7 +452,7 @@ public sealed partial class MainWindow
         }
         catch (JsonException)
         {
-            ViewModel.StatusText = "The saved collaboration room list could not be read.";
+            ViewModel.StatusText = AppText.Get("TheSavedCollaborationRoomList_c915e66");
         }
         UpdateCollaborationEmptyState();
     }
@@ -469,7 +468,7 @@ public sealed partial class MainWindow
         }
         catch (IOException)
         {
-            ViewModel.StatusText = "The collaboration profile could not be read.";
+            ViewModel.StatusText = AppText.Get("TheCollaborationProfileCouldNot_f9297a2");
         }
         finally
         {
@@ -499,7 +498,7 @@ public sealed partial class MainWindow
         }
         catch (IOException)
         {
-            ViewModel.StatusText = "The collaboration profile could not be saved.";
+            ViewModel.StatusText = AppText.Get("TheCollaborationProfileCouldNot_daffca0");
         }
     }
 
@@ -546,20 +545,20 @@ public sealed partial class MainWindow
     private MenuFlyout CreateCollaborationRoomContextFlyout(CollaborationRoomItem room)
     {
         MenuFlyout flyout = new();
-        flyout.Items.Add(MenuItem("Open", "\uE8A7", async () =>
+        flyout.Items.Add(MenuItem(AppText.Get("Open_ed077f3"), "\uE8A7", async () =>
             await EnterCollaborationRoomAsync(room, CollaborationNameTextBox.Text.Trim())));
-        flyout.Items.Add(MenuItem("Copy invitation link", "\uE71B", () =>
+        flyout.Items.Add(MenuItem(AppText.Get("CopyInvitationLink_641dce4"), "\uE71B", () =>
         {
             DataPackage package = new();
             package.SetText(new CollaborationRoomLink(room.RoomId, room.Name).AppInvitationUrl);
             Clipboard.SetContent(package);
-            ViewModel.StatusText = "Invitation link copied";
+            ViewModel.StatusText = AppText.Get("InvitationLinkCopied_4ca3e81");
         }));
-        MenuFlyoutItem disconnect = MenuItem("Disconnect", "\uE8BB", async () => await DisconnectCollaborationRoomAsync(room));
+        MenuFlyoutItem disconnect = MenuItem(AppText.Get("Disconnect_acfc5be"), "\uE8BB", async () => await DisconnectCollaborationRoomAsync(room));
         disconnect.IsEnabled = collaborationSessions.ContainsKey(room.RoomId);
         flyout.Items.Add(disconnect);
         flyout.Items.Add(new MenuFlyoutSeparator());
-        flyout.Items.Add(MenuItem("Remove from list", "\uE74D", async () =>
+        flyout.Items.Add(MenuItem(AppText.Get("RemoveFromList_82963c7"), "\uE74D", async () =>
         {
             await DisconnectCollaborationRoomAsync(room);
             if (collaborationSessions.ContainsKey(room.RoomId)) return;

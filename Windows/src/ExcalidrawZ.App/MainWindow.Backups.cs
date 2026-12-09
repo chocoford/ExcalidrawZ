@@ -34,12 +34,13 @@ public sealed partial class MainWindow
         try
         {
             if (!Directory.EnumerateFiles(libraryRootPath, "*.excalidraw", SearchOption.AllDirectories).Any() && LinkedBackupSources().Length == 0) return;
-            using LibraryBackupStore store = new(libraryRootPath, LibraryBackupPath, new AtomicFileDocumentStore(), path => presentationStore.ExportEntryAsync(path, token), linkedSources: LinkedBackupSources());
+            using LibraryBackupStore store = new(libraryRootPath, LibraryBackupPath, new AtomicFileDocumentStore(),
+                path => presentationStore.ExportEntryAsync(path, token), catalog: libraryCatalog, linkedSources: LinkedBackupSources());
             if ((await store.ListAsync(token)).Any(record => record.CreatedAt.LocalDateTime.Date == DateTime.Today)) return;
             await store.CreateAsync(token);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        catch (Exception exception) { if (!isDisposed) ViewModel.StatusText = "Automatic backup could not complete: " + exception.Message; }
+        catch (Exception exception) { if (!isDisposed) ViewModel.StatusText = AppText.Get("AutomaticBackupCouldNotComplete_4de5e85") + exception.Message; }
     }
     private async Task DisposeAutomaticBackupsAsync()
     {

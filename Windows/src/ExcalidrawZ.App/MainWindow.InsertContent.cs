@@ -20,12 +20,12 @@ public sealed partial class MainWindow
     private async Task InsertContentAsync(string contextId, JsonObject payload, CancellationToken cancellationToken = default)
     {
         if (isDisposed || canvasHost is null || !ViewModel.IsCanvasReady || CurrentInsertContext != contextId)
-            throw new InvalidOperationException("The target canvas has changed. Open the insertion dialog again.");
+            throw new InvalidOperationException(AppText.Get("TheTargetCanvasHasChanged_38b894b"));
         payload["contextId"] = contextId;
         var message = BridgeMessage.Create(BridgeEvents.InsertContent, payload);
         var result = await canvasHost.Client.RequestAsync(message, BridgeEvents.ContentInserted, TimeSpan.FromMinutes(3), cancellationToken);
         if (isDisposed || CurrentInsertContext != contextId || result.GetProperty("contextId").GetString() != contextId)
-            throw new InvalidOperationException("The insertion acknowledgement does not match the target canvas.");
+            throw new InvalidOperationException(AppText.Get("TheInsertionAcknowledgementDoesNot_e00f7f5"));
     }
 
     private async void InsertContentMenu_Click(object sender, RoutedEventArgs e)
@@ -50,7 +50,7 @@ public sealed partial class MainWindow
             ContentDialog error = new()
             {
                 XamlRoot = RootGrid.XamlRoot, RequestedTheme = RootGrid.ActualTheme,
-                Title = "Could not insert content", Content = exception.Message, CloseButtonText = "Close",
+                Title = AppText.Get("CouldNotInsertContent_00baf3d"), Content = exception.Message, CloseButtonText = AppText.Get("Close"),
             };
             await error.ShowAsync();
         }
@@ -66,7 +66,7 @@ public sealed partial class MainWindow
         MermaidInsertView content = new(async (definition, token) =>
         {
             await InsertContentAsync(contextId, new JsonObject { ["kind"] = "mermaid", ["source"] = definition }, token);
-            ViewModel.StatusText = "Mermaid inserted";
+            ViewModel.StatusText = AppText.Get("MermaidInserted_37d293b");
         });
         ContentDialog dialog = new()
         {
@@ -104,9 +104,9 @@ public sealed partial class MainWindow
         MathInsertView content = new($"#{color.R:x2}{color.G:x2}{color.B:x2}", GetEffectiveTheme() == "dark", async (payload, token) =>
         {
             await InsertContentAsync(contextId, payload, token);
-            ViewModel.StatusText = "Math inserted";
+            ViewModel.StatusText = AppText.Get("MathInserted_ea75f40");
         });
-        if (PrivateServiceConfiguration.AiConfigured) content.ConfigureGeneration(GenerateLatexAsync);
+        if (PrivateServiceConfiguration.AiConfigured || SelectedByokProfile is not null) content.ConfigureGeneration(GenerateLatexAsync);
         ContentDialog dialog = new()
         {
             XamlRoot = xamlRoot, RequestedTheme = RootGrid.ActualTheme, Content = content,
@@ -142,7 +142,7 @@ public sealed partial class MainWindow
         PdfInsertView content = new(WinRT.Interop.WindowNative.GetWindowHandle(this), async (payload, token) =>
         {
             await InsertContentAsync(contextId, payload, token);
-            ViewModel.StatusText = "PDF inserted";
+            ViewModel.StatusText = AppText.Get("PDFInserted_9bcf1d8");
         });
         ContentDialog dialog = new()
         {
@@ -186,7 +186,7 @@ public sealed partial class MainWindow
                 payload.GetProperty("sceneX").GetDouble(), payload.GetProperty("sceneY").GetDouble());
             await ShowPdfInsertDialogAsync(context, source);
         }
-        catch (Exception exception) { if (!isDisposed) ViewModel.StatusText = "Could not open PDF: " + exception.Message; }
+        catch (Exception exception) { if (!isDisposed) ViewModel.StatusText = AppText.Get("CouldNotOpenPDF_f55236d") + exception.Message; }
         finally { isInsertDialogOpen = false; }
     }
 

@@ -25,6 +25,27 @@ public sealed class ViewerRelayCoordinatorTests
         coordinator.Disconnect(b); Assert.AreEqual("waiting", audience.Last().Payload.GetProperty("state").GetString());
     }
     [TestMethod]
+    public void ViewerNeverStreamsALockedDrawingWhileReadinessIsStale()
+    {
+        ViewerRelayCoordinator coordinator = new();
+        Peer peer = new();
+        List<ViewerMessage> audience = [];
+        coordinator.Audience += audience.Add;
+        coordinator.Receive(peer, ViewerMessage.Create("hello", new { focusedAt = 1L }));
+        coordinator.SetAudienceReady(true);
+        coordinator.Receive(peer, ViewerMessage.Create("availability", new { hasDrawing = true, ready = true, contextId = "drawing" }));
+        coordinator.Receive(peer, ViewerMessage.Create("availability", new { hasDrawing = true, ready = true, contextId = "drawing", locked = true }));
+        int messages = audience.Count;
+
+        coordinator.Receive(peer, ViewerMessage.Create("scene", new { sessionId = coordinator.SessionId, contextId = "drawing", sequence = 1 }));
+
+        Assert.AreEqual("stop", peer.Messages.Last().Kind);
+        Assert.AreEqual("locked", audience.Last().Payload.GetProperty("state").GetString());
+        Assert.IsNull(audience.Last().Payload.GetProperty("contextId").GetString());
+        Assert.HasCount(messages, audience);
+    }
+
+    [TestMethod]
     public void ViewerRejectsOldContextsAndAcknowledgesOnlyCurrentSource()
     {
         ViewerRelayCoordinator coordinator = new(); Peer peer = new(); int frames = 0;

@@ -36,16 +36,14 @@
       </Grid>
 
       <StackPanel Margin="20,0" Spacing="6">
-        <TextBlock
+        <TextBlock x:Uid="WhatsNewView_1"
           HorizontalAlignment="Center"
           FontSize="30"
-          FontWeight="SemiBold"
-          Text="What’s New in ExcalidrawZ" />
-        <TextBlock
+          FontWeight="SemiBold" />
+        <TextBlock x:Uid="WhatsNewView_2"
           HorizontalAlignment="Center"
           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-          Style="{StaticResource BodyTextBlockStyle}"
-          Text="The Windows client is taking shape." />
+          Style="{StaticResource BodyTextBlockStyle}" />
       </StackPanel>
 
       <StackPanel Margin="20,0" Spacing="18">
@@ -56,8 +54,8 @@
             Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
             Glyph="&#xE8A7;" />
           <StackPanel Grid.Column="1" Spacing="3">
-            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="A native Windows home" />
-            <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Browse recent drawings, organize groups, and manage linked storage in a Windows 11 interface." TextWrapping="WrapWholeWords" />
+            <TextBlock x:Uid="WhatsNewView_3" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <TextBlock x:Uid="WhatsNewView_4" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="WrapWholeWords" />
           </StackPanel>
         </Grid>
         <Grid ColumnDefinitions="68,*" ColumnSpacing="12">
@@ -67,8 +65,8 @@
             Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
             Glyph="&#xE70F;" />
           <StackPanel Grid.Column="1" Spacing="3">
-            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Local-first canvas" />
-            <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="The bundled Excalidraw canvas runs locally and follows the app and system color theme." TextWrapping="WrapWholeWords" />
+            <TextBlock x:Uid="WhatsNewView_5" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <TextBlock x:Uid="WhatsNewView_6" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="WrapWholeWords" />
           </StackPanel>
         </Grid>
         <Grid ColumnDefinitions="68,*" ColumnSpacing="12">
@@ -78,8 +76,8 @@
             Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
             Glyph="&#xE8B7;" />
           <StackPanel Grid.Column="1" Spacing="3">
-            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="File library and covers" />
-            <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Create, import, preview, and reopen drawings from the same library structure as ExcalidrawZ on macOS." TextWrapping="WrapWholeWords" />
+            <TextBlock x:Uid="WhatsNewView_7" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <TextBlock x:Uid="WhatsNewView_8" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="WrapWholeWords" />
           </StackPanel>
         </Grid>
         <Grid ColumnDefinitions="68,*" ColumnSpacing="12">
@@ -89,8 +87,8 @@
             Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
             Glyph="&#xE716;" />
           <StackPanel Grid.Column="1" Spacing="3">
-            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Live collaboration" />
-            <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Create or join private collaboration rooms and move into the shared canvas without leaving the app." TextWrapping="WrapWholeWords" />
+            <TextBlock x:Uid="WhatsNewView_9" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <TextBlock x:Uid="WhatsNewView_10" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="WrapWholeWords" />
           </StackPanel>
         </Grid>
       </StackPanel>
@@ -102,9 +100,8 @@
         BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
         BorderThickness="1"
         CornerRadius="8">
-        <TextBlock
+        <TextBlock x:Uid="WhatsNewView_11"
           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-          Text="This is an early Windows build. Some macOS features are still being brought across and polished for Windows."
           TextWrapping="WrapWholeWords" />
       </Border>
     </StackPanel>

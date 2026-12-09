@@ -41,7 +41,7 @@ internal sealed class ScreenAnnotationRegionView : Microsoft.UI.Xaml.Controls.Ca
         };
         thumb.PointerEntered += (_, _) => ProtectedCursor = InputSystemCursor.Create(cursor);
         thumb.PointerExited += (_, _) => ProtectedCursor = null;
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(thumb, handle == "move" ? "Move capture area" : "Resize capture area " + handle);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(thumb, handle == "move" ? AppText.Get("MoveCaptureArea_f39ed31") : AppText.Get("ResizeCaptureArea_b167694") + handle);
         thumb.DragStarted += (_, _) => { start = selection; dx = dy = 0; InteractionStarted?.Invoke(); };
         thumb.DragDelta += (_, args) => { dx += args.HorizontalChange; dy += args.VerticalChange; SetSelection(ScreenAnnotationRegionGeometry.Drag(start, handle, dx, dy, ActualWidth, ActualHeight), publish: true); };
         thumb.DragCompleted += (_, args) => { if (args.Canceled) SetSelection(start, publish: true); InteractionCompleted?.Invoke(); };

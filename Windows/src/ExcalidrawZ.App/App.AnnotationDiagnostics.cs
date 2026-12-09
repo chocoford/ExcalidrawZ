@@ -10,7 +10,8 @@ public partial class App
             ? Diagnostics.ScreenAnnotationFreezeCheck.RunAsync
             : arguments.Contains("--verify-annotation-toolbar-layout", StringComparer.Ordinal)
                 ? Diagnostics.ScreenAnnotationLayoutCheck.RunAsync
-                : arguments.Contains("--verify-native-parity", StringComparer.Ordinal) ? Diagnostics.NativeParityCheck.RunAsync : null;
+                : arguments.Contains("--verify-native-parity", StringComparer.Ordinal) ? Diagnostics.NativeParityCheck.RunAsync
+                : arguments.Contains("--verify-ai-proposal", StringComparer.Ordinal) ? Diagnostics.NativeParityCheck.CheckAiProposalIsolationAsync : null;
         if (check is null) return false;
         _ = RunAnnotationDiagnosticAsync(check);
         return true;

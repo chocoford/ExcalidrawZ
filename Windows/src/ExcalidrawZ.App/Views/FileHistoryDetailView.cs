@@ -10,7 +10,7 @@ public sealed class FileHistoryDetailView : Grid
     private readonly Image preview = new() { Stretch = Stretch.Uniform };
     private readonly ProgressRing loading = new() { Width = 24, Height = 24, IsActive = true };
     private readonly InfoBar error = new() { Severity = InfoBarSeverity.Error, IsClosable = false, Margin = new(16, 0, 16, 16) };
-    private readonly Button restore = new() { Content = "Restore", IsEnabled = false };
+    private readonly Button restore = new() { Content = AppText.Get("Restore_a76e13b"), IsEnabled = false };
     private readonly Button delete = new() { Content = new FontIcon { Glyph = "\uE74D", FontSize = 16 }, Width = 36, Height = 36, Padding = new(0) };
     private bool contentReady;
     private bool isBusy;
@@ -37,8 +37,8 @@ public sealed class FileHistoryDetailView : Grid
         text.Children.Add(new TextBlock { Text = item.Date, FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] });
         footer.Children.Add(text);
         StackPanel actions = new() { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-        ToolTipService.SetToolTip(delete, "Delete checkpoint");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(delete, "Delete checkpoint");
+        ToolTipService.SetToolTip(delete, AppText.Get("DeleteCheckpoint_39ccf27"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(delete, AppText.Get("DeleteCheckpoint_39ccf27"));
         delete.Click += (_, _) => DeleteRequested?.Invoke(this, EventArgs.Empty);
         restore.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
         restore.Click += (_, _) => RestoreRequested?.Invoke(this, EventArgs.Empty);

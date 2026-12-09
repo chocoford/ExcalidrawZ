@@ -48,15 +48,15 @@ public sealed partial class MainWindow
         using CancellationTokenSource cancellation = new(TimeSpan.FromMinutes(2));
         CancellationToken token = cancellation.Token;
         StackPanel body = new() { Spacing = 14, Width = Math.Max(232, Math.Min(490, RootGrid.XamlRoot.Size.Width - 112)) };
-        TextBlock title = new() { Text = "Reading file…", FontSize = 20, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
+        TextBlock title = new() { Text = AppText.Get("ReadingFile_509b5cf"), FontSize = 20, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
         Grid header = new() { ColumnDefinitions = { new() { Width = new(1, GridUnitType.Star) }, new() { Width = GridLength.Auto } } };
         header.Children.Add(title);
         Button close = new() { Content = new FontIcon { Glyph = "\uE711", FontSize = 14 }, Style = (Style)Application.Current.Resources["SubtleButtonStyle"] };
-        AutomationProperties.SetName(close, "Close"); Grid.SetColumn(close, 1); header.Children.Add(close);
+        AutomationProperties.SetName(close, AppText.Get("Close")); Grid.SetColumn(close, 1); header.Children.Add(close);
         body.Children.Add(header);
         body.Children.Add(new TextBlock { Text = fileName, TextWrapping = TextWrapping.Wrap });
         ProgressBar progress = new() { Maximum = size }; body.Children.Add(progress);
-        ContentDialog dialog = new() { XamlRoot = RootGrid.XamlRoot, RequestedTheme = RootGrid.ActualTheme, Content = body, CloseButtonText = "Cancel" };
+        ContentDialog dialog = new() { XamlRoot = RootGrid.XamlRoot, RequestedTheme = RootGrid.ActualTheme, Content = body, CloseButtonText = AppText.Get("Cancel") };
         close.Click += (_, _) => dialog.Hide();
         bool handoff = false, isDrawingReady = false;
         dialog.Closing += (_, _) => { if (!handoff && !isDrawingReady) cancellation.Cancel(); };
@@ -87,7 +87,7 @@ public sealed partial class MainWindow
             }
 
             var drawing = await Task.Run(() => DrawingSceneImporter.Read(bytes, extension), token);
-            title.Text = "Import drawing";
+            title.Text = AppText.Get("ImportDrawing_ba86c07");
             progress.IsIndeterminate = true;
             ImageSource? preview = null;
             try { preview = await CreateCanvasDocumentPreviewAsync(drawing.Root, GetEffectiveTheme(), true, 600, token); }
@@ -97,20 +97,20 @@ public sealed partial class MainWindow
             body.Children.Remove(progress);
             body.Children.Add(preview is not null
                 ? new Image { Source = preview, MaxHeight = Math.Max(80, Math.Min(220, RootGrid.XamlRoot.Size.Height - 250)), Stretch = Stretch.Uniform }
-                : new TextBlock { Text = "Preview unavailable", TextWrapping = TextWrapping.Wrap });
+                : new TextBlock { Text = AppText.Get("PreviewUnavailable_b99fa6c"), TextWrapping = TextWrapping.Wrap });
             string? target = currentCollaborationRoom is null ? currentDocumentPath : null;
             body.Children.Add(new TextBlock { Text = target is not null
-                ? $"Import a new drawing, or replace the contents of {Path.GetFileNameWithoutExtension(target)}. The previous version is kept in File history."
-                : "Import this drawing to My files.", TextWrapping = TextWrapping.Wrap });
-            dialog.PrimaryButtonText = "Import as new drawing";
-            if (target is not null) dialog.SecondaryButtonText = "Replace current drawing";
+                ? AppText.Format("ImportANewDrawingOr_79dd30b", Path.GetFileNameWithoutExtension(target))
+                : AppText.Get("ImportThisDrawingToMy_6c7a2fe"), TextWrapping = TextWrapping.Wrap });
+            dialog.PrimaryButtonText = AppText.Get("ImportAsNewDrawing_54822b8");
+            if (target is not null) dialog.SecondaryButtonText = AppText.Get("ReplaceCurrentDrawing_e1f6030");
             DialogButtonRoles.Apply(dialog);
             isDrawingReady = true;
             var action = await display;
             if (!IsCurrent() || token.IsCancellationRequested) return;
             if (action == ContentDialogResult.Primary)
             {
-                if (!await FlushCurrentDocumentAsync("importDroppedDrawing") || !IsCurrent()) return;
+                if (!await FlushCurrentDocumentAsync() || !IsCurrent()) return;
                 var created = await defaultLibraryDocuments.CreateNamedDocumentAsync(drawing,
                     Path.GetFileNameWithoutExtension(fileName), cancellationToken: token);
                 LoadDefaultLibraryDocuments();
@@ -123,7 +123,7 @@ public sealed partial class MainWindow
         catch (Exception error)
         {
             if (display is { IsCompleted: false }) { dialog.Hide(); await display; }
-            if (!isDisposed) await ShowErrorDialogAsync("Couldn’t import the dropped file", error.Message);
+            if (!isDisposed) await ShowErrorDialogAsync(AppText.Get("CouldnTImportTheDropped_b806899"), error.Message);
         }
         finally
         {
@@ -159,12 +159,12 @@ public sealed partial class MainWindow
         await documentTransitionGate.WaitAsync();
         try
         {
-            if (!isCurrent() || !await FlushCurrentDocumentAsync("replaceWithDroppedDrawing") || !isCurrent()) return;
+            if (!isCurrent() || !await FlushCurrentDocumentAsync() || !isCurrent()) return;
             await documentSaveGate.WaitAsync();
             try
             {
                 if (!isCurrent()) return;
-                string version = currentDocumentDiskVersion ?? throw new IOException("The drawing could not be verified.");
+                string version = currentDocumentDiskVersion ?? throw new IOException(AppText.Get("TheDrawingCouldNotBe_42d5460"));
                 long? protectedAccess = IsProtectedDrawing(path) ? documentStore.CaptureReadAccess(path) : null;
                 try
                 {
@@ -173,8 +173,7 @@ public sealed partial class MainWindow
                         if (protectedAccess is { } access) documentStore.EnsureReadAccess(path, access);
                         await LoadDocumentIntoCanvasAsync(path, document);
                         if (protectedAccess is { } activeAccess) documentStore.EnsureReadAccess(path, activeAccess);
-                        currentDocumentBase = document;
-                        currentDocumentDiskVersion = newVersion;
+                        activeCanvasSession.SetDocumentBaseline(document, newVersion);
                         ViewModel.IsDirty = false;
                     });
                 }

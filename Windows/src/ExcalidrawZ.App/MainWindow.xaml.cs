@@ -2,6 +2,7 @@ using System.ComponentModel;
 using ExcalidrawZ.App.ViewModels;
 using ExcalidrawZ.Canvas.Bridge;
 using ExcalidrawZ.Canvas.Hosting;
+using ExcalidrawZ.Domain.Documents;
 using ExcalidrawZ.Storage.Documents;
 using ExcalidrawZ.Storage.Preferences;
 using Microsoft.UI.Windowing;
@@ -70,7 +71,7 @@ public sealed partial class MainWindow : Window, IDisposable
             "documents",
             "default");
         libraryRootPath = Directory.GetParent(defaultGroupPath)?.FullName ??
-            throw new InvalidOperationException("The default group must have a library root.");
+            throw new InvalidOperationException(AppText.Get("TheDefaultGroupMustHave_171c31a"));
         collaborationRoomsPath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "ExcalidrawZ",
@@ -78,7 +79,7 @@ public sealed partial class MainWindow : Window, IDisposable
             "rooms.json");
         collaborationProfilePath = Path.Combine(
             Path.GetDirectoryName(collaborationRoomsPath) ??
-                throw new InvalidOperationException("The collaboration folder is unavailable."),
+                throw new InvalidOperationException(AppText.Get("TheCollaborationFolderIsUnavailable_005d709")),
             "profile.txt");
         collaborationPreviewStore = new CollaborationPreviewStore(Path.Combine(
             Path.GetDirectoryName(collaborationRoomsPath)!, "previews"));
@@ -102,7 +103,7 @@ public sealed partial class MainWindow : Window, IDisposable
         sidebarPageSelection = new(ShellNavigationView, SettingsButton);
         activeCanvasSession = localCanvasSession = CreateCanvasSession(LocalCanvasWebView);
         SettingsViewControl.InitializePreferences(preferencesService);
-        SettingsViewControl.RecordAnnotationShortcut = () => RunMenuActionAsync("Screen annotation shortcut", RecordAnnotationShortcutAsync);
+        SettingsViewControl.RecordAnnotationShortcut = () => RunMenuActionAsync(AppText.Get("ScreenAnnotationShortcut_8850e12"), RecordAnnotationShortcutAsync);
         InitializeAdministrationSettings();
         SettingsViewControl.SubscriptionPlansRequested += SettingsView_SubscriptionPlansRequested;
         preferencesService.Changed += SettingsPage_PreferencesChanged;
@@ -226,11 +227,8 @@ public sealed partial class MainWindow : Window, IDisposable
         historyPreviewCancellation.Cancel();
         _ = DisposeFileHistoryAsync();
         _ = DisposePresentationAsync();
-        pendingDocumentLoad?.Completion.TrySetCanceled();
-        pendingDocumentSnapshot?.Completion.TrySetCanceled();
-        documentSyncSession.Reset();
-
         foreach (CanvasSession session in CanvasSessions.ToArray()) DisposeCanvasSession(session);
+        DisposeGeneratedTemporaryDrawings();
         collaborationSessions.Clear();
 
         GC.SuppressFinalize(this);
@@ -239,8 +237,10 @@ public sealed partial class MainWindow : Window, IDisposable
     private async void RootGrid_Loaded(object sender, RoutedEventArgs e)
     {
         RootGrid.Loaded -= RootGrid_Loaded;
-        try { await ResumePendingFileLockAsync(); await ResumeRecoveryMigrationAsync(); }
-        catch (Exception exception) { RootGrid.IsHitTestVisible = false; ViewModel.StatusText = "Recovery-key update could not finish: " + exception.Message; return; }
+        try { await ResumeSecurityChangesAsync(); }
+        catch (OperationCanceledException) when (isDisposed) { return; }
+        catch (Exception exception) { RootGrid.IsHitTestVisible = false; ViewModel.StatusText = AppText.Get("RecoveryKeyUpdateCouldNot_4f1f310") + exception.Message; return; }
+        QueueTrashHistoryCleanup();
         UpdateWindowHeader();
         QueueTitleBarRegions();
         SetActiveToolbarTool(activeToolbarTool);
@@ -253,7 +253,9 @@ public sealed partial class MainWindow : Window, IDisposable
 
         try
         {
-            string? firstDocument = startupDocumentPath ?? (externalFileRequests.TryPeek(out string? queued) ? queued : null);
+            string? firstDocument = startupDocumentPath;
+            if (firstDocument is null && externalFileRequests.TryPeek(out var queued) && queued.Kind == ExternalOpenKind.Drawing)
+                firstDocument = startupExternalDrawingPath = queued.Value;
             if (firstDocument is not null)
             {
                 ShowFileOpenCover(firstDocument);
@@ -261,15 +263,16 @@ public sealed partial class MainWindow : Window, IDisposable
             }
 
             string contentRoot = Path.Combine(AppContext.BaseDirectory, "CanvasContent");
-            await localCanvasSession.Host.InitializeAsync(contentRoot);
+            await localCanvasSession.Host.InitializeAsync(contentRoot, language: AppText.CanvasLanguage);
         }
         catch (Exception exception)
         {
             canvasStartupFailed = true;
+            startupExternalDrawingPath = null;
             CancelFileOpenTransition(activeFileOpenTransition);
             ShowPage(MainPage.Home);
-            ViewModel.StatusText = $"Canvas startup failed: {exception.Message}";
-            await ShowErrorDialogAsync("Couldn’t start the canvas", exception.Message);
+            ViewModel.StatusText = AppText.Format("CanvasStartupFailed_30c0922", exception.Message);
+            await ShowErrorDialogAsync(AppText.Get("CouldnTStartTheCanvas_6dcf411"), exception.Message);
         }
     }
 
@@ -350,63 +353,64 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private void AppWindow_Closing(AppWindow sender, AppWindowClosingEventArgs args)
     {
-        if (allowWindowClose)
-        {
-            return;
-        }
-
-        if (isClosingAfterFlush)
-        {
-            args.Cancel = true;
-            return;
-        }
-        if (!HasPendingWindowCloseWork)
-        {
-            return;
-        }
-
+        if (allowWindowClose) return;
         args.Cancel = true;
-        _ = RunMenuActionAsync("Close window", RequestWindowCloseAsync);
+        if (!isClosingAfterFlush)
+            _ = RunMenuActionAsync(AppText.Get("CloseWindow_8b9de9c"), RequestWindowCloseAsync);
     }
 
-    private bool HasPendingWindowCloseWork => CanvasSessions.Any(session => session.Sync.IsDirty) ||
+    private bool HasPendingWindowWrites => CanvasSessions.Any(session => session.Sync.IsDirty && (session.Room is null || !session.IsFaulted)) ||
         !automaticRelockTask.IsCompleted || cloudConflictSheetOpen ||
         pendingPresentationConfigurations.Count > 0 || presentationSaveTasks.Count > 0 || HasPendingLinkedFolderSave ||
-        HasPendingCollaborationPreview || annotationClipboard.HasPendingPersistence;
+        !preferencesService.FlushAsync().IsCompleted || annotationClipboard.HasPendingPersistence;
 
     private async Task RequestWindowCloseAsync()
     {
         if (isDisposed || isClosingAfterFlush) return;
-        if (!HasPendingWindowCloseWork) { CloseWindowAfterFlush(); return; }
         isClosingAfterFlush = true;
+        bool presentationWasEnabled = CanvasPresentationPanel.IsEnabled;
         CanvasPresentationPanel.IsEnabled = false;
-        bool saved;
         try
         {
-            await automaticRelockTask;
-            cloudConflictCancellation?.Cancel(); if (cloudConflictIdle is { } idle) await idle.Task;
-            bool drawingSaved = await FlushCanvasSessionsAsync("windowClosing");
-            bool presentationSaved = await FlushPresentationSettingsAsync();
-            bool foldersSaved = await FlushLinkedFolderCatalogAsync();
-            bool clipboardSaved = await FlushAnnotationClipboardForExitAsync();
-            saved = drawingSaved && presentationSaved && foldersSaved && clipboardSaved;
+            // Leave the AppWindow.Closing callback before trying to close the window again.
+            await Task.Yield();
+            if (isDisposed) return;
+            if (HasPendingWindowWrites || HasPendingCollaborationPreview)
+            {
+                do
+                {
+                    if (!await FlushWindowWritesAsync() || isDisposed) return;
+                }
+                while (HasPendingWindowWrites);
+            }
+
+            // WebView messages can arrive during any of the writes above. Close in the
+            // same dispatcher turn as the final check so a newer revision cannot be skipped.
+            allowWindowClose = true;
+            Close();
         }
         finally
         {
             isClosingAfterFlush = false;
-            CanvasPresentationPanel.IsEnabled = true;
-        }
-        if (saved)
-        {
-            CloseWindowAfterFlush();
+            if (!isDisposed)
+            {
+                allowWindowClose = false;
+                CanvasPresentationPanel.IsEnabled = presentationWasEnabled;
+            }
         }
     }
 
-    private void CloseWindowAfterFlush()
+    private async Task<bool> FlushWindowWritesAsync()
     {
-        allowWindowClose = true;
-        // Do not destroy the window reentrantly while AppWindow.Closing is still dispatching.
-        if (!DispatcherQueue.TryEnqueue(() => { if (!isDisposed) Close(); })) Close();
+        await automaticRelockTask;
+        cloudConflictCancellation?.Cancel();
+        if (cloudConflictIdle is { } idle) await idle.Task;
+        bool drawingSaved = await FlushCanvasSessionsAsync();
+        bool presentationSaved = await FlushPresentationSettingsAsync();
+        bool foldersSaved = await FlushLinkedFolderCatalogAsync();
+        await preferencesService.FlushAsync();
+        bool clipboardSaved = await FlushAnnotationClipboardForExitAsync();
+        return drawingSaved && presentationSaved && foldersSaved && clipboardSaved;
     }
 
     private async Task<bool> FlushAnnotationClipboardForExitAsync()
@@ -414,12 +418,12 @@ public sealed partial class MainWindow : Window, IDisposable
         try
         {
             if (await annotationClipboard.FlushForExitAsync()) return true;
-            await ShowErrorDialogAsync("Couldn’t finish copying",
-                "The Clipboard is still busy. ExcalidrawZ will stay open to keep your copied image available. Close the app again to retry.");
+            await ShowErrorDialogAsync(AppText.Get("CouldnTFinishCopying_51ee049"),
+                AppText.Get("TheClipboardIsStillBusy_2c9dd84"));
         }
         catch (Exception exception)
         {
-            await ShowErrorDialogAsync("Couldn’t finish copying", "Your copied content is being kept available. " + exception.Message);
+            await ShowErrorDialogAsync(AppText.Get("CouldnTFinishCopying_51ee049"), AppText.Get("YourCopiedContentIsBeing_ce6b040") + exception.Message);
         }
         return false;
     }

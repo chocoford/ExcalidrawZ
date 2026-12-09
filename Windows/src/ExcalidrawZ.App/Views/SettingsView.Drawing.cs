@@ -10,15 +10,21 @@ namespace ExcalidrawZ.App.Views;
 
 public sealed partial class SettingsView
 {
-    private static string ToolTitle(string tool) => tool switch
+    private bool freehandAutoCloseSupported;
+    private FrameworkElement? freehandAutoCloseSection;
+
+    internal void SetFreehandAutoCloseSupported(bool supported)
     {
-        "selection" => "Selection", "freedraw" => "Draw", "embeddable" => "Web embed",
-        "magicframe" => "Magic frame", _ => char.ToUpperInvariant(tool[0]) + tool[1..],
-    };
+        freehandAutoCloseSupported = supported;
+        if (freehandAutoCloseSection is { } section)
+            section.Visibility = supported ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private static string ToolTitle(string tool) => AppText.Get($"Tool_{tool}");
 
     private void BuildExcalidraw()
     {
-        var toolbar = Section("Toolbar order");
+        var toolbar = Section(AppText.Get("ToolbarOrder_e2386f6"));
         ObservableCollection<ToolbarSettingsItem> order = new(Preferences.ToolOrder.Select((tool, index) =>
         {
             string asset = tool switch { "embeddable" => "embed", "magicframe" => "magic", _ => tool };
@@ -32,7 +38,7 @@ public sealed partial class SettingsView
             ItemsPanel = (ItemsPanelTemplate)Resources["ToolbarOrderItemsPanel"],
             SelectionMode = ListViewSelectionMode.Single,
         };
-        AutomationProperties.SetName(list, "Toolbar order");
+        AutomationProperties.SetName(list, AppText.Get("ToolbarOrder_e2386f6"));
         bool suppressBringIntoView = false;
         list.BringIntoViewRequested += (_, args) =>
         {
@@ -41,21 +47,21 @@ public sealed partial class SettingsView
         list.ItemContainerStyle = new Style(typeof(ListViewItem)) { Setters = { new Setter(Control.MinHeightProperty, 32d), new Setter(Control.PaddingProperty, new Thickness(12, 0, 12, 0)), new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch) } };
         toolbar.Children.Add(new SettingsFormGroup(list));
         StackPanel actions = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
-        Button up = IconCommand("Move tool up", "\uE74A", null);
-        Button down = IconCommand("Move tool down", "\uE74B", null);
+        Button up = IconCommand(AppText.Get("MoveToolUp_637e093"), "\uE74A", null);
+        Button down = IconCommand(AppText.Get("MoveToolDown_e27a2a7"), "\uE74B", null);
         up.Style = down.Style = Resource<Style>("SubtleButtonStyle");
         up.Click += (_, _) => Move(-1);
         down.Click += (_, _) => Move(1);
         actions.Children.Add(up);
         actions.Children.Add(down);
         list.DragItemsCompleted += (_, _) => CommitOrder();
-        var reset = Command("Reset", () =>
+        var reset = Command(AppText.Get("Reset_daee760"), () =>
         {
             Preferences.ToolOrder = AppPreferences.DefaultToolOrder.ToArray();
             SavePreferences();
             Navigate("excalidraw");
         }, "\uE777");
-        toolbar.Children[0] = SettingsFormLayout.Header("Toolbar order", "", null, reset, compact: true);
+        toolbar.Children[0] = SettingsFormLayout.Header(AppText.Get("ToolbarOrder_e2386f6"), "", null, reset, compact: true);
         toolbar.Children.Add(actions);
         list.SelectionChanged += (_, _) => UpdateMoveButtons();
         UpdateMoveButtons();
@@ -85,6 +91,19 @@ public sealed partial class SettingsView
                 order[index].Shortcut = ToolShortcut(order[index].Id, index);
             UpdateMoveButtons();
         }
+
+        var freehand = Section("");
+        freehandAutoCloseSection = freehand;
+        freehand.Visibility = freehandAutoCloseSupported ? Visibility.Visible : Visibility.Collapsed;
+        ToggleSwitch autoClose = new() { IsOn = Preferences.FreehandAutoCloseEnabled };
+        autoClose.Toggled += (_, _) =>
+        {
+            Preferences.FreehandAutoCloseEnabled = autoClose.IsOn;
+            SavePreferences();
+        };
+        string autoCloseTitle = AppText.Get("FreehandAutoCloseTitle");
+        AutomationProperties.SetName(autoClose, autoCloseTitle);
+        Row(freehand, autoCloseTitle, AppText.Get("FreehandAutoCloseDescription"), autoClose);
 
         BuildDrawingPanel();
     }

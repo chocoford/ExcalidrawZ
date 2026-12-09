@@ -60,13 +60,13 @@ public sealed partial class LibraryImportView : UserControl
         ImportItemsList.Visibility = Visibility.Collapsed;
         SelectAllBox.Visibility = Visibility.Collapsed;
         DownloadState.Visibility = Visibility.Visible;
-        DownloadTitle.Text = "Downloading library";
+        DownloadTitle.Text = AppText.Get("DownloadingLibrary_57c4079");
         DownloadName.Text = Uri.UnescapeDataString(Path.GetFileName(uri.AbsolutePath));
         DownloadProgressBar.Visibility = Visibility.Visible;
         DownloadProgressBar.IsIndeterminate = true;
         DownloadProgressBar.Value = 0;
         DownloadDetail.Visibility = Visibility.Visible;
-        DownloadDetail.Text = "Connecting...";
+        DownloadDetail.Text = AppText.Get("Connecting_5f04ae9");
         DownloadError.IsOpen = false;
         RetryDownloadButton.Visibility = Visibility.Collapsed;
         SelectionCountText.Text = string.Empty;
@@ -76,18 +76,18 @@ public sealed partial class LibraryImportView : UserControl
     public void UpdateDownloadProgress(LibraryDownloadProgress progress)
     {
         if (!isDownloading) return;
-        DownloadTitle.Text = progress.IsDownloaded ? "Preparing library" : "Downloading library";
+        DownloadTitle.Text = progress.IsDownloaded ? AppText.Get("PreparingLibrary_656771c") : AppText.Get("DownloadingLibrary_57c4079");
         DownloadProgressBar.IsIndeterminate = progress.IsDownloaded || progress.Percentage is null;
         DownloadProgressBar.Value = progress.Percentage ?? 0;
         DownloadDetail.Text = progress.TotalBytes is > 0
             ? $"{FormatBytes(progress.BytesReceived)} / {FormatBytes(progress.TotalBytes.Value)} ({progress.Percentage:0}%)"
-            : $"{FormatBytes(progress.BytesReceived)} downloaded";
+            : AppText.Format("Downloaded_e2366a3", FormatBytes(progress.BytesReceived));
     }
 
     public void ShowDownloadError(string message)
     {
         isDownloading = false;
-        DownloadTitle.Text = "Could not load library";
+        DownloadTitle.Text = AppText.Get("CouldNotLoadLibrary_79bd0d7");
         DownloadProgressBar.Visibility = Visibility.Collapsed;
         DownloadDetail.Visibility = Visibility.Collapsed;
         DownloadError.Message = message;
@@ -105,7 +105,7 @@ public sealed partial class LibraryImportView : UserControl
     {
         SelectAllBox.IsChecked = selection.AllSelected;
         SelectAllBox.IsEnabled = selection.TotalCount > 0;
-        SelectionCountText.Text = $"{selection.Count} selected";
+        SelectionCountText.Text = AppText.Format("Selected_acc5536", selection.Count);
         ImportButton.IsEnabled = selection.Count > 0;
         foreach (LibraryImportGroup group in groups)
         {

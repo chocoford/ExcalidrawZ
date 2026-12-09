@@ -17,7 +17,7 @@ public sealed partial class DrawingExportView
     public void ShowPrintDialog()
     {
         if (Route != DrawingExportRoute.Pdf || !ready || PdfWebView.CoreWebView2 is not { } core)
-            throw new InvalidOperationException("Wait for the PDF to finish preparing before printing.");
+            throw new InvalidOperationException(AppText.Get("WaitForThePDFTo_9c445c4"));
         core.ShowPrintUI(CoreWebView2PrintDialogKind.System);
     }
 
@@ -45,7 +45,7 @@ public sealed partial class DrawingExportView
         {
             if (!navigation.IsCurrent(args.NavigationId)) return;
             if (args.IsSuccess) loaded.TrySetResult();
-            else loaded.TrySetException(new IOException($"Could not generate the PDF: the drawing page could not load ({args.WebErrorStatus})."));
+            else loaded.TrySetException(new IOException(AppText.Format("CouldNotGenerateThePDF_0ccde62", args.WebErrorStatus)));
         }
         core.NavigationCompleted += Completed;
         try
@@ -79,13 +79,13 @@ public sealed partial class DrawingExportView
             settings.ShouldPrintHeaderAndFooter = false;
             using IRandomAccessStream pdfStream = await core.PrintToPdfStreamAsync(settings);
             token.ThrowIfCancellationRequested();
-            if (pdfStream.Size == 0 || pdfStream.Size > int.MaxValue) throw new IOException("The PDF renderer returned an empty or unsupported file.");
+            if (pdfStream.Size == 0 || pdfStream.Size > int.MaxValue) throw new IOException(AppText.Get("ThePDFRendererReturnedAn_245f4ba"));
             stage = "validating the PDF";
             pdfStream.Seek(0);
             PdfDocument pdf = await PdfDocument.LoadFromStreamAsync(pdfStream).AsTask(token);
-            if (pdf.PageCount == 0) throw new IOException("The generated PDF contains no pages.");
+            if (pdf.PageCount == 0) throw new IOException(AppText.Get("TheGeneratedPDFContainsNo_16a7349"));
             if (pdf.PageCount != document.PageCount)
-                throw new IOException("The PDF renderer produced an unexpected page layout. Try different paper or pagination settings.");
+                throw new IOException(AppText.Get("ThePDFRendererProducedAn_4b6bea5"));
             pdfStream.Seek(0);
             using Stream source = pdfStream.AsStreamForRead();
             using MemoryStream bytes = new();
@@ -95,11 +95,11 @@ public sealed partial class DrawingExportView
         }
         catch (TimeoutException exception)
         {
-            throw new IOException($"PDF generation timed out while {stage}. Try again.", exception);
+            throw new IOException(AppText.Format("PDFGenerationTimedOutWhile_abca18c", stage), exception);
         }
         catch (Exception exception) when (exception is not OperationCanceledException and not IOException)
         {
-            throw new IOException($"Could not generate the PDF while {stage}: {exception.Message}", exception);
+            throw new IOException(AppText.Format("CouldNotGenerateThePDF_8c17b13", stage, exception.Message), exception);
         }
         finally
         {

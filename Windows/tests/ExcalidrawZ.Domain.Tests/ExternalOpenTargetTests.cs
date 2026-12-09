@@ -33,6 +33,15 @@ public sealed class ExternalOpenTargetTests
     }
 
     [TestMethod]
+    public void ActivationDeduplicationFoldsWindowsPathsAndPreservesInvitationCase()
+    {
+        var file = new ExternalOpenTarget(ExternalOpenKind.Drawing, Path.Combine(Path.GetTempPath(), "Drawing.excalidraw"));
+        Assert.IsTrue(file.HasSameDestination(file with { Value = file.Value.ToUpperInvariant() }));
+        var room = new ExternalOpenTarget(ExternalOpenKind.Collaboration, "https://excalidraw.com/#room=CaseSensitive");
+        Assert.IsFalse(room.HasSameDestination(room with { Value = room.Value.ToLowerInvariant() }));
+    }
+
+    [TestMethod]
     public void ManagedAnnotationDestinationFollowsIdentityAcrossRenameAndDoesNotSelectAReplacement()
     {
         string oldPath = Path.Combine(Path.GetTempPath(), "Old.excalidraw"), newPath = Path.Combine(Path.GetTempPath(), "Renamed.excalidraw");

@@ -17,8 +17,9 @@ public sealed partial class LibraryCatalog
             LibraryItem item = Find(source) ?? throw new FileNotFoundException("The library item was not found.", source);
             if (item.Role is not null) throw new InvalidOperationException("This library group has a fixed storage location.");
             if (source == destination) return;
-            if (item.Kind == LibraryItemKind.Group && IsUnder(destination, source)) throw new IOException("A group cannot be moved inside itself.");
             bool caseOnly = source.Equals(destination, StringComparison.OrdinalIgnoreCase);
+            if (!caseOnly && item.Kind == LibraryItemKind.Group && IsUnder(destination, source))
+                throw new IOException("A group cannot be moved inside itself.");
             if (!caseOnly && (File.Exists(destination) || Directory.Exists(destination) || Find(destination) is { State: LibraryItemState.Active }))
                 throw new IOException("The destination already exists.");
             if (!Directory.Exists(Path.GetDirectoryName(destination))) throw new DirectoryNotFoundException(Path.GetDirectoryName(destination));
@@ -81,8 +82,11 @@ public sealed partial class LibraryCatalog
                 }
             }
             bool caseOnly = move.Source.Equals(move.Destination, StringComparison.OrdinalIgnoreCase);
-            bool sourceExists = Exists(item.Kind, move.Source), destinationExists = Exists(item.Kind, move.Destination);
-            if (destinationExists && (!sourceExists || caseOnly)) Relocate(connection, item.Id, move.Source, move.Destination);
+            bool compareSpelling = caseOnly && Path.GetFileName(move.Source) != Path.GetFileName(move.Destination);
+            bool isFolder = item.Kind == LibraryItemKind.Group;
+            bool sourceExists = compareSpelling ? ContainedStoragePath.ExistsWithExactName(move.Source, isFolder) : Exists(item.Kind, move.Source);
+            bool destinationExists = compareSpelling ? ContainedStoragePath.ExistsWithExactName(move.Destination, isFolder) : Exists(item.Kind, move.Destination);
+            if (destinationExists && (!sourceExists || caseOnly && !compareSpelling)) Relocate(connection, item.Id, move.Source, move.Destination);
             else if (!sourceExists || destinationExists) throw new IOException("An interrupted My Files move could not be resolved. Its files were preserved.");
             Execute(connection, "DELETE FROM pending_moves WHERE id=$id", ("$id", move.Id));
         }
@@ -112,6 +116,7 @@ public sealed partial class LibraryCatalog
         return relative == "." || !Path.IsPathRooted(relative) && relative != ".." && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
     }
     private static bool Exists(LibraryItemKind kind, string path) => kind == LibraryItemKind.File ? File.Exists(path) : Directory.Exists(path);
+
     private static void MoveBytes(LibraryItemKind kind, string source, string destination)
     { if (kind == LibraryItemKind.File) File.Move(source, destination); else Directory.Move(source, destination); }
 }

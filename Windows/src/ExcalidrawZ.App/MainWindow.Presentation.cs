@@ -49,7 +49,7 @@ public sealed partial class MainWindow
             await presentationStore.SaveAsync(key, configuration);
             if (ReferenceEquals(pendingPresentationConfigurations.GetValueOrDefault(key), configuration)) pendingPresentationConfigurations.Remove(key);
         }
-        catch (Exception exception) { if (!isDisposed && presentationPanelKey == key) CanvasPresentationPanel.ShowError($"Could not save presentation settings: {exception.Message}"); }
+        catch (Exception exception) { if (!isDisposed && presentationPanelKey == key) CanvasPresentationPanel.ShowError(AppText.Format("CouldNotSavePresentationSettings_4bf6181", exception.Message)); }
     }
     private async Task<bool> FlushPresentationSettingsAsync()
     {
@@ -62,7 +62,7 @@ public sealed partial class MainWindow
         }
         finally { CanvasPresentationPanel.IsEnabled = enabled; }
         if (pendingPresentationConfigurations.Count == 0) return true;
-        await ShowErrorDialogAsync("Could not save presentation settings", "Presentation settings have not been saved. Please retry before continuing.");
+        await ShowErrorDialogAsync(AppText.Get("CouldNotSavePresentationSettings_d6da7ed"), AppText.Get("PresentationSettingsHaveNotBeen_08b1431"));
         return false;
     }
     private async void TrackPresentationTask(Task task, bool isSave = false)
@@ -125,7 +125,7 @@ public sealed partial class MainWindow
     private async Task<JsonElement> RequestPresentationAsync(string eventName, object payload, CancellationToken token)
     {
         if (canvasHost is null || isDisposed) throw new OperationCanceledException();
-        if (!subscriptionEntitlements.CanUsePresentation) throw new InvalidOperationException("Presentation requires Starter or above.");
+        if (!subscriptionEntitlements.CanUsePresentation) throw new InvalidOperationException(AppText.Get("PresentationRequiresStarterOrAbove_ff625c4"));
         var message = BridgeMessage.Create(eventName, payload);
         string responseEvent = eventName == BridgeEvents.RequestPresentationFrames ? BridgeEvents.PresentationFrames : BridgeEvents.DocumentPreview;
         return await canvasHost.Client.RequestAsync(message, responseEvent, TimeSpan.FromSeconds(30), token);
@@ -169,7 +169,7 @@ public sealed partial class MainWindow
         catch (Exception exception)
         {
             if (!IsCurrent()) return;
-            CanvasPresentationPanel.ShowError($"Could not load presentation: {exception.Message}");
+            CanvasPresentationPanel.ShowError(AppText.Format("CouldNotLoadPresentation_1552853", exception.Message));
             UpdatePresentationHeader();
         }
     }
@@ -198,13 +198,13 @@ public sealed partial class MainWindow
     {
         if (currentDocumentPath is { } current && IsPathInside(current, oldPath)) ResetPresentationSession(refresh: false);
         try { await presentationStore.RelocateAsync(oldPath, newPath); editedPresentationConfigurations.Clear(); }
-        catch (Exception exception) { if (!isDisposed) await ShowErrorDialogAsync("File moved; presentation settings could not be moved", exception.Message); }
+        catch (Exception exception) { if (!isDisposed) await ShowErrorDialogAsync(AppText.Get("FileMovedPresentationSettingsCould_43c1019"), exception.Message); }
     }
     private async Task RemovePresentationAsync(string path)
     {
         if (currentDocumentPath is { } current && IsPathInside(current, path)) ResetPresentationSession(refresh: false);
         try { await presentationStore.RemoveUnderAsync(path); editedPresentationConfigurations.Clear(); }
-        catch (Exception exception) { if (!isDisposed) await ShowErrorDialogAsync("File deleted; presentation settings could not be removed", exception.Message); }
+        catch (Exception exception) { if (!isDisposed) await ShowErrorDialogAsync(AppText.Get("FileDeletedPresentationSettingsCould_0b5ff79"), exception.Message); }
     }
     private async Task DisposePresentationAsync()
     {

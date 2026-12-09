@@ -20,11 +20,14 @@ public sealed partial class MainWindow
         public CollaborationRoomItem? Room { get; } = room;
         public DocumentSyncSession Sync { get; } = new();
         public string? DocumentPath { get; set; }
-        public ExcalidrawDocument? DocumentBase { get; set; }
-        public string? DiskVersion { get; set; }
+        public ExcalidrawDocument? DocumentBase { get; private set; }
+        public string? DiskVersion { get; private set; }
+        public string? DocumentProtectionId { get; set; }
+        public string? MissingSavePath { get; set; }
         public PendingDocumentLoad? PendingLoad { get; set; }
         public PendingDocumentSnapshot? PendingSnapshot { get; set; }
         public bool IsReady { get; set; }
+        public bool SupportsFreehandAutoClose { get; set; }
         public bool IsFaulted { get; set; }
         public string Tool { get; set; } = "selection";
         public bool ToolLocked { get; set; }
@@ -34,6 +37,23 @@ public sealed partial class MainWindow
         public long PreviewRevision { get; set; }
         public CancellationTokenSource? PreviewDelay { get; set; }
         public Task? PreviewTask { get; set; }
+
+        public void SetDocumentBaseline(ExcalidrawDocument? document, string? version)
+        {
+            DocumentBase = document;
+            DiskVersion = version;
+            MissingSavePath = null;
+        }
+
+        public void ResetDocumentSync()
+        {
+            PendingLoad?.Completion.TrySetCanceled();
+            PendingLoad = null;
+            PendingSnapshot?.Completion.TrySetCanceled();
+            PendingSnapshot = null;
+            Sync.Reset();
+            SetDocumentBaseline(null, null);
+        }
     }
 
     private CanvasSession localCanvasSession = null!;
@@ -56,22 +76,22 @@ public sealed partial class MainWindow
         };
         host.ExternalNavigationBlocked += (_, uri) =>
         {
-            if (ReferenceEquals(activeCanvasSession, session)) ViewModel.StatusText = $"Blocked external navigation: {uri.Host}";
+            if (ReferenceEquals(activeCanvasSession, session)) ViewModel.StatusText = AppText.Format("BlockedExternalNavigation_4fde1dc", uri.Host);
         };
         host.ProcessFailed += (_, _) =>
         {
             session.IsFaulted = true;
             session.IsReady = false;
-            session.PendingLoad?.Completion.TrySetException(new IOException("The canvas process stopped."));
-            session.PendingSnapshot?.Completion.TrySetException(new IOException("The canvas process stopped."));
+            session.PendingLoad?.Completion.TrySetException(new IOException(AppText.Get("TheCanvasProcessStopped_14fa010")));
+            session.PendingSnapshot?.Completion.TrySetException(new IOException(AppText.Get("TheCanvasProcessStopped_14fa010")));
             if (!ReferenceEquals(activeCanvasSession, session)) return;
             ViewModel.IsCanvasReady = false;
             if (room is not null)
             {
                 HideCollaborationLoading();
                 ShowPage(MainPage.Collaboration);
-                CollaborationStatusBar.Title = "Room disconnected";
-                CollaborationStatusBar.Message = "Open the room again to reconnect.";
+                CollaborationStatusBar.Title = AppText.Get("RoomDisconnected_303f65e");
+                CollaborationStatusBar.Message = AppText.Get("OpenTheRoomAgainTo_81be859");
                 CollaborationStatusBar.Severity = InfoBarSeverity.Error;
                 CollaborationStatusBar.IsOpen = true;
             }
@@ -108,7 +128,7 @@ public sealed partial class MainWindow
         ViewModel.IsCanvasReady = session.IsReady && !session.IsFaulted;
         ViewModel.IsDirty = session.Sync.IsDirty;
         ViewModel.DocumentName = session.Room?.Name ??
-            (session.DocumentPath is { } path ? Path.GetFileNameWithoutExtension(path) : "No document");
+            (session.DocumentPath is { } path ? Path.GetFileNameWithoutExtension(path) : AppText.Get("NoDocument"));
         SetActiveToolbarTool(session.Tool);
         ToolLockButton.IsChecked = session.ToolLocked;
         ToolLockIcon.Glyph = session.ToolLocked ? "\uE72E" : "\uE785";
@@ -126,9 +146,7 @@ public sealed partial class MainWindow
     private void DisposeCanvasSession(CanvasSession session)
     {
         session.PreviewDelay?.Cancel();
-        session.PendingLoad?.Completion.TrySetCanceled();
-        session.PendingSnapshot?.Completion.TrySetCanceled();
-        session.Sync.Reset();
+        session.ResetDocumentSync();
         session.Host.MessageReceived -= CanvasHost_MessageReceived;
         session.Host.Dispose();
         session.View.Close();

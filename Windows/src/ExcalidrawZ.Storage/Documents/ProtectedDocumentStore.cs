@@ -57,15 +57,47 @@ public sealed class ProtectedDocumentStore(IAtomicDocumentStore writer) : IAtomi
 
     internal async Task WriteNewDocumentAsync(string path, ReadOnlyMemory<byte> content, CancellationToken token)
     {
-        if (File.Exists(path)) throw new IOException("The new drawing's destination already exists.");
-        await writer.WriteAsync(path, content, token).ConfigureAwait(false);
+        if (writer is AtomicFileDocumentStore)
+            await AtomicFileDocumentStore.CreateNewAsync(path, content, token).ConfigureAwait(false);
+        else
+        {
+            if (File.Exists(path) || Directory.Exists(path)) throw new IOException("The new drawing's destination already exists.");
+            await writer.WriteAsync(path, content, token).ConfigureAwait(false);
+        }
         protectedPaths.TryRemove(Path.GetFullPath(path), out _);
     }
 
     public async Task<DocumentFileContent> ReadAsync(string path, CancellationToken token = default)
     {
         DocumentFileContent raw = await DocumentFileAccess.ReadAsync(path, token).ConfigureAwait(false);
-        return raw with { Content = Decode(path, raw.Content) };
+        string? protectionId = LockedContentEnvelope.IsLocked(raw.Content) ? DrawingIdentity(raw.Content).ContentId : null;
+        return raw with { Content = Decode(path, raw.Content), ProtectionId = protectionId };
+    }
+
+    public async Task<string> WriteRecoveredCopyAsync(string destinationPath, byte[] clear, string? protectionId,
+        CancellationToken token = default)
+    {
+        if (protectionId is null)
+        {
+            await AtomicFileDocumentStore.CreateNewAsync(destinationPath, clear, token).ConfigureAwait(false);
+            return DocumentFileAccess.ComputeVersion(clear);
+        }
+
+        string key;
+        CancellationTokenSource operation;
+        lock (accessSync)
+        {
+            if (readsRevoked || !unlocked.TryGetValue(protectionId, out key!))
+                throw new LockedDocumentException(destinationPath);
+            operation = CancellationTokenSource.CreateLinkedTokenSource(token, accessLifetime.Token);
+        }
+        using (operation)
+        {
+            byte[] encrypted = LockedContentEnvelope.Encrypt(clear, key, "file", protectionId);
+            await AtomicFileDocumentStore.CreateNewAsync(destinationPath, encrypted, operation.Token).ConfigureAwait(false);
+            protectedPaths[Path.GetFullPath(destinationPath)] = 0;
+            return DocumentFileAccess.ComputeVersion(encrypted);
+        }
     }
 
     public byte[] Decode(string path, byte[] bytes)
@@ -155,8 +187,13 @@ public sealed class ProtectedDocumentStore(IAtomicDocumentStore writer) : IAtomi
         string id = contentId ?? Guid.NewGuid().ToString();
         byte[] encrypted = LockedContentEnvelope.Encrypt(raw.Content, recoveryKey, "file", id);
         await protectRelated(id, recoveryKey).ConfigureAwait(false);
-        await DocumentFileAccess.EnsureUnchangedAsync(path, raw.Version, token).ConfigureAwait(false);
-        await writer.WriteAsync(path, encrypted, token).ConfigureAwait(false);
+        if (writer is AtomicFileDocumentStore)
+            await AtomicFileDocumentStore.ReplaceExistingAsync(path, encrypted, raw.Version, token).ConfigureAwait(false);
+        else
+        {
+            await DocumentFileAccess.EnsureUnchangedAsync(path, raw.Version, token).ConfigureAwait(false);
+            await writer.WriteAsync(path, encrypted, token).ConfigureAwait(false);
+        }
         protectedPaths[Path.GetFullPath(path)] = 0;
     }
 
@@ -174,20 +211,21 @@ public sealed class ProtectedDocumentStore(IAtomicDocumentStore writer) : IAtomi
 
     public async Task<string> WriteWithVersionAsync(string path, ReadOnlyMemory<byte> content, CancellationToken token = default)
     {
-        byte[] bytes = content.ToArray();
-        if (File.Exists(path))
-        {
-            byte[] existing = await File.ReadAllBytesAsync(path, token).ConfigureAwait(false);
-            if (LockedContentEnvelope.IsLocked(existing))
-            {
-                var identity = DrawingIdentity(existing);
-                string key = unlocked.GetValueOrDefault(identity.ContentId) ?? throw new LockedDocumentException(path);
-                bytes = LockedContentEnvelope.Encrypt(bytes, key, "file", identity.ContentId);
-            }
-            else if (IsKnownProtected(path)) throw new IOException("The protected drawing was replaced outside the app. Reopen it before saving.");
-        }
-        else if (IsKnownProtected(path)) throw new IOException("The protected drawing is missing. Reopen or restore it before saving.");
+        byte[]? existing = File.Exists(path) ? await File.ReadAllBytesAsync(path, token).ConfigureAwait(false) : null;
+        byte[] bytes = EncodeForWrite(path, content, existing);
         await writer.WriteAsync(path, bytes, token).ConfigureAwait(false);
+        return DocumentFileAccess.ComputeVersion(bytes);
+    }
+
+    public async Task<string> ReplaceExistingAsync(string path, ReadOnlyMemory<byte> content, string expectedVersion,
+        CancellationToken token = default)
+    {
+        if (writer is not AtomicFileDocumentStore)
+            throw new NotSupportedException("Replacing an existing drawing requires atomic file replacement.");
+        DocumentFileContent existing = await DocumentFileAccess.ReadAsync(path, token).ConfigureAwait(false);
+        if (existing.Version != expectedVersion) throw new DocumentFileConflictException(path);
+        byte[] bytes = EncodeForWrite(path, content, existing.Content);
+        await AtomicFileDocumentStore.ReplaceExistingAsync(path, bytes, expectedVersion, token).ConfigureAwait(false);
         return DocumentFileAccess.ComputeVersion(bytes);
     }
 
@@ -196,6 +234,20 @@ public sealed class ProtectedDocumentStore(IAtomicDocumentStore writer) : IAtomi
 
     public Task WriteTextAsync(string destinationPath, string text, CancellationToken cancellationToken = default) =>
         WriteAsync(destinationPath, System.Text.Encoding.UTF8.GetBytes(text), cancellationToken);
+
+    private byte[] EncodeForWrite(string path, ReadOnlyMemory<byte> content, byte[]? existing)
+    {
+        if (existing is not null && LockedContentEnvelope.IsLocked(existing))
+        {
+            var identity = DrawingIdentity(existing);
+            string key = unlocked.GetValueOrDefault(identity.ContentId) ?? throw new LockedDocumentException(path);
+            return LockedContentEnvelope.Encrypt(content.ToArray(), key, "file", identity.ContentId);
+        }
+        if (IsKnownProtected(path)) throw new IOException(existing is null
+            ? "The protected drawing is missing. Reopen or restore it before saving."
+            : "The protected drawing was replaced outside the app. Reopen it before saving.");
+        return content.ToArray();
+    }
 
     private static LockedContentEnvelope.Identity DrawingIdentity(ReadOnlySpan<byte> bytes)
     {

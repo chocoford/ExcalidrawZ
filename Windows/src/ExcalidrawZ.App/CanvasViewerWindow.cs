@@ -16,9 +16,9 @@ public sealed class CanvasViewerWindow : Window, IDisposable
     private readonly Grid root = new() { Background = (Brush)Application.Current.Resources["ApplicationPageBackgroundThemeBrush"] };
     private readonly WebView2 view = new() { IsHitTestVisible = false, IsTabStop = false, Opacity = 0 };
     private readonly Border placeholder;
-    private readonly TextBlock status = new() { Text = "Preparing viewer…", TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
+    private readonly TextBlock status = new() { Text = AppText.Get("ViewerPreparing"), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
     private readonly ProgressRing progress = new() { Width = 24, Height = 24, IsActive = true };
-    private readonly Button retry = new() { Content = "Retry", HorizontalAlignment = HorizontalAlignment.Center, Visibility = Visibility.Collapsed };
+    private readonly Button retry = new() { Content = AppText.Get("Retry"), HorizontalAlignment = HorizontalAlignment.Center, Visibility = Visibility.Collapsed };
     private readonly WebViewCanvasHost host;
     private readonly string sessionId;
     private TaskCompletionSource coreReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -31,7 +31,7 @@ public sealed class CanvasViewerWindow : Window, IDisposable
 
     public CanvasViewerWindow(string sessionId)
     {
-        this.sessionId = sessionId; Title = "Canvas Viewer — ExcalidrawZ";
+        this.sessionId = sessionId; Title = AppText.Get("ViewerTitle");
         StackPanel message = new() { Spacing = 12, MaxWidth = 420, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         message.Children.Add(progress); message.Children.Add(status); message.Children.Add(retry);
         placeholder = new() { Background = root.Background, Child = message, Padding = new Thickness(32) };
@@ -46,9 +46,9 @@ public sealed class CanvasViewerWindow : Window, IDisposable
                 view.Opacity = 1; placeholder.Visibility = Visibility.Collapsed; progress.IsActive = false; failed = false;
                 ScenePresented?.Invoke(this, message.Payload);
             }
-            else if (message.EventName == BridgeEvents.BridgeError) ShowFailure("The viewer could not update. Try connecting again.");
+            else if (message.EventName == BridgeEvents.BridgeError) ShowFailure(AppText.Get("ViewerUpdateFailed"));
         };
-        host.ProcessFailed += (_, _) => { ready = false; coreReady.TrySetException(new IOException("The viewer stopped.")); ShowFailure("The viewer stopped. Try connecting again."); };
+        host.ProcessFailed += (_, _) => { ready = false; coreReady.TrySetException(new IOException(AppText.Get("ViewerStopped"))); ShowFailure(AppText.Get("ViewerStoppedRetry")); };
         retry.Click += (_, _) => RetryRequested?.Invoke(this, EventArgs.Empty);
         KeyboardAccelerator fullScreen = new() { Key = Windows.System.VirtualKey.F11 };
         fullScreen.Invoked += (_, args) => { args.Handled = true; AppWindow.SetPresenter(AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen ? AppWindowPresenterKind.Overlapped : AppWindowPresenterKind.FullScreen); };
@@ -60,14 +60,14 @@ public sealed class CanvasViewerWindow : Window, IDisposable
 
     public async Task InitializeAsync()
     {
-        await host.InitializeAsync(Path.Combine(AppContext.BaseDirectory, "CanvasContent"), port: 0, viewer: true);
+        await host.InitializeAsync(Path.Combine(AppContext.BaseDirectory, "CanvasContent"), port: 0, viewer: true, language: AppText.CanvasLanguage);
         await coreReady.Task.WaitAsync(TimeSpan.FromSeconds(30), lifetime.Token);
     }
 
     public async Task ReconnectAsync()
     {
         ready = false; failed = false; contextId = null;
-        ShowPlaceholder("Connecting to canvas…", true, false);
+        ShowPlaceholder(AppText.Get("ViewerConnecting"), true, false);
         coreReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
         await host.NavigateToEditorAsync();
         await coreReady.Task.WaitAsync(TimeSpan.FromSeconds(30), lifetime.Token);
@@ -92,7 +92,12 @@ public sealed class CanvasViewerWindow : Window, IDisposable
         if (state == "ready" && context == contextId && !failed) return;
         contextId = state == "ready" ? context : null;
         expectedSequence = -1;
-        ShowPlaceholder(state == "waiting" ? "Open a drawing in an editor window to show it here." : state == "locked" ? "Unlock the drawing in its editor to show it here." : "Connecting to canvas…", state is not ("waiting" or "locked"), false);
+        ShowPlaceholder(AppText.Get(state switch
+        {
+            "waiting" => "ViewerWaiting",
+            "locked" => "ViewerLocked",
+            _ => "ViewerConnecting",
+        }), state is not ("waiting" or "locked"), false);
         HidePointer();
     }
 

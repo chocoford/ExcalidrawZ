@@ -10,6 +10,23 @@ public sealed class RecoveryKeyMigration(string journalDirectory, IAtomicDocumen
     private sealed record Entry(string Path, string Before, string After, string Staged);
     private string Journal => Path.Combine(journalDirectory, "migration.json");
     public bool IsPending => File.Exists(Journal);
+
+    // The app publishes credentials and journal entries under this same lease.
+    // The OS releases it on process exit, so a different window can resume interrupted work.
+    public async Task<IDisposable> AcquireLeaseAsync(CancellationToken token = default)
+    {
+        Directory.CreateDirectory(journalDirectory);
+        string path = ContainedStoragePath.Resolve(journalDirectory, "migration.lock");
+        while (true)
+        {
+            token.ThrowIfCancellationRequested();
+            try { return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
+            catch (IOException error) when ((error.HResult & 0xffff) is 32 or 33 ||
+                !OperatingSystem.IsWindows() && (error.HResult & 0xffff) == 11)
+            { await Task.Delay(100, token).ConfigureAwait(false); }
+        }
+    }
+
     public Task<int> PrepareAsync(IEnumerable<string> roots, string oldKey, string newKey, CancellationToken token = default) =>
         PrepareAsync(roots, oldKey, newKey, [], token);
 
@@ -17,25 +34,34 @@ public sealed class RecoveryKeyMigration(string journalDirectory, IAtomicDocumen
     {
         if (IsPending) throw new IOException("Finish the previous recovery-key update first.");
         var replacements = new Dictionary<string, (byte[] Bytes, string Original)>(StringComparer.OrdinalIgnoreCase);
-        var hashes = new Dictionary<string, (string Hash, long Length)>(StringComparer.OrdinalIgnoreCase);
+        var rewrapped = new Dictionary<string, (byte[] Bytes, string Hash)>(StringComparer.OrdinalIgnoreCase);
         var metadata = new Dictionary<string, (byte[] Bytes, JsonNode Root)>(StringComparer.OrdinalIgnoreCase);
         string[] previousKeys = additionalKeys.Prepend(oldKey).Distinct(StringComparer.Ordinal).ToArray();
         foreach (string file in roots.Where(Directory.Exists).SelectMany(root => Directory.EnumerateFiles(root, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint })).Distinct(StringComparer.OrdinalIgnoreCase))
         {
             token.ThrowIfCancellationRequested();
-            string extension = Path.GetExtension(file); if (extension is not (".json" or ".excalidraw")) continue;
+            string extension = Path.GetExtension(file);
+            bool json = extension.Equals(".json", StringComparison.OrdinalIgnoreCase);
+            if (!json && !extension.Equals(".excalidraw", StringComparison.OrdinalIgnoreCase)) continue;
             byte[] bytes = await File.ReadAllBytesAsync(file, token).ConfigureAwait(false);
             if (LockedContentEnvelope.IsLocked(bytes))
             {
-                byte[] replacement = Rewrap(bytes);
-                string before = DocumentFileAccess.ComputeVersion(bytes), after = DocumentFileAccess.ComputeVersion(replacement);
-                hashes[before] = (after, replacement.LongLength); replacements[file] = (replacement, before);
+                string before = DocumentFileAccess.ComputeVersion(bytes);
+                if (!rewrapped.TryGetValue(before, out var replacement))
+                {
+                    // Several snapshots can refer to the same original hash. Rewrapping generates
+                    // a fresh salt and nonce, so reuse one replacement for every copy of these bytes.
+                    byte[] updated = Rewrap(bytes);
+                    replacement = (updated, DocumentFileAccess.ComputeVersion(updated));
+                    rewrapped.Add(before, replacement);
+                }
+                replacements[file] = (replacement.Bytes, before);
             }
             else
             {
                 JsonNode? rootNode;
                 try { rootNode = JsonNode.Parse(bytes); } catch (JsonException) { continue; }
-                if (rootNode is not null && extension == ".json") metadata[file] = (bytes, rootNode);
+                if (rootNode is not null && json) metadata[file] = (bytes, rootNode);
             }
         }
         foreach (var (path, value) in metadata)
@@ -68,15 +94,16 @@ public sealed class RecoveryKeyMigration(string journalDirectory, IAtomicDocumen
             {
                 foreach (var pair in obj.ToArray())
                 {
-                    if (pair.Value is JsonObject child && child["magic"]?.GetValue<string>() == "EDZENC")
+                    if (pair.Value is JsonObject child && child["magic"] is JsonValue kind &&
+                        kind.TryGetValue<string>(out var magic) && magic == "EDZENC")
                     { obj[pair.Key] = JsonNode.Parse(Rewrap(JsonSerializer.SerializeToUtf8Bytes(child))); changed = true; }
-                    else if (pair.Key is "ContentHash" or "contentHash" or "Sha256" or "sha256" && pair.Value is JsonValue hash && hash.TryGetValue<string>(out var text) && hashes.TryGetValue(text, out var replacement))
+                    else if (pair.Key is "ContentHash" or "contentHash" or "Sha256" or "sha256" && pair.Value is JsonValue hash && hash.TryGetValue<string>(out var text) && rewrapped.TryGetValue(text, out var replacement))
                     {
                         obj[pair.Key] = pair.Key is "Sha256" or "sha256" ? replacement.Hash.ToLowerInvariant() : replacement.Hash;
-                        if (obj.ContainsKey("ByteCount")) obj["ByteCount"] = replacement.Length;
-                        if (obj.ContainsKey("byteCount")) obj["byteCount"] = replacement.Length;
-                        if (obj.ContainsKey("Length")) obj["Length"] = replacement.Length;
-                        if (obj.ContainsKey("length")) obj["length"] = replacement.Length;
+                        if (obj.ContainsKey("ByteCount")) obj["ByteCount"] = replacement.Bytes.LongLength;
+                        if (obj.ContainsKey("byteCount")) obj["byteCount"] = replacement.Bytes.LongLength;
+                        if (obj.ContainsKey("Length")) obj["Length"] = replacement.Bytes.LongLength;
+                        if (obj.ContainsKey("length")) obj["length"] = replacement.Bytes.LongLength;
                         changed = true;
                     }
                     else if (pair.Value is JsonObject or JsonArray) changed |= Rewrite(pair.Value);
@@ -94,9 +121,27 @@ public sealed class RecoveryKeyMigration(string journalDirectory, IAtomicDocumen
             throw new System.Security.Cryptography.CryptographicException("A protected file needs another recovery key. Unlock all drawings with their original keys before resetting the key.");
         }
     }
-    public async Task ResumeAsync(IEnumerable<string> allowedRoots, CancellationToken token = default)
+    public Task ResumeAsync(IEnumerable<string> allowedRoots, CancellationToken token = default) =>
+        ResumeAsync(allowedRoots, publishRecoveryKey: null, token);
+
+    public async Task ResumeAsync(IEnumerable<string> allowedRoots, Action? publishRecoveryKey, CancellationToken token = default)
     {
         if (!IsPending) return;
+        // Preserve the caller's context for the credential-store callback.
+        var plan = await ApplyStagedEntriesAsync(allowedRoots, token);
+        token.ThrowIfCancellationRequested();
+        publishRecoveryKey?.Invoke();
+        File.Delete(Journal);
+        foreach (var item in plan)
+        {
+            try { File.Delete(ContainedStoragePath.Resolve(journalDirectory, item.Staged)); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            { System.Diagnostics.Debug.WriteLine(error.Message); }
+        }
+    }
+
+    private async Task<Entry[]> ApplyStagedEntriesAsync(IEnumerable<string> allowedRoots, CancellationToken token)
+    {
         var plan = JsonSerializer.Deserialize<Entry[]>(await File.ReadAllBytesAsync(Journal, token).ConfigureAwait(false)) ?? throw new InvalidDataException("The recovery-key update journal is damaged.");
         string[] roots = allowedRoots.Select(Path.GetFullPath).ToArray();
         foreach (var item in plan)
@@ -109,11 +154,12 @@ public sealed class RecoveryKeyMigration(string journalDirectory, IAtomicDocumen
             string current = DocumentFileAccess.ComputeVersion(await File.ReadAllBytesAsync(path, token).ConfigureAwait(false));
             if (current == item.After) continue;
             if (current != item.Before) throw new IOException("A protected file changed during recovery-key update. Its contents have been preserved.");
-            byte[] replacement = await File.ReadAllBytesAsync(Path.Combine(journalDirectory, item.Staged), token).ConfigureAwait(false);
+            byte[] replacement = await File.ReadAllBytesAsync(ContainedStoragePath.Resolve(journalDirectory, item.Staged), token).ConfigureAwait(false);
             if (DocumentFileAccess.ComputeVersion(replacement) != item.After) throw new InvalidDataException("The staged recovery-key update is damaged.");
-            await writer.WriteAsync(path, replacement, token).ConfigureAwait(false);
+            if (writer is AtomicFileDocumentStore)
+                await AtomicFileDocumentStore.ReplaceExistingAsync(path, replacement, item.Before, token).ConfigureAwait(false);
+            else await writer.WriteAsync(path, replacement, token).ConfigureAwait(false);
         }
-        File.Delete(Journal);
-        foreach (var item in plan) File.Delete(Path.Combine(journalDirectory, item.Staged));
+        return plan;
     }
 }

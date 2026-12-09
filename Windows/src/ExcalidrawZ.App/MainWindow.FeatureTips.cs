@@ -27,17 +27,17 @@ public sealed partial class MainWindow
         if (showedFeatureTipThisSession || !CanUseCanvasMenuCommands || featureTip?.IsOpen == true || !preferencesService.Preferences.FeatureTipsEnabled) return;
         (string Id, string Title, string Description, FrameworkElement Target)[] tips =
         [
-            ("insert", "Insert diagrams, formulas and PDFs", "More tools includes Mermaid, math input and PDF insertion.", MoreToolsButton),
-            ("library", "Reuse drawings from your library", "Import library collections, then drag an item onto the canvas.", CanvasLibraryTabButton),
-            ("export", "Export your drawing", "Save an image or drawing, prepare a PDF or export your library archive.", CanvasExportButton),
-            ("search", "Find text on the canvas", "Search drawings and frames, then jump between matching results.", CanvasSearchTabButton),
+            ("insert", AppText.Get("TipInsertTitle"), AppText.Get("TipInsertDescription"), MoreToolsButton),
+            ("library", AppText.Get("TipLibraryTitle"), AppText.Get("TipLibraryDescription"), CanvasLibraryTabButton),
+            ("export", AppText.Get("TipExportTitle"), AppText.Get("TipExportDescription"), CanvasExportButton),
+            ("search", AppText.Get("TipSearchTitle"), AppText.Get("TipSearchDescription"), CanvasSearchTabButton),
         ];
         var remaining = tips.Where(tip => !preferencesService.Preferences.DismissedFeatureTips.Contains(tip.Id, StringComparer.Ordinal));
         foreach (var tip in remaining)
         {
             if (tip.Target.ActualWidth <= 0 || tip.Target.Visibility != Visibility.Visible) continue;
             featureTip = new TeachingTip { Target = tip.Target, Title = tip.Title, Subtitle = tip.Description, IsLightDismissEnabled = true,
-                PreferredPlacement = TeachingTipPlacementMode.Bottom, CloseButtonContent = "Got it", MaxWidth = 340 };
+                PreferredPlacement = TeachingTipPlacementMode.Bottom, CloseButtonContent = AppText.Get("ActionGotIt"), MaxWidth = 340 };
             TeachingTip shown = featureTip;
             shown.Closed += (_, _) =>
             {

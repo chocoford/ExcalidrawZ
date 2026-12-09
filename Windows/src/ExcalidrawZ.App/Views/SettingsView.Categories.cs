@@ -15,7 +15,7 @@ public sealed partial class SettingsView
     private void BuildBackups()
     {
         if (CreateManagementPage is { } create) SettingsViewportContent.Children.Add(create("backups"));
-        else SettingsViewportContent.Children.Add(Text("The library is not available. Reopen Settings to try again."));
+        else SettingsViewportContent.Children.Add(Text(AppText.Get("TheLibraryIsNotAvailable_ee91f76")));
     }
 
     private void BuildSecurity()
@@ -36,7 +36,7 @@ public sealed partial class SettingsView
     private void BuildManagement(string category)
     {
         if (CreateManagementPage is { } create) SettingsContent.Children.Add(create(category));
-        else SettingsContent.Children.Add(Text("The library is not available. Reopen Settings to try again."));
+        else SettingsContent.Children.Add(Text(AppText.Get("TheLibraryIsNotAvailable_ee91f76")));
     }
 
     private void BuildAI()
@@ -57,11 +57,11 @@ public sealed partial class SettingsView
         Assembly assembly = typeof(SettingsView).Assembly;
         string release = assembly.GetName().Version?.ToString(3) ?? "Unknown";
         string build = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? release;
-        Row(version, "Version", "", Text(release, "SettingsCardValueStyle"));
-        Row(version, "Build", "", Text(build, "SettingsCardValueStyle"));
+        Row(version, AppText.Get("Version_dd16790"), "", Text(release, "SettingsCardValueStyle"));
+        Row(version, AppText.Get("Build_bdd254b"), "", Text(build, "SettingsCardValueStyle"));
         version.Children.Add(PolicyLinks());
-        var developer = Section("Developer");
-        Row(developer, "Chocoford", "", new HyperlinkButton { Content = "Website", NavigateUri = new Uri("https://excalidrawz.chocoford.com/") });
+        var developer = Section(AppText.Get("Developer_3fb7b39"));
+        Row(developer, AppText.Get("Chocoford_dc3a724"), "", new HyperlinkButton { Content = AppText.Get("Website_b5a229a"), NavigateUri = new Uri("https://excalidrawz.chocoford.com/") });
     }
 
     private static StackPanel PolicyLinks()
@@ -69,12 +69,12 @@ public sealed partial class SettingsView
         StackPanel links = new() { Spacing = 14, Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
         links.Children.Add(new HyperlinkButton
         {
-            Content = "Privacy policy", NavigateUri = new Uri("https://excalidrawz.chocoford.com/privacy/"),
+            Content = AppText.Get("PrivacyPolicy_ba445cf"), NavigateUri = new Uri("https://excalidrawz.chocoford.com/privacy/"),
             FontSize = 12, Padding = new(0),
         });
         links.Children.Add(new HyperlinkButton
         {
-            Content = "Terms of use", NavigateUri = new Uri("https://excalidrawz.chocoford.com/terms/"),
+            Content = AppText.Get("TermsOfUse_8c45a48"), NavigateUri = new Uri("https://excalidrawz.chocoford.com/terms/"),
             FontSize = 12, Padding = new(0),
         });
         return links;

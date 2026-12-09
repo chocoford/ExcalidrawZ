@@ -28,33 +28,33 @@ public sealed partial class MainWindow
             WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
             var files = await picker.PickMultipleFilesAsync();
             if (files.Count == 0 || isDisposed || CurrentInsertContext != contextId) return;
-            if (files.Count > 20) throw new InvalidOperationException("Choose up to 20 images at a time.");
+            if (files.Count > 20) throw new InvalidOperationException(AppText.Get("ChooseUpToImagesAt_21c2113"));
 
             JsonArray images = [];
             long totalBytes = 0;
             foreach (var file in files)
             {
                 if (!CanvasImageTypes.TryGetValue(file.FileType, out string? mimeType))
-                    throw new InvalidOperationException($"The image format '{file.FileType}' is not supported.");
+                    throw new InvalidOperationException(AppText.Format("TheImageFormatIsNot_2bd6b18", file.FileType));
                 using var stream = await file.OpenStreamForReadAsync();
                 long length = stream.Length;
-                if (length <= 0 || length > 20 * 1024 * 1024) throw new InvalidOperationException("Choose images no larger than 20 MB each.");
+                if (length <= 0 || length > 20 * 1024 * 1024) throw new InvalidOperationException(AppText.Get("ChooseImagesNoLargerThan_e6f4ee2"));
                 totalBytes += length;
-                if (totalBytes > 32 * 1024 * 1024) throw new InvalidOperationException("Choose images totaling no more than 32 MB.");
+                if (totalBytes > 32 * 1024 * 1024) throw new InvalidOperationException(AppText.Get("ChooseImagesTotalingNoMore_589e9df"));
                 byte[] bytes = new byte[checked((int)length)];
                 await stream.ReadExactlyAsync(bytes);
                 if (isDisposed || CurrentInsertContext != contextId) return;
                 images.Add(new JsonObject { ["fileName"] = file.Name, ["mimeType"] = mimeType, ["base64"] = Convert.ToBase64String(bytes) });
             }
             await InsertContentAsync(contextId, new JsonObject { ["kind"] = "images", ["images"] = images });
-            if (!isDisposed) ViewModel.StatusText = files.Count == 1 ? "Image inserted" : $"{files.Count} images inserted";
+            if (!isDisposed) ViewModel.StatusText = files.Count == 1 ? AppText.Get("ImageInserted_c6f4e8a") : AppText.Format("ImagesInserted_54bb5e9", files.Count);
         }
         catch (OperationCanceledException) { }
         catch (Exception exception)
         {
             if (!isDisposed) ViewModel.StatusText = exception is TimeoutException
-                ? "The canvas has not confirmed the image insertion. Check the canvas before trying again."
-                : "Could not insert images: " + exception.Message;
+                ? AppText.Get("TheCanvasHasNotConfirmed_0129c6c")
+                : AppText.Get("CouldNotInsertImages_eee0636") + exception.Message;
         }
         finally { isPickingCanvasImages = false; }
     }

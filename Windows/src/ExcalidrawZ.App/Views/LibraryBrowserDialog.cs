@@ -21,13 +21,13 @@ public static class LibraryBrowserDialog
         Button back = IconButton("\uE72B", "Back");
         Button forward = IconButton("\uE72A", "Forward");
         Button refresh = IconButton("\uE72C", "Refresh");
-        Button file = new() { Content = "Import from file" };
+        Button file = new() { Content = AppText.Get("ImportFromFile_15405f8") };
         Grid header = new() { ColumnSpacing = 8 };
         for (int index = 0; index < 3; index++) header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        FrameworkElement[] controls = [back, forward, refresh, new TextBlock { Text = "libraries.excalidraw.com", VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }, progress, file];
+        FrameworkElement[] controls = [back, forward, refresh, new TextBlock { Text = AppText.Get("LibrariesExcalidrawCom_87562bc"), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }, progress, file];
         for (int index = 0; index < controls.Length; index++) { Grid.SetColumn(controls[index], index); header.Children.Add(controls[index]); }
         Grid content = new() { RowSpacing = 8, Height = Math.Max(240, Math.Min(560, xamlRoot.Size.Height - 200)) };
         content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -38,8 +38,8 @@ public static class LibraryBrowserDialog
         Grid.SetRow(web, 2); content.Children.Add(web);
         ContentDialog dialog = new()
         {
-            XamlRoot = xamlRoot, RequestedTheme = theme, Title = "Excalidraw libraries", Content = content,
-            CloseButtonText = "Done", DefaultButton = ContentDialogButton.Close,
+            XamlRoot = xamlRoot, RequestedTheme = theme, Title = AppText.Get("ExcalidrawLibraries_f3b60c0"), Content = content,
+            CloseButtonText = AppText.Get("Done_11a6767"), DefaultButton = ContentDialogButton.Close,
         };
         dialog.Closed += (_, _) => closed = true;
         double width = Math.Max(280, Math.Min(960, xamlRoot.Size.Width - 80));
@@ -83,7 +83,7 @@ public static class LibraryBrowserDialog
                     back.IsEnabled = core.CanGoBack;
                     forward.IsEnabled = core.CanGoForward;
                     if (!args.IsSuccess && selected is null)
-                    { error.Message = "The library catalog could not load. Retry or import a local library file."; error.IsOpen = true; }
+                    { error.Message = AppText.Get("TheLibraryCatalogCouldNot_ed43eb5"); error.IsOpen = true; }
                 };
                 core.NewWindowRequested += (_, args) =>
                 {

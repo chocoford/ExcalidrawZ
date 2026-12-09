@@ -50,7 +50,7 @@ public sealed partial class MainWindow
         };
         CanvasLibrariesPanel.ItemDragCompleted += (_, _) => ClearCanvasLibraryDragState();
         try { canvasLibraries = canvasLibraryStore.Load(); areCanvasLibrariesValid = true; }
-        catch (Exception exception) { CanvasLibrariesPanel.ShowError($"Could not load the saved libraries: {exception.Message}"); }
+        catch (Exception exception) { CanvasLibrariesPanel.ShowError(AppText.Format("CouldNotLoadTheSaved_eda139b", exception.Message)); }
         CanvasLibrariesPanel.SetLibraries(canvasLibraries);
         UpdateCanvasLibraryHeader();
     }
@@ -63,7 +63,7 @@ public sealed partial class MainWindow
         try { await action(); }
         catch (Exception exception)
         {
-            if (!isDisposed) { CanvasLibrariesPanel.ShowError(exception.Message); ViewModel.StatusText = $"Library action failed: {exception.Message}"; }
+            if (!isDisposed) { CanvasLibrariesPanel.ShowError(exception.Message); ViewModel.StatusText = AppText.Format("LibraryActionFailed_9765e7d", exception.Message); }
         }
         finally { isLibraryActionRunning = false; if (!isDisposed) UpdateCanvasLibraryHeader(); }
     }
@@ -74,7 +74,7 @@ public sealed partial class MainWindow
         LibrarySelectHeaderButton.Visibility = visible && canvasLibraries.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         LibrarySelectHeaderButton.IsEnabled = !isLibraryActionRunning;
         LibrarySelectHeaderIcon.Glyph = CanvasLibrariesPanel.IsSelecting ? "\uE73E" : "\uE762";
-        ToolTipService.SetToolTip(LibrarySelectHeaderButton, CanvasLibrariesPanel.IsSelecting ? "Done selecting" : "Select library items");
+        ToolTipService.SetToolTip(LibrarySelectHeaderButton, CanvasLibrariesPanel.IsSelecting ? AppText.Get("DoneSelecting_860e799") : AppText.Get("SelectLibraryItems_d4afc0c"));
         LibraryRemoveSelectionHeaderButton.Visibility = visible && CanvasLibrariesPanel.IsSelecting ? Visibility.Visible : Visibility.Collapsed;
         LibraryRemoveSelectionHeaderButton.IsEnabled = !isLibraryActionRunning && CanvasLibrariesPanel.SelectedItems.Count > 0;
         LibraryOptionsHeaderButton.IsEnabled = !isLibraryActionRunning && areCanvasLibrariesValid;
@@ -89,20 +89,20 @@ public sealed partial class MainWindow
         MenuFlyout menu = new();
         if (CanvasLibrariesPanel.IsSelecting && canvasLibraries.Count > 1)
         {
-            MenuFlyoutSubItem move = new() { Text = "Move selected items to" };
+            MenuFlyoutSubItem move = new() { Text = AppText.Get("MoveSelectedItemsTo_a56ef96") };
             foreach (CanvasLibrary library in canvasLibraries)
                 move.Items.Add(LibraryMenuItem(library.Name, "\uE8B7", () => MoveLibraryItemsAsync(CanvasLibrariesPanel.SelectedItems, library.Id)));
             move.IsEnabled = CanvasLibrariesPanel.SelectedItems.Count > 0;
             menu.Items.Add(move);
             menu.Items.Add(new MenuFlyoutSeparator());
         }
-        menu.Items.Add(LibraryMenuItem("Import from file", "\uE8B5", PickCanvasLibraryFilesAsync));
-        menu.Items.Add(LibraryMenuItem("Import library", "\uE896", BrowseCanvasLibrariesAsync));
-        menu.Items.Add(LibraryMenuItem("Export all", "\uE898", ExportAllCanvasLibrariesAsync, canvasLibraries.Count > 0));
+        menu.Items.Add(LibraryMenuItem(AppText.Get("ImportFromFile_15405f8"), "\uE8B5", PickCanvasLibraryFilesAsync));
+        menu.Items.Add(LibraryMenuItem(AppText.Get("ImportLibrary_09691e9"), "\uE896", BrowseCanvasLibrariesAsync));
+        menu.Items.Add(LibraryMenuItem(AppText.Get("ExportAll_5142768"), "\uE898", ExportAllCanvasLibrariesAsync, canvasLibraries.Count > 0));
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(LibraryMenuItem("Browse Excalidraw libraries", "\uE71B", BrowseCanvasLibrariesAsync));
+        menu.Items.Add(LibraryMenuItem(AppText.Get("BrowseExcalidrawLibraries_ea7cd3a"), "\uE71B", BrowseCanvasLibrariesAsync));
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(LibraryMenuItem("Remove all", "\uE74D", RemoveAllCanvasLibrariesAsync, canvasLibraries.Count > 0));
+        menu.Items.Add(LibraryMenuItem(AppText.Get("RemoveAll_ef7b7e6"), "\uE74D", RemoveAllCanvasLibrariesAsync, canvasLibraries.Count > 0));
         menu.ShowAt(LibraryOptionsHeaderButton);
     }
 
@@ -116,9 +116,9 @@ public sealed partial class MainWindow
     private MenuFlyout CreateCanvasLibraryItemMenu(CanvasLibraryItemReference reference)
     {
         MenuFlyout menu = new();
-        menu.Items.Add(LibraryMenuItem("Edit name", "\uE70F", async () =>
+        menu.Items.Add(LibraryMenuItem(AppText.Get("EditName_308b88f"), "\uE70F", async () =>
         {
-            string? name = await ShowNameDialogAsync("Edit library item", "Name", reference.Item.Name, "Save");
+            string? name = await ShowNameDialogAsync(AppText.Get("EditLibraryItem_db63032"), AppText.Get("Name_dcd1d52"), reference.Item.Name, AppText.Get("Save"));
             if (name is null) return;
             JsonObject item = JsonNode.Parse(reference.Item.Root.GetRawText())!.AsObject();
             item["name"] = name;
@@ -126,33 +126,33 @@ public sealed partial class MainWindow
                 reference.Collection.Document.Items.Select(current => current.Id == reference.Item.Id ? JsonSerializer.SerializeToElement(item) : current.Root)) };
             await CommitCanvasLibrariesAsync(canvasLibraries.Select(library => library.Id == updated.Id ? updated : library).ToArray());
         }));
-        menu.Items.Add(LibraryMenuItem("Add to canvas", "\uE710", () => InsertLibraryItemAsync(reference), ViewModel.IsCanvasReady && CurrentInsertContext is not null));
+        menu.Items.Add(LibraryMenuItem(AppText.Get("AddToCanvas_f648741"), "\uE710", () => InsertLibraryItemAsync(reference), ViewModel.IsCanvasReady && CurrentInsertContext is not null));
         if (canvasLibraries.Count > 1)
         {
-            MenuFlyoutSubItem move = new() { Text = "Move to" };
+            MenuFlyoutSubItem move = new() { Text = AppText.Get("MoveTo_beb8194") };
             foreach (CanvasLibrary library in canvasLibraries.Where(library => library.Id != reference.Collection.Id))
                 move.Items.Add(LibraryMenuItem(library.Name, "\uE8B7", () => MoveLibraryItemsAsync([reference], library.Id)));
             menu.Items.Add(move);
         }
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(LibraryMenuItem("Remove item", "\uE74D", () => RemoveLibraryItemsAsync([reference])));
+        menu.Items.Add(LibraryMenuItem(AppText.Get("RemoveItem_5a89edf"), "\uE74D", () => RemoveLibraryItemsAsync([reference])));
         return menu;
     }
 
     private MenuFlyout CreateCanvasLibrarySectionMenu(CanvasLibrary reference)
     {
         MenuFlyout menu = new();
-        menu.Items.Add(LibraryMenuItem("Rename library", "\uE70F", async () =>
+        menu.Items.Add(LibraryMenuItem(AppText.Get("RenameLibrary_0f36d3c"), "\uE70F", async () =>
         {
-            string? name = await ShowNameDialogAsync("Rename library", "Name", reference.Name, "Rename");
+            string? name = await ShowNameDialogAsync(AppText.Get("RenameLibrary_0f36d3c"), AppText.Get("Name_dcd1d52"), reference.Name, AppText.Get("Rename_3064d79"));
             if (name is null) return;
             await CommitCanvasLibrariesAsync(canvasLibraries.Select(library => library.Id == reference.Id ? library with { Name = name } : library).ToArray());
         }));
-        menu.Items.Add(LibraryMenuItem("Export library", "\uE898", () => ExportCanvasLibraryAsync(reference)));
+        menu.Items.Add(LibraryMenuItem(AppText.Get("ExportLibrary_b0f7875"), "\uE898", () => ExportCanvasLibraryAsync(reference)));
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(LibraryMenuItem("Remove library", "\uE74D", async () =>
+        menu.Items.Add(LibraryMenuItem(AppText.Get("RemoveLibrary_df40e52"), "\uE74D", async () =>
         {
-            if (await ConfirmLibraryRemovalAsync("Remove library?", $"Remove {reference.Name} and its {reference.Document.Items.Count} items? This cannot be undone."))
+            if (await ConfirmLibraryRemovalAsync(AppText.Get("RemoveLibrary_1cd9f91"), AppText.Format("RemoveAndItsItemsThis_c7cf12b", reference.Name, reference.Document.Items.Count)))
                 await CommitCanvasLibrariesAsync(canvasLibraries.Where(library => library.Id != reference.Id).ToArray());
         }));
         return menu;
@@ -196,7 +196,7 @@ public sealed partial class MainWindow
         List<CanvasLibrary> imports = [];
         foreach (string path in paths)
         {
-            if (new FileInfo(path).Length > ExcalidrawLibraryDocument.MaxFileBytes) throw new InvalidOperationException("Choose a library smaller than 32 MB.");
+            if (new FileInfo(path).Length > ExcalidrawLibraryDocument.MaxFileBytes) throw new InvalidOperationException(AppText.Get("ChooseALibrarySmallerThan_1fcdb8c"));
             imports.Add(new(Guid.NewGuid(), Path.GetFileNameWithoutExtension(path), ExcalidrawLibraryDocument.Parse(await File.ReadAllTextAsync(path))));
         }
         if (imports.Count > 0) await ConfirmLibraryImportAsync(imports);
@@ -299,7 +299,7 @@ public sealed partial class MainWindow
         if (!accepted || isDisposed || canCommit?.Invoke() == false) return;
         var selected = content.SelectedLibraries;
         await CommitCanvasLibrariesAsync(CanvasLibraryStore.Merge(canvasLibraries, selected));
-        ViewModel.StatusText = $"Imported {selected.Sum(library => library.Document.Items.Count)} library items";
+        ViewModel.StatusText = AppText.Format("ImportedLibraryItems_3a770d2", selected.Sum(library => library.Document.Items.Count));
     }
 
     private async Task ExportCanvasLibraryAsync(CanvasLibrary library)
@@ -308,7 +308,7 @@ public sealed partial class MainWindow
         picker.FileTypeChoices.Add("Excalidraw library", [".excalidrawlib"]);
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
         StorageFile? file = await picker.PickSaveFileAsync();
-        if (file is not null) { await documentStore.WriteTextAsync(file.Path, library.Document.ToJson()); ViewModel.StatusText = "Library exported"; }
+        if (file is not null) { await documentStore.WriteTextAsync(file.Path, library.Document.ToJson()); ViewModel.StatusText = AppText.Get("LibraryExported_a44fa6e"); }
     }
 
     private async Task ExportAllCanvasLibrariesAsync()
@@ -323,7 +323,7 @@ public sealed partial class MainWindow
             string destination = FindAvailableDestination(folder.Path, SafeLibraryFileName(library.Name) + ".excalidrawlib");
             await documentStore.WriteTextAsync(destination, library.Document.ToJson());
         }
-        ViewModel.StatusText = $"Exported {canvasLibraries.Count} libraries";
+        ViewModel.StatusText = AppText.Format("ExportedLibraries_fd0ff54", canvasLibraries.Count);
     }
 
     private static string SafeLibraryFileName(string name)
@@ -333,17 +333,17 @@ public sealed partial class MainWindow
     }
 
     private Task<bool> ConfirmLibraryRemovalAsync(string title, string message) =>
-        ConfirmDestructiveActionAsync(title, message, "Remove");
+        ConfirmDestructiveActionAsync(title, message, AppText.Get("Remove_c3812fc"));
 
     private async Task RemoveAllCanvasLibrariesAsync()
     {
-        if (await ConfirmLibraryRemovalAsync("Remove all library items?", "All saved libraries will be removed. This cannot be undone."))
+        if (await ConfirmLibraryRemovalAsync(AppText.Get("RemoveAllLibraryItems_6339d96"), AppText.Get("AllSavedLibrariesWillBe_4e7082a")))
         { await CommitCanvasLibrariesAsync([]); CanvasLibrariesPanel.EndSelection(); }
     }
 
     private async Task RemoveLibraryItemsAsync(IReadOnlyList<CanvasLibraryItemReference> selected)
     {
-        if (selected.Count == 0 || !await ConfirmLibraryRemovalAsync("Remove library items?", $"Remove {selected.Count} selected items? This cannot be undone.")) return;
+        if (selected.Count == 0 || !await ConfirmLibraryRemovalAsync(AppText.Get("RemoveLibraryItems_a4b29be"), AppText.Format("RemoveSelectedItemsThisCannot_7018581", selected.Count))) return;
         HashSet<string> keys = selected.Select(item => item.Key).ToHashSet(StringComparer.Ordinal);
         await CommitCanvasLibrariesAsync(canvasLibraries.Select(library => library with { Document = library.Document.WithItems(
             library.Document.Items.Where(item => !keys.Contains($"{library.Id:N}:{item.Id}")).Select(item => item.Root)) })
@@ -369,13 +369,13 @@ public sealed partial class MainWindow
 
     private async Task InsertLibraryItemAsync(CanvasLibraryItemReference item, JsonObject? position = null, string? expectedContextId = null)
     {
-        if (!ViewModel.IsCanvasReady || CurrentInsertContext is not { } contextId) throw new InvalidOperationException("Open a canvas before adding library items.");
-        if (expectedContextId is not null && expectedContextId != contextId) throw new InvalidOperationException("The target canvas has changed. Drag the library item again.");
+        if (!ViewModel.IsCanvasReady || CurrentInsertContext is not { } contextId) throw new InvalidOperationException(AppText.Get("OpenACanvasBeforeAdding_9aeccf2"));
+        if (expectedContextId is not null && expectedContextId != contextId) throw new InvalidOperationException(AppText.Get("TheTargetCanvasHasChanged_8c61064"));
         JsonObject payload = new() { ["kind"] = "libraryItem", ["elements"] = JsonNode.Parse(item.Item.Elements.GetRawText()) };
         if (item.Collection.Document.Root.TryGetProperty("files", out var files)) payload["files"] = JsonNode.Parse(files.GetRawText());
         if (position is not null) payload["position"] = position;
         await InsertContentAsync(contextId, payload);
-        ViewModel.StatusText = $"Added {item.Item.Name} to canvas";
+        ViewModel.StatusText = AppText.Format("AddedToCanvas_ac4a3a0", item.Item.Name);
     }
 
     private void CanvasLibraryDropTarget_DragOver(object sender, DragEventArgs args)
@@ -384,7 +384,7 @@ public sealed partial class MainWindow
         bool canDrop = CanAcceptCanvasLibraryDrop(args);
         args.AcceptedOperation = canDrop ? DataPackageOperation.Copy : DataPackageOperation.None;
         args.DragUIOverride.IsContentVisible = true;
-        args.DragUIOverride.Caption = "Add to canvas";
+        args.DragUIOverride.Caption = AppText.Get("AddToCanvas_f648741");
         args.DragUIOverride.IsCaptionVisible = canDrop;
         CanvasLibraryDropTarget.BorderThickness = new Thickness(canDrop ? 1 : 0);
         args.Handled = true;
@@ -485,7 +485,7 @@ public sealed partial class MainWindow
     private async Task<BitmapImage> CreateCanvasDocumentPreviewAsync(JsonElement document, string theme, bool fitToElements, int decodeWidth, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (isDisposed || canvasHost is null || !ViewModel.IsCanvasReady) throw new InvalidOperationException("The canvas preview renderer is not ready.");
+        if (isDisposed || canvasHost is null || !ViewModel.IsCanvasReady) throw new InvalidOperationException(AppText.Get("TheCanvasPreviewRendererIs_98488a5"));
         var message = BridgeMessage.Create(BridgeEvents.RequestPreview, new
         {
             document, theme, fitToElements,

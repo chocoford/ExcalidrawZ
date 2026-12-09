@@ -11,7 +11,7 @@ public sealed class AiServiceException(HttpStatusCode status, string message) : 
 { public HttpStatusCode Status { get; } = status; }
 
 /// <summary>Uses the same LLMServer routes and wire messages as LLMKit.</summary>
-public sealed class AiServiceClient(HttpClient client, Uri baseUri, Func<CancellationToken, Task<string>> accessToken)
+public sealed partial class AiServiceClient(HttpClient client, Uri baseUri, Func<CancellationToken, Task<string>> accessToken)
 {
     public Task<JsonObject> UserInfoAsync(CancellationToken token = default) => GetAsync("auth", token);
     public Task<JsonObject> CreditsAsync(CancellationToken token = default) => GetAsync("credits", token);
@@ -62,7 +62,11 @@ public sealed class AiServiceClient(HttpClient client, Uri baseUri, Func<Cancell
                 if (pending.Length > 0) pending.Append('\n'); pending.Append(data);
                 if (pending.Length > 8 * 1024 * 1024) throw new IOException("The AI response chunk is too large.");
                 JsonObject? value = TryObject(pending.ToString());
-                if (value is not null) { pending.Clear(); yield return value; }
+                if (value is not null)
+                {
+                    if (value["error"] is JsonObject error && AiContextOverflowException.Matches(error)) throw new AiContextOverflowException();
+                    pending.Clear(); yield return value;
+                }
             }
             else if (line.Length == 0 && pending.Length > 0) throw new IOException("The AI service returned an invalid streaming event.");
         }
@@ -71,10 +75,16 @@ public sealed class AiServiceClient(HttpClient client, Uri baseUri, Func<Cancell
 
     public async Task<JsonObject> ChatAsync(JsonObject body, CancellationToken token = default)
     {
-        using var request = await RequestAsync(HttpMethod.Post, "chat", token).ConfigureAwait(false); request.Content = JsonContent.Create(body);
+        using var request = await RequestAsync(HttpMethod.Post, "chat", token).ConfigureAwait(false);
+        return await ChatResponseAsync(request, body, token).ConfigureAwait(false);
+    }
+
+    private async Task<JsonObject> ChatResponseAsync(HttpRequestMessage request, JsonObject body, CancellationToken token, bool byok = false)
+    {
+        request.Content = JsonContent.Create(body);
         using var response = await client.SendAsync(request, token).ConfigureAwait(false); await EnsureSuccessAsync(response, token).ConfigureAwait(false);
         var json = JsonNode.Parse(await response.Content.ReadAsStringAsync(token).ConfigureAwait(false))?.AsObject() ?? throw new IOException("The AI service returned an empty response.");
-        if (json["error"] is JsonObject error) throw new IOException(error["message"]?.GetValue<string>() ?? "The AI request failed.");
+        if (json["error"] is JsonObject error) throw new IOException((byok ? null : error["message"]?.GetValue<string>()) ?? "The AI request failed.");
         return json["data"]?.DeepClone().AsObject() ?? throw new IOException("The AI service returned no message.");
     }
 
@@ -91,14 +101,21 @@ public sealed class AiServiceClient(HttpClient client, Uri baseUri, Func<Cancell
     private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken token)
     {
         token.ThrowIfCancellationRequested(); if (response.IsSuccessStatusCode) return;
-        string message = response.StatusCode switch
+        if ((int)response.StatusCode is 400 or 413 or 422 &&
+            await AiContextOverflowException.MatchesAsync(response, token).ConfigureAwait(false)) throw new AiContextOverflowException();
+        throw InferenceError(response.StatusCode);
+    }
+
+    private static AiServiceException InferenceError(HttpStatusCode status)
+    {
+        string message = status switch
         {
             HttpStatusCode.Unauthorized => "Sign in to your AI account again.",
             HttpStatusCode.PaymentRequired => "There are not enough AI credits for this request.",
             HttpStatusCode.Forbidden => "Your account does not have access to this AI feature or model.",
             HttpStatusCode.TooManyRequests => "The AI service is busy. Try again in a moment.",
-            _ => $"The AI service returned {(int)response.StatusCode}.",
+            _ => $"The AI service returned {(int)status}.",
         };
-        await Task.CompletedTask; throw new AiServiceException(response.StatusCode, message);
+        return new AiServiceException(status, message);
     }
 }

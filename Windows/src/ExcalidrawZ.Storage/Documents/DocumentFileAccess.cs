@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 
 namespace ExcalidrawZ.Storage.Documents;
 
-public sealed record DocumentFileContent(byte[] Content, string Version);
+public sealed record DocumentFileContent(byte[] Content, string Version, string? ProtectionId = null);
 
 public sealed class DocumentFileConflictException(string path) : IOException(
     $"The drawing was changed outside ExcalidrawZ: {System.IO.Path.GetFileName(path)}")
@@ -20,7 +20,15 @@ public static class DocumentFileAccess
         string path,
         CancellationToken cancellationToken = default)
     {
-        byte[] content = await File.ReadAllBytesAsync(path, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        // The handle retains this complete version if another editor atomically replaces its path.
+        // Continue denying in-place writes while the snapshot is being read.
+        using FileStream input = new(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete,
+            bufferSize: 64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        long length = input.Length;
+        if (length > Array.MaxLength) throw new IOException("The drawing is too large to read.");
+        byte[] content = new byte[(int)length];
+        await input.ReadExactlyAsync(content, cancellationToken).ConfigureAwait(false);
         return new DocumentFileContent(content, ComputeVersion(content));
     }
 

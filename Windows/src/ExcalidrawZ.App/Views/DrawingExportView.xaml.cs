@@ -33,9 +33,9 @@ public sealed partial class DrawingExportView : UserControl
         PdfPreview.OpenRequested += (_, _) => ActionRequested?.Invoke(this, DrawingExportAction.Open);
         PdfPreview.RetryRequested += (_, _) => RetryRequested?.Invoke(this, EventArgs.Empty);
         isRoom = collaboration;
-        if (isRoom) { ArchiveIcon.Glyph = "\uE71B"; ArchiveLabel.Text = "Invite"; }
+        if (isRoom) { ArchiveIcon.Glyph = "\uE71B"; ArchiveLabel.Text = AppText.Get("Invite"); }
         initialized = true;
-        SetLoading("Preparing drawing...");
+        SetLoading(AppText.Get("PreparingDrawing"));
     }
 
     public event EventHandler? CloseRequested;
@@ -178,7 +178,7 @@ public sealed partial class DrawingExportView : UserControl
         Progress.IsIndeterminate = false;
         Progress.Maximum = Math.Max(1, total);
         Progress.Value = completed;
-        ProgressText.Text = $"Exporting {completed} of {total} drawings...";
+        ProgressText.Text = AppText.Format("ExportingOfDrawings_2691f19", completed, total);
     }
 
     public void EndArchiveProgress() => ProgressPanel.Visibility = Visibility.Collapsed;
@@ -204,14 +204,20 @@ public sealed partial class DrawingExportView : UserControl
         RootActions.Visibility = route == DrawingExportRoute.Home ? Visibility.Visible : Visibility.Collapsed;
         OptionsScroll.Visibility = route == DrawingExportRoute.Pdf ? Visibility.Collapsed : Visibility.Visible;
         PdfContent.Visibility = route == DrawingExportRoute.Pdf ? Visibility.Visible : Visibility.Collapsed;
-        PdfPreview.Prepare("Generating PDF...");
+        PdfPreview.Prepare(AppText.Get("GeneratingPdf"));
         DetailContent.Visibility = DataActions.Visibility = route == DrawingExportRoute.Home ? Visibility.Collapsed : Visibility.Visible;
         ImageOptions.Visibility = route == DrawingExportRoute.Image ? Visibility.Visible : Visibility.Collapsed;
         FileIcon.Visibility = route == DrawingExportRoute.File ? Visibility.Visible : Visibility.Collapsed;
         PreviewImage.Source = null;
         PreviewImage.Visibility = route == DrawingExportRoute.Image ? Visibility.Visible : Visibility.Collapsed;
         PdfWebView.Visibility = route == DrawingExportRoute.Pdf ? Visibility.Visible : Visibility.Collapsed;
-        Heading.Text = route switch { DrawingExportRoute.Image => "Export image", DrawingExportRoute.File => "Export drawing", DrawingExportRoute.Pdf => "Export PDF", _ => "Export" };
+        Heading.Text = AppText.Get(route switch
+        {
+            DrawingExportRoute.Image => "ExportImage",
+            DrawingExportRoute.File => "ExportDrawing",
+            DrawingExportRoute.Pdf => "ExportPdf",
+            _ => "Export",
+        });
         ToolTipService.SetToolTip(SaveButton, SaveLabel.Text);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SaveButton, SaveLabel.Text);
         FileExtensionText.Text = FileExtension;
@@ -294,16 +300,14 @@ public sealed partial class DrawingExportView : UserControl
         bool tile = !drawingSize && PdfPaginationBox.SelectedIndex == 1;
         PdfOrientationBox.IsEnabled = PdfMarginsBox.IsEnabled = PdfPaginationBox.IsEnabled = !drawingSize;
         PdfScaleRow.Visibility = tile ? Visibility.Visible : Visibility.Collapsed;
-        PdfLayoutHint.Text = drawingSize ? "A single page matching the drawing, without margins."
-            : tile ? "At 100%, 96 canvas units equal 1 inch. Pages run left to right, then top to bottom."
-            : "The entire drawing is centered on one page.";
-        PdfPaperDetails.Text = drawingSize ? "Matches the canvas proportions" : PaperDimensions(PdfOptions);
+        PdfLayoutHint.Text = AppText.Get(drawingSize ? "PdfDrawingHint" : tile ? "PdfTileHint" : "PdfOnePageHint");
+        PdfPaperDetails.Text = drawingSize ? AppText.Get("PdfCanvasProportions") : PaperDimensions(PdfOptions);
         if (Route == DrawingExportRoute.Pdf) OptionsChanged?.Invoke(this, EventArgs.Empty);
     }
     private static string PaperDimensions(DrawingPdfOptions options)
     {
         var size = options.PaperSizeInches;
-        return $"{size.Width * 25.4:0.#} × {size.Height * 25.4:0.#} mm";
+        return AppText.Format("Mm_cad4077", size.Width * 25.4, size.Height * 25.4);
     }
     private void ChangeOptions()
     {

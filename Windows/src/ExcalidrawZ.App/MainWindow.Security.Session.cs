@@ -63,7 +63,7 @@ public sealed partial class MainWindow
         CanvasAiChatPanel.UnlockRequested += async () =>
         {
             await automaticRelockTask;
-            if (securityLockedConversationId is { } id) await RunMenuActionAsync("Unlock conversation", () => LoadAiConversationAsync(id));
+            if (securityLockedConversationId is { } id) await RunMenuActionAsync(AppText.Get("UnlockConversation_db11d17"), () => LoadAiConversationAsync(id));
         };
     }
 
@@ -83,6 +83,7 @@ public sealed partial class MainWindow
         libraryManagementPage?.RevokeProtectedPreview();
         unlockGeneration++;
         documentStore.RevokeReadAccess(); aiConversations.RevokeReadAccess();
+        aiProposalPreview?.Close();
         fileCoverGeneration++; historyPreviewCancellation.Cancel();
         if (aiConversation is { } conversation && aiConversations.IsLocked(conversation.Id))
         { securityLockedConversationId = conversation.Id; aiTurn?.Cancel(); CanvasAiChatPanel.SetPrivacyShield(true); }
@@ -164,7 +165,7 @@ public sealed partial class MainWindow
             {
                 if (useRecoveryKey)
                 {
-                    if (!await RequestDrawingUnlockAsync(path, "Unlock to continue where you left off.", useRecoveryKey: true)) return;
+                    if (!await RequestDrawingUnlockAsync(path, AppText.Get("UnlockToContinueWhereYou_c17a6d7"), useRecoveryKey: true)) return;
                 }
                 else
                 {
@@ -207,13 +208,13 @@ public sealed partial class MainWindow
             try
             {
                 if ((!automatic || currentDocumentPath is { } currentPath && IsProtectedDrawing(currentPath)) &&
-                    (!await FlushCurrentDocumentAsync("relockFiles") || !await FlushPresentationSettingsAsync()))
-                    throw new IOException("Changes could not be saved. The drawing remains covered; locking will retry.");
+                    (!await FlushCurrentDocumentAsync() || !await FlushPresentationSettingsAsync()))
+                    throw new IOException(AppText.Get("ChangesCouldNotBeSaved_83d0bab"));
                 CanvasSession local = localCanvasSession;
                 if (local.DocumentPath is { } path && IsProtectedDrawing(path))
                 {
                     bool selected = ReferenceEquals(activeCanvasSession, local);
-                    local.Sync.Reset(); local.DocumentBase = null; local.DiskVersion = null;
+                    local.ResetDocumentSync();
                     local.Host.Send(BridgeMessage.Create(BridgeEvents.OpenDocument, new { document = ExcalidrawDocument.CreateEmpty().Root, fileName = "", fileId = Guid.NewGuid().ToString() }));
                     if (selected)
                     {
@@ -232,7 +233,7 @@ public sealed partial class MainWindow
                 { NewAiConversation(); securityLockedConversationId = conversationId; CanvasAiChatPanel.SetPrivacyShield(true); }
                 CoverLockedFilePreviews();
                 QueueMissingFileCovers(resetForTheme: true);
-                if (lockedContentMessage is not null) lockedContentMessage.Text = "Unlock to continue where you left off.";
+                if (lockedContentMessage is not null) lockedContentMessage.Text = AppText.Get("UnlockToContinueWhereYou_c17a6d7");
                 if (!automatic) resumeLockedDrawing = false;
                 UpdateViewerBinding();
             }

@@ -20,9 +20,9 @@ internal sealed class ScreenRegionPickerWindow : Window
 
     public ScreenRegionPickerWindow(DesktopCapture capture, BitmapImage image)
     {
-        Title = "Select a screen region — ExcalidrawZ";
+        Title = AppText.Get("SelectAScreenRegionExcalidrawZ_e0f04f5");
         root.Children.Add(new Image { Source = image, Stretch = Stretch.Fill }); root.Children.Add(overlay); overlay.Children.Add(selection);
-        root.Children.Add(new TextBlock { Text = "Drag to select a region · Esc to cancel", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top,
+        root.Children.Add(new TextBlock { Text = AppText.Get("DragToSelectARegion_f6374b9"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top,
             Foreground = new SolidColorBrush(Microsoft.UI.Colors.White), Margin = new Thickness(24), FontSize = 18, IsHitTestVisible = false });
         overlay.PointerPressed += (_, args) => { if (!args.GetCurrentPoint(overlay).Properties.IsLeftButtonPressed) return; anchor = args.GetCurrentPoint(overlay).Position; overlay.CapturePointer(args.Pointer); args.Handled = true; };
         overlay.PointerMoved += (_, args) => { if (anchor is { } start) Draw(start, args.GetCurrentPoint(overlay).Position); };

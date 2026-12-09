@@ -24,7 +24,7 @@ internal static class NativeDocumentRegistration
     internal static bool RegisterCurrentBuild()
     {
         if (HasPackageIdentity()) return false;
-        string executable = Environment.ProcessPath ?? throw new IOException("The executable path is unavailable.");
+        string executable = Environment.ProcessPath ?? throw new IOException(AppText.Get("TheExecutablePathIsUnavailable_2396ea3"));
         using RegistryKey? existing = Registry.ClassesRoot.OpenSubKey(Extension);
         using RegistryKey? choice = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.excalidraw\UserChoice");
         // Claim only a new, unassigned file type. Windows/user choices always retain priority.
@@ -42,7 +42,7 @@ internal static class NativeDocumentRegistration
         string executable = Path.GetFullPath(executablePath);
         string icon = DocumentIcon(executable);
         if (!File.Exists(executable) || !executable.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || executable.Contains('"'))
-            throw new IOException("Run the desktop executable to register drawing files.");
+            throw new IOException(AppText.Get("RunTheDesktopExecutableTo_713c4f1"));
         if (!File.Exists(icon)) throw new FileNotFoundException("The drawing file icon is missing. Rebuild the app assets.", icon);
         string command = OpenCommand(executable);
         string appIcon = $"\"{Path.Combine(Path.GetDirectoryName(executable)!, "Assets", "AppIcon.ico")}\",0";

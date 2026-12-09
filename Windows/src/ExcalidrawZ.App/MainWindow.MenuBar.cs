@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Windows.System;
+using static ExcalidrawZ.App.AppText;
 
 namespace ExcalidrawZ.App;
 
@@ -18,37 +19,37 @@ public sealed partial class MainWindow
 
     private void InitializeWindowMenu()
     {
-        MenuBarItem file = AddMenu("File", "F");
-        file.Items.Add(MenuAction("New drawing", CreateNewFileAsync, "Ctrl+N"));
-        file.Items.Add(MenuAction("Open…", PickAndOpenDocumentAsync, "Ctrl+O"));
-        recentFilesMenu = new() { Text = "Open recent" }; file.Items.Add(recentFilesMenu);
+        MenuBarItem file = AddMenu(Get("MenuFile"), "F");
+        file.Items.Add(MenuAction(Get("NewDrawing"), CreateNewFileAsync, "Ctrl+N"));
+        file.Items.Add(MenuAction(Get("Open"), PickAndOpenDocumentAsync, "Ctrl+O"));
+        recentFilesMenu = new() { Text = Get("OpenRecent") }; file.Items.Add(recentFilesMenu);
         file.Items.Add(new MenuFlyoutSeparator());
-        file.Items.Add(MenuAction("Save", () => ExecuteWindowCommandAsync("save-file"), "Ctrl+S", () => CanUseCanvasMenuCommands));
-        file.Items.Add(MenuAction("Print…", () => ShowDrawingExportAsync(Views.DrawingExportRoute.Pdf), "Ctrl+P", () => CanUseCanvasMenuCommands));
-        file.Items.Add(MenuAction("Close drawing", () => ExecuteWindowCommandAsync("close-file"), "Ctrl+W", () => currentPage == MainPage.Canvas && TitleBarBackButton.IsEnabled));
+        file.Items.Add(MenuAction(Get("Save"), () => ExecuteWindowCommandAsync("save-file"), "Ctrl+S", () => CanUseCanvasMenuCommands));
+        file.Items.Add(MenuAction(Get("PrintMenu"), () => ShowDrawingExportAsync(Views.DrawingExportRoute.Pdf), "Ctrl+P", () => CanUseCanvasMenuCommands));
+        file.Items.Add(MenuAction(Get("CloseDrawing"), () => ExecuteWindowCommandAsync("close-file"), "Ctrl+W", () => currentPage == MainPage.Canvas && TitleBarBackButton.IsEnabled));
         file.Items.Add(new MenuFlyoutSeparator());
-        file.Items.Add(MenuAction("Exit", RequestWindowCloseAsync, "Alt+F4"));
+        file.Items.Add(MenuAction(Get("Exit"), RequestWindowCloseAsync, "Alt+F4"));
 
-        MenuBarItem edit = AddMenu("Edit", "E");
-        edit.Items.Add(CanvasCommandMenu("Undo", "undo", "Ctrl+Z"));
-        edit.Items.Add(CanvasCommandMenu("Redo", "redo", "Ctrl+Y"));
+        MenuBarItem edit = AddMenu(Get("MenuEdit"), "E");
+        edit.Items.Add(CanvasCommandMenu(Get("Undo"), "undo", "Ctrl+Z"));
+        edit.Items.Add(CanvasCommandMenu(Get("Redo"), "redo", "Ctrl+Y"));
         edit.Items.Add(new MenuFlyoutSeparator());
-        edit.Items.Add(CanvasCommandMenu("Select all", "select-all", "Ctrl+A"));
-        edit.Items.Add(CanvasCommandMenu("Delete selection", "delete-selection", "Delete"));
+        edit.Items.Add(CanvasCommandMenu(Get("SelectAll"), "select-all", "Ctrl+A"));
+        edit.Items.Add(CanvasCommandMenu(Get("DeleteSelection"), "delete-selection", "Delete"));
 
-        MenuBarItem view = AddMenu("View", "V");
-        view.Items.Add(MenuAction("Open canvas viewer", OpenCanvasViewerAsync, enabled: () => CanUseCanvasMenuCommands));
-        view.Items.Add(CanvasCommandMenu("Actual size", "zoom-reset"));
-        view.Items.Add(CanvasCommandMenu("Fit drawing", "zoom-fit", "Shift+1"));
+        MenuBarItem view = AddMenu(Get("MenuView"), "V");
+        view.Items.Add(MenuAction(Get("OpenViewer"), OpenCanvasViewerAsync, enabled: () => CanUseCanvasMenuCommands));
+        view.Items.Add(CanvasCommandMenu(Get("ActualSize"), "zoom-reset"));
+        view.Items.Add(CanvasCommandMenu(Get("FitDrawing"), "zoom-fit", "Shift+1"));
 
-        MenuBarItem tools = AddMenu("Tools", "T");
-        tools.Items.Add(MenuAction("Annotate screen", () => StartScreenAnnotationAsync(region: false)));
-        tools.Items.Add(MenuAction("Annotate screen region…", () => StartScreenAnnotationAsync(region: true)));
-        MenuBarItem help = AddMenu("Help", "H");
-        help.Items.Add(MenuAction("What’s New", () => ShowTipDialogAsync(null, new Views.WhatsNewView(), maxWidth: 780)));
+        MenuBarItem tools = AddMenu(Get("MenuTools"), "T");
+        tools.Items.Add(MenuAction(Get("AnnotateScreen"), () => StartScreenAnnotationAsync(region: false)));
+        tools.Items.Add(MenuAction(Get("AnnotateRegion"), () => StartScreenAnnotationAsync(region: true)));
+        MenuBarItem help = AddMenu(Get("MenuHelp"), "H");
+        help.Items.Add(MenuAction(Get("WhatsNewMenu"), () => ShowTipDialogAsync(null, new Views.WhatsNewView(), maxWidth: 780)));
         help.Items.Add(new MenuFlyoutSeparator());
-        help.Items.Add(MenuAction("ExcalidrawZ website", async () => { await Launcher.LaunchUriAsync(new Uri("https://excalidrawz.chocoford.com/")); }));
-        help.Items.Add(MenuAction("About ExcalidrawZ", ShowAboutFromMenuAsync));
+        help.Items.Add(MenuAction(Get("Website"), async () => { await Launcher.LaunchUriAsync(new Uri("https://excalidrawz.chocoford.com/")); }));
+        help.Items.Add(MenuAction(Get("About"), ShowAboutFromMenuAsync));
         UpdateWindowMenuState();
     }
 
@@ -111,7 +112,7 @@ public sealed partial class MainWindow
             case "new-file": await CreateNewFileAsync(); break;
             case "open-file": await PickAndOpenDocumentAsync(); break;
             case "save-file" when CanUseCanvasMenuCommands:
-                await FlushCurrentDocumentAsync("menuSave"); break;
+                await FlushCurrentDocumentAsync(recoverMissing: true); break;
             case "print-file" when CanUseCanvasMenuCommands:
                 await ShowDrawingExportAsync(Views.DrawingExportRoute.Pdf); break;
             case "close-file" when currentPage == MainPage.Canvas && TitleBarBackButton.IsEnabled:
@@ -134,7 +135,7 @@ public sealed partial class MainWindow
         ContentDialog dialog = new()
         {
             XamlRoot = RootGrid.XamlRoot, RequestedTheme = RootGrid.ActualTheme, Title = "ExcalidrawZ",
-            Content = $"Version {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}\nA native Windows workspace for Excalidraw.", CloseButtonText = "Close",
+            Content = AppText.Format("VersionANativeWindowsWorkspace_ce85e33", typeof(MainWindow).Assembly.GetName().Version?.ToString(3)), CloseButtonText = AppText.Get("Close"),
         };
         await dialog.ShowAsync();
     }

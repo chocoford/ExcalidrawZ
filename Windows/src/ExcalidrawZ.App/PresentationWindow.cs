@@ -18,7 +18,7 @@ public sealed partial class PresentationWindow : Window
     private readonly Grid stage = new() { Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
     private readonly UserControl stageSurface = new() { IsTabStop = true, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
     private readonly Border blankScreen = new() { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
-    private readonly TextBlock endMessage = new() { Text = "End of presentation", FontSize = 20, Foreground = new SolidColorBrush(Microsoft.UI.Colors.White), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+    private readonly TextBlock endMessage = new() { Text = AppText.Get("EndOfPresentation_37a358b"), FontSize = 20, Foreground = new SolidColorBrush(Microsoft.UI.Colors.White), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
     private readonly Image outgoing = new() { Stretch = Stretch.Uniform, Margin = new Thickness(24), IsHitTestVisible = false, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new CompositeTransform() };
     private readonly Image incoming = new() { Stretch = Stretch.Uniform, Margin = new Thickness(24), IsHitTestVisible = false, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new CompositeTransform() };
     private readonly Grid controls = new() { RowDefinitions = { new() { Height = GridLength.Auto }, new() { Height = new GridLength(1, GridUnitType.Star) }, new() { Height = GridLength.Auto } }, Margin = new Thickness(24) };
@@ -80,10 +80,10 @@ public sealed partial class PresentationWindow : Window
     private void UpdateControls()
     {
         counter.Text = $"{playback.SelectedIndex + 1} / {slides.Length}";
-        slideTitle.Text = playback.IsAtEnd ? "End of presentation" : slides[playback.SelectedIndex].Title;
+        slideTitle.Text = playback.IsAtEnd ? AppText.Get("EndOfPresentation_37a358b") : slides[playback.SelectedIndex].Title;
         previous.IsEnabled = playback.SelectedIndex > 0 || playback.IsAtEnd || playback.BlankScreen != PresentationBlankScreen.None;
-        ToolTipService.SetToolTip(next, playback.IsAtEnd ? "End presentation" : "Next slide");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(next, playback.IsAtEnd ? "End presentation" : "Next slide");
+        ToolTipService.SetToolTip(next, playback.IsAtEnd ? AppText.Get("EndPresentation_908b34f") : AppText.Get("NextSlide_cdc93d1"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(next, playback.IsAtEnd ? AppText.Get("EndPresentation_908b34f") : AppText.Get("NextSlide_cdc93d1"));
         blankScreen.Background = new SolidColorBrush(playback.BlankScreen == PresentationBlankScreen.White ? Microsoft.UI.Colors.White : Microsoft.UI.Colors.Black);
         blankScreen.Visibility = playback.BlankScreen != PresentationBlankScreen.None || playback.IsAtEnd ? Visibility.Visible : Visibility.Collapsed;
         endMessage.Visibility = playback.IsAtEnd && playback.BlankScreen == PresentationBlankScreen.None ? Visibility.Visible : Visibility.Collapsed;

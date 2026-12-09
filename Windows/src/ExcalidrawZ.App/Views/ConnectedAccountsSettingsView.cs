@@ -19,12 +19,12 @@ public sealed class ConnectedAccountsSettingsView : StackPanel
         foreach (var provider in providers)
         {
             MenuFlyoutItem item = new() { Text = provider.Title, IsEnabled = provider.Available };
-            if (!item.IsEnabled) ToolTipService.SetToolTip(item, "Coming soon");
+            if (!item.IsEnabled) ToolTipService.SetToolTip(item, AppText.Get("ComingSoon_4f7d640"));
             item.Click += (_, _) => ConnectRequested?.Invoke(provider.Id); menu.Items.Add(item);
         }
-        DropDownButton add = new() { Content = "Connect", Flyout = menu, HorizontalAlignment = HorizontalAlignment.Right };
+        DropDownButton add = new() { Content = AppText.Get("Connect_1a2303e"), Flyout = menu, HorizontalAlignment = HorizontalAlignment.Right };
         Children.Add(SettingsFormLayout.Header("Connected Accounts", "", null, add, compact: true)); Children.Add(accounts);
-        Children.Add(SettingsFormLayout.Text("Disconnecting removes this account, its linked folders, and local caches from ExcalidrawZ. Files stored in the cloud are not deleted."));
+        Children.Add(SettingsFormLayout.Text(AppText.Get("DisconnectingRemovesThisAccountIts_c2605da")));
         SetAccounts([]);
     }
     public void SetAccounts(IReadOnlyList<ConnectedAccountSettingsItem> values)
@@ -32,13 +32,13 @@ public sealed class ConnectedAccountsSettingsView : StackPanel
         accounts.Clear();
         if (values.Count == 0)
         {
-            accounts.Add(SettingsFormLayout.Row("No Connected Accounts", "Connect a cloud storage provider from Linked Storage in the sidebar.", glyph: "\uE77B")); return;
+            accounts.Add(SettingsFormLayout.Row(AppText.Get("NoConnectedAccounts_337ecfe"), AppText.Get("ConnectACloudStorageProvider_bf62de2"), glyph: "\uE77B")); return;
         }
         foreach (var value in values)
         {
             StackPanel actions = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
-            Button reconnect = new() { Content = "Reconnect" }; reconnect.Click += (_, _) => ReconnectRequested?.Invoke(value.Id); actions.Children.Add(reconnect);
-            Button disconnect = new() { Content = "Disconnect", Style = (Style)Application.Current.Resources["DangerButtonStyle"] }; disconnect.Click += (_, _) => DisconnectRequested?.Invoke(value.Id); actions.Children.Add(disconnect);
+            Button reconnect = new() { Content = AppText.Get("Reconnect_bf8a9ea") }; reconnect.Click += (_, _) => ReconnectRequested?.Invoke(value.Id); actions.Children.Add(reconnect);
+            Button disconnect = new() { Content = AppText.Get("Disconnect_acfc5be"), Style = (Style)Application.Current.Resources["DangerButtonStyle"] }; disconnect.Click += (_, _) => DisconnectRequested?.Invoke(value.Id); actions.Children.Add(disconnect);
             accounts.Add(SettingsFormLayout.Row(value.Name, value.Provider, actions, "\uE753", detailAccessory: value.Indicator));
         }
     }

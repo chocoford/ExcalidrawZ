@@ -56,8 +56,8 @@
             IsHitTestVisible="False"
             Source="{x:Bind Document.CoverImage, Mode=OneWay}"
             Stretch="UniformToFill" />
-          <FontIcon FontSize="34" Glyph="&#xE72E;" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            IsHitTestVisible="False" AutomationProperties.Name="Locked drawing"
+          <FontIcon x:Uid="FileHomeItemView_1" FontSize="34" Glyph="&#xE72E;" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            IsHitTestVisible="False"
             Visibility="{x:Bind Document.LockPlaceholderVisibility, Mode=OneWay, FallbackValue=Collapsed}" />
         </Grid>
 
@@ -70,9 +70,8 @@
             <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}"
               Text="{x:Bind Document.DisplayName, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-              <FontIcon FontSize="12" Glyph="&#xE8D7;" AutomationProperties.Name="Temporarily unlocked"
+              <FontIcon x:Uid="FileHomeItemView_2" FontSize="12" Glyph="&#xE8D7;"
                 Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                ToolTipService.ToolTip="Temporarily unlocked"
                 Visibility="{x:Bind Document.TemporaryUnlockVisibility, Mode=OneWay, FallbackValue=Collapsed}" />
               <views:CloudSyncStatusView Status="{x:Bind Document.CloudStatus, Mode=OneWay}" VerticalAlignment="Center" />
             </StackPanel>

@@ -50,7 +50,7 @@ public sealed partial class MainWindow
         try
         {
             await Task.Delay(TimeSpan.FromMilliseconds(750), delay.Token);
-            if (session.Sync.IsDirty) await SaveCanvasDocumentAsync(session, "roomChanged");
+            if (session.Sync.IsDirty) await SaveCanvasDocumentAsync(session);
             await CacheCollaborationPreviewAsync(session);
         }
         catch (OperationCanceledException) { }
@@ -97,14 +97,14 @@ public sealed partial class MainWindow
         finally { if (entered) collaborationPreviewGate.Release(); }
     }
 
-    private async Task<bool> FlushCanvasSessionsAsync(string reason)
+    private async Task<bool> FlushCanvasSessionsAsync()
     {
-        if (!await FlushCurrentDocumentAsync(reason)) return false;
+        if (!await FlushCurrentDocumentAsync(recoverMissing: true, allowDiscard: true)) return false;
         foreach (CanvasSession session in CanvasSessions.ToArray())
         {
             session.PreviewDelay?.Cancel();
-            if (session.IsFaulted || ReferenceEquals(session, activeCanvasSession)) continue;
-            if (!await SaveCanvasDocumentAsync(session, reason)) return false;
+            if (session is { Room: not null, IsFaulted: true } || ReferenceEquals(session, activeCanvasSession)) continue;
+            if (!await SaveCanvasDocumentAsync(session)) return false;
             await CacheCollaborationPreviewAsync(session);
         }
         return true;

@@ -110,10 +110,10 @@
             </Border>
           </Grid>
           <StackPanel Spacing="6" Margin="12,0">
-            <TextBlock Text="AI ON EXCALIDRAWZ" FontSize="12" FontWeight="SemiBold" CharacterSpacing="140"
+            <TextBlock x:Uid="AIChatWelcomeView_1" FontSize="12" FontWeight="SemiBold" CharacterSpacing="140"
               Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextAlignment="Center" TextWrapping="WrapWholeWords" />
-            <TextBlock Text="Welcome" FontSize="24" FontWeight="SemiBold" CharacterSpacing="-12" TextAlignment="Center" />
-            <TextBlock Text="Ask, edit, generate." FontSize="14" TextAlignment="Center" TextWrapping="WrapWholeWords"
+            <TextBlock x:Uid="AIChatWelcomeView_2" FontSize="24" FontWeight="SemiBold" CharacterSpacing="-12" TextAlignment="Center" />
+            <TextBlock x:Uid="AIChatWelcomeView_3" FontSize="14" TextAlignment="Center" TextWrapping="WrapWholeWords"
               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
           </StackPanel>
           <Grid Margin="0,18" ColumnDefinitions="*,Auto,*" ColumnSpacing="10" IsHitTestVisible="False">
@@ -125,7 +125,7 @@
             </Viewbox>
             <Border Grid.Column="2" Height="1" VerticalAlignment="Center" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
           </Grid>
-          <Button x:Name="StartButton" Content="Coming soon" IsEnabled="False" MinHeight="44" CornerRadius="22" Margin="0,0,0,20"
+          <Button x:Uid="AIChatWelcomeView_StartButton" x:Name="StartButton" IsEnabled="False" MinHeight="44" CornerRadius="22" Margin="0,0,0,20"
             HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Style="{StaticResource AccentButtonStyle}" />
           <StackPanel Spacing="10">
             <Border Style="{StaticResource WelcomeFeatureStyle}">
@@ -134,8 +134,8 @@
                   <SymbolIcon Symbol="Edit" Width="16" Height="16" Foreground="{ThemeResource WelcomeBlueBrush}" />
                 </Border>
                 <StackPanel Grid.Column="1" Spacing="2">
-                  <TextBlock Text="Edit your canvas" Style="{StaticResource WelcomeFeatureTitleStyle}" />
-                  <TextBlock Text="Adjust elements, position shapes, or restyle existing drawings." Style="{StaticResource WelcomeFeatureDescriptionStyle}" />
+                  <TextBlock x:Uid="AIChatWelcomeView_4" Style="{StaticResource WelcomeFeatureTitleStyle}" />
+                  <TextBlock x:Uid="AIChatWelcomeView_5" Style="{StaticResource WelcomeFeatureDescriptionStyle}" />
                 </StackPanel>
               </Grid>
             </Border>
@@ -145,8 +145,8 @@
                   <SymbolIcon Symbol="Pictures" Width="16" Height="16" Foreground="{ThemeResource WelcomePinkBrush}" />
                 </Border>
                 <StackPanel Grid.Column="1" Spacing="2">
-                  <TextBlock Text="Read what you've drawn" Style="{StaticResource WelcomeFeatureTitleStyle}" />
-                  <TextBlock Text="Snapshot the canvas so the AI can reason about it visually." Style="{StaticResource WelcomeFeatureDescriptionStyle}" />
+                  <TextBlock x:Uid="AIChatWelcomeView_6" Style="{StaticResource WelcomeFeatureTitleStyle}" />
+                  <TextBlock x:Uid="AIChatWelcomeView_7" Style="{StaticResource WelcomeFeatureDescriptionStyle}" />
                 </StackPanel>
               </Grid>
             </Border>
@@ -156,8 +156,8 @@
                   <SymbolIcon Symbol="Library" Width="16" Height="16" Foreground="{ThemeResource WelcomePurpleBrush}" />
                 </Border>
                 <StackPanel Grid.Column="1" Spacing="2">
-                  <TextBlock Text="Browse files &amp; libraries" Style="{StaticResource WelcomeFeatureTitleStyle}" />
-                  <TextBlock Text="Find prior work and pull in library items — with your permission." Style="{StaticResource WelcomeFeatureDescriptionStyle}" />
+                  <TextBlock x:Uid="AIChatWelcomeView_8" Style="{StaticResource WelcomeFeatureTitleStyle}" />
+                  <TextBlock x:Uid="AIChatWelcomeView_9" Style="{StaticResource WelcomeFeatureDescriptionStyle}" />
                 </StackPanel>
               </Grid>
             </Border>
@@ -167,8 +167,8 @@
                   <SymbolIcon Symbol="Undo" Width="16" Height="16" Foreground="{ThemeResource WelcomeOrangeBrush}" />
                 </Border>
                 <StackPanel Grid.Column="1" Spacing="2">
-                  <TextBlock Text="Revert any turn" Style="{StaticResource WelcomeFeatureTitleStyle}" />
-                  <TextBlock Text="Every AI edit is checkpointed — roll back instantly if you don't like it." Style="{StaticResource WelcomeFeatureDescriptionStyle}" />
+                  <TextBlock x:Uid="AIChatWelcomeView_10" Style="{StaticResource WelcomeFeatureTitleStyle}" />
+                  <TextBlock x:Uid="AIChatWelcomeView_11" Style="{StaticResource WelcomeFeatureDescriptionStyle}" />
                 </StackPanel>
               </Grid>
             </Border>

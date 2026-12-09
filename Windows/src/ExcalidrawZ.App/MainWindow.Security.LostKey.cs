@@ -16,7 +16,7 @@ public sealed partial class MainWindow
         ContentDialog dialog = new()
         {
             XamlRoot = RootGrid.XamlRoot, RequestedTheme = RootGrid.ActualTheme, Content = body,
-            PrimaryButtonText = "Delete Locked Content", CloseButtonText = "Cancel", IsPrimaryButtonEnabled = false,
+            PrimaryButtonText = AppText.Get("DeleteLockedContent_3cee738"), CloseButtonText = AppText.Get("Cancel"), IsPrimaryButtonEnabled = false,
         };
         DialogButtonRoles.Apply(dialog, destructive: true);
         bool working = false;
@@ -30,8 +30,8 @@ public sealed partial class MainWindow
             try
             {
                 if (File.Exists(PendingFileLockPath) || new RecoveryKeyMigration(Path.Combine(SecurityDirectory, "key-migration"), new AtomicFileDocumentStore()).IsPending)
-                    throw new IOException("Finish the interrupted security update before deleting locked content.");
-                if (!await FlushCurrentDocumentAsync("lostRecoveryKey") || !await FlushPresentationSettingsAsync()) throw new IOException("Save your changes before deleting locked content.");
+                    throw new IOException(AppText.Get("FinishTheInterruptedSecurityUpdate_96f3ead"));
+                if (!await FlushCurrentDocumentAsync() || !await FlushPresentationSettingsAsync()) throw new IOException(AppText.Get("SaveYourChangesBeforeDeleting_a032293"));
                 aiTurn?.Cancel(); await aiRunning; await RelockDrawingsAsync();
                 var protection = LibraryBackupStore.ProtectionGate(libraryRootPath); await protection.WaitAsync();
                 try
@@ -47,7 +47,8 @@ public sealed partial class MainWindow
                         if (localCanvasSession.DocumentPath is { } path && !File.Exists(path))
                         {
                             if (ReferenceEquals(activeCanvasSession, localCanvasSession)) ResetCurrentDocumentState();
-                            localCanvasSession.DocumentPath = null; localCanvasSession.DocumentBase = null; localCanvasSession.DiskVersion = null;
+                            else localCanvasSession.ResetDocumentSync();
+                            localCanvasSession.DocumentPath = null;
                             securityLockedDocumentPath = null;
                         }
                     }
@@ -55,7 +56,7 @@ public sealed partial class MainWindow
                 }
                 finally { protection.Release(); }
                 LoadDefaultLibraryDocuments(); RefreshTrash();
-                ViewModel.StatusText = "Locked content permanently deleted";
+                ViewModel.StatusText = AppText.Get("LockedContentPermanentlyDeleted_e5bf6a5");
             }
             catch (Exception error)
             {

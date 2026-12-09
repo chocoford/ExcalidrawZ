@@ -45,6 +45,14 @@ internal static partial class NativeParityCheck
                 Check(events.Count == 2 && events[0] && !events[1], "Session-lock notifications did not traverse the production hook.");
             }
             Stage("session notifications verified");
+            Stage("MCP PDF export");
+            using (CancellationTokenSource exportTimeout = new(TimeSpan.FromSeconds(20)))
+            {
+                byte[] pdf = await MainWindow.CreateMcpPdfAsync("MCP test",
+                    """<svg xmlns="http://www.w3.org/2000/svg" width="120" height="100" viewBox="0 0 120 100"><rect x="10" y="10" width="90" height="80" fill="blue"/></svg>""",
+                    exportTimeout.Token);
+                Check(pdf.AsSpan().StartsWith("%PDF-"u8), "MCP export did not produce a PDF.");
+            }
             List<object> layouts = [];
             foreach (ElementTheme theme in new[] { ElementTheme.Light, ElementTheme.Dark })
             {
@@ -109,14 +117,19 @@ internal static partial class NativeParityCheck
                     Check(recovered is { Count: 2 } && recovered.Contains(first) && recovered.Contains(second) && deleted is { Count: 2 }, "Batch recover/delete did not retain the selected identities.");
                     trash.SetItems([new(second, "Folder", LibraryItemKind.Group, DateTimeOffset.UtcNow, "C:\\Synthetic\\Folder")]);
                     Check(grid.SelectedItems.Count == 1 && ((LibraryTrashCard)grid.SelectedItems[0]).Item.Id == second, "Refreshing deleted items lost the surviving selection.");
+                    trash.SetItems([new(first, "Deleting", LibraryItemKind.File, DateTimeOffset.UtcNow, "C:\\Synthetic\\Deleting.excalidraw", IsPurging: true)],
+                        item => SidebarDocumentItem.FromPath(item.OriginalPath, modifiedAt: item.DeletedAt.UtcDateTime));
+                    grid.SelectAll();
+                    Check(!recover.IsEnabled && remove.IsEnabled && !trash.CoverDocuments.Any(),
+                        "An interrupted permanent deletion must be retryable without allowing recovery or preview.");
                     Stage($"{theme} {width}: cloud conflict");
                     CloudConflictResolutionView conflict = new("Synthetic drawing") { MaxHeight = 680 }; root.Children.Clear(); root.Children.Add(conflict);
                     conflict.SetSnapshot(new(new(Guid.NewGuid(), "A.excalidraw", DateTimeOffset.UtcNow), "{}"u8.ToArray(), "{}"u8.ToArray(), null, "local", "remote"), null, null);
                     await Layout(root); CheckButtonsInside(root, "Cloud conflict");
                     Stage($"{theme} {width}: Viewer controls");
                     CanvasViewerControls viewer = new() { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top }; root.Children.Clear(); root.Children.Add(viewer); await Layout(root);
-                    var expand = Descendants<Button>(viewer).Single(button => AutomationProperties.GetName(button) == "Expand controls"); Invoke(expand); await Layout(root);
-                    var picks = Descendants<Button>(viewer).Where(button => AutomationProperties.GetName(button).StartsWith("Pointer color #", StringComparison.Ordinal)).ToArray();
+                    var expand = Descendants<Button>(viewer).Single(button => AutomationProperties.GetName(button) == AppText.Get("ViewerExpand")); Invoke(expand); await Layout(root);
+                    var picks = Descendants<Button>(viewer).Where(button => AutomationProperties.GetName(button).StartsWith(AppText.Format("ViewerSwatch", "#"), StringComparison.Ordinal)).ToArray();
                     Check(picks.Length == 5, "Viewer quick color palette is missing."); Invoke(picks[3]); Check(viewer.PointerColor == "#a8e2ff", "Viewer quick color does not change the option."); CheckButtonsInside(root, "Viewer");
                     ScreenAnnotationRegionView area = new(); root.Children.Clear(); root.Children.Add(area); await Layout(root); area.SetSelection(new(20, 30, 200, 140)); await Layout(root);
                     Stage($"{theme} {width}: capture region");

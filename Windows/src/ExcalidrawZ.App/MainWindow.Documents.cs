@@ -44,8 +44,8 @@ public sealed partial class MainWindow
         }
         catch (Exception exception)
         {
-            ViewModel.StatusText = $"Open failed: {exception.Message}";
-            await ShowErrorDialogAsync("Couldn’t open the drawing", exception.Message);
+            ViewModel.StatusText = AppText.Format("OpenFailed_e86bd5f", exception.Message);
+            await ShowErrorDialogAsync(AppText.Get("CouldnTOpenTheDrawing_6505004"), exception.Message);
         }
     }
 
@@ -70,8 +70,8 @@ public sealed partial class MainWindow
         }
         catch (Exception exception)
         {
-            ViewModel.StatusText = $"Open failed: {exception.Message}";
-            await ShowErrorDialogAsync("Couldn’t open the drawing", exception.Message);
+            ViewModel.StatusText = AppText.Format("OpenFailed_e86bd5f", exception.Message);
+            await ShowErrorDialogAsync(AppText.Get("CouldnTOpenTheDrawing_6505004"), exception.Message);
         }
     }
 
@@ -103,13 +103,13 @@ public sealed partial class MainWindow
         isCreatingDocument = true;
         try
         {
-            if (!await FlushCurrentDocumentAsync("newFile"))
+            if (!await FlushCurrentDocumentAsync(recoverMissing: true, allowDiscard: true))
             {
                 return;
             }
             InvalidateCurrentDocumentCoverIfNeeded();
 
-            ViewModel.StatusText = "Creating new file…";
+            ViewModel.StatusText = AppText.Get("CreatingNewFile_32827d3");
             string destinationGroup = isTemporaryFileHome ? defaultGroupPath : activeGroupPath;
             _ = GetWorkspaceForPath(destinationGroup);
             CreatedLibraryDocument created = await defaultLibraryDocuments.CreateAsync(
@@ -120,7 +120,7 @@ public sealed partial class MainWindow
             if (localCanvasSession.IsReady)
             {
                 await OpenDocumentAsync(created.Path);
-                ViewModel.StatusText = "New file";
+                ViewModel.StatusText = AppText.Get("NewFile");
             }
             else
             {
@@ -130,14 +130,14 @@ public sealed partial class MainWindow
                 AddOrPromoteRecentDocument(created.Path);
                 RefreshRecentDocumentNavigationItems();
                 ViewModel.IsDirty = false;
-                ViewModel.StatusText = "Preparing canvas…";
+                ViewModel.StatusText = AppText.Get("PreparingCanvas_9fd535c");
                 UpdateEmptyStates();
                 ShowPage(MainPage.Canvas);
             }
         }
         catch (Exception exception)
         {
-            ViewModel.StatusText = $"New file failed: {exception.Message}";
+            ViewModel.StatusText = AppText.Format("NewFileFailed_cba3682", exception.Message);
         }
         finally
         {
@@ -178,7 +178,7 @@ public sealed partial class MainWindow
         }
         catch (Exception exception)
         {
-            ViewModel.StatusText = $"Link folder failed: {exception.Message}";
+            ViewModel.StatusText = AppText.Format("LinkFolderFailed_4a29e77", exception.Message);
         }
     }
 
@@ -210,7 +210,7 @@ public sealed partial class MainWindow
         if (canvasHost is null || !localCanvasSession.IsReady)
         {
             if (backgroundCloudRefresh) return;
-            if (canvasStartupFailed) throw new IOException("The canvas could not start. Restart ExcalidrawZ and open the drawing again.");
+            if (canvasStartupFailed) throw new IOException(AppText.Get("TheCanvasCouldNotStart_ef35950"));
             startupDocumentPath = fullPath;
             ShowFileOpenCover(fullPath);
             ShowPage(MainPage.Canvas);
@@ -280,13 +280,20 @@ public sealed partial class MainWindow
 
             // Cover the old scene with this target's own preview before disk/save work begins.
             fileOpenTransition = PrepareFileOpenTransition(fullPath, transitionSource);
-            ViewModel.StatusText = $"Opening {Path.GetFileNameWithoutExtension(fullPath)}…";
+            ViewModel.StatusText = AppText.Format("Opening_17e2087", Path.GetFileNameWithoutExtension(fullPath));
             if (!backgroundCloudRefresh) ShowPage(MainPage.Canvas);
             StartFileOpenTransition(fileOpenTransition);
 
-            if (!backgroundCloudRefresh && !await FlushCurrentDocumentAsync("fileSwitch") && IsCurrentRequest())
+            if (!backgroundCloudRefresh && !await FlushCurrentDocumentAsync(recoverMissing: true, allowDiscard: true) && IsCurrentRequest())
             {
-                throw new IOException("The current drawing could not be saved before switching files.");
+                if (IsSaveTargetStillMissing(activeCanvasSession))
+                {
+                    CancelFileOpenTransition(fileOpenTransition);
+                    ShowPage(sourcePage);
+                    SelectActiveDocumentNavigationItem();
+                    return;
+                }
+                throw new IOException(AppText.Get("TheCurrentDrawingCouldNot_4441509"));
             }
             if (!IsCurrentRequest()) return;
             InvalidateCurrentDocumentCoverIfNeeded();
@@ -315,7 +322,10 @@ public sealed partial class MainWindow
                 if (IsCurrentFileOpenTransition(fileOpenTransition)) SetFileOpenCoverDisplay(null, locked: true);
                 SelectActiveDocumentNavigationItem(reveal: true);
                 long unlockNavigationGeneration = linkedFolderNavigationGeneration;
-                var unlock = await TryUnlockDrawingAutomaticallyAsync(fullPath);
+                // Background sync can expose a newly locked revision without initiating Windows Hello.
+                var unlock = backgroundCloudRefresh
+                    ? (Unlocked: false, Message: (string?)null)
+                    : await TryUnlockDrawingAutomaticallyAsync(fullPath);
                 if (!IsCurrentRequest()) return;
                 if (currentPage != MainPage.Canvas || linkedFolderNavigationGeneration != unlockNavigationGeneration)
                 {
@@ -347,8 +357,8 @@ public sealed partial class MainWindow
             if (protectedAccess is { } access) documentStore.EnsureReadAccess(fullPath, access);
 
             currentDocumentPath = fullPath;
-            currentDocumentBase = document;
-            currentDocumentDiskVersion = fileContent.Version;
+            activeCanvasSession.SetDocumentBaseline(document, fileContent.Version);
+            activeCanvasSession.DocumentProtectionId = fileContent.ProtectionId;
             CompleteSecurityOpen();
             ResetFileHistorySession();
             ResetPresentationSession();
@@ -374,8 +384,7 @@ public sealed partial class MainWindow
             {
                 ViewModel.DocumentName = currentCollaborationRoom.Name;
             }
-            ViewModel.IsDirty = false;
-            ViewModel.StatusText = "Document opened";
+            ViewModel.StatusText = AppText.Get("DocumentOpened_0b14cdd");
             UpdateEmptyStates();
             if (!backgroundCloudRefresh) ShowPage(MainPage.Canvas);
             await CompleteFileOpenTransitionAsync(fileOpenTransition);
@@ -449,12 +458,13 @@ public sealed partial class MainWindow
         }
         catch (Exception exception)
         {
-            ViewModel.StatusText = $"Library load failed: {exception.Message}";
+            ViewModel.StatusText = AppText.Format("LibraryLoadFailed_ae9320a", exception.Message);
         }
     }
 
     private void SetActiveGroup(string groupPath)
     {
+        bool wasTemporaryFileHome = isTemporaryFileHome;
         isTemporaryFileHome = false;
         FileHomeCommandBar.Visibility = Visibility.Visible;
         TemporaryFileHomeCommandBar.Visibility = Visibility.Collapsed;
@@ -464,6 +474,8 @@ public sealed partial class MainWindow
             fullPath = defaultGroupPath;
         }
 
+        if (wasTemporaryFileHome || !string.Equals(activeGroupPath, fullPath, StringComparison.OrdinalIgnoreCase))
+            FileHomeDocumentsGrid.SelectedItems.Clear();
         activeGroupPath = fullPath;
         FileHomeTitleText.Text = FindLinkedFolderRoot(fullPath) is { } root && root.Path.Equals(fullPath, StringComparison.OrdinalIgnoreCase)
             ? root.DisplayName : GetGroupDisplayName(activeGroupPath);
@@ -574,7 +586,8 @@ public sealed partial class MainWindow
 
     private string GetDocumentDisplayLocation(string path)
     {
-        if (temporaryDocuments.Contains(path)) return "Temporary · " + Path.GetDirectoryName(Path.GetFullPath(path));
+        if (temporaryDocuments.Contains(path))
+            return $"{AppText.Get("Temporary_a29c13b")} · {Path.GetDirectoryName(Path.GetFullPath(path))}";
         string documentDirectory = Path.GetDirectoryName(Path.GetFullPath(path)) ?? string.Empty;
         string? libraryRoot = Directory.GetParent(defaultGroupPath)?.FullName;
         if (libraryRoot is not null && IsPathInside(documentDirectory, libraryRoot))

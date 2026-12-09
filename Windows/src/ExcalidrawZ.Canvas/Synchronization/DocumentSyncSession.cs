@@ -116,7 +116,8 @@ public sealed class DocumentSyncSession
         {
             if (string.Equals(pendingLoad?.MessageId, messageId, StringComparison.Ordinal))
             {
-                pendingLoad = null;
+                // The renderer may already have applied part of the attempted scene.
+                ResetLocked();
             }
         }
     }
@@ -184,6 +185,15 @@ public sealed class DocumentSyncSession
         }
     }
 
+    public bool CanPersistAppState(DocumentSaveTarget target)
+    {
+        lock (gate)
+        {
+            return CanPersistLocked(target) && isDirty && !isContentDirty &&
+                changeSequence == target.ExpectedChangeSequence;
+        }
+    }
+
     public bool MarkCommitted(DocumentSaveTarget target, long? snapshotRevision, bool includesContent = true)
     {
         lock (gate)
@@ -226,15 +236,20 @@ public sealed class DocumentSyncSession
     {
         lock (gate)
         {
-            generation++;
-            loadedFileId = null;
-            loadedPath = null;
-            pendingLoad = null;
-            latestRevision = null;
-            changeSequence = 0;
-            isDirty = false;
-            isContentDirty = false;
+            ResetLocked();
         }
+    }
+
+    private void ResetLocked()
+    {
+        generation++;
+        loadedFileId = null;
+        loadedPath = null;
+        pendingLoad = null;
+        latestRevision = null;
+        changeSequence = 0;
+        isDirty = false;
+        isContentDirty = false;
     }
 
     private bool CanPersistLocked(DocumentSaveTarget target)

@@ -17,17 +17,17 @@ public sealed class McpConnectionGuideView : StackPanel
     public McpConnectionGuideView(int port, bool enabled)
     {
         endpoint = $"http://127.0.0.1:{port}/mcp"; Spacing = 12;
-        Children.Add(SettingsFormLayout.Text("Connect compatible MCP clients using ExcalidrawZ's local HTTP server."));
-        if (!enabled) Children.Add(SettingsFormLayout.Text("Turn on MCP Server in Settings before connecting."));
-        SettingsSegmentedControl clients = new("MCP client", ["Claude", "Codex", "VS Code"], segmentWidth: 102, segmentHeight: 28) { HorizontalAlignment = HorizontalAlignment.Center };
+        Children.Add(SettingsFormLayout.Text(AppText.Get("ConnectCompatibleMCPClientsUsing_1ad2761")));
+        if (!enabled) Children.Add(SettingsFormLayout.Text(AppText.Get("TurnOnMCPServerIn_08e5aee")));
+        SettingsSegmentedControl clients = new(AppText.Get("McpClient"), ["Claude", "Codex", "VS Code"], segmentWidth: 102, segmentHeight: 28) { HorizontalAlignment = HorizontalAlignment.Center };
         clients.SelectionChanged += index => { selectedClient = index; UpdateClient(); };
-        Children.Add(clients); AutomationProperties.SetName(configuration, "MCP configuration");
+        Children.Add(clients); AutomationProperties.SetName(configuration, AppText.Get("MCPConfiguration_ed6c3ce"));
         Children.Add(location); Children.Add(configuration);
-        Button copy = new() { Content = "Copy configuration", HorizontalAlignment = HorizontalAlignment.Left };
+        Button copy = new() { Content = AppText.Get("CopyConfiguration_6bb07de"), HorizontalAlignment = HorizontalAlignment.Left };
         copy.Click += (_, _) =>
         {
             try { DataPackage data = new(); data.SetText(configuration.Text); Clipboard.SetContent(data); copyError.IsOpen = false; }
-            catch (System.Runtime.InteropServices.COMException) { copyError.Message = "Select the configuration and press Ctrl+C to copy it."; copyError.IsOpen = true; }
+            catch (System.Runtime.InteropServices.COMException) { copyError.Message = AppText.Get("SelectTheConfigurationAndPress_19b59fa"); copyError.IsOpen = true; }
         };
         Children.Add(copy); Children.Add(copyError); UpdateClient();
     }
@@ -37,15 +37,36 @@ public sealed class McpConnectionGuideView : StackPanel
         string url = JsonSerializer.Serialize(endpoint);
         location.Text = selectedClient switch
         {
-            0 => @"Claude Desktop: %APPDATA%\Claude\claude_desktop_config.json. Requires Node.js for mcp-remote. Restart Claude after saving.",
-            1 => @"Codex: %USERPROFILE%\.codex\config.toml",
-            _ => @"VS Code: add to .vscode\mcp.json in your workspace.",
+            0 => AppText.Get("ClaudeDesktopAPPDATAClaudeClaude_1e14c20"),
+            1 => AppText.Get("CodexUSERPROFILECodexConfigToml_8f39e33"),
+            _ => AppText.Get("VSCodeAddToVscode_cb3e451"),
         };
         configuration.Text = selectedClient switch
         {
-            0 => "{\n  \"mcpServers\": {\n    \"excalidrawz\": {\n      \"command\": \"npx\",\n      \"args\": [\"-y\", \"mcp-remote\", " + url + "]\n    }\n  }\n}",
-            1 => "[mcp_servers.excalidrawz]\nurl = " + url,
-            _ => "{\n  \"servers\": {\n    \"excalidrawz\": {\n      \"type\": \"http\",\n      \"url\": " + url + "\n    }\n  }\n}",
+            0 => $$"""
+                {
+                  "mcpServers": {
+                    "excalidrawz": {
+                      "command": "npx",
+                      "args": ["-y", "mcp-remote", {{url}}]
+                    }
+                  }
+                }
+                """,
+            1 => $"""
+                [mcp_servers.excalidrawz]
+                url = {url}
+                """,
+            _ => $$"""
+                {
+                  "servers": {
+                    "excalidrawz": {
+                      "type": "http",
+                      "url": {{url}}
+                    }
+                  }
+                }
+                """,
         };
     }
 }

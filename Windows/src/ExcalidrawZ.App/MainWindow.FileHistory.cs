@@ -88,7 +88,7 @@ public sealed partial class MainWindow
             if (isDisposed || generation != historyRefreshGeneration) return;
             historyPanelPath = path;
             CanvasHistoryPanel.SetCheckpoints([], path is not null);
-            CanvasHistoryPanel.ShowError($"Could not load file history: {exception.Message}");
+            CanvasHistoryPanel.ShowError(AppText.Format("CouldNotLoadFileHistory_6801df6", exception.Message));
         }
     }
 
@@ -140,8 +140,8 @@ public sealed partial class MainWindow
         {
             if (!isDisposed)
             {
-                CanvasHistoryPanel.ShowError($"Drawing saved, but its checkpoint could not be saved: {exception.Message}");
-                ViewModel.StatusText = "Drawing saved; file history could not be updated";
+                CanvasHistoryPanel.ShowError(AppText.Format("DrawingSavedButItsCheckpoint_90b290e", exception.Message));
+                ViewModel.StatusText = AppText.Get("DrawingSavedFileHistoryCould_22d63c9");
             }
         }
     }
@@ -200,7 +200,7 @@ public sealed partial class MainWindow
         detail.SetBusy(true);
         try
         {
-            if (isDisposed || !documentSyncSession.CanPersist(target)) throw new InvalidOperationException("The active drawing has changed. Reopen its history.");
+            if (isDisposed || !documentSyncSession.CanPersist(target)) throw new InvalidOperationException(AppText.Get("TheActiveDrawingHasChanged_133ac46"));
             await fileHistoryStore.DeleteAsync(target.Path, item.Checkpoint.Id);
             if (isDisposed) return;
             flyout.Hide();
@@ -227,18 +227,18 @@ public sealed partial class MainWindow
         FileOpenTransition? transition = null;
         try
         {
-            if (isDisposed || !documentSyncSession.CanPersist(target)) throw new InvalidOperationException("The active drawing has changed. Reopen its history.");
+            if (isDisposed || !documentSyncSession.CanPersist(target)) throw new InvalidOperationException(AppText.Get("TheActiveDrawingHasChanged_133ac46"));
             CanvasWebView.IsHitTestVisible = false;
             CanvasToolbarHost.IsHitTestVisible = false;
             CanvasHistoryTabButton.Focus(FocusState.Programmatic);
             // Read the selected immutable version before flushing, which may update a regular checkpoint.
             var restored = await fileHistoryStore.ReadDocumentAsync(target.Path, item.Checkpoint);
-            if (!await FlushCurrentDocumentAsync("restoreCheckpoint")) throw new IOException("The current drawing could not be saved. Nothing was restored.");
+            if (!await FlushCurrentDocumentAsync()) throw new IOException(AppText.Get("TheCurrentDrawingCouldNot_ac57290"));
             await documentSaveGate.WaitAsync();
             try
             {
-                if (isDisposed || !documentSyncSession.CanPersist(target)) throw new InvalidOperationException("The active drawing has changed.");
-                string expectedVersion = currentDocumentDiskVersion ?? throw new IOException("The current drawing has no disk version.");
+                if (isDisposed || !documentSyncSession.CanPersist(target)) throw new InvalidOperationException(AppText.Get("TheActiveDrawingHasChanged_5c16b71"));
+                string expectedVersion = currentDocumentDiskVersion ?? throw new IOException(AppText.Get("TheCurrentDrawingHasNo_69d2e60"));
                 var retainedPreview = await CaptureCurrentCanvasPreviewAsync();
                 if (isDisposed) throw new OperationCanceledException("The canvas is closed.");
                 transition = PrepareFileOpenTransition(target.Path, null, retainedPreview);
@@ -249,8 +249,7 @@ public sealed partial class MainWindow
                     await restorer.RestoreAsync(target.Path, restored, expectedVersion, async (document, version) =>
                     {
                         await LoadDocumentIntoCanvasAsync(target.Path, document);
-                        currentDocumentBase = document;
-                        currentDocumentDiskVersion = version;
+                        activeCanvasSession.SetDocumentBaseline(document, version);
                         ViewModel.IsDirty = false;
                     });
                 }
@@ -279,7 +278,7 @@ public sealed partial class MainWindow
                 {
                     QueueFileHistoryRefresh();
                     flyout.Hide();
-                    ViewModel.StatusText = checkpointError is null ? "Checkpoint restored" : $"Drawing restored; its restore checkpoint could not be saved: {checkpointError}";
+                    ViewModel.StatusText = checkpointError is null ? AppText.Get("CheckpointRestored_eceb1cc") : AppText.Format("DrawingRestoredItsRestoreCheckpoint_36e7321", checkpointError);
                 }
             }
             finally { documentSaveGate.Release(); }
@@ -303,13 +302,13 @@ public sealed partial class MainWindow
     private async Task RelocateFileHistoryAsync(string oldPath, string newPath)
     {
         try { await fileHistoryStore.RelocateAsync(oldPath, newPath); }
-        catch (Exception exception) { if (!isDisposed) await ShowErrorDialogAsync("File moved; history could not be moved", exception.Message); }
+        catch (Exception exception) { if (!isDisposed) await ShowErrorDialogAsync(AppText.Get("FileMovedHistoryCouldNot_7becf86"), exception.Message); }
     }
 
     private async Task RemoveFileHistoryAsync(string path)
     {
         try { await fileHistoryStore.RemoveUnderAsync(path); }
-        catch (Exception exception) { if (!isDisposed) await ShowErrorDialogAsync("File deleted; history could not be removed", exception.Message); }
+        catch (Exception exception) { if (!isDisposed) await ShowErrorDialogAsync(AppText.Get("FileDeletedHistoryCouldNot_709b175"), exception.Message); }
     }
 
     private async Task DisposeFileHistoryAsync()

@@ -62,7 +62,7 @@ public sealed partial class MainWindow
         if (group is not null)
         {
             if (currentPage == MainPage.Canvas &&
-                !await FlushCurrentDocumentAsync("openGroup"))
+                !await FlushCurrentDocumentAsync(recoverMissing: true, allowDiscard: true))
             {
                 SelectActiveDocumentNavigationItem();
                 return;
@@ -91,7 +91,7 @@ public sealed partial class MainWindow
         string? tag = item?.Tag?.ToString();
         if (currentPage == MainPage.Canvas &&
             tag is "Home" or "Collaboration" or "FileHome" or "Temporary" &&
-            !await FlushCurrentDocumentAsync("sidebarNavigation"))
+            !await FlushCurrentDocumentAsync(recoverMissing: true, allowDiscard: true))
         {
             SelectActiveDocumentNavigationItem();
             return;
@@ -172,8 +172,8 @@ public sealed partial class MainWindow
         preferencesService.SetFileSortField(normalized);
         RefreshRecentDocumentNavigationItems();
         ViewModel.StatusText = normalized == "name"
-            ? "Files sorted by name."
-            : "Files sorted by update time.";
+            ? AppText.Get("FilesSortedByName_4f0369e")
+            : AppText.Get("FilesSortedByUpdateTime_22e3937");
     }
 
     private async void SettingsButton_Click(object sender, RoutedEventArgs e)
@@ -195,7 +195,7 @@ public sealed partial class MainWindow
     private async Task OpenSettingsAsync()
     {
         if (currentPage == MainPage.Canvas &&
-            !await FlushCurrentDocumentAsync("openSettings"))
+            !await FlushCurrentDocumentAsync(recoverMissing: true, allowDiscard: true))
         {
             SelectActiveDocumentNavigationItem();
             return;
@@ -206,7 +206,7 @@ public sealed partial class MainWindow
             settingsReturnPage = currentPage;
         }
         SettingsViewControl.ResetNavigation();
-        ViewModel.StatusText = "Settings";
+        ViewModel.StatusText = AppText.Get("Settings");
         ShowPage(MainPage.Settings, PageTransitionDirection.Forward);
     }
 
@@ -218,7 +218,7 @@ public sealed partial class MainWindow
         {
             case MainPage.Canvas:
                 TitleBarBackButton.IsEnabled = false;
-                if (!await FlushCurrentDocumentAsync("canvasBack"))
+                if (!await FlushCurrentDocumentAsync(recoverMissing: true, allowDiscard: true))
                 {
                     TitleBarBackButton.IsEnabled = true;
                     return;
@@ -227,7 +227,7 @@ public sealed partial class MainWindow
                 if (currentCollaborationRoom is not null)
                 {
                     startupDocumentPath = null;
-                    ViewModel.StatusText = "Collaboration";
+                    ViewModel.StatusText = AppText.Get("Collaboration");
                     ShowPage(MainPage.Collaboration, PageTransitionDirection.Backward);
                     break;
                 }
@@ -254,13 +254,13 @@ public sealed partial class MainWindow
                 ShowPage(MainPage.Home, PageTransitionDirection.Backward);
                 break;
             case MainPage.FileHome:
-                ViewModel.StatusText = "Home";
+                ViewModel.StatusText = AppText.Get("Home");
                 ShowPage(MainPage.Home, PageTransitionDirection.Backward);
                 break;
             case MainPage.Settings:
                 if (SettingsViewControl.TryGoBack())
                 {
-                    ViewModel.StatusText = "Settings";
+                    ViewModel.StatusText = AppText.Get("Settings");
                     break;
                 }
                 ShowPage(settingsReturnPage, PageTransitionDirection.Backward);
@@ -273,7 +273,7 @@ public sealed partial class MainWindow
         PageTransitionDirection direction = PageTransitionDirection.Automatic)
     {
         if (page == MainPage.Canvas && currentDocumentPath is { } changedPath && administrationChangedDocuments.Remove(changedPath))
-        { _ = RunMenuActionAsync("Refresh drawing", () => OpenDocumentAsync(changedPath, forceReload: true)); return; }
+        { _ = RunMenuActionAsync(AppText.Get("RefreshDrawing_0db7cc9"), () => OpenDocumentAsync(changedPath, forceReload: true)); return; }
         ++linkedFolderNavigationGeneration;
         MainPage previousPage = currentPage;
         if (page != MainPage.Canvas) HideCollaborationLoading();

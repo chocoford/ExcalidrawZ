@@ -56,19 +56,25 @@ internal static partial class NativeParityCheck
         Check(!reset.IsConfirmed, "A new Recovery Key cannot be applied before the user confirms saving it.");
         Descendants<CheckBox>(reset).Single().IsChecked = true; Check(reset.IsConfirmed, "Saved-key confirmation must enable reset.");
         bool copied = false, saved = false; reset.CopyRequested += () => copied = true; reset.SaveRequested += () => saved = true;
-        Invoke(Descendants<Button>(reset).Single(button => Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(button) == "Copy Recovery Key"));
+        Button copy = FindRecoveryAction("RecoveryKeyCopy");
+        Button save = FindRecoveryAction("RecoveryKeySave");
+        Button close = FindRecoveryAction("RecoveryKeyClose");
+        Invoke(copy);
         Check(copied, "Recovery Key copy must be a direct action.");
-        Invoke(Descendants<Button>(reset).Single(button => Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(button) == "Save Recovery Key"));
+        Invoke(save);
         Check(saved, "Recovery Key file export must be a direct action.");
         reset.SetWorking(true);
-        var resetActions = Descendants<Button>(reset).Where(button => Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(button) is "Close" or "Copy Recovery Key" or "Save Recovery Key").ToArray();
-        Check(resetActions.Length == 3 && resetActions.All(button => !button.IsEnabled) && !Descendants<CheckBox>(reset).Single().IsEnabled, "Key reset must disable close, copy, save and confirmation during the update.");
+        Check(!close.IsEnabled && !copy.IsEnabled && !save.IsEnabled && !Descendants<CheckBox>(reset).Single().IsEnabled,
+            "Key reset must disable close, copy, save and confirmation during the update.");
         reset.SetWorking(false); reset.SetError("Synthetic reset error"); await Layout(root);
         Check(Descendants<InfoBar>(reset).Single().IsOpen, "Reset failures must stay visible inside the sheet.");
         CheckButtonsInside(root, "Security / Recovery Key reset");
         if (root.RequestedTheme == ElementTheme.Dark && root.Width == 800) await RenderSettingsPageAsync(root, "Settings-security-reset-key-dark.png");
         await CheckSecurityDialogRolesAsync(root);
         await CheckSystemFirstUnlockAsync(root);
+
+        Button FindRecoveryAction(string id) => Descendants<Button>(reset)
+            .Single(button => Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(button) == id);
     }
 }
 #endif

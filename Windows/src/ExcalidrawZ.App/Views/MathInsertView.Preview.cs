@@ -20,7 +20,7 @@ public sealed partial class MathInsertView
         rendererHost.MessageReceived += Renderer_MessageReceived;
         rendererHost.MessageRejected += Renderer_MessageRejected;
         // Preview scene and storage never share the active drawing's loopback origin.
-        await rendererHost.InitializeAsync(Path.Combine(AppContext.BaseDirectory, "CanvasContent"), port: 0);
+        await rendererHost.InitializeAsync(Path.Combine(AppContext.BaseDirectory, "CanvasContent"), port: 0, language: AppText.CanvasLanguage);
         await rendererReady.Task.WaitAsync(TimeSpan.FromSeconds(45), lifetime.Token);
     }
 
@@ -29,7 +29,7 @@ public sealed partial class MathInsertView
         await rendererGate.WaitAsync(token);
         try
         {
-            if (rendererTimedOut) throw new InvalidOperationException("Preview timed out. Close and reopen Insert math to try again.");
+            if (rendererTimedOut) throw new InvalidOperationException(AppText.Get("PreviewTimedOutCloseAnd_a0687b4"));
             rendererInitialization ??= InitializeRendererAsync();
             await rendererInitialization.WaitAsync(token);
             token.ThrowIfCancellationRequested();
@@ -49,7 +49,7 @@ public sealed partial class MathInsertView
         catch (TimeoutException)
         {
             rendererTimedOut = true;
-            throw new InvalidOperationException("Preview timed out. Close and reopen Insert math to try again.");
+            throw new InvalidOperationException(AppText.Get("PreviewTimedOutCloseAnd_a0687b4"));
         }
         finally { rendererGate.Release(); }
     }

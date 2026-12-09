@@ -58,11 +58,25 @@ async function harness(overrides = {}, globals = {}, loadDocument = true) {
     return messageId;
   };
   const settle = () => new Promise(resolve => setImmediate(resolve));
+  const capabilities = new Set(posts.find(message => message.event === 'canvas.ready')?.payload.capabilities);
   if (loadDocument) send('document.open', { document: { elements: [] }, fileId: 'file-a' });
   await settle();
   posts.length = 0;
-  return { posts, calls, send, settle, context, listeners };
+  return { posts, calls, send, settle, context, listeners, capabilities };
 }
+
+test('Freehand auto-close is advertised only by an editor with the core setter', async () => {
+  const old = await harness();
+  assert.equal(old.capabilities.has('canvas.setFreehandAutoClose'), false);
+
+  const changes = [];
+  const current = await harness({ setFreehandAutoCloseEnabled: value => changes.push(value) });
+  assert.equal(current.capabilities.has('canvas.setFreehandAutoClose'), true);
+  current.send('canvas.setFreehandAutoClose', { enabled: false });
+  current.send('canvas.setFreehandAutoClose', { enabled: true });
+  await current.settle();
+  assert.deepEqual(changes, [false, true]);
+});
 
 test('Native drawing drops prevent the core default and release their bytes on cancellation', async () => {
   const h = await harness({}, { setTimeout() {}, btoa });
@@ -242,11 +256,15 @@ test('Annotation reveals only after the live transparent scene, defaults and two
   let finishLoad, finishPrepare;
   const h = await harness({
     loadFileBuffer: () => { throw new Error('The annotation must not query the pending media database.'); },
-    _api: { _excalidrawZ: { applyFileScene: scene => {
+    _api: { _excalidrawZ: { applyFileScene: (scene, acknowledge) => {
       assert.equal(Object.keys(scene.files).length, 0);
       assert.equal(scene.elements.length, 0);
       assert.equal(scene.appState.zoom.value, 0.75);
-      return new Promise(resolve => finishLoad = () => { order.push('scene-loaded'); resolve({ elementCount: 0 }); });
+      return new Promise(resolve => finishLoad = () => {
+        acknowledge();
+        order.push('scene-loaded');
+        resolve({ elementCount: 0 });
+      });
     } } },
     toggleColorTheme: async theme => order.push(theme),
     applyUserSettings: async settings => { assert.equal(settings.currentItemStrokeColor, '#e03131'); order.push('defaults'); },
@@ -372,7 +390,9 @@ test('AI operation batches stage all changes and retain bound text and frame rel
   assert.equal(updates.length,1); assert.equal(scene.find(item=>item.id==='label').x,50);
   const frame=scene.find(item=>item.type==='frame'); assert.equal(scene.find(item=>item.id==='a').frameId,frame.id);
   assert.equal(scene.find(item=>item.id==='label').frameId,frame.id);
-  assert.ok(h.posts.some(message=>message.event==='canvas.operationsApplied'));
+  const dirty = h.posts.findIndex(message=>message.event==='document.changed' && message.payload.fileId==='file-a' && message.payload.contentDirty);
+  const applied = h.posts.findIndex(message=>message.event==='canvas.operationsApplied');
+  assert.ok(dirty >= 0 && dirty < applied, 'Native autosave must see the committed edit before the operation completes');
 });
 
 test('AI invalid batches cannot partially mutate the scene or introduce remote image files', async () => {
@@ -386,6 +406,37 @@ test('AI invalid batches cannot partially mutate the scene or introduce remote i
   }
   assert.equal(writes,0); assert.equal(original[0].x,10);
   assert.equal(h.posts.filter(message=>message.event==='bridge.error').length,3);
+});
+
+test('MCP dry run validates replacement without writing scene, files or camera', async () => {
+  const scene = [{id:'old',type:'rectangle',x:0,y:0,width:100,height:100}];
+  const updates = [];
+  let fileWrites = 0;
+  const h = await harness({
+    _api: {getSceneElements:()=>scene, getAppState:()=>({width:800,height:600}),
+      updateScene:value=>updates.push(value), addFiles:()=>fileWrites++},
+    createElements:async items=>items,
+  });
+  const replacement = {
+    contextId:'file-a', replace:true, camera:{x:10,y:20,width:400,height:300},
+    ops:[{op:'add',elements:[{id:'old',type:'ellipse',x:20,y:30,width:40,height:50}]}],
+  };
+  const checked = h.send('canvas.applyOperations', {...replacement,dryRun:true});
+  await h.settle();
+  assert.equal(h.posts.find(message=>message.correlationId===checked).payload.dryRun,true);
+  assert.equal(fileWrites,0);
+  assert.equal(updates.length,0);
+  assert.ok(!h.posts.some(message=>message.event==='document.changed'));
+  const invalid = h.send('canvas.applyOperations', {...replacement,dryRun:true,camera:{width:0,height:300}});
+  await h.settle();
+  assert.equal(h.posts.find(message=>message.correlationId===invalid).event,'bridge.error');
+  assert.equal(updates.length,0);
+  h.send('canvas.applyOperations', replacement);
+  await h.settle();
+  assert.equal(updates.length,1);
+  assert.equal(updates[0].elements[0].type,'ellipse');
+  assert.equal(updates[0].appState.zoom.value,2);
+  assert.equal(updates[0].appState.scrollY,-20);
 });
 
 test('AI edits stop when the user changes the scene during asynchronous conversion', async () => {
@@ -644,6 +695,89 @@ test('A stale core file acknowledgement cannot release the loading cover', async
   await h.settle();
   assert.equal(h.posts.find(message => message.correlationId === id).event, 'bridge.error');
   assert.ok(!h.posts.some(message => message.event === 'document.loaded'));
+});
+
+test('A slow file load cannot finish after a newer drawing has been painted', async () => {
+  const h = await harness();
+  const frames = [];
+  const loads = new Map();
+  h.context.requestAnimationFrame = callback => frames.push(callback);
+  h.context.window.excalidrawZHelper.loadFileBuffer = (_, fileId, requestId) => new Promise(resolve => {
+    loads.set(fileId, () => resolve({ fileId, requestId }));
+  });
+  const first = h.send('document.open', { fileId: 'file-b', document: { elements: [] } });
+  const second = h.send('document.open', { fileId: 'file-c', document: { elements: [] } });
+  await h.settle();
+  assert.deepEqual([...loads.keys()], ['file-b']);
+
+  loads.get('file-b')();
+  await h.settle();
+  frames.shift()();
+  await h.settle();
+  assert.ok(!loads.has('file-c'), 'The first load still owns the canvas until its paint finishes.');
+  frames.shift()();
+  await h.settle();
+  assert.ok(loads.has('file-c'));
+  loads.get('file-c')();
+  await h.settle();
+  frames.shift()();
+  frames.shift()();
+  await h.settle();
+
+  assert.deepEqual(h.posts.filter(message => message.event === 'document.loaded').map(message => message.correlationId), [first, second]);
+});
+
+test('A direct save snapshot cannot return another drawing under the old file ID', async () => {
+  let finishSnapshot;
+  const h = await harness({ getCurrentFileSnapshot: () => new Promise(resolve => finishSnapshot = resolve) });
+  const snapshot = h.send('document.requestSnapshot', { fileId: 'file-a', streamId: 'stream-a', includeFiles: true });
+  await h.settle();
+  const newer = h.send('document.open', { fileId: 'file-b', document: { elements: [] } });
+  await h.settle();
+  assert.ok(h.posts.some(message => message.event === 'document.loaded' && message.correlationId === newer));
+
+  finishSnapshot({ elements: [{ id: 'file-b-element' }], appState: {}, files: {} });
+  await h.settle();
+
+  assert.equal(h.posts.find(message => message.correlationId === snapshot).event, 'bridge.error');
+  assert.ok(!h.posts.some(message => message.event === 'document.snapshot'));
+});
+
+test('A failed load does not allow saving a potentially changed canvas under the previous file ID', async () => {
+  let scene = [{ id: 'file-a-element' }];
+  const h = await harness({ getCurrentFileSnapshot: async () => ({ elements: scene, appState: {}, files: {} }) });
+  h.context.window.excalidrawZHelper.loadFileBuffer = async () => {
+    scene = [{ id: 'partially-loaded-file-b' }];
+    throw new Error('The renderer could not complete the load');
+  };
+  const open = h.send('document.open', { fileId: 'file-b', document: { elements: [] } });
+  await h.settle();
+  assert.equal(h.posts.find(message => message.correlationId === open).event, 'bridge.error');
+  const save = h.send('document.requestSnapshot', { fileId: 'file-a', streamId: 'stream-a', includeFiles: true });
+  await h.settle();
+
+  assert.equal(h.posts.find(message => message.correlationId === save).event, 'bridge.error');
+});
+
+test('Opening a different drawing ends the previous save stream and ignores late chunks', async () => {
+  let acknowledgeStream;
+  const h = await harness({ requestCurrentFileSaveStream: () => new Promise(resolve => acknowledgeStream = resolve) });
+  const core = h.context.window.webkit.messageHandlers.excalidrawZ;
+  const save = h.send('document.requestSnapshot', { fileId: 'file-a', streamId: 'stream-a', chunkSize: 1024, includeFiles: true });
+  await h.settle();
+  core.postMessage({ event: 'currentFileSaveStreamStarted', data: { streamId: 'stream-a', totalBytes: 1 } });
+  assert.ok(h.posts.some(message => message.event === 'document.snapshotStreamStarted' && message.payload.fileId === 'file-a'));
+
+  h.send('document.open', { fileId: 'file-b', document: { elements: [] } });
+  await h.settle();
+  core.postMessage({ event: 'currentFileSaveStreamChunk', data: { streamId: 'stream-a', index: 0, base64: 'YQ==' } });
+  core.postMessage({ event: 'currentFileSaveStreamFinished', data: { streamId: 'stream-a', totalBytes: 1 } });
+  acknowledgeStream({ supported: true });
+  await h.settle();
+
+  assert.equal(h.posts.filter(message => message.event === 'document.snapshotStreamFailed' && message.payload.streamId === 'stream-a').length, 1);
+  assert.ok(!h.posts.some(message => message.event === 'bridge.error' && message.correlationId === save));
+  assert.ok(!h.posts.some(message => ['document.snapshotStreamChunk', 'document.snapshotStreamFinished'].includes(message.event)));
 });
 
 class DecodedImage {

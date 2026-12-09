@@ -5,7 +5,8 @@ param(
     [string]$IdentityName = 'ExcalidrawZ.Windows',
     [string]$Publisher = 'CN=ExcalidrawZ',
     [string]$OutputDirectory,
-    [string]$PublishDirectory
+    [string]$PublishDirectory,
+    [ValidateNotNullOrEmpty()][string]$PublisherDisplayName = 'ExcalidrawZ'
 )
 $ErrorActionPreference = 'Stop'
 $windowsRoot = Split-Path -Parent $PSScriptRoot
@@ -34,6 +35,7 @@ $manifest.Package.Identity.SetAttribute('Name', $IdentityName)
 $manifest.Package.Identity.SetAttribute('Publisher', $Publisher)
 $manifest.Package.Identity.SetAttribute('Version', $Version.ToString(4))
 $manifest.Package.Identity.SetAttribute('ProcessorArchitecture', $Architecture.ToLowerInvariant())
+$manifest.Package.Properties.PublisherDisplayName = $PublisherDisplayName
 # Native OAuth schemes are deployment configuration, just as on macOS. They are
 # generated from the ignored published config, never committed to this template.
 $configPath = Join-Path $payload 'Config/Secrets.json'
@@ -71,7 +73,7 @@ if (Test-Path -LiteralPath $configPath) {
     }
 }
 $manifest.Save((Join-Path $payload 'AppxManifest.xml'))
-foreach ($asset in @('ExcalidrawZ.App.exe','Assets/FileTypes/ExcalidrawDocument.ico','Assets/Package/StoreLogo.png','Assets/Package/Square44x44Logo.png','Assets/Package/Square150x150Logo.png','CanvasContent/index.html')) {
+foreach ($asset in @('ExcalidrawZ.App.exe','ExcalidrawZ.App.pri','Assets/FileTypes/ExcalidrawDocument.ico','Assets/Package/StoreLogo.png','Assets/Package/Square44x44Logo.png','Assets/Package/Square150x150Logo.png','CanvasContent/index.html')) {
     if (-not (Test-Path -LiteralPath (Join-Path $payload $asset))) { throw "The package payload is missing $asset" }
 }
 $makeAppx = Get-ChildItem -Path (Join-Path $env:USERPROFILE '.nuget/packages/microsoft.windows.sdk.buildtools/*/bin/*/x64/makeappx.exe') -File |

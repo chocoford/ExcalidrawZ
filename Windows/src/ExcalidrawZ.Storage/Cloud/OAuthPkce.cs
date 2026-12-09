@@ -146,7 +146,7 @@ public static class OAuthPkce
         Validate(configuration);
         if (tokens.RefreshToken is null) throw new UnauthorizedAccessException("Connect this account again to renew authorization.");
         CloudTokens renewed = await ExchangeAsync(client, configuration, new() { ["grant_type"] = "refresh_token", ["refresh_token"] = tokens.RefreshToken }, token);
-        return renewed with { RefreshToken = renewed.RefreshToken ?? tokens.RefreshToken };
+        return renewed with { RefreshToken = renewed.RefreshToken ?? tokens.RefreshToken, ProviderAccountId = tokens.ProviderAccountId };
     }
 
     private static async Task<CloudTokens> ExchangeAsync(HttpClient client, OAuthPublicClient configuration, Dictionary<string, string> fields, CancellationToken token)

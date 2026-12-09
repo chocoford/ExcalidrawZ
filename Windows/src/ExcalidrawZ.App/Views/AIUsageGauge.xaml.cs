@@ -15,8 +15,8 @@ public sealed partial class AIUsageGauge : UserControl
         balance = Math.Max(0, balance);
         double total = quota is { } amount ? Math.Max(1, Math.Max(balance, amount + Math.Max(purchased, 0))) : Math.Max(balance, 1);
         double fraction = Math.Clamp(balance / total, 0, 1);
-        PercentageLabel.Text = fraction.ToString("P0", CultureInfo.CurrentCulture); RemainingLabel.Text = balance.ToString("#,0.##", CultureInfo.CurrentCulture) + " left";
-        AutomationProperties.SetName(this, $"AI credits remaining: {PercentageLabel.Text}, {RemainingLabel.Text}");
+        PercentageLabel.Text = fraction.ToString("P0", CultureInfo.CurrentCulture); RemainingLabel.Text = balance.ToString("#,0.##", CultureInfo.CurrentCulture) + AppText.Get("Left_bce319c");
+        AutomationProperties.SetName(this, AppText.Format("AICreditsRemaining_57cb432", PercentageLabel.Text, RemainingLabel.Text));
         double angle = Math.PI + Math.PI * fraction;
         PathFigure figure = new() { StartPoint = new(8, 88) };
         figure.Segments.Add(new ArcSegment { Point = new(88 + 80 * Math.Cos(angle), 88 + 80 * Math.Sin(angle)), Size = new Size(80, 80), SweepDirection = SweepDirection.Clockwise });

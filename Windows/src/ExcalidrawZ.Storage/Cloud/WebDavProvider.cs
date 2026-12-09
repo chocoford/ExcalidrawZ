@@ -48,7 +48,10 @@ public sealed class WebDavProvider : ICloudStorageProvider
         return items;
     }
 
-    public async Task<byte[]> DownloadAsync(CloudItem item, CancellationToken token = default)
+    public Task<byte[]> DownloadAsync(CloudItem item, CancellationToken token = default) =>
+        CloudResponse.DownloadAsync(client.Timeout, deadline => DownloadCoreAsync(item, deadline), token);
+
+    private async Task<byte[]> DownloadCoreAsync(CloudItem item, CancellationToken token)
     {
         using var request = Request(HttpMethod.Get, Resolve(item.Id));
         using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
@@ -79,6 +82,16 @@ public sealed class WebDavProvider : ICloudStorageProvider
         using var request = Request(HttpMethod.Delete, Resolve(item.Id));
         if (item.Version is { } version) request.Headers.TryAddWithoutValidation("If-Match", version);
         using var response = await client.SendAsync(request, token); await CloudResponse.EnsureSuccessAsync(response, token);
+    }
+
+    public bool HasStableItemIds => false;
+
+    public string RelocateDescendantId(string itemId, string originalFolderId, string renamedFolderId)
+    {
+        string prefix = originalFolderId.TrimEnd('/') + "/";
+        return itemId.StartsWith(prefix, StringComparison.Ordinal)
+            ? renamedFolderId.TrimEnd('/') + "/" + itemId[prefix.Length..]
+            : itemId;
     }
 
     public async Task<CloudItem> MoveAsync(CloudItem item, string folderId, string name, CancellationToken token = default)

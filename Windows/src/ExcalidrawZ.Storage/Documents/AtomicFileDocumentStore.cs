@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using ExcalidrawZ.Domain.Documents;
 
@@ -9,10 +10,38 @@ namespace ExcalidrawZ.Storage.Documents;
 /// </summary>
 public sealed class AtomicFileDocumentStore : IAtomicDocumentStore
 {
-    public async Task WriteAsync(
+    public Task WriteAsync(
         string destinationPath,
         ReadOnlyMemory<byte> content,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        StageAndWriteAsync(destinationPath, content, expectedVersion: null, createOnly: false, cancellationToken);
+
+    internal static Task ReplaceExistingAsync(string destinationPath, ReadOnlyMemory<byte> content,
+        string expectedVersion, CancellationToken cancellationToken) =>
+        StageAndWriteAsync(destinationPath, content, expectedVersion, createOnly: false, cancellationToken);
+
+    internal static Task CreateNewAsync(string destinationPath, ReadOnlyMemory<byte> content, CancellationToken cancellationToken) =>
+        StageAndWriteAsync(destinationPath, content, expectedVersion: null, createOnly: true, cancellationToken);
+
+    internal static async Task<string> CreateAtAvailablePathAsync(Func<int, string> candidatePath,
+        Func<string, Task> create, CancellationToken token)
+    {
+        for (int suffix = 0; ; suffix++)
+        {
+            token.ThrowIfCancellationRequested();
+            string path = candidatePath(suffix);
+            if (File.Exists(path) || Directory.Exists(path)) continue;
+            try
+            {
+                await create(path);
+                return path;
+            }
+            catch (IOException) when (File.Exists(path) || Directory.Exists(path)) { }
+        }
+    }
+
+    private static async Task StageAndWriteAsync(string destinationPath, ReadOnlyMemory<byte> content,
+        string? expectedVersion, bool createOnly, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
 
@@ -23,7 +52,7 @@ public sealed class AtomicFileDocumentStore : IAtomicDocumentStore
             throw new ArgumentException("The destination must have a parent directory.", nameof(destinationPath));
         }
 
-        Directory.CreateDirectory(directoryPath);
+        if (expectedVersion is null) Directory.CreateDirectory(directoryPath);
 
         string temporaryPath = Path.Combine(
             directoryPath,
@@ -46,7 +75,19 @@ public sealed class AtomicFileDocumentStore : IAtomicDocumentStore
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            ReplaceDestination(temporaryPath, fullDestinationPath);
+            if (createOnly)
+            {
+                File.Move(temporaryPath, fullDestinationPath);
+            }
+            else if (expectedVersion is null)
+            {
+                ReplaceDestination(temporaryPath, fullDestinationPath);
+            }
+            else
+            {
+                await Task.Run(() => ReplaceUnchanged(temporaryPath, fullDestinationPath, expectedVersion, cancellationToken),
+                    cancellationToken).ConfigureAwait(false);
+            }
         }
         finally
         {
@@ -64,6 +105,35 @@ public sealed class AtomicFileDocumentStore : IAtomicDocumentStore
     {
         ArgumentNullException.ThrowIfNull(content);
         return WriteAsync(destinationPath, Encoding.UTF8.GetBytes(content), cancellationToken);
+    }
+
+    private static void ReplaceUnchanged(string temporaryPath, string destinationPath, string expectedVersion, CancellationToken token)
+    {
+        // Serialize the revision check and replacement across editor processes for this path.
+        // A mutex is thread-affine, so the entire critical section runs synchronously on one worker.
+        string pathKey = OperatingSystem.IsWindows() ? destinationPath.ToUpperInvariant() : destinationPath;
+        string mutexName = "ExcalidrawZ.DrawingCommit." + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(pathKey)));
+        using Mutex mutex = new(initiallyOwned: false, mutexName);
+        try
+        {
+            do { token.ThrowIfCancellationRequested(); }
+            while (!mutex.WaitOne(TimeSpan.FromMilliseconds(100)));
+        }
+        catch (AbandonedMutexException) { /* The kernel has granted ownership. Recheck the drawing on disk. */ }
+
+        try
+        {
+            token.ThrowIfCancellationRequested();
+            string version;
+            using (var current = File.OpenRead(destinationPath))
+                version = Convert.ToHexString(SHA256.HashData(current));
+            if (!string.Equals(version, expectedVersion, StringComparison.Ordinal))
+                throw new DocumentFileConflictException(destinationPath);
+            token.ThrowIfCancellationRequested();
+            // Replace fails if the drawing disappears before commit.
+            File.Replace(temporaryPath, destinationPath, destinationBackupFileName: null, ignoreMetadataErrors: true);
+        }
+        finally { mutex.ReleaseMutex(); }
     }
 
     private static void ReplaceDestination(string temporaryPath, string destinationPath)

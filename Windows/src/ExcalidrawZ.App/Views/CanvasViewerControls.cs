@@ -24,7 +24,8 @@ public sealed class CanvasViewerControls : UserControl
         foreach (string value in new[] { "#ffa8a8", "#ffe2a8", "#a8ffa8", "#a8e2ff", "#e2a8ff" })
         {
             Button swatch = new() { Width = 32, Height = 32, MinWidth = 0, Padding = new Thickness(4), CornerRadius = new CornerRadius(16), Content = Dot(value) };
-            ToolTipService.SetToolTip(swatch, value); Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(swatch, "Pointer color " + value);
+            ToolTipService.SetToolTip(swatch, value);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(swatch, AppText.Format("ViewerSwatch", value));
             swatch.Click += (_, _) => SetColor(value); quickPicks.Children.Add(swatch);
         }
         ColorPicker picker = new() { Width = 260, IsAlphaEnabled = false };
@@ -50,12 +51,15 @@ public sealed class CanvasViewerControls : UserControl
             if (expanded) content.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
             button.Content = content; ToolTipService.SetToolTip(button, label); Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, label);
         }
-        Configure(follow, "Follow canvas", "\uE81D"); Configure(pointer, "Show pointer", "\uE7C3"); Configure(expansion, expanded ? "Collapse controls" : "Expand controls", expanded ? "\uE70E" : "\uE70D");
+        Configure(follow, AppText.Get("ViewerFollow"), "\uE81D");
+        Configure(pointer, AppText.Get("ViewerShowPointer"), "\uE7C3");
+        Configure(expansion, AppText.Get(expanded ? "ViewerCollapse" : "ViewerExpand"), expanded ? "\uE70E" : "\uE70D");
         color.Width = color.Height = 36; color.MinWidth = 0; color.Padding = new Thickness(8); color.Content = Dot(PointerColor);
-        ToolTipService.SetToolTip(color, "Custom pointer color"); Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(color, "Custom pointer color");
+        string customColor = AppText.Get("ViewerCustomColor");
+        ToolTipService.SetToolTip(color, customColor); Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(color, customColor);
         if (expanded) layout.Children.Add(expansion);
         layout.Children.Add(follow); layout.Children.Add(pointer);
-        if (expanded) { layout.Children.Add(new TextBlock { Text = "Pointer color", Margin = new Thickness(8, 4, 0, 0) }); layout.Children.Add(quickPicks); }
+        if (expanded) { layout.Children.Add(new TextBlock { Text = AppText.Get("ViewerPointerColor"), Margin = new Thickness(8, 4, 0, 0) }); layout.Children.Add(quickPicks); }
         layout.Children.Add(color); if (!expanded) layout.Children.Add(expansion);
         follow.IsChecked = FollowCamera; pointer.IsChecked = PointerVisible;
     }

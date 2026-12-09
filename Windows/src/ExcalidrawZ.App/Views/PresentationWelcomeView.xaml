@@ -57,17 +57,17 @@
               </Viewbox>
             </Border>
             <StackPanel Spacing="7">
-              <TextBlock Text="PRESENTATION" FontSize="12" FontWeight="SemiBold" TextAlignment="Center"
+              <TextBlock x:Name="WelcomeCaption" FontSize="12" FontWeight="SemiBold" TextAlignment="Center"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-              <TextBlock Text="Present your canvas" FontSize="24" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="WrapWholeWords" />
-              <TextBlock Text="Arrange frames into slides, choose transitions, and present directly from your canvas."
+              <TextBlock x:Uid="PresentationWelcomeView_1" FontSize="24" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="WrapWholeWords" />
+              <TextBlock x:Uid="PresentationWelcomeView_2"
                 FontSize="14" LineHeight="20" TextAlignment="Center" TextWrapping="WrapWholeWords"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             </StackPanel>
           </StackPanel>
-          <Button Content="Unlock Presentation" Click="UpgradeButton_Click" MinHeight="44" CornerRadius="22" Margin="0,24,0,0"
+          <Button x:Uid="PresentationWelcomeView_3" Click="UpgradeButton_Click" MinHeight="44" CornerRadius="22" Margin="0,24,0,0"
             HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Style="{StaticResource AccentButtonStyle}" />
-          <TextBlock Text="Available with Starter or higher." FontSize="12" TextAlignment="Center" TextWrapping="WrapWholeWords"
+          <TextBlock x:Uid="PresentationWelcomeView_4" FontSize="12" TextAlignment="Center" TextWrapping="WrapWholeWords"
             Margin="4,8,4,0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
         </StackPanel>
       </Grid>

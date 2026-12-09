@@ -27,7 +27,7 @@ public sealed partial class MainWindow
         try { return await documentStore.ReadAsync(path); }
         catch (LockedDocumentException)
         {
-            if (!await RequestDrawingUnlockAsync(path, "Unlock this drawing to continue.")) throw new OperationCanceledException("The drawing remains locked.");
+            if (!await RequestDrawingUnlockAsync(path, AppText.Get("UnlockThisDrawingToContinue_723a79b"))) throw new OperationCanceledException("The drawing remains locked.");
             return await documentStore.ReadAsync(path);
         }
     }
@@ -36,16 +36,16 @@ public sealed partial class MainWindow
     {
         long generation = unlockGeneration;
         using CancellationTokenSource operation = CancellationTokenSource.CreateLinkedTokenSource(token, securityAccessCancellation.Token);
-        return await RequestRecoveryKeyAsync(useRecoveryKey ? "Use Recovery Key" : "Unlock drawing", description, allowSaved: !useRecoveryKey, xamlRoot: xamlRoot, authenticationOwner: authenticationOwner, validate: async key =>
+        return await RequestRecoveryKeyAsync(useRecoveryKey ? AppText.Get("UseRecoveryKey_b10a76e") : AppText.Get("UnlockDrawing_2bd923f"), description, allowSaved: !useRecoveryKey, xamlRoot: xamlRoot, authenticationOwner: authenticationOwner, validate: async key =>
         {
             await UnlockDrawingWithKeyAsync(path, key, generation, operation.Token);
-        }) is not null;
+        }, cancellationToken: token) is not null;
     }
 
-    private async Task<string?> RequestRecoveryKeyAsync(string title, string description, Func<string, Task> validate, bool allowSaved = true, XamlRoot? xamlRoot = null, Func<Task>? deleteLockedFile = null, nint? authenticationOwner = null)
+    private async Task<string?> RequestRecoveryKeyAsync(string title, string description, Func<string, Task> validate, bool allowSaved = true, XamlRoot? xamlRoot = null, Func<Task>? deleteLockedFile = null, nint? authenticationOwner = null, CancellationToken cancellationToken = default)
     {
         long generation = unlockGeneration;
-        using CancellationTokenSource operation = CancellationTokenSource.CreateLinkedTokenSource(securityAccessCancellation.Token);
+        using CancellationTokenSource operation = CancellationTokenSource.CreateLinkedTokenSource(securityAccessCancellation.Token, cancellationToken);
         CancellationToken token = operation.Token;
         var availability = await SystemUnlockAvailabilityAsync();
         Views.ContentUnlockView body = new(title, description, allowSaved && availability.Available, recoveryOnly: !allowSaved,
@@ -68,7 +68,7 @@ public sealed partial class MainWindow
             else if (error is not OperationCanceledException)
             {
                 string message = error is System.Security.Cryptography.CryptographicException
-                    ? body.UsesRecoveryKey ? "The Recovery Key is incorrect or this content is damaged." : "The key saved on this device could not unlock this content. Use Recovery Key to try its original key."
+                    ? body.UsesRecoveryKey ? AppText.Get("TheRecoveryKeyIsIncorrect_0d38681") : AppText.Get("TheKeySavedOnThis_04d0916")
                     : error.Message;
                 body.SetError(message, deleteLockedFile is not null && error is System.Security.Cryptography.CryptographicException or InvalidDataException);
             }
@@ -100,8 +100,10 @@ public sealed partial class MainWindow
             catch (Exception error) { args.Cancel = true; ShowFailure(error); }
             finally { working = false; body.SetWorking(false); deferral.Complete(); if (token.IsCancellationRequested) dialog.Hide(); }
         };
-        await dialog.ShowAsync(); body.ClearKey();
-        if (deleteRequested && deleteLockedFile is not null && await ConfirmDestructiveActionAsync("Delete this locked file permanently?", "This file and its history cannot be recovered.", "Delete permanently")) await deleteLockedFile();
+        try { await ShowCancellableDialogAsync(dialog, token); }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { return null; }
+        finally { body.ClearKey(); }
+        if (deleteRequested && deleteLockedFile is not null && await ConfirmDestructiveActionAsync(AppText.Get("DeleteThisLockedFilePermanently_9f0b52c"), AppText.Get("ThisFileAndItsHistory_d8892a1"), AppText.Get("DeletePermanently_280b10c"))) await deleteLockedFile();
         return generation == unlockGeneration && !systemSessionLocked && !token.IsCancellationRequested ? answer : null;
     }
     private async Task<string?> EnsureRecoveryKeyAsync()
@@ -151,30 +153,42 @@ public sealed partial class MainWindow
 
     private async Task LockDrawingAsync(string path)
     {
-        if (!libraryWorkspace.IsInLibrary(path)) throw new InvalidOperationException("Move the drawing into My Files before locking it.");
-        if (!await FlushCurrentDocumentAsync("lockFile")) return;
+        if (!libraryWorkspace.IsInLibrary(path)) throw new InvalidOperationException(AppText.Get("MoveTheDrawingIntoMy_ebb00ca"));
+        if (!await FlushCurrentDocumentAsync()) return;
         if (!await FlushPresentationSettingsAsync()) return;
         if (IsProtectedDrawing(path))
         {
-            await RelockDrawingsAsync(); ViewModel.StatusText = "Drawing locked"; return;
+            await RelockDrawingsAsync(); ViewModel.StatusText = AppText.Get("DrawingLocked_8121cbb"); return;
         }
         string? key = await EnsureRecoveryKeyAsync(); if (key is null) return;
         aiTurn?.Cancel(); await aiRunning;
         RootGrid.IsHitTestVisible = false;
         var protection = LibraryBackupStore.ProtectionGate(libraryRootPath); await protection.WaitAsync();
-        await documentSaveGate.WaitAsync();
         try
         {
-            var job = new PendingFileLock(Path.GetFullPath(path), Guid.NewGuid().ToString());
-            if (File.Exists(PendingFileLockPath)) job = System.Text.Json.JsonSerializer.Deserialize<PendingFileLock>(await File.ReadAllTextAsync(PendingFileLockPath)) ?? throw new IOException("The pending lock operation is damaged.");
-            await new AtomicFileDocumentStore().WriteAsync(PendingFileLockPath, System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(job));
-            await CompletePendingFileLockAsync(job, key);
+            var token = securityAccessCancellation.Token;
+            var migration = OpenRecoveryKeyMigration();
+            using var lease = await migration.AcquireLeaseAsync(token);
+            if (migration.IsPending || SavedRecoveryKey() != key)
+                throw new IOException(AppText.Get("RecoveryKeyUpdateCouldNot_4f1f310") + AppText.Get("TryAgain_d8b8392"));
+            await documentSaveGate.WaitAsync(token);
+            try
+            {
+                await ResumePendingFileLockAsync(token);
+                if (!IsProtectedDrawing(path))
+                {
+                    var job = new PendingFileLock(Path.GetFullPath(path), Guid.NewGuid().ToString());
+                    await new AtomicFileDocumentStore().WriteAsync(PendingFileLockPath, System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(job), token);
+                    await CompletePendingFileLockAsync(job, key);
+                }
+            }
+            finally { documentSaveGate.Release(); }
         }
-        finally { documentSaveGate.Release(); protection.Release(); RootGrid.IsHitTestVisible = !File.Exists(PendingFileLockPath); }
+        finally { protection.Release(); RootGrid.IsHitTestVisible = !File.Exists(PendingFileLockPath); }
         if (aiOrigins.Contains(path)) { NewAiConversation(); await RefreshAiHistoryAsync(); }
         editedPresentationConfigurations.Remove(ExcalidrawZ.Storage.Presentation.PresentationConfigurationStore.FileKey(path));
         await RelockDrawingsAsync();
-        ViewModel.StatusText = "Drawing locked";
+        ViewModel.StatusText = AppText.Get("DrawingLocked_8121cbb");
     }
 
     private Task RelockDrawingsAsync() { CoverRevokedSession(); return RelockContentAsync(automatic: false); }

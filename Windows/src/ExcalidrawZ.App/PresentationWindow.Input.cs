@@ -210,14 +210,14 @@ public sealed partial class PresentationWindow
     private void BuildPlaybackMenu()
     {
         playbackMenu.Items.Clear();
-        playbackMenu.Items.Add(MenuItem(playback.IsAtEnd ? "End presentation" : "Next", "\uE72A", PresentationCommand.Next));
-        playbackMenu.Items.Add(MenuItem("Previous", "\uE72B", PresentationCommand.Previous,
+        playbackMenu.Items.Add(MenuItem(playback.IsAtEnd ? AppText.Get("EndPresentation_908b34f") : AppText.Get("Next_1ff57a2"), "\uE72A", PresentationCommand.Next));
+        playbackMenu.Items.Add(MenuItem(AppText.Get("Previous_a57b08a"), "\uE72B", PresentationCommand.Previous,
             playback.SelectedIndex > 0 || playback.IsAtEnd || playback.BlankScreen != PresentationBlankScreen.None));
         playbackMenu.Items.Add(new MenuFlyoutSeparator());
-        playbackMenu.Items.Add(MenuItem("First slide", "\uE892", PresentationCommand.First));
-        playbackMenu.Items.Add(MenuItem("Last slide", "\uE893", PresentationCommand.Last));
-        playbackMenu.Items.Add(MenuItem("All slides", "\uE80A", PresentationCommand.ShowOverview));
-        MenuFlyoutSubItem screen = new() { Text = "Screen" };
+        playbackMenu.Items.Add(MenuItem(AppText.Get("FirstSlide_0bab2f4"), "\uE892", PresentationCommand.First));
+        playbackMenu.Items.Add(MenuItem(AppText.Get("LastSlide_4d15ece"), "\uE893", PresentationCommand.Last));
+        playbackMenu.Items.Add(MenuItem(AppText.Get("AllSlides_7759419"), "\uE80A", PresentationCommand.ShowOverview));
+        MenuFlyoutSubItem screen = new() { Text = AppText.Get("Screen_6e56137") };
         foreach (var (text, color, command) in new[]
         {
             ("Black screen", PresentationBlankScreen.Black, PresentationCommand.ToggleBlackScreen),
@@ -227,10 +227,10 @@ public sealed partial class PresentationWindow
             ToggleMenuFlyoutItem toggle = new() { Text = text, IsChecked = playback.BlankScreen == color };
             toggle.Click += (_, _) => Execute(new(command)); screen.Items.Add(toggle);
         }
-        screen.Items.Add(MenuItem("Resume", "\uE768", PresentationCommand.Resume, playback.BlankScreen != PresentationBlankScreen.None));
+        screen.Items.Add(MenuItem(AppText.Get("Resume_d640c74"), "\uE768", PresentationCommand.Resume, playback.BlankScreen != PresentationBlankScreen.None));
         playbackMenu.Items.Add(screen);
         playbackMenu.Items.Add(new MenuFlyoutSeparator());
-        playbackMenu.Items.Add(MenuItem("End presentation", "\uE711", PresentationCommand.Exit));
+        playbackMenu.Items.Add(MenuItem(AppText.Get("EndPresentation_908b34f"), "\uE711", PresentationCommand.Exit));
     }
 
     private MenuFlyoutItem MenuItem(string text, string glyph, PresentationCommand command, bool enabled = true)

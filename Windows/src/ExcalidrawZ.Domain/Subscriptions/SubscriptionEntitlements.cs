@@ -20,6 +20,7 @@ public sealed record SubscriptionEntitlements(SubscriptionPlan Plan, bool HasLeg
     public int? CollaborationRoomLimit => HasPaidPlan || HasLegacyMembership ? null : 1;
     public bool CanUsePresentation => HasPaidPlan;
     public bool CanUseOptimizedMcpServices => HasPaidPlan;
+    public bool CanUseOptimizedByokServices => HasPaidPlan;
     public bool CanUseExtraHighAiModel => Plan is SubscriptionPlan.Max or SubscriptionPlan.Max10x;
 
     public bool CanSaveCollaborationRoom(IEnumerable<string> savedRoomIds, string? roomId = null) =>

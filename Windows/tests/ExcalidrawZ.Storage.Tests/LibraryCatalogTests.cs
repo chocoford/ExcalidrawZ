@@ -30,7 +30,10 @@ public sealed class LibraryCatalogTests
     }
 
     [TestMethod]
-    public void RestartCompletesRestoreAfterBytesMovedBeforeCatalogCommit()
+    [DataRow("restart")]
+    [DataRow("recover")]
+    [DataRow("delete")]
+    public void CompletesRestoreAfterBytesMovedBeforeCatalogCommit(string nextAction)
     {
         using TemporaryDirectory temp = new(); var catalog = Create(temp.Path);
         string group = Directory.CreateDirectory(Path.Combine(catalog.RootPath, "Work")).FullName, file = Drawing(group);
@@ -45,9 +48,15 @@ public sealed class LibraryCatalogTests
             command.Parameters.AddWithValue("$id", trash.Id.ToString()); command.ExecuteNonQuery();
         }
         Directory.Move(Path.Combine(catalog.TrashPath, trash.Id.ToString("N"), "content.excalidraw"), group);
-        var restarted = new LibraryCatalog(catalog.RootPath, catalog.DatabasePath); restarted.Initialize();
-        Assert.HasCount(0, restarted.TrashItems()); Assert.AreEqual(original.Id, restarted.Find(file)!.Id);
-        CollectionAssert.AreEqual("notes"u8.ToArray(), restarted.ReadMetadata("presentation").Single().Content);
+        if (nextAction == "restart")
+        {
+            catalog = new LibraryCatalog(catalog.RootPath, catalog.DatabasePath);
+            catalog.Initialize();
+        }
+        else if (nextAction == "recover") Assert.AreEqual(group, catalog.RestoreFromTrash(trash.Id));
+        else Assert.ThrowsExactly<InvalidOperationException>(() => catalog.DeleteFromTrash(trash.Id));
+        Assert.HasCount(0, catalog.TrashItems()); Assert.AreEqual(original.Id, catalog.Find(file)!.Id);
+        CollectionAssert.AreEqual("notes"u8.ToArray(), catalog.ReadMetadata("presentation").Single().Content);
     }
 
     [TestMethod]
@@ -66,10 +75,58 @@ public sealed class LibraryCatalogTests
         string restored = catalog.RestoreFromTrash(item.Id);
         Assert.AreEqual(checkpoint.Id, (await history.LoadAsync(restored)).Single().Id);
         Assert.AreEqual("speaker notes", (await slides.LoadAsync(PresentationConfigurationStore.FileKey(restored))).Pages.Single().SpeakerNotes);
-        var removed = catalog.MoveToTrash(restored); var candidates = catalog.HistoryContentIds(removed.Id);
-        catalog.DeleteFromTrash(removed.Id); await history.DeleteDetachedSnapshotsAsync(candidates);
+        var removed = catalog.MoveToTrash(restored);
+        catalog.DeleteFromTrash(removed.Id);
+        await history.FinishTrashHistoryCleanupAsync();
         Assert.IsFalse(File.Exists(Path.Combine(temp.Path, "history", "snapshots", checkpoint.ContentId.ToString("N") + ".excalidraw")));
         Assert.IsTrue(File.Exists(Path.Combine(temp.Path, "history", "snapshots", survivor.ContentId.ToString("N") + ".excalidraw")));
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task InterruptedPurgeCannotRestoreAndResumesSnapshotCleanup(bool payloadAlreadyDeleted)
+    {
+        using TemporaryDirectory temp = new();
+        var catalog = Create(temp.Path);
+        string group = Directory.CreateDirectory(Path.Combine(catalog.RootPath, "Work")).FullName;
+        string drawing = Drawing(group), survivor = Drawing(catalog.RootPath);
+        catalog.RegisterFile(drawing);
+        catalog.RegisterFile(survivor);
+        string historyRoot = Path.Combine(temp.Path, "history");
+        using FileHistoryStore history = new(historyRoot) { Catalog = catalog };
+        var removedCheckpoint = await history.RecordAsync(drawing, ExcalidrawDocument.CreateEmpty());
+        var retainedCheckpoint = await history.RecordAsync(survivor, ExcalidrawDocument.CreateEmpty());
+        var trash = catalog.MoveToTrash(group);
+        string payload = catalog.TrashContentPath(trash.Id);
+        using (var connection = new SqliteConnection($"Data Source={catalog.DatabasePath};Pooling=False"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "UPDATE trash_entries SET restore_path='@purge' WHERE id=$id";
+            command.Parameters.AddWithValue("$id", trash.Id.ToString());
+            command.ExecuteNonQuery();
+        }
+        if (payloadAlreadyDeleted) Directory.Delete(payload, recursive: true);
+        Assert.IsTrue(catalog.TrashItems().Single().IsPurging);
+        Assert.ThrowsExactly<InvalidOperationException>(() => catalog.RestoreFromTrash(trash.Id));
+        Assert.ThrowsExactly<FileNotFoundException>(() => catalog.TrashContentPath(trash.Id));
+
+        var restarted = new LibraryCatalog(catalog.RootPath, catalog.DatabasePath);
+        restarted.Initialize();
+        history.Catalog = restarted;
+        Assert.HasCount(0, restarted.TrashItems());
+        string removed = Path.Combine(historyRoot, "snapshots", $"{removedCheckpoint.ContentId:N}.excalidraw");
+        Assert.IsTrue(File.Exists(removed));
+        if (OperatingSystem.IsWindows())
+        {
+            using var locked = File.Open(removed, FileMode.Open, FileAccess.Read, FileShare.None);
+            await Assert.ThrowsAsync<IOException>(() => history.FinishTrashHistoryCleanupAsync());
+        }
+        await history.FinishTrashHistoryCleanupAsync();
+        await history.FinishTrashHistoryCleanupAsync();
+        Assert.IsFalse(File.Exists(removed));
+        Assert.IsTrue(File.Exists(Path.Combine(historyRoot, "snapshots", $"{retainedCheckpoint.ContentId:N}.excalidraw")));
     }
     [TestMethod]
     public void TrashRestoresIdentityMetadataAndGroupsAfterRestartWithoutOverwritingNewFiles()
@@ -294,6 +351,59 @@ public sealed class LibraryCatalogTests
         File.Delete(Path.Combine(temp.Path, "catalog.db"));
         Assert.ThrowsExactly<IOException>(() => Create(temp.Path));
         Assert.IsTrue(File.Exists(renamed));
+    }
+
+    [TestMethod]
+    public void CaseOnlyGroupRenameUpdatesTheFilesystemAndKeepsDrawingIdentities()
+    {
+        using TemporaryDirectory temp = new(); var catalog = Create(temp.Path);
+        LibraryWorkspaceService workspace = new(catalog.RootPath, catalog);
+        string folder = workspace.CreateGroup(catalog.RootPath, "Projects"), drawing = Drawing(folder);
+        Guid groupId = catalog.Find(folder)!.Id, drawingId = catalog.RegisterFile(drawing).Id;
+        catalog.ImportMetadata("test", new Dictionary<string, byte[]> { [drawing] = [1, 2] });
+
+        string renamed = workspace.RenameGroup(folder, "projects");
+
+        Assert.IsTrue(Directory.EnumerateDirectories(catalog.RootPath).Contains(renamed, StringComparer.Ordinal));
+        var reopened = Create(temp.Path);
+        Assert.AreEqual(groupId, reopened.Find(renamed)!.Id);
+        Assert.AreEqual("projects", reopened.Find(renamed)!.Name);
+        Assert.AreEqual(drawingId, reopened.Find(Path.Combine(renamed, Path.GetFileName(drawing)))!.Id);
+        CollectionAssert.AreEqual(new byte[] { 1, 2 }, reopened.ReadMetadata("test").Single().Content);
+    }
+
+    [TestMethod]
+    [DataRow("prepared", "Projects")]
+    [DataRow("staged", "projects")]
+    [DataRow("moved", "projects")]
+    public void InterruptedCaseOnlyGroupRenameUsesTheActualFolderName(string stage, string expectedName)
+    {
+        using TemporaryDirectory temp = new(); var catalog = Create(temp.Path);
+        string source = new LibraryWorkspaceService(catalog.RootPath, catalog).CreateGroup(catalog.RootPath, "Projects");
+        string destination = Path.Combine(catalog.RootPath, "projects"), staging = Path.Combine(catalog.RootPath, ".library-move-test");
+        Guid groupId = catalog.Find(source)!.Id, drawingId = catalog.RegisterFile(Drawing(source)).Id;
+        using (var db = new SqliteConnection("Pooling=False;Data Source=" + catalog.DatabasePath))
+        {
+            db.Open();
+            using var command = db.CreateCommand();
+            command.CommandText = "INSERT INTO pending_moves VALUES('interrupted',$id,$source,$destination,$staging)";
+            command.Parameters.AddWithValue("$id", groupId.ToString());
+            command.Parameters.AddWithValue("$source", source);
+            command.Parameters.AddWithValue("$destination", destination);
+            command.Parameters.AddWithValue("$staging", staging);
+            command.ExecuteNonQuery();
+        }
+        if (stage != "prepared") Directory.Move(source, staging);
+        if (stage == "moved") Directory.Move(staging, destination);
+
+        var reopened = Create(temp.Path);
+
+        string expectedPath = Path.Combine(catalog.RootPath, expectedName);
+        Assert.IsTrue(Directory.EnumerateDirectories(catalog.RootPath).Contains(expectedPath, StringComparer.Ordinal));
+        Assert.IsFalse(Directory.Exists(staging));
+        Assert.AreEqual(expectedName, reopened.Find(expectedPath)!.Name);
+        Assert.AreEqual(groupId, reopened.Find(expectedPath)!.Id);
+        Assert.AreEqual(drawingId, reopened.Find(Path.Combine(expectedPath, "Drawing.excalidraw"))!.Id);
     }
 
     [TestMethod]

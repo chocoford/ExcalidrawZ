@@ -1,0 +1,1787 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="AGroupNamedAlreadyExists_1601954" xml:space="preserve"><value>名为“{0}”的分组已存在。</value></data>
+  <data name="AIAccountsAndUsageAre_63f268f" xml:space="preserve"><value>Windows 暂不支持 AI 账号与用量。</value></data>
+  <data name="AIAndMCPAccessIs_fe5aaff" xml:space="preserve"><value>此绘图已停用 AI 和 MCP 访问权限。</value></data>
+  <data name="AIAndMCPCannotAccess_12bf463" xml:space="preserve"><value>AI 和 MCP 无法访问锁定的绘图，包括临时解锁的绘图。</value></data>
+  <data name="AIChatExcalidrawZ_f8bf18b" xml:space="preserve"><value>AI 聊天 — ExcalidrawZ</value></data>
+  <data name="AIChatIsDesignedFor_5bc4f11" xml:space="preserve"><value>AI 聊天旨在与您正在查看的绘图相结合，因此对话和生成的更改与该文件保持关联。</value></data>
+  <data name="AIChatIslandIsNot_cfd9f73" xml:space="preserve"><value>Windows 暂不支持 AI 聊天浮窗。</value></data>
+  <data name="AIChatNew" xml:space="preserve"><value>创建</value></data>
+  <data name="AIChatOptions_80e357b" xml:space="preserve"><value>AI 聊天选项</value></data>
+  <data name="AIChatRevert" xml:space="preserve"><value>恢复</value></data>
+  <data name="AIChatWelcomeView_1.Text" xml:space="preserve"><value>ExcalidrawZ上的AI</value></data>
+  <data name="AIChatWelcomeView_10.Text" xml:space="preserve"><value>撤回任何回合</value></data>
+  <data name="AIChatWelcomeView_11.Text" xml:space="preserve"><value>每次 AI 编辑都被记录为检查点——如果您不喜欢可以立即撤回。</value></data>
+  <data name="AIChatWelcomeView_2.Text" xml:space="preserve"><value>欢迎</value></data>
+  <data name="AIChatWelcomeView_3.Text" xml:space="preserve"><value>提问、编辑、生成。</value></data>
+  <data name="AIChatWelcomeView_4.Text" xml:space="preserve"><value>编辑您的画布</value></data>
+  <data name="AIChatWelcomeView_5.Text" xml:space="preserve"><value>调整元素、定位形状或重新设计现有绘图。</value></data>
+  <data name="AIChatWelcomeView_6.Text" xml:space="preserve"><value>阅读您所绘制的内容</value></data>
+  <data name="AIChatWelcomeView_7.Text" xml:space="preserve"><value>对画布进行快照，以便AI可以视觉推理。</value></data>
+  <data name="AIChatWelcomeView_8.Text" xml:space="preserve"><value>浏览文件和库</value></data>
+  <data name="AIChatWelcomeView_9.Text" xml:space="preserve"><value>找到之前的工作并在您的允许下提取库项目。</value></data>
+  <data name="AIChatWelcomeView_StartButton.Content" xml:space="preserve"><value>敬请期待</value></data>
+  <data name="AIChat_fe98f42" xml:space="preserve"><value>AI 聊天</value></data>
+  <data name="AICreditsRemaining_57cb432" xml:space="preserve"><value>剩余 AI 点数：{0}、{1}</value></data>
+  <data name="AICreditsRemaining_d3e7210" xml:space="preserve"><value>剩余的 AI 积分</value></data>
+  <data name="AIDataPrivacy_2263803" xml:space="preserve"><value>← AI 数据与隐私</value></data>
+  <data name="AIDataPrivacy_6944fb6" xml:space="preserve"><value>AI 数据与隐私</value></data>
+  <data name="AIIsComingSoon_8c5fdba" xml:space="preserve"><value>AI 即将推出。</value></data>
+  <data name="AIONEXCALIDRAWZ_27fc1c3" xml:space="preserve"><value>ExcalidrawZ上的AI</value></data>
+  <data name="AIRequestsAreProcessedBy_1e40bcf" xml:space="preserve"><value>AI 请求由 ExcalidrawZ 云 AI 服务处理，并可能被转发到第三方模型提供商。</value></data>
+  <data name="AIRequestsAreProcessedOnline_9a63c5e" xml:space="preserve"><value>AI 请求在线处理。提示词、相关画布内容、工具调用及结果、所选模型和附加图片可能会发送给 ExcalidrawZ 及所选模型的提供商。</value></data>
+  <data name="AIService_6c8652a" xml:space="preserve"><value>云 AI 服务</value></data>
+  <data name="AISettings_377c481" xml:space="preserve"><value>AI 设置</value></data>
+  <data name="AISettings_a8e5e2c" xml:space="preserve"><value>AI 设置</value></data>
+  <data name="AIUsageFiles" xml:space="preserve"><value>文件</value></data>
+  <data name="AIUsageGauge_1.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>剩余的 AI 积分</value></data>
+  <data name="AIUsageGauge_RemainingLabel.Text" xml:space="preserve"><value>加载中...</value></data>
+  <data name="AIUsageGrouping" xml:space="preserve"><value>活动视图</value></data>
+  <data name="AIUsageRecent" xml:space="preserve"><value>最近</value></data>
+  <data name="AIUsage_c597138" xml:space="preserve"><value>AI 使用量</value></data>
+  <data name="ANativeWindowsHome_0d46621" xml:space="preserve"><value>原生 Windows 主页</value></data>
+  <data name="ANewRecoveryKeyWill_4c91067" xml:space="preserve"><value>新恢复密钥将替换已解锁绘图、受保护历史记录和加密备份所用的密钥。请先保存新密钥，然后再继续。</value></data>
+  <data name="Aa_81acaaf" xml:space="preserve"><value>Aa</value></data>
+  <data name="About" xml:space="preserve"><value>关于 ExcalidrawZ</value></data>
+  <data name="AboutMCPServices_24bffaa" xml:space="preserve"><value>关于 MCP 服务</value></data>
+  <data name="About_4efca0d" xml:space="preserve"><value>关于</value></data>
+  <data name="AccountConnection_556c90d" xml:space="preserve"><value>账号连接</value></data>
+  <data name="AccountID_919bb4c" xml:space="preserve"><value>帐户 ID</value></data>
+  <data name="Account_7e1b0d5" xml:space="preserve"><value>帐户</value></data>
+  <data name="ActionGotIt" xml:space="preserve"><value>知道了</value></data>
+  <data name="ActionOkay" xml:space="preserve"><value>确定</value></data>
+  <data name="ActionSelect" xml:space="preserve"><value>选择</value></data>
+  <data name="ActionsFor_2225766" xml:space="preserve"><value>操作对象 </value></data>
+  <data name="ActiveDrawingTool_cc5be75" xml:space="preserve"><value>活动工具</value></data>
+  <data name="Activity_38da150" xml:space="preserve"><value>活动</value></data>
+  <data name="ActualSize" xml:space="preserve"><value>实际大小</value></data>
+  <data name="AddFonts_420422d" xml:space="preserve"><value>添加字体</value></data>
+  <data name="AddFunction_29c76eb" xml:space="preserve"><value>添加函数</value></data>
+  <data name="AddStorage" xml:space="preserve"><value>添加存储</value></data>
+  <data name="AddToCanvasCtrlEnter_363680b" xml:space="preserve"><value>添加到画布 (Ctrl+Enter)</value></data>
+  <data name="AddToCanvas_f648741" xml:space="preserve"><value>添加到画布</value></data>
+  <data name="AddYourCustomFontsHere_7aa766d" xml:space="preserve"><value>在此添加您的自定义字体...</value></data>
+  <data name="AddedFonts_c3176c3" xml:space="preserve"><value>已添加字体</value></data>
+  <data name="AddedToCanvas_ac4a3a0" xml:space="preserve"><value>已添加 {0} 到画布</value></data>
+  <data name="AdjustElementsPositionShapesOr_869b865" xml:space="preserve"><value>调整元素、定位形状或重新设计现有绘图。</value></data>
+  <data name="Advanced_9f088db" xml:space="preserve"><value>高级</value></data>
+  <data name="AiChat" xml:space="preserve"><value>AI 聊天</value></data>
+  <data name="AiChatDescription" xml:space="preserve"><value>请 AI 阅读、解释和编辑您当前的画布。</value></data>
+  <data name="AiCompactContext" xml:space="preserve"><value>紧凑上下文</value></data>
+  <data name="AiImagesUnsupported" xml:space="preserve"><value>没有可用的 AI 模型可以读取图像。</value></data>
+  <data name="AiOptimizedByok" xml:space="preserve"><value>BYOK · 增强</value></data>
+  <data name="AiProposalApply" xml:space="preserve"><value>应用</value></data>
+  <data name="AiProposalTitle" xml:space="preserve"><value>AI 提案</value></data>
+  <data name="AiProviderSearch" xml:space="preserve"><value>联网搜索</value></data>
+  <data name="AiSearchBilling" xml:space="preserve"><value>此设置随连接保存。服务商可能额外收取搜索费用。关闭仅表示不添加此请求选项，无法关闭模型或服务本身自带的搜索能力。</value></data>
+  <data name="AiSearchCompatibility" xml:space="preserve"><value>联网搜索格式</value></data>
+  <data name="AiSwitchRouteConsent" xml:space="preserve"><value>提示词、相关画布内容、附件和工具结果会经由 ExcalidrawZ 发送至你的服务商。路由服务或自定义网关可能继续转发至其他模型服务商。BYOK 并非本地 AI 处理。</value></data>
+  <data name="AllItemsInRecentlyDeleted_bf6c0a5" xml:space="preserve"><value>“最近删除”中的所有项目都将被永久删除，包括其历史记录。</value></data>
+  <data name="AllSavedLibrariesWillBe_4e7082a" xml:space="preserve"><value>所有已保存的素材库都会被移除。此操作无法撤销。</value></data>
+  <data name="AllSlides_7759419" xml:space="preserve"><value>全部幻灯片</value></data>
+  <data name="AllowAIAndMCPAccess_97e2196" xml:space="preserve"><value>允许访问 AI 和 MCP</value></data>
+  <data name="AllowCanvasEdits_d89866b" xml:space="preserve"><value>允许编辑画布</value></data>
+  <data name="AllowExternalAIAppsTo_8920208" xml:space="preserve"><value>允许外部 AI 应用通过 MCP 连接到 ExcalidrawZ。</value></data>
+  <data name="AllowFileAccess_f7ff9f5" xml:space="preserve"><value>允许访问文件</value></data>
+  <data name="Allow_e213c16" xml:space="preserve"><value>允许</value></data>
+  <data name="AltR_8a18bdf" xml:space="preserve"><value>Alt+R</value></data>
+  <data name="AltS_5c56b56" xml:space="preserve"><value>Alt+S</value></data>
+  <data name="AltZ_773793b" xml:space="preserve"><value>Alt+Z</value></data>
+  <data name="Alt_5cd1aed" xml:space="preserve"><value>Alt+/</value></data>
+  <data name="AnAnnotationExportRequiresIts_b3c3a12" xml:space="preserve"><value>导出标注时必须包含捕获的桌面背景。</value></data>
+  <data name="AndEverythingInsideItCan_8d539ff" xml:space="preserve"><value>{0} 及其所有内容和历史记录、演示设置都可以从“最近删除”中恢复。</value></data>
+  <data name="AnnotateRegion" xml:space="preserve"><value>标注屏幕区域…</value></data>
+  <data name="AnnotateScreen" xml:space="preserve"><value>屏幕标注</value></data>
+  <data name="AnnotationArea" xml:space="preserve"><value>区域…</value></data>
+  <data name="AnnotationBalanced" xml:space="preserve"><value>均衡</value></data>
+  <data name="AnnotationCaptureRange" xml:space="preserve"><value>捕获范围</value></data>
+  <data name="AnnotationChooseDrawing" xml:space="preserve"><value>选择绘图…</value></data>
+  <data name="AnnotationClear" xml:space="preserve"><value>清除标注</value></data>
+  <data name="AnnotationClearButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>清除标注</value></data>
+  <data name="AnnotationClearButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>清除标注</value></data>
+  <data name="AnnotationClipboard" xml:space="preserve"><value>剪贴板</value></data>
+  <data name="AnnotationCompact" xml:space="preserve"><value>紧凑</value></data>
+  <data name="AnnotationDrag" xml:space="preserve"><value>拖动以移动工具栏</value></data>
+  <data name="AnnotationDragHandle.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>拖动以移动工具栏</value></data>
+  <data name="AnnotationEditable" xml:space="preserve"><value>源文件 · 可编辑绘图</value></data>
+  <data name="AnnotationError.Title" xml:space="preserve"><value>无法完成屏幕标注</value></data>
+  <data name="AnnotationExit" xml:space="preserve"><value>退出屏幕标注</value></data>
+  <data name="AnnotationExitButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>退出屏幕标注</value></data>
+  <data name="AnnotationExitButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>退出屏幕标注 (Esc)</value></data>
+  <data name="AnnotationExitShortcut" xml:space="preserve"><value>退出屏幕标注 (Esc)</value></data>
+  <data name="AnnotationFailed" xml:space="preserve"><value>无法完成屏幕标注</value></data>
+  <data name="AnnotationFreeze" xml:space="preserve"><value>冻结屏幕</value></data>
+  <data name="AnnotationFreezeButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>冻结屏幕</value></data>
+  <data name="AnnotationFreezeButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>冻结屏幕</value></data>
+  <data name="AnnotationFullScreen" xml:space="preserve"><value>全屏</value></data>
+  <data name="AnnotationLiveScreen" xml:space="preserve"><value>实时屏幕</value></data>
+  <data name="AnnotationLocation" xml:space="preserve"><value>自定义位置…</value></data>
+  <data name="AnnotationLock" xml:space="preserve"><value>锁定工具</value></data>
+  <data name="AnnotationLockButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>锁定工具</value></data>
+  <data name="AnnotationLockButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>锁定工具 (Q)</value></data>
+  <data name="AnnotationLockShortcut" xml:space="preserve"><value>锁定工具 (Q)</value></data>
+  <data name="AnnotationNewFile" xml:space="preserve"><value>新建 Excalidraw 文件</value></data>
+  <data name="AnnotationOptions" xml:space="preserve"><value>选项</value></data>
+  <data name="AnnotationOptionsButton.Content" xml:space="preserve"><value>选项</value></data>
+  <data name="AnnotationOriginal" xml:space="preserve"><value>原始</value></data>
+  <data name="AnnotationQuality" xml:space="preserve"><value>图片质量</value></data>
+  <data name="AnnotationRaw" xml:space="preserve"><value>源文件</value></data>
+  <data name="AnnotationResume" xml:space="preserve"><value>恢复实时屏幕</value></data>
+  <data name="AnnotationRetryFailed" xml:space="preserve"><value>操作失败。请重试。</value></data>
+  <data name="AnnotationSaveButton.Content" xml:space="preserve"><value>保存</value></data>
+  <data name="AnnotationSaveTo" xml:space="preserve"><value>保存到</value></data>
+  <data name="AnnotationSavedCouldNotRefresh_27f4716" xml:space="preserve"><value>标注已保存，但无法刷新预览： </value></data>
+  <data name="AnnotationSavedCouldNotUpdate_52baebb" xml:space="preserve"><value>标注已保存，但无法更新文件历史记录： </value></data>
+  <data name="AnnotationSavedReopenTheDrawing_2198318" xml:space="preserve"><value>标注已保存。请重新打开绘图以刷新： </value></data>
+  <data name="AnnotationStatus" xml:space="preserve"><value>保存到{0}，格式为 {1}（{2}）</value></data>
+  <data name="Anonymous_e7a8aa2" xml:space="preserve"><value>匿名</value></data>
+  <data name="AppAndCanvasAppearanceFolders_8104ae5" xml:space="preserve"><value>应用和画布外观、文件夹与帮助</value></data>
+  <data name="AppAppearance_46821f0" xml:space="preserve"><value>App外观</value></data>
+  <data name="AppLocale" xml:space="preserve"><value>zh-Hans</value></data>
+  <data name="AppStore_c4424d1" xml:space="preserve"><value>App Store</value></data>
+  <data name="Appearance" xml:space="preserve"><value>外观</value></data>
+  <data name="ApplyDrawingChanges_5408d4b" xml:space="preserve"><value>应用绘图更改？</value></data>
+  <data name="Apply_31e392d" xml:space="preserve"><value>应用</value></data>
+  <data name="Architect_861eea3" xml:space="preserve"><value>建筑师</value></data>
+  <data name="Archive" xml:space="preserve"><value>归档</value></data>
+  <data name="ArchiveCollectsTheDrawingsStored_74a7fd6" xml:space="preserve"><value>存档会收集本地素材库中的绘图，并将它们一并导出到文件夹。</value></data>
+  <data name="ArchiveSavedTo_58fdc06" xml:space="preserve"><value>存档已保存到 {0}</value></data>
+  <data name="ArchiveYourLibrary_6c3daec" xml:space="preserve"><value>归档所有数据库文件</value></data>
+  <data name="AreYouSureToDelete_09dcf7c" xml:space="preserve"><value>您确定要删除 {0} 分组吗？</value></data>
+  <data name="AreYouSureYouWant_87864e4" xml:space="preserve"><value>您确定要永久删除回收站中的项目吗？</value></data>
+  <data name="ArrangeFramesIntoSlidesChoose_8412282" xml:space="preserve"><value>将画框编排为幻灯片、设置转场，并直接从画布开始演示。</value></data>
+  <data name="ArrowBinding_78a5ba1" xml:space="preserve"><value>箭头绑定</value></data>
+  <data name="ArrowType_992aae7" xml:space="preserve"><value>箭头类型</value></data>
+  <data name="Arrowheads_2d5a31e" xml:space="preserve"><value>端点</value></data>
+  <data name="Artist_1d3981b" xml:space="preserve"><value>艺术家</value></data>
+  <data name="AskEditGenerate_2152931" xml:space="preserve"><value>提问、编辑、生成。</value></data>
+  <data name="AskEditGenerate_e5e66ad" xml:space="preserve"><value>提问、编辑、生成。</value></data>
+  <data name="AttachCanvas_a67546c" xml:space="preserve"><value>附加画布</value></data>
+  <data name="AttachImage_2eacc5e" xml:space="preserve"><value>图片</value></data>
+  <data name="AttachUpToFourImages_eac0293" xml:space="preserve"><value>每条消息最多附加四张图像。</value></data>
+  <data name="AttachedImageCount" xml:space="preserve"><value>已附加图像：{0}</value></data>
+  <data name="Authorized_431cc27" xml:space="preserve"><value> 已授权</value></data>
+  <data name="AutomaticBackupCouldNotComplete_4de5e85" xml:space="preserve"><value>自动备份未能完成： </value></data>
+  <data name="AutomaticUpdatesAreNotAvailable_7b7504a" xml:space="preserve"><value>此 Windows 版本暂不支持自动更新。</value></data>
+  <data name="Automatic_d461a49" xml:space="preserve"><value>自动</value></data>
+  <data name="AutomaticallyCheckForUpdates_409e6a1" xml:space="preserve"><value>自动检查更新</value></data>
+  <data name="AvailableInAFutureUpdate_1aed198" xml:space="preserve"><value>将在后续版本中提供。</value></data>
+  <data name="AvailableWithStarterOrHigher_14d9ba1" xml:space="preserve"><value>Starter 或更高版本可用。</value></data>
+  <data name="Axis_118ae97" xml:space="preserve"><value> 轴 </value></data>
+  <data name="Axis_f721008" xml:space="preserve"><value> 轴</value></data>
+  <data name="Back" xml:space="preserve"><value>返回</value></data>
+  <data name="BackAltLeft_4ae57f8" xml:space="preserve"><value>返回 (Alt+Left)</value></data>
+  <data name="BackToWindowsHello_6233294" xml:space="preserve"><value>返回 Windows Hello</value></data>
+  <data name="Background_ea2b8a8" xml:space="preserve"><value>背景</value></data>
+  <data name="BackupActions_958a817" xml:space="preserve"><value>备份操作</value></data>
+  <data name="BackupChooseDate" xml:space="preserve"><value>选择日期即可浏览文件夹、预览绘图或恢复副本。</value></data>
+  <data name="BackupChoosePreview" xml:space="preserve"><value>选择此快照中的绘图，即可预览并恢复副本。</value></data>
+  <data name="BackupChooseSnapshot" xml:space="preserve"><value>选择一个备份快照</value></data>
+  <data name="BackupContents" xml:space="preserve"><value>内容</value></data>
+  <data name="BackupDailySnapshots" xml:space="preserve"><value>每日快照</value></data>
+  <data name="BackupDailySnapshotsDescription" xml:space="preserve"><value>ExcalidrawZ 运行时会自动备份，保留早期版本。</value></data>
+  <data name="BackupDates_6c91a3e" xml:space="preserve"><value>备份日期</value></data>
+  <data name="BackupDrawingPreview_315ed98" xml:space="preserve"><value>备份绘图预览</value></data>
+  <data name="BackupEmptyDescription" xml:space="preserve"><value>已保存的快照会自动显示在这里。</value></data>
+  <data name="BackupEmptyTitle" xml:space="preserve"><value>暂无备份</value></data>
+  <data name="BackupFileCount" xml:space="preserve"><value>文件：{0:N0}</value></data>
+  <data name="BackupFiles_045b38a" xml:space="preserve"><value>备份文件</value></data>
+  <data name="BackupLockedExplanation" xml:space="preserve"><value>使用 Windows Hello 解锁此预览。备份仍保持加密。</value></data>
+  <data name="BackupLockedTitle" xml:space="preserve"><value>此备份已锁定</value></data>
+  <data name="BackupRestoreCopy" xml:space="preserve"><value>恢复副本</value></data>
+  <data name="BackupRestoreSeparateCopy" xml:space="preserve"><value>恢复为独立副本</value></data>
+  <data name="BackupRestoreSeparateCopyDescription" xml:space="preserve"><value>恢复文件时会保留当前绘图。</value></data>
+  <data name="BackupSnapshotTime" xml:space="preserve"><value>快照时间：{0}</value></data>
+  <data name="BackupTotalSize" xml:space="preserve"><value>总大小</value></data>
+  <data name="Backups_3334fee" xml:space="preserve"><value>备份</value></data>
+  <data name="BilledMonthly_69ea677" xml:space="preserve"><value>按月计费</value></data>
+  <data name="BilledMonthly_c2c6407" xml:space="preserve"><value>{0} 按月计费</value></data>
+  <data name="BilledYearly_3e1e3a3" xml:space="preserve"><value>按年计费</value></data>
+  <data name="BilledYearly_62793da" xml:space="preserve"><value>{0} 按年计费</value></data>
+  <data name="BlankRoom_8256c1f" xml:space="preserve"><value>创建空房间</value></data>
+  <data name="BlockedExternalNavigation_4fde1dc" xml:space="preserve"><value>已阻止外部导航：{0}</value></data>
+  <data name="BlueBackground_9f81a7d" xml:space="preserve"><value>蓝色背景</value></data>
+  <data name="Bold_94fee62" xml:space="preserve"><value>粗</value></data>
+  <data name="BronzeBackground_9ca5b11" xml:space="preserve"><value>铜色背景</value></data>
+  <data name="BrowseExcalidrawLibraries_ea7cd3a" xml:space="preserve"><value>Excalidraw 库</value></data>
+  <data name="BrowseExportAndManageLibrary_e2e6d0c" xml:space="preserve"><value>浏览、导出和管理备份</value></data>
+  <data name="BrowseFilesLibraries_7a57dad" xml:space="preserve"><value>浏览文件和库</value></data>
+  <data name="BrowseRecentDrawingsOrganizeGroups_b92ed73" xml:space="preserve"><value>在 Windows 11 界面中浏览最近的绘图、整理分组，并管理已连接的位置。</value></data>
+  <data name="Browse_93c6b66" xml:space="preserve"><value>浏览</value></data>
+  <data name="Build_bdd254b" xml:space="preserve"><value>构建数</value></data>
+  <data name="ByokAddConnection" xml:space="preserve"><value>添加连接</value></data>
+  <data name="ByokBaseUrl" xml:space="preserve"><value>URL</value></data>
+  <data name="ByokChooseModel" xml:space="preserve"><value>选择模型</value></data>
+  <data name="ByokConnectionName" xml:space="preserve"><value>名称</value></data>
+  <data name="ByokConnectionsTitle" xml:space="preserve"><value>连接</value></data>
+  <data name="ByokCustomConnection" xml:space="preserve"><value>自定义</value></data>
+  <data name="ByokDirectConsentData" xml:space="preserve"><value>你的消息、附件及允许访问的画布内容将直接发送给服务商。Basic 模式不经过 ExcalidrawZ 的 AI 服务器。</value></data>
+  <data name="ByokDirectNoCredits" xml:space="preserve"><value>模型用量由服务商计费。Basic 模式无需 ExcalidrawZ AI 订阅或积分。</value></data>
+  <data name="ByokIntegrationTitle" xml:space="preserve"><value>集成方式</value></data>
+  <data name="ByokKeyPlaceholder" xml:space="preserve"><value>API 密钥</value></data>
+  <data name="ByokMissingKey" xml:space="preserve"><value>请在设置 → AI 中为当前连接添加 API 密钥。</value></data>
+  <data name="ByokModelBillingNote" xml:space="preserve"><value>由你的 AI 服务商账户计费</value></data>
+  <data name="ByokModelDiscoveryEnabled" xml:space="preserve"><value>获取模型列表</value></data>
+  <data name="ByokModelId" xml:space="preserve"><value>模型 ID</value></data>
+  <data name="ByokProvider" xml:space="preserve"><value>服务商</value></data>
+  <data name="ByokRemoveConnection" xml:space="preserve"><value>移除连接</value></data>
+  <data name="ByokServiceUnavailable" xml:space="preserve"><value>自带密钥服务暂不可用，请稍后重试。</value></data>
+  <data name="Cancel" xml:space="preserve"><value>取消</value></data>
+  <data name="CanvasBackground_03fe531" xml:space="preserve"><value>画布背景</value></data>
+  <data name="CanvasBridgeReady_b39c8c8" xml:space="preserve"><value>画布桥接已就绪</value></data>
+  <data name="CanvasEditsHaveNotBeen_62c8171" xml:space="preserve"><value>此对话尚未启用画布编辑。</value></data>
+  <data name="CanvasError_87db054" xml:space="preserve"><value>画布错误：{0}</value></data>
+  <data name="CanvasExport.Label" xml:space="preserve"><value>导出</value></data>
+  <data name="CanvasExport.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>导出绘图</value></data>
+  <data name="CanvasExport.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>导出 (Ctrl+Shift+S)</value></data>
+  <data name="CanvasIsStillStarting_8f54223" xml:space="preserve"><value>画布仍在启动</value></data>
+  <data name="CanvasLocale" xml:space="preserve"><value>zh-CN</value></data>
+  <data name="CanvasPreferences_0e8cf26" xml:space="preserve"><value>画布首选项</value></data>
+  <data name="CanvasShapeProperties_dffa055" xml:space="preserve"><value>画布与形状属性</value></data>
+  <data name="CanvasStartupFailed_30c0922" xml:space="preserve"><value>画布启动失败：{0}</value></data>
+  <data name="CanvasTool_arrow.Label" xml:space="preserve"><value>箭头</value></data>
+  <data name="CanvasTool_arrow.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>箭头 (A)</value></data>
+  <data name="CanvasTool_diamond.Label" xml:space="preserve"><value>菱形</value></data>
+  <data name="CanvasTool_diamond.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>菱形 (D)</value></data>
+  <data name="CanvasTool_ellipse.Label" xml:space="preserve"><value>圆形</value></data>
+  <data name="CanvasTool_ellipse.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>圆形 (O)</value></data>
+  <data name="CanvasTool_embeddable.Label" xml:space="preserve"><value>嵌入网页</value></data>
+  <data name="CanvasTool_embeddable.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>嵌入网页</value></data>
+  <data name="CanvasTool_eraser.Label" xml:space="preserve"><value>橡皮擦</value></data>
+  <data name="CanvasTool_eraser.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>橡皮擦 (E)</value></data>
+  <data name="CanvasTool_frame.Label" xml:space="preserve"><value>画框</value></data>
+  <data name="CanvasTool_frame.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>画框 (F)</value></data>
+  <data name="CanvasTool_freedraw.Label" xml:space="preserve"><value>绘制</value></data>
+  <data name="CanvasTool_freedraw.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>绘制 (P)</value></data>
+  <data name="CanvasTool_hand.Label" xml:space="preserve"><value>抓手</value></data>
+  <data name="CanvasTool_hand.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>抓手 (H)</value></data>
+  <data name="CanvasTool_image.Label" xml:space="preserve"><value>图片</value></data>
+  <data name="CanvasTool_image.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>插入图片 (9)</value></data>
+  <data name="CanvasTool_laser.Label" xml:space="preserve"><value>激光指针</value></data>
+  <data name="CanvasTool_laser.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>激光指针 (K)</value></data>
+  <data name="CanvasTool_lasso.Label" xml:space="preserve"><value>套索选择</value></data>
+  <data name="CanvasTool_lasso.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>套索选择</value></data>
+  <data name="CanvasTool_line.Label" xml:space="preserve"><value>线条</value></data>
+  <data name="CanvasTool_line.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>线条 (L)</value></data>
+  <data name="CanvasTool_magicframe.Label" xml:space="preserve"><value>魔法画框</value></data>
+  <data name="CanvasTool_magicframe.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>魔法画框</value></data>
+  <data name="CanvasTool_rectangle.Label" xml:space="preserve"><value>矩形</value></data>
+  <data name="CanvasTool_rectangle.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>矩形 (R)</value></data>
+  <data name="CanvasTool_selection.Label" xml:space="preserve"><value>选择</value></data>
+  <data name="CanvasTool_selection.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>选择 (V)</value></data>
+  <data name="CanvasTool_text.Label" xml:space="preserve"><value>文本</value></data>
+  <data name="CanvasTool_text.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>文本 (T)</value></data>
+  <data name="CaptureCurrentSettings_b1ffcf8" xml:space="preserve"><value>捕获当前设置</value></data>
+  <data name="CapturingScreen_2f77d34" xml:space="preserve"><value>正在捕获屏幕</value></data>
+  <data name="Cartoonist_a358aff" xml:space="preserve"><value>漫画家</value></data>
+  <data name="CaseSensitiveOff_5c07fd5" xml:space="preserve"><value>区分大小写（关闭）</value></data>
+  <data name="CaseSensitiveOn_dfba78e" xml:space="preserve"><value>区分大小写（开启）</value></data>
+  <data name="CaseSensitive_e124ba4" xml:space="preserve"><value>区分大小写</value></data>
+  <data name="Center_d946067" xml:space="preserve"><value>居中</value></data>
+  <data name="Change_c0bf75b" xml:space="preserve"><value>更改</value></data>
+  <data name="ChangesCouldNotBeSaved_83d0bab" xml:space="preserve"><value>无法保存更改。绘图仍被遮盖，系统将重试锁定。</value></data>
+  <data name="CheckForUpdates_f26f327" xml:space="preserve"><value>检查更新...</value></data>
+  <data name="CheckingCloudFiles_54a80d5" xml:space="preserve"><value>正在检查云端状态…</value></data>
+  <data name="CheckpointRestored_eceb1cc" xml:space="preserve"><value>检查点已恢复</value></data>
+  <data name="Chocoford_dc3a724" xml:space="preserve"><value>Chocoford</value></data>
+  <data name="ChooseACloudFolder_1cbfd23" xml:space="preserve"><value>选择云端文件夹</value></data>
+  <data name="ChooseADifferentFileName_7507188" xml:space="preserve"><value>请选择其他文件名，以保留原绘图不变。</value></data>
+  <data name="ChooseADrawingFirst_3fad607" xml:space="preserve"><value>请先选择一个绘图。</value></data>
+  <data name="ChooseADrawingToCopy_37d179d" xml:space="preserve"><value>选择要复制到新房间的绘图。</value></data>
+  <data name="ChooseAFolderInThe_b988f6d" xml:space="preserve"><value>请选择同一云存储连接中的文件夹。</value></data>
+  <data name="ChooseALibrarySmallerThan_1fcdb8c" xml:space="preserve"><value>请选择小于 32 MB 的素材库。</value></data>
+  <data name="ChooseAStartingCanvasFor_17128e7" xml:space="preserve"><value>选择房间的初始画布。</value></data>
+  <data name="ChooseAVersionToKeep_cde9e83" xml:space="preserve"><value>选择版本</value></data>
+  <data name="ChooseAnAIServiceBYOK_07d2ac4" xml:space="preserve"><value>选择 AI 服务。即将推出自带密钥（BYOK）支持。</value></data>
+  <data name="ChooseAnImageNoLarger_8bb24a4" xml:space="preserve"><value>请选择不超过 32 MB 的图像。</value></data>
+  <data name="ChooseFiles" xml:space="preserve"><value>选择文件…</value></data>
+  <data name="ChooseFolder" xml:space="preserve"><value>选择文件夹…</value></data>
+  <data name="ChooseImagesNoLargerThan_e6f4ee2" xml:space="preserve"><value>请选择单张不超过 20 MB 的图像。</value></data>
+  <data name="ChooseImagesSmallerThanMB_3833f81" xml:space="preserve"><value>请选择小于 8 MB 的图像。</value></data>
+  <data name="ChooseImagesTotalingNoMore_589e9df" xml:space="preserve"><value>请选择总大小不超过 32 MB 的图像。</value></data>
+  <data name="ChooseProvider_c95521b" xml:space="preserve"><value>选择服务提供商</value></data>
+  <data name="ChooseTheDefaultsAIChat_510ec41" xml:space="preserve"><value>选择AI聊天在开始或重新生成对话时使用的默认值。</value></data>
+  <data name="ChooseUpToImagesAt_21c2113" xml:space="preserve"><value>一次最多选择 20 张图像。</value></data>
+  <data name="ChoosingADrawing_be2315d" xml:space="preserve"><value>正在选择绘图…</value></data>
+  <data name="ChoosingCaptureRange_6fee3f9" xml:space="preserve"><value>正在选择捕获范围…</value></data>
+  <data name="ClaudeDesktopAPPDATAClaudeClaude_1e14c20" xml:space="preserve"><value>Claude Desktop：%APPDATA%\Claude\claude_desktop_config.json。需要 Node.js 才能使用 mcp-remote。保存后请重启 Claude。</value></data>
+  <data name="CleanUp_650917c" xml:space="preserve"><value>清理</value></data>
+  <data name="ClearChat_10a9a81" xml:space="preserve"><value>清除聊天</value></data>
+  <data name="ClearSearch_3b7ea51" xml:space="preserve"><value>清除搜索</value></data>
+  <data name="Clear_83b12c2" xml:space="preserve"><value>清除</value></data>
+  <data name="ClearingAnnotations_bab1ae1" xml:space="preserve"><value>正在清除标注…</value></data>
+  <data name="Close" xml:space="preserve"><value>关闭</value></data>
+  <data name="CloseAll_5d1552a" xml:space="preserve"><value>关闭所有文件</value></data>
+  <data name="CloseDrawing" xml:space="preserve"><value>关闭绘图</value></data>
+  <data name="CloseEsc_961b2a0" xml:space="preserve"><value>关闭 (Esc)</value></data>
+  <data name="CloseMediaDetails_1e5088f" xml:space="preserve"><value>关闭媒体详情</value></data>
+  <data name="CloseTemporaryFiles_6585dc2" xml:space="preserve"><value>关闭所有文件</value></data>
+  <data name="CloseWindow_8b9de9c" xml:space="preserve"><value>关闭</value></data>
+  <data name="CloudConflictResolved_802bb83" xml:space="preserve"><value>已解决云同步冲突</value></data>
+  <data name="CloudConnectionsCouldNotBe_7562b8a" xml:space="preserve"><value>无法恢复云存储连接。</value></data>
+  <data name="CloudDrawingsNeedAVersion_745fc0e" xml:space="preserve"><value>有 {0} 个云端绘图需要选择版本。打开绘图即可检查。</value></data>
+  <data name="CloudFolderPickerView_1.Text" xml:space="preserve"><value>选择云端文件夹</value></data>
+  <data name="CloudFolderPickerView_2.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>关闭</value></data>
+  <data name="CloudFolderPickerView_2.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>关闭 (Esc)</value></data>
+  <data name="CloudFolderPickerView_3.Text" xml:space="preserve"><value>没有文件夹</value></data>
+  <data name="CloudFolderPickerView_4.Text" xml:space="preserve"><value>选择当前文件夹，或返回上一级。</value></data>
+  <data name="CloudFolderPickerView_5.Content" xml:space="preserve"><value>取消</value></data>
+  <data name="CloudFolderPickerView_BackButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>返回</value></data>
+  <data name="CloudFolderPickerView_BackButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>返回</value></data>
+  <data name="CloudFolderPickerView_CurrentPath.Text" xml:space="preserve"><value>根目录</value></data>
+  <data name="CloudFolderPickerView_FolderList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>云端文件夹</value></data>
+  <data name="CloudFolderPickerView_LoadingRing.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>正在加载文件夹</value></data>
+  <data name="CloudFolderPickerView_SelectButton.Content" xml:space="preserve"><value>选择文件夹</value></data>
+  <data name="CloudFolders_1a0a715" xml:space="preserve"><value>云端文件夹</value></data>
+  <data name="CloudOriginalAccountUnavailable" xml:space="preserve"><value>无法验证原云盘账号。本地文件已保留。如需使用其他账号，请关联新文件夹。</value></data>
+  <data name="CloudProvider_a09b04b" xml:space="preserve"><value>云存储服务</value></data>
+  <data name="CloudReconnectSameAccount" xml:space="preserve"><value>请使用原来的 {0} 账号登录，以重新连接此文件夹。</value></data>
+  <data name="CloudStorageAccountsAndConnections_015a245" xml:space="preserve"><value>云存储账号与连接</value></data>
+  <data name="CloudStorage_9644abb" xml:space="preserve"><value>云存储</value></data>
+  <data name="CloudSyncSetupView_1.Text" xml:space="preserve"><value>云同步</value></data>
+  <data name="CloudSyncSetupView_10.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>iCloud 云盘</value></data>
+  <data name="CloudSyncSetupView_11.Text" xml:space="preserve"><value>iCloud 云盘</value></data>
+  <data name="CloudSyncSetupView_12.Text" xml:space="preserve"><value>使用 Windows 版 iCloud。</value></data>
+  <data name="CloudSyncSetupView_13.Text" xml:space="preserve"><value>云同步推出前，文件保存在此设备上。</value></data>
+  <data name="CloudSyncSetupView_14.Content" xml:space="preserve"><value>关闭</value></data>
+  <data name="CloudSyncSetupView_15.Content" xml:space="preserve"><value>敬请期待</value></data>
+  <data name="CloudSyncSetupView_2.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>关闭</value></data>
+  <data name="CloudSyncSetupView_2.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>关闭 (Esc)</value></data>
+  <data name="CloudSyncSetupView_3.Text" xml:space="preserve"><value>在多台设备上访问「我的文件」。</value></data>
+  <data name="CloudSyncSetupView_4.Text" xml:space="preserve"><value>启用云同步</value></data>
+  <data name="CloudSyncSetupView_5.Text" xml:space="preserve"><value>将在后续版本中提供。</value></data>
+  <data name="CloudSyncSetupView_6.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>启用云同步</value></data>
+  <data name="CloudSyncSetupView_7.Header" xml:space="preserve"><value>云存储服务</value></data>
+  <data name="CloudSyncSetupView_7.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>云存储服务</value></data>
+  <data name="CloudSyncSetupView_8.Text" xml:space="preserve"><value>使用 OneDrive 文件夹。</value></data>
+  <data name="CloudSyncSetupView_9.Text" xml:space="preserve"><value>使用 Dropbox 文件夹。</value></data>
+  <data name="CloudSync_133e3a8" xml:space="preserve"><value>云同步…</value></data>
+  <data name="CloudSync_b656469" xml:space="preserve"><value>云同步</value></data>
+  <data name="Code_340f463" xml:space="preserve"><value>代码</value></data>
+  <data name="CodexUSERPROFILECodexConfigToml_8f39e33" xml:space="preserve"><value>Codex：%USERPROFILE%\.codex\config.toml</value></data>
+  <data name="Collaboration" xml:space="preserve"><value>协作</value></data>
+  <data name="CollaborationNavigation.Content" xml:space="preserve"><value>协作</value></data>
+  <data name="ComingSoonYourFilesAre_b8a1a74" xml:space="preserve"><value>即将推出。文件目前存储在此设备上。</value></data>
+  <data name="ComingSoon_4f7d640" xml:space="preserve"><value>敬请期待</value></data>
+  <data name="CompareStarterProAndMax_ffc802e" xml:space="preserve"><value>比较 Starter、Pro 和 Max 方案。</value></data>
+  <data name="CompleteSignInInYour_e9cea8d" xml:space="preserve"><value>请在浏览器中完成登录。授权完成后，ExcalidrawZ 会返回此处。</value></data>
+  <data name="ConflictCopiesSaved_c556fe8" xml:space="preserve"><value>已保存冲突副本</value></data>
+  <data name="ConnectACloudStorageProvider_bf62de2" xml:space="preserve"><value>在侧边栏的「已连接的位置」中添加云存储服务。</value></data>
+  <data name="ConnectANewWebDAVFolder_7fdcf9f" xml:space="preserve"><value>请连接新的 WebDAV 文件夹，以更改服务器或账号。</value></data>
+  <data name="ConnectCompatibleMCPClientsUsing_1ad2761" xml:space="preserve"><value>使用 ExcalidrawZ 的本地 HTTP 服务器连接兼容的 MCP 客户端。</value></data>
+  <data name="ConnectTheAIServiceFirst_8b427fd" xml:space="preserve"><value>请先连接 AI 服务。</value></data>
+  <data name="ConnectWebDAV_30e87f0" xml:space="preserve"><value>连接 WebDAV</value></data>
+  <data name="Connect_1a2303e" xml:space="preserve"><value>连接</value></data>
+  <data name="Connect_3b887c9" xml:space="preserve"><value>连接</value></data>
+  <data name="ConnectedAccounts_2fc385c" xml:space="preserve"><value>已连接的帐户</value></data>
+  <data name="Connecting_5f04ae9" xml:space="preserve"><value>正在连接</value></data>
+  <data name="ConnectionCancelled_5f24f65" xml:space="preserve"><value>连接已取消</value></data>
+  <data name="Constant_8ab253e" xml:space="preserve"><value>恒定</value></data>
+  <data name="Continue_31fbef1" xml:space="preserve"><value>继续</value></data>
+  <data name="Conversation_ccca181" xml:space="preserve"><value>对话</value></data>
+  <data name="Conversations_1d432f5" xml:space="preserve"><value>对话</value></data>
+  <data name="Copied" xml:space="preserve"><value>已复制</value></data>
+  <data name="Copied_8d525e5" xml:space="preserve"><value>已复制</value></data>
+  <data name="Copy" xml:space="preserve"><value>复制</value></data>
+  <data name="CopyAnExistingDrawingInto_ae8810a" xml:space="preserve"><value>将已有绘图复制到新房间。</value></data>
+  <data name="CopyAnImageToThe_3fcd254" xml:space="preserve"><value>请先将图像复制到剪贴板。</value></data>
+  <data name="CopyConfiguration_6bb07de" xml:space="preserve"><value>复制配置</value></data>
+  <data name="CopyDetails_ec7ee28" xml:space="preserve"><value>复制详情</value></data>
+  <data name="CopyInvitationLink_641dce4" xml:space="preserve"><value>复制邀请链接</value></data>
+  <data name="CopyRecoveryKey_f735250" xml:space="preserve"><value>复制恢复密钥</value></data>
+  <data name="CopyingToClipboard_ce83782" xml:space="preserve"><value>正在复制到剪贴板</value></data>
+  <data name="CouldNotGenerateThePDF_0ccde62" xml:space="preserve"><value>无法生成 PDF：绘图页面无法加载（{0}）。</value></data>
+  <data name="CouldNotGenerateThePDF_8c17b13" xml:space="preserve"><value>无法在 {0} 时生成 PDF：{1}</value></data>
+  <data name="CouldNotInsertContent_00baf3d" xml:space="preserve"><value>无法插入内容</value></data>
+  <data name="CouldNotInsertImages_eee0636" xml:space="preserve"><value>无法插入图像： </value></data>
+  <data name="CouldNotLoadFileHistory_6801df6" xml:space="preserve"><value>无法加载文件历史记录：{0}</value></data>
+  <data name="CouldNotLoadLibrary_79bd0d7" xml:space="preserve"><value>无法加载素材库</value></data>
+  <data name="CouldNotLoadPresentation_1552853" xml:space="preserve"><value>无法加载演示：{0}</value></data>
+  <data name="CouldNotLoadPresentation_c7bb8eb" xml:space="preserve"><value>无法加载演示</value></data>
+  <data name="CouldNotLoadThePDF_708d197" xml:space="preserve"><value>无法加载 PDF。 </value></data>
+  <data name="CouldNotLoadTheSaved_eda139b" xml:space="preserve"><value>无法加载已保存的素材库：{0}</value></data>
+  <data name="CouldNotOpenFolder_8f6c587" xml:space="preserve"><value>无法打开文件夹</value></data>
+  <data name="CouldNotOpenPDF_f55236d" xml:space="preserve"><value>无法打开 PDF： </value></data>
+  <data name="CouldNotSavePresentationSettings_4bf6181" xml:space="preserve"><value>无法保存演示设置：{0}</value></data>
+  <data name="CouldNotSavePresentationSettings_d6da7ed" xml:space="preserve"><value>无法保存演示设置</value></data>
+  <data name="CouldNotStartTheLibrary_50068f3" xml:space="preserve"><value>无法启动素材库拖动：{0}</value></data>
+  <data name="CouldnTCreateTheFile_4f66685" xml:space="preserve"><value>无法创建文件</value></data>
+  <data name="CouldnTCreateTheGroup_a7b8b8d" xml:space="preserve"><value>无法创建分组</value></data>
+  <data name="CouldnTCreateTheRoom_04403f2" xml:space="preserve"><value>无法创建房间</value></data>
+  <data name="CouldnTDeleteTheFile_d1dd10a" xml:space="preserve"><value>无法删除文件</value></data>
+  <data name="CouldnTDeleteTheGroup_89573c4" xml:space="preserve"><value>无法删除分组</value></data>
+  <data name="CouldnTDuplicateTheFile_8e0abc8" xml:space="preserve"><value>无法复制文件</value></data>
+  <data name="CouldnTEnterTheRoom_4805dc8" xml:space="preserve"><value>无法进入房间</value></data>
+  <data name="CouldnTFinishCopying_51ee049" xml:space="preserve"><value>无法完成复制</value></data>
+  <data name="CouldnTImportTheDropped_b806899" xml:space="preserve"><value>无法导入拖入的文件</value></data>
+  <data name="CouldnTImportTheFiles_b40118d" xml:space="preserve"><value>无法导入文件</value></data>
+  <data name="CouldnTImportTheFolder_f6ff62f" xml:space="preserve"><value>无法导入文件夹</value></data>
+  <data name="CouldnTLocateTheDrawing_103126d" xml:space="preserve"><value>无法在侧边栏中找到该绘图：{0}</value></data>
+  <data name="CouldnTMoveTheFile_08aed8e" xml:space="preserve"><value>无法移动文件</value></data>
+  <data name="CouldnTOpenTheDrawing_6505004" xml:space="preserve"><value>无法打开绘图</value></data>
+  <data name="CouldnTOpenTheItem_603fe49" xml:space="preserve"><value>无法打开此项目</value></data>
+  <data name="CouldnTOpenTheLocal_650003b" xml:space="preserve"><value>无法打开本地文件夹</value></data>
+  <data name="CouldnTRead_274dab7" xml:space="preserve"><value>无法读取 {0}：{1}</value></data>
+  <data name="CouldnTRefreshTheLocal_ecb7e06" xml:space="preserve"><value>无法刷新本地文件夹索引：{0}</value></data>
+  <data name="CouldnTRenameTheFile_7898d0f" xml:space="preserve"><value>无法重命名文件</value></data>
+  <data name="CouldnTRenameTheGroup_8cdeb13" xml:space="preserve"><value>无法重命名分组</value></data>
+  <data name="CouldnTReorderTheFile_16e97ad" xml:space="preserve"><value>无法调整文件顺序</value></data>
+  <data name="CouldnTRestoreLocalFolders_3869ff8" xml:space="preserve"><value>无法恢复本地文件夹：{0}</value></data>
+  <data name="CouldnTSaveLocalFolders_8059b3d" xml:space="preserve"><value>无法保存本地文件夹，因为无法读取已保存的索引。原索引已保留。</value></data>
+  <data name="CouldnTSaveLocalFolders_f94ceeb" xml:space="preserve"><value>无法保存本地文件夹：{0}</value></data>
+  <data name="CouldnTStartScreenAnnotation_3206949" xml:space="preserve"><value>无法启动屏幕标注</value></data>
+  <data name="CouldnTStartTheCanvas_6dcf411" xml:space="preserve"><value>无法启动画布</value></data>
+  <data name="CouldnTSyncThisCloud_677bef3" xml:space="preserve"><value>无法同步此云端文件夹。</value></data>
+  <data name="CreateABlankEndTo_ba27a02" xml:space="preserve"><value>创建启用端到端加密的空白协作房间。</value></data>
+  <data name="CreateANewRoom_126683b" xml:space="preserve"><value>创建新房间</value></data>
+  <data name="CreateCollaborationRoomChoiceView_1.Text" xml:space="preserve"><value>创建新房间</value></data>
+  <data name="CreateCollaborationRoomChoiceView_2.Text" xml:space="preserve"><value>选择房间的初始画布。</value></data>
+  <data name="CreateCollaborationRoomChoiceView_3.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>关闭</value></data>
+  <data name="CreateCollaborationRoomChoiceView_3.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>关闭 (Esc)</value></data>
+  <data name="CreateCollaborationRoomChoiceView_4.Text" xml:space="preserve"><value>创建空房间</value></data>
+  <data name="CreateCollaborationRoomChoiceView_5.Text" xml:space="preserve"><value>从空白画布开始。</value></data>
+  <data name="CreateCollaborationRoomChoiceView_6.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.HelpText" xml:space="preserve"><value>将已有绘图复制到新房间。</value></data>
+  <data name="CreateCollaborationRoomChoiceView_6.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>从文件创建</value></data>
+  <data name="CreateCollaborationRoomChoiceView_7.Text" xml:space="preserve"><value>从文件创建</value></data>
+  <data name="CreateCollaborationRoomChoiceView_8.Text" xml:space="preserve"><value>将已有绘图复制到新房间。</value></data>
+  <data name="CreateCollaborationRoomChoiceView_BlankRoomButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.HelpText" xml:space="preserve"><value>从空白画布开始。</value></data>
+  <data name="CreateCollaborationRoomChoiceView_BlankRoomButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>创建空房间</value></data>
+  <data name="CreateCollaborationRoomDialogContent_1.Text" xml:space="preserve"><value>创建启用端到端加密的空白协作房间。</value></data>
+  <data name="CreateCollaborationRoomDialogContent_RoomNameTextBox.Header" xml:space="preserve"><value>房间名称</value></data>
+  <data name="CreateCollaborationRoomDialogContent_RoomNameTextBox.PlaceholderText" xml:space="preserve"><value>未命名</value></data>
+  <data name="CreateCollaborationRoom_1e73225" xml:space="preserve"><value>创建房间</value></data>
+  <data name="CreateFolder_82b9e1e" xml:space="preserve"><value>创建文件夹</value></data>
+  <data name="CreateGroup_35be9c5" xml:space="preserve"><value>新建分组</value></data>
+  <data name="CreateGroupsForClarity_d110cba" xml:space="preserve"><value>创建分组，让内容更清晰</value></data>
+  <data name="CreateImportPreviewAndReopen_c3051b6" xml:space="preserve"><value>按照与 macOS 版 ExcalidrawZ 相同的文件库结构创建、导入、预览和重新打开绘图。</value></data>
+  <data name="CreateOrJoinPrivateCollaboration_962b950" xml:space="preserve"><value>创建或加入私密协作房间，并在应用内进入共享画布。</value></data>
+  <data name="CreateRoomFromFile_478b74b" xml:space="preserve"><value>从文件创建房间</value></data>
+  <data name="CreateRoom_30abf96" xml:space="preserve"><value>创建房间</value></data>
+  <data name="CreateSubgroup_6159318" xml:space="preserve"><value>添加子组</value></data>
+  <data name="Create_4759498" xml:space="preserve"><value>创建</value></data>
+  <data name="Created_304b99c" xml:space="preserve"><value>已创建 {0}</value></data>
+  <data name="CreatingNewFile_32827d3" xml:space="preserve"><value>正在创建新文件…</value></data>
+  <data name="Credits_b42c3f6" xml:space="preserve"><value>{0:0.##} 点数</value></data>
+  <data name="CrossHatch_85ba1d2" xml:space="preserve"><value>交叉排线</value></data>
+  <data name="CtrlEnterToInsert_270335d" xml:space="preserve"><value>按 Ctrl+Enter 插入</value></data>
+  <data name="Ctrl_38cc2c6" xml:space="preserve"><value>Ctrl+&apos;</value></data>
+  <data name="CurrentPlan_5d85632" xml:space="preserve"><value>当前计划</value></data>
+  <data name="CurrentPlan_aeb724a" xml:space="preserve"><value>当前计划 · </value></data>
+  <data name="CustomCanvasBackground_17111b1" xml:space="preserve"><value>画布背景</value></data>
+  <data name="CustomColor_a5f69a1" xml:space="preserve"><value>自定义颜色</value></data>
+  <data name="DailyCreditsLastDays_9cc554e" xml:space="preserve"><value>最近 7 天每日额度</value></data>
+  <data name="DailyCredits_a6f0c7d" xml:space="preserve"><value>每日积分</value></data>
+  <data name="Dark" xml:space="preserve"><value>深色</value></data>
+  <data name="Dashed_2fe14ad" xml:space="preserve"><value>虚线</value></data>
+  <data name="DefaultDrawingSettings_13826f2" xml:space="preserve"><value>绘图设置</value></data>
+  <data name="DefaultModel_3840d9d" xml:space="preserve"><value>默认模型</value></data>
+  <data name="Default_37a8eec" xml:space="preserve"><value>默认</value></data>
+  <data name="DeleteBackup_74d9a7c" xml:space="preserve"><value>删除备份…</value></data>
+  <data name="DeleteCheckpoint_39ccf27" xml:space="preserve"><value>删除检查点</value></data>
+  <data name="DeleteCloudDrawingExplanation" xml:space="preserve"><value>{0} 将移到 Windows 回收站。删除操作会同步到云存储。</value></data>
+  <data name="DeleteConversation_44801fe" xml:space="preserve"><value>删除对话？</value></data>
+  <data name="DeleteConversation_f60b953" xml:space="preserve"><value>删除对话</value></data>
+  <data name="DeleteFile_37c5b89" xml:space="preserve"><value>删除文件</value></data>
+  <data name="DeleteItemsPermanently_a1a08f1" xml:space="preserve"><value>永久删除 {0} 个项目</value></data>
+  <data name="DeleteItemsPermanently_e5fe5a0" xml:space="preserve"><value>永久删除 {0} 个项目？</value></data>
+  <data name="DeleteLocalDrawingExplanation" xml:space="preserve"><value>可从 Windows 回收站还原 {0}。</value></data>
+  <data name="DeleteLockedContent_3cee738" xml:space="preserve"><value>删除锁定内容</value></data>
+  <data name="DeleteManagedDrawingExplanation" xml:space="preserve"><value>可从「最近删除」恢复 {0}，包括它的历史记录和演示设置。</value></data>
+  <data name="DeletePermanently_280b10c" xml:space="preserve"><value>永久删除</value></data>
+  <data name="DeletePermanently_c1b15a3" xml:space="preserve"><value>永久删除</value></data>
+  <data name="DeleteSelection" xml:space="preserve"><value>删除所选元素</value></data>
+  <data name="DeleteThisFile_8314cd6" xml:space="preserve"><value>删除此文件</value></data>
+  <data name="DeleteThisLockedFilePermanently_9f0b52c" xml:space="preserve"><value>永久删除此文件吗?</value></data>
+  <data name="Delete_e2d0a54" xml:space="preserve"><value>删除...</value></data>
+  <data name="DescribeTheFormula_3044764" xml:space="preserve"><value>描述您想要的公式</value></data>
+  <data name="DescribeTheResultYouWant_bd88b8a" xml:space="preserve"><value>用自然语言描述你想要的结果。如果提示词依赖外部材料，请附上图像或屏幕截图，以便 AI 结合当前画布内容处理。</value></data>
+  <data name="Details_45989de" xml:space="preserve"><value>详情</value></data>
+  <data name="Developer_3fb7b39" xml:space="preserve"><value>开发者</value></data>
+  <data name="Device_6ba0bde" xml:space="preserve"><value>设备</value></data>
+  <data name="Direction_9c8a957" xml:space="preserve"><value>方向</value></data>
+  <data name="DisableScreenAnnotationShortcut_748d100" xml:space="preserve"><value>停用屏幕标注快捷键</value></data>
+  <data name="DiscardDrawingChanges" xml:space="preserve"><value>放弃修改</value></data>
+  <data name="DisclosureGroups_3ee330d" xml:space="preserve"><value>披露组</value></data>
+  <data name="DisconnectAccount_0d9d1fe" xml:space="preserve"><value>断开帐户？</value></data>
+  <data name="Disconnect_acfc5be" xml:space="preserve"><value>断开连接</value></data>
+  <data name="DisconnectingRemovesThisAccountIts_c2605da" xml:space="preserve"><value>断开连接将从 ExcalidrawZ 中移除此帐户、其链接文件夹以及本地缓存。存储在云中的文件不会被删除。</value></data>
+  <data name="DismissLinkedStorageSuggestion_e03bdf6" xml:space="preserve"><value>关闭连接位置的建议</value></data>
+  <data name="Dismiss_48845bf" xml:space="preserve"><value>忽略</value></data>
+  <data name="DisplayMode_8e84f00" xml:space="preserve"><value>显示模式</value></data>
+  <data name="DocumentOpened_0b14cdd" xml:space="preserve"><value>文档已打开</value></data>
+  <data name="DocumentSaved_e81ddea" xml:space="preserve"><value>已保存</value></data>
+  <data name="DoneSelecting_860e799" xml:space="preserve"><value>完成</value></data>
+  <data name="Done_11a6767" xml:space="preserve"><value>完成</value></data>
+  <data name="Dotted_be454f3" xml:space="preserve"><value>点线</value></data>
+  <data name="Downloaded_e2366a3" xml:space="preserve"><value>已下载 {0}</value></data>
+  <data name="DownloadingLibrary_57c4079" xml:space="preserve"><value>正在下载素材库</value></data>
+  <data name="Downloading_a778d34" xml:space="preserve"><value>正在下载…</value></data>
+  <data name="DragToMoveToolbar_7f5599d" xml:space="preserve"><value> · 拖动以移动工具栏</value></data>
+  <data name="DragToSelectARegion_f6374b9" xml:space="preserve"><value>拖动以选择区域 · 按 Esc 取消</value></data>
+  <data name="DrawingBrowserCreating" xml:space="preserve"><value>正在创建…</value></data>
+  <data name="DrawingBrowserSelectFailed" xml:space="preserve"><value>无法选择绘图</value></data>
+  <data name="DrawingBrowserSelecting" xml:space="preserve"><value>正在选择…</value></data>
+  <data name="DrawingChangesWereDeclined_e9c973e" xml:space="preserve"><value>已拒绝绘图更改。</value></data>
+  <data name="DrawingExportHeading.Text" xml:space="preserve"><value>导出</value></data>
+  <data name="DrawingExportView_1.Content" xml:space="preserve"><value>美式信纸 (Letter)</value></data>
+  <data name="DrawingExportView_2.Content" xml:space="preserve"><value>美式法律用纸 (Legal)</value></data>
+  <data name="DrawingExportView_PdfPaperDetails.Text" xml:space="preserve"><value>210 × 297 毫米</value></data>
+  <data name="DrawingFile" xml:space="preserve"><value>绘图文件</value></data>
+  <data name="DrawingFileBrowserView_BrowseButton.Content" xml:space="preserve"><value>浏览</value></data>
+  <data name="DrawingFileBrowserView_CancelButton.Content" xml:space="preserve"><value>取消</value></data>
+  <data name="DrawingFileBrowserView_CloseButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>关闭</value></data>
+  <data name="DrawingFileBrowserView_CloseButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>关闭 (Esc)</value></data>
+  <data name="DrawingFileBrowserView_CompactLocations.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>文件位置</value></data>
+  <data name="DrawingFileBrowserView_CreateButton.Content" xml:space="preserve"><value>创建房间</value></data>
+  <data name="DrawingFileBrowserView_EmptyLabel.Text" xml:space="preserve"><value>此文件夹中没有绘图。</value></data>
+  <data name="DrawingFileBrowserView_FilesGrid.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>绘图</value></data>
+  <data name="DrawingFileBrowserView_SelectionLabel.Text" xml:space="preserve"><value>选择绘图</value></data>
+  <data name="DrawingFileBrowserView_SubtitleLabel.Text" xml:space="preserve"><value>选择要复制到新房间的绘图。</value></data>
+  <data name="DrawingFileBrowserView_TitleLabel.Text" xml:space="preserve"><value>从文件创建房间</value></data>
+  <data name="DrawingFileBrowserView_UpButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>上级文件夹</value></data>
+  <data name="DrawingFileBrowserView_UpButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>上级文件夹</value></data>
+  <data name="DrawingLocked_8121cbb" xml:space="preserve"><value>绘图已锁定</value></data>
+  <data name="DrawingPreferences_045664e" xml:space="preserve"><value>绘制偏好设置</value></data>
+  <data name="DrawingRestoredItsRestoreCheckpoint_36e7321" xml:space="preserve"><value>绘图已恢复，但无法保存其恢复检查点：{0}</value></data>
+  <data name="DrawingSavedButItsCheckpoint_90b290e" xml:space="preserve"><value>绘图已保存，但无法保存其检查点：{0}</value></data>
+  <data name="DrawingSavedFileHistoryCould_22d63c9" xml:space="preserve"><value>绘图已保存，但无法更新文件历史记录</value></data>
+  <data name="DrawingSize" xml:space="preserve"><value>绘图尺寸</value></data>
+  <data name="DrawingsCanMoveBetweenThe_3434dc1" xml:space="preserve"><value>可以在本地绘图库和已连接的位置之间移动绘图。右键点击绘图即可选择目标位置。</value></data>
+  <data name="DrawingsCouldNotBeRead_2ce0c3e" xml:space="preserve"><value>有 {0} 个绘图无法读取。已跳过锁定或无法读取的绘图。</value></data>
+  <data name="Drawings_959acc6" xml:space="preserve"><value>{0} · {1} 个绘图</value></data>
+  <data name="Drawings_e4469f5" xml:space="preserve"><value>绘图</value></data>
+  <data name="Duplicate_02cdaab" xml:space="preserve"><value>复制</value></data>
+  <data name="Duplicated_8b46551" xml:space="preserve"><value>已复制 {0}</value></data>
+  <data name="EDZ_ad82c22" xml:space="preserve"><value>EDZ2-…</value></data>
+  <data name="Edges_658b158" xml:space="preserve"><value>边框</value></data>
+  <data name="EditLibraryItem_db63032" xml:space="preserve"><value>编辑素材库项目</value></data>
+  <data name="EditName_308b88f" xml:space="preserve"><value>编辑名称</value></data>
+  <data name="EditYourCanvas_9648964" xml:space="preserve"><value>编辑您的画布</value></data>
+  <data name="Editor_936a161" xml:space="preserve"><value>编辑器</value></data>
+  <data name="Elbow_45bd315" xml:space="preserve"><value>直角</value></data>
+  <data name="EmptyTrash_b85cf08" xml:space="preserve"><value>清倒废纸篓</value></data>
+  <data name="Empty_c6c094b" xml:space="preserve"><value>倾倒</value></data>
+  <data name="EnableCloudSync_0fe7fdc" xml:space="preserve"><value>启用云同步</value></data>
+  <data name="EnableExcalidrawZAI_ae7aa20" xml:space="preserve"><value>启用 ExcalidrawZ AI？</value></data>
+  <data name="EnableFileAccessFirst_a239ed4" xml:space="preserve"><value>请先启用文件访问权限。</value></data>
+  <data name="Enable_5342e09" xml:space="preserve"><value>启用</value></data>
+  <data name="EncodingTheImage_43573c8" xml:space="preserve"><value>正在编码图像</value></data>
+  <data name="EncryptedDrawingCopiesInLocal_3a34a5d" xml:space="preserve"><value>本地备份中的加密绘图副本也会被删除。未锁定的绘图、文件夹和未加密的备份文件会保留。</value></data>
+  <data name="EndArrowhead_f1e4223" xml:space="preserve"><value>终点箭头</value></data>
+  <data name="EndOfPresentation_37a358b" xml:space="preserve"><value>已到演示末尾</value></data>
+  <data name="EndPresentation_908b34f" xml:space="preserve"><value>结束演示</value></data>
+  <data name="EnterAFunctionToSee_24e1319" xml:space="preserve"><value>输入函数以查看预览。</value></data>
+  <data name="EnterAMermaidDefinitionTo_660c65e" xml:space="preserve"><value>在此输入 Mermaid 语法以预览。</value></data>
+  <data name="EnterAValidNumberFor_ba0f6f6" xml:space="preserve"><value>请为每个坐标轴边界输入有效数字。</value></data>
+  <data name="EnterLaTeXToSeeA_92b06d4" xml:space="preserve"><value>输入 LaTeX 以查看预览。</value></data>
+  <data name="EnterTheRecoveryKeyFor_4be5259" xml:space="preserve"><value>输入您的恢复密钥以解锁此内容。</value></data>
+  <data name="EnterYourNameForCollaboration_abbd266" xml:space="preserve"><value>请输入您的姓名以开始协作。</value></data>
+  <data name="EnterYourRecoveryKeyTo_30e7272" xml:space="preserve"><value>输入恢复密钥以包含锁定的绘图。</value></data>
+  <data name="EveryAIEditIsCheckpointed_24f32c5" xml:space="preserve"><value>每次 AI 编辑都被记录为检查点——如果您不喜欢可以立即撤回。</value></data>
+  <data name="ExcalidrawAppearance_7970450" xml:space="preserve"><value>画布外观</value></data>
+  <data name="ExcalidrawLibraries_f3b60c0" xml:space="preserve"><value>Excalidraw 库</value></data>
+  <data name="ExcalidrawZAI_ee5f8ab" xml:space="preserve"><value>ExcalidrawZ AI</value></data>
+  <data name="ExcalidrawZ_05ea93a" xml:space="preserve"><value> — ExcalidrawZ</value></data>
+  <data name="Exit" xml:space="preserve"><value>退出</value></data>
+  <data name="Export" xml:space="preserve"><value>导出</value></data>
+  <data name="ExportADrawingFile_c8929fa" xml:space="preserve"><value>导出为文件</value></data>
+  <data name="ExportAPDF_7fc443b" xml:space="preserve"><value>导出为无损 PDF</value></data>
+  <data name="ExportAll_5142768" xml:space="preserve"><value>导出所有…</value></data>
+  <data name="ExportAnExcalidrawCompatibleFile_06de2c7" xml:space="preserve"><value>如果对方需要继续编辑绘图，请导出兼容 Excalidraw 的文件。</value></data>
+  <data name="ExportAnImage_296d66a" xml:space="preserve"><value>导出为图片</value></data>
+  <data name="ExportAppearance.Text" xml:space="preserve"><value>外观</value></data>
+  <data name="ExportArchiveRoute.Text" xml:space="preserve"><value>归档</value></data>
+  <data name="ExportArchive_a7232fd" xml:space="preserve"><value>导出归档</value></data>
+  <data name="ExportBackButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>返回</value></data>
+  <data name="ExportBackButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>返回</value></data>
+  <data name="ExportBackground.Content" xml:space="preserve"><value>包含背景</value></data>
+  <data name="ExportCloseButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>关闭</value></data>
+  <data name="ExportCloseButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>关闭</value></data>
+  <data name="ExportCopy.Text" xml:space="preserve"><value>复制</value></data>
+  <data name="ExportCopyButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>复制</value></data>
+  <data name="ExportCopyButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>复制</value></data>
+  <data name="ExportDark.Content" xml:space="preserve"><value>深色</value></data>
+  <data name="ExportDrawing" xml:space="preserve"><value>导出绘图</value></data>
+  <data name="ExportDrawingSize.Content" xml:space="preserve"><value>绘图尺寸</value></data>
+  <data name="ExportEditable.Content" xml:space="preserve"><value>保留可编辑性</value></data>
+  <data name="ExportFailed_1385b5e" xml:space="preserve"><value>导出失败：{0}</value></data>
+  <data name="ExportFileName.Header" xml:space="preserve"><value>文件名</value></data>
+  <data name="ExportFileRoute.Text" xml:space="preserve"><value>绘图文件</value></data>
+  <data name="ExportFitOnePage.Content" xml:space="preserve"><value>缩放至一页</value></data>
+  <data name="ExportFormat.Text" xml:space="preserve"><value>格式</value></data>
+  <data name="ExportImage" xml:space="preserve"><value>导出图片</value></data>
+  <data name="ExportImageRoute.Text" xml:space="preserve"><value>图像</value></data>
+  <data name="ExportImageScale.Text" xml:space="preserve"><value>缩放</value></data>
+  <data name="ExportLandscape.Content" xml:space="preserve"><value>横向</value></data>
+  <data name="ExportLibrary_b0f7875" xml:space="preserve"><value>导出…</value></data>
+  <data name="ExportLight.Content" xml:space="preserve"><value>浅色</value></data>
+  <data name="ExportMargins.Header" xml:space="preserve"><value>页边距</value></data>
+  <data name="ExportNarrowMargins.Content" xml:space="preserve"><value>窄（6.35 毫米）</value></data>
+  <data name="ExportNoMargins.Content" xml:space="preserve"><value>无</value></data>
+  <data name="ExportNormalMargins.Content" xml:space="preserve"><value>普通（12.7 毫米）</value></data>
+  <data name="ExportOrientation.Header" xml:space="preserve"><value>方向</value></data>
+  <data name="ExportPageSetup.Text" xml:space="preserve"><value>页面设置</value></data>
+  <data name="ExportPagination.Header" xml:space="preserve"><value>分页</value></data>
+  <data name="ExportPaperSize.Header" xml:space="preserve"><value>纸张大小</value></data>
+  <data name="ExportPdf" xml:space="preserve"><value>导出 PDF</value></data>
+  <data name="ExportPdfLayoutHint.Text" xml:space="preserve"><value>将整幅绘图居中放在一页上。</value></data>
+  <data name="ExportPdfScale.Header" xml:space="preserve"><value>缩放</value></data>
+  <data name="ExportPdfScale.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>PDF 缩放百分比</value></data>
+  <data name="ExportPortrait.Content" xml:space="preserve"><value>纵向</value></data>
+  <data name="ExportPreparationRing.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>正在准备绘图…</value></data>
+  <data name="ExportPreviewRing.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>正在更新图片预览</value></data>
+  <data name="ExportPreviewRing.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>正在更新预览</value></data>
+  <data name="ExportPrint.Text" xml:space="preserve"><value>打印</value></data>
+  <data name="ExportPrintButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>打印</value></data>
+  <data name="ExportPrintButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>打印</value></data>
+  <data name="ExportProgress.Text" xml:space="preserve"><value>正在准备绘图…</value></data>
+  <data name="ExportRetry.Content" xml:space="preserve"><value>重试</value></data>
+  <data name="ExportSave.Text" xml:space="preserve"><value>保存</value></data>
+  <data name="ExportShare.Text" xml:space="preserve"><value>分享</value></data>
+  <data name="ExportShareButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>分享</value></data>
+  <data name="ExportShareButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>分享</value></data>
+  <data name="ExportShortcut" xml:space="preserve"><value>导出 (Ctrl+Shift+S)</value></data>
+  <data name="ExportTilePages.Content" xml:space="preserve"><value>跨页平铺</value></data>
+  <data name="ExportYourDrawingsInThe_1c20194" xml:space="preserve"><value>选择最适合后续用途的格式导出绘图。</value></data>
+  <data name="ExportedDrawingsFilesCouldNot_a5d9404" xml:space="preserve"><value>已导出 {0} 个绘图，另有 {1} 个文件无法导出。</value></data>
+  <data name="ExportedDrawings_7d3e956" xml:space="preserve"><value>已导出 {0} 个绘图。</value></data>
+  <data name="ExportedLibraries_fd0ff54" xml:space="preserve"><value>已导出 {0} 个素材库</value></data>
+  <data name="Exported_09eeed2" xml:space="preserve"><value>已导出 {0}</value></data>
+  <data name="ExportingOfDrawings_2691f19" xml:space="preserve"><value>正在导出 {0}/{1} 个绘图…</value></data>
+  <data name="ExportingTheAnnotatedImage_e0dd63d" xml:space="preserve"><value>正在导出已标注的图像</value></data>
+  <data name="ExtraLarge_cc16912" xml:space="preserve"><value>特大</value></data>
+  <data name="Fade_9efb597" xml:space="preserve"><value>淡入</value></data>
+  <data name="FailedXX_33de6e3" xml:space="preserve"><value>{0} 失败。{1}（0x{2:X8}）</value></data>
+  <data name="Failed_031a8f0" xml:space="preserve"><value>失败</value></data>
+  <data name="Failed_3c756f0" xml:space="preserve"><value>{0} 失败。
+
+{1}</value></data>
+  <data name="FeatureTips_fad197a" xml:space="preserve"><value>功能提示</value></data>
+  <data name="FileAccessHasNotBeen_e04a9b6" xml:space="preserve"><value>此对话尚未启用文件访问。</value></data>
+  <data name="FileDeletedHistoryCouldNot_709b175" xml:space="preserve"><value>文件已删除，但无法移除历史记录</value></data>
+  <data name="FileDeletedPresentationSettingsCould_0b5ff79" xml:space="preserve"><value>文件已删除，但无法移除演示设置</value></data>
+  <data name="FileHistory" xml:space="preserve"><value>文件历史记录</value></data>
+  <data name="FileHistoryDescription" xml:space="preserve"><value>恢复绘图的早期版本。</value></data>
+  <data name="FileHistoryKeepsSnapshotsTied_1369ad1" xml:space="preserve"><value>文件历史记录会与当前绘图关联保存。</value></data>
+  <data name="FileHistoryPanel_EmptyText.Text" xml:space="preserve"><value>暂无历史记录</value></data>
+  <data name="FileHomeChooseFiles.Text" xml:space="preserve"><value>选择文件…</value></data>
+  <data name="FileHomeChooseFolder.Text" xml:space="preserve"><value>选择文件夹…</value></data>
+  <data name="FileHomeFolderLabel" xml:space="preserve"><value>文件夹</value></data>
+  <data name="FileHomeImport.Label" xml:space="preserve"><value>导入</value></data>
+  <data name="FileHomeItemView_1.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>此文件已锁定。</value></data>
+  <data name="FileHomeItemView_2.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>已临时解锁</value></data>
+  <data name="FileHomeItemView_2.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>已临时解锁</value></data>
+  <data name="FileHomeNewFile.Label" xml:space="preserve"><value>新建文件</value></data>
+  <data name="FileHomeNewFolder.Label" xml:space="preserve"><value>新建文件夹</value></data>
+  <data name="FileHomeSingleItem" xml:space="preserve"><value>1 项</value></data>
+  <data name="FileLibraryAndCovers_ae71835" xml:space="preserve"><value>文件库和预览图</value></data>
+  <data name="FileLocation_f9862ff" xml:space="preserve"><value>文件位置</value></data>
+  <data name="FileMovedHistoryCouldNot_7becf86" xml:space="preserve"><value>文件已移动，但无法移动历史记录</value></data>
+  <data name="FileMovedPresentationSettingsCould_43c1019" xml:space="preserve"><value>文件已移动，但无法移动演示设置</value></data>
+  <data name="FileName" xml:space="preserve"><value>文件名</value></data>
+  <data name="FileOrderUpdated_7d0a137" xml:space="preserve"><value>文件顺序已更新。</value></data>
+  <data name="FilesSortedByName_4f0369e" xml:space="preserve"><value>文件已按名称排序。</value></data>
+  <data name="FilesSortedByUpdateTime_22e3937" xml:space="preserve"><value>文件已按更新时间排序。</value></data>
+  <data name="FilesYouLockWillAppear_ac83000" xml:space="preserve"><value>您锁定的文件将出现在这里。</value></data>
+  <data name="Fill_033955d" xml:space="preserve"><value>填充</value></data>
+  <data name="FindPriorWorkAndPull_468efac" xml:space="preserve"><value>找到之前的工作并在您的允许下提取库项目。</value></data>
+  <data name="FinishOrCancelTheCurrent_d11a0cb" xml:space="preserve"><value>请先完成或取消当前登录，然后再继续。</value></data>
+  <data name="FinishTheInterruptedSecurityUpdate_96f3ead" xml:space="preserve"><value>删除锁定内容前，请先完成中断的安全更新。</value></data>
+  <data name="FinishingAccountConnection_ec8549e" xml:space="preserve"><value>正在完成账号连接…</value></data>
+  <data name="FinishingYourConnection_dda5218" xml:space="preserve"><value>正在完成连接…</value></data>
+  <data name="FirstSlide_0bab2f4" xml:space="preserve"><value>第一张幻灯片</value></data>
+  <data name="FitDrawing" xml:space="preserve"><value>适应绘图</value></data>
+  <data name="FitOnePage" xml:space="preserve"><value>缩放至一页</value></data>
+  <data name="FitPage_3626161" xml:space="preserve"><value>适合页面</value></data>
+  <data name="FitWidth_b911c41" xml:space="preserve"><value>适合宽度</value></data>
+  <data name="FlowchartTDAStartB_ea43855" xml:space="preserve"><value>flowchart TD
+    A[开始] --&gt; B[结束]</value></data>
+  <data name="FolderName_14d34ed" xml:space="preserve"><value>名称</value></data>
+  <data name="FolderStructure_4dee0b3" xml:space="preserve"><value>文件夹结构</value></data>
+  <data name="FollowingTheGlobalDefaultsFrom_74d8481" xml:space="preserve"><value>遵循设置 → Excalidraw 的全局默认设置。</value></data>
+  <data name="FontFamily_119ef3f" xml:space="preserve"><value>字体系列</value></data>
+  <data name="FontSize_6d784d9" xml:space="preserve"><value>字体大小</value></data>
+  <data name="FontsAddedToExcalidraw_f6c2994" xml:space="preserve"><value>添加到 Excalidraw 的字体</value></data>
+  <data name="Fonts_3680fca" xml:space="preserve"><value>字体</value></data>
+  <data name="ForExampleTheQuadraticFormula_bb843a4" xml:space="preserve"><value>例如，二次公式</value></data>
+  <data name="Format" xml:space="preserve"><value>格式</value></data>
+  <data name="FormulaColor_775fa92" xml:space="preserve"><value>公式颜色 </value></data>
+  <data name="Formula_d00bd4e" xml:space="preserve"><value>公式</value></data>
+  <data name="FreeIncludesOneSavedCollaboration_fffe8c2" xml:space="preserve"><value>免费版可保存一个协作房间。请移除一个房间再添加，或升级解除限制。</value></data>
+  <data name="FreeSupportsOneConnectedRoom_8167685" xml:space="preserve"><value>免费版可同时连接一个协作房间。请断开当前房间后打开另一个，或升级解除限制。</value></data>
+  <data name="Free_f411a1f" xml:space="preserve"><value>免费</value></data>
+  <data name="FreehandAutoCloseDescription" xml:space="preserve"><value>手写时可关闭此选项，让开放的笔画保持原样。</value></data>
+  <data name="FreehandAutoCloseTitle" xml:space="preserve"><value>自动闭合自由笔画</value></data>
+  <data name="FreezingScreen_bb283e5" xml:space="preserve"><value>正在冻结屏幕…</value></data>
+  <data name="FromFile_4389418" xml:space="preserve"><value>从文件创建</value></data>
+  <data name="FullHistoryUnavailable_d9a2f65" xml:space="preserve"><value>无法获取完整历史</value></data>
+  <data name="FunctionExpression_77eac89" xml:space="preserve"><value>函数表达式</value></data>
+  <data name="Function_c803710" xml:space="preserve"><value>函数</value></data>
+  <data name="Functions_75e942e" xml:space="preserve"><value>函数</value></data>
+  <data name="General_c910d47" xml:space="preserve"><value>通用</value></data>
+  <data name="GenerateWithAI_0dbd840" xml:space="preserve"><value>使用 AI 生成</value></data>
+  <data name="Generate_49e49bb" xml:space="preserve"><value>生成</value></data>
+  <data name="GeneratedEditsMayUpdateThe_f8fd01f" xml:space="preserve"><value>生成的编辑可能会更新当前文件，也可能作为提案显示。应用前请先查看提案；如果结果不符合预期，可以撤销 AI 所做的更改。</value></data>
+  <data name="GeneratingPdf" xml:space="preserve"><value>正在生成 PDF…</value></data>
+  <data name="Generating_d20a447" xml:space="preserve"><value>生成中</value></data>
+  <data name="GetStarted_61e8d44" xml:space="preserve"><value>开始使用</value></data>
+  <data name="GiveItUsefulContext_b4febde" xml:space="preserve"><value>提供有用的上下文</value></data>
+  <data name="GoogleDriveDidNotGrant_636f56d" xml:space="preserve"><value>Google Drive 未授予离线访问权限。请重新连接并确认授权。</value></data>
+  <data name="GoogleDriveOnlyShowsFiles_ee78c53" xml:space="preserve"><value>Google 云端硬盘仅显示你已授权访问的文件。</value></data>
+  <data name="GoogleDriveSignInHasn_9bb1345" xml:space="preserve"><value>此版本尚未配置 Google Drive 登录。</value></data>
+  <data name="GrantAccessToFiles_d307bcf" xml:space="preserve"><value>授予文件访问权限…</value></data>
+  <data name="GrantAccess_6d23e9e" xml:space="preserve"><value>授予访问权限…</value></data>
+  <data name="GroupName_762ebb7" xml:space="preserve"><value>名称</value></data>
+  <data name="GroupsAndSortingToolsKeep_6728726" xml:space="preserve"><value>分组和排序工具可让相关绘图更易查找。</value></data>
+  <data name="Hachure_597217a" xml:space="preserve"><value>排线</value></data>
+  <data name="HandDrawn_3b67e6f" xml:space="preserve"><value>手绘</value></data>
+  <data name="HiddenDrawingTools_dc8d7d6" xml:space="preserve"><value>更多工具</value></data>
+  <data name="HideFromPresentation_6fd96ce" xml:space="preserve"><value>在演示中隐藏</value></data>
+  <data name="HistoryBelongsToItsDrawing_3ec4a6f" xml:space="preserve"><value>历史记录属于对应绘图。移除绘图时，其历史记录也会一并移除。每个文件最多可保留 50 个快照。</value></data>
+  <data name="Home" xml:space="preserve"><value>主页</value></data>
+  <data name="HomeAiChatButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>AI 聊天</value></data>
+  <data name="HomeAiChatDescription.Text" xml:space="preserve"><value>请 AI 阅读、解释和编辑您当前的画布。</value></data>
+  <data name="HomeAiChatDescription.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>请 AI 阅读、解释和编辑您当前的画布。</value></data>
+  <data name="HomeAiChatTitle.Text" xml:space="preserve"><value>AI 聊天</value></data>
+  <data name="HomeFileHistoryButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>文件历史记录</value></data>
+  <data name="HomeFileHistoryDescription.Text" xml:space="preserve"><value>恢复绘图的早期版本。</value></data>
+  <data name="HomeFileHistoryDescription.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>恢复绘图的早期版本。</value></data>
+  <data name="HomeFileHistoryTitle.Text" xml:space="preserve"><value>文件历史记录</value></data>
+  <data name="HomeNavigation.Content" xml:space="preserve"><value>主页</value></data>
+  <data name="HomeNoRecentFiles.Text" xml:space="preserve"><value>暂无最近访问的文件</value></data>
+  <data name="HomeOrganizeFilesButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>整理文件</value></data>
+  <data name="HomeOrganizeFilesDescription.Text" xml:space="preserve"><value>使用文件夹整理绘图。</value></data>
+  <data name="HomeOrganizeFilesDescription.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>使用文件夹整理绘图。</value></data>
+  <data name="HomeOrganizeFilesTitle.Text" xml:space="preserve"><value>整理文件</value></data>
+  <data name="HomeRecentlyVisited.Text" xml:space="preserve"><value>最近访问</value></data>
+  <data name="HomeSearch.PlaceholderText" xml:space="preserve"><value>搜索</value></data>
+  <data name="HomeShareButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>分享</value></data>
+  <data name="HomeShareDescription.Text" xml:space="preserve"><value>与他人分享您的绘图。</value></data>
+  <data name="HomeShareDescription.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>与他人分享您的绘图。</value></data>
+  <data name="HomeShareTitle.Text" xml:space="preserve"><value>分享</value></data>
+  <data name="HomeStyles_1.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>此文件已锁定。</value></data>
+  <data name="HomeStyles_2.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>已临时解锁</value></data>
+  <data name="HomeTips.Text" xml:space="preserve"><value>提示</value></data>
+  <data name="HomeWelcome.Text" xml:space="preserve"><value>欢迎使用 ExcalidrawZ</value></data>
+  <data name="HomeWhatsNewButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>新功能</value></data>
+  <data name="HomeWhatsNewDescription.Text" xml:space="preserve"><value>查看 ExcalidrawZ 的最新功能。</value></data>
+  <data name="HomeWhatsNewDescription.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>查看 ExcalidrawZ 的最新功能。</value></data>
+  <data name="HomeWhatsNewTitle.Text" xml:space="preserve"><value>新功能</value></data>
+  <data name="Horizontal_0abba44" xml:space="preserve"><value>水平</value></data>
+  <data name="HowToOrganizeYourFiles_7adbdee" xml:space="preserve"><value>如何在 ExcalidrawZ 中整理文件</value></data>
+  <data name="ICloudDrive_416264f" xml:space="preserve"><value>iCloud 云盘</value></data>
+  <data name="IHaveSavedMyNew_bc6a6e6" xml:space="preserve"><value>我已保存这个新的恢复密钥。</value></data>
+  <data name="IHaveSavedMyRecovery_9f3d72e" xml:space="preserve"><value>我已保存此恢复密钥。</value></data>
+  <data name="IdentitySource_037baf3" xml:space="preserve"><value>身份源</value></data>
+  <data name="Image" xml:space="preserve"><value>图像</value></data>
+  <data name="ImageInserted_c6f4e8a" xml:space="preserve"><value>图像已插入</value></data>
+  <data name="ImagesInYourDrawingsAnd_ef6964d" xml:space="preserve"><value>绘图中的图片与媒体清理</value></data>
+  <data name="ImagesInserted_54bb5e9" xml:space="preserve"><value>已插入 {0} 张图像</value></data>
+  <data name="Import" xml:space="preserve"><value>导入</value></data>
+  <data name="ImportANewDrawingOr_79dd30b" xml:space="preserve"><value>导入新绘图，或替换 {0} 的内容。先前版本会保留在文件历史记录中。</value></data>
+  <data name="ImportAsNewDrawing_54822b8" xml:space="preserve"><value>作为新绘图导入</value></data>
+  <data name="ImportDrawing_ba86c07" xml:space="preserve"><value>导入绘图</value></data>
+  <data name="ImportFromFile_15405f8" xml:space="preserve"><value>从文件导入</value></data>
+  <data name="ImportLibraryItems_f85d1e7" xml:space="preserve"><value>导入素材库项目</value></data>
+  <data name="ImportLibrary_09691e9" xml:space="preserve"><value>导入素材库</value></data>
+  <data name="ImportThisDrawingToMy_6c7a2fe" xml:space="preserve"><value>将此绘图导入“我的文件”。</value></data>
+  <data name="Import_ea94509" xml:space="preserve"><value>导入</value></data>
+  <data name="ImportedFile_db4f904" xml:space="preserve"><value>已导入 1 个文件</value></data>
+  <data name="ImportedFiles_4b79d3e" xml:space="preserve"><value>已导入 {0} 个文件</value></data>
+  <data name="ImportedLibraryItems_3a770d2" xml:space="preserve"><value>已导入 {0} 个素材库项目</value></data>
+  <data name="Imported_eb52c00" xml:space="preserve"><value>已导入 {0}</value></data>
+  <data name="IncludeBackground" xml:space="preserve"><value>包含背景</value></data>
+  <data name="IncludeLockedDrawings_7015e9f" xml:space="preserve"><value>包括锁定文件</value></data>
+  <data name="Input_36ecb4f" xml:space="preserve"><value>输入</value></data>
+  <data name="InsertImageToolTip" xml:space="preserve"><value>插入图片 (9)</value></data>
+  <data name="InsertMath_37362c5" xml:space="preserve"><value>插入数学公式</value></data>
+  <data name="InsertPDFCtrlEnter_4393fec" xml:space="preserve"><value>插入 PDF (Ctrl+Enter)</value></data>
+  <data name="InsertPDF_155b670" xml:space="preserve"><value>插入 PDF</value></data>
+  <data name="InsertTheAnnotationIntoAn_7f22be1" xml:space="preserve"><value>将标注插入现有绘图。</value></data>
+  <data name="InsertingIntoTheDrawing_b0b09e2" xml:space="preserve"><value>正在插入绘图</value></data>
+  <data name="InsertingPDF_b6fa86c" xml:space="preserve"><value>正在插入 PDF…</value></data>
+  <data name="Inserting_8941bee" xml:space="preserve"><value>正在插入…</value></data>
+  <data name="InteractionMode_ea6eabf" xml:space="preserve"><value>交互模式</value></data>
+  <data name="InvitationLinkCopied_332973e" xml:space="preserve"><value>邀请链接已复制。</value></data>
+  <data name="InvitationLinkCopied_4ca3e81" xml:space="preserve"><value>已复制邀请链接</value></data>
+  <data name="InvitationLinkOrRoomID_2d5e11b" xml:space="preserve"><value>邀请链接或房间 ID</value></data>
+  <data name="Invite" xml:space="preserve"><value>邀请</value></data>
+  <data name="InvitePeopleToCollaborateOn_a37f43f" xml:space="preserve"><value>邀请人们来协作你的绘画。</value></data>
+  <data name="Items_07726fb" xml:space="preserve"><value>{0} 个项目</value></data>
+  <data name="JoinARoom_652d293" xml:space="preserve"><value>加入房间</value></data>
+  <data name="JoinCollaborationRoomDialogContent_InvitationTextBox.Header" xml:space="preserve"><value>邀请链接或房间 ID</value></data>
+  <data name="JoinCollaborationRoomDialogContent_RoomNameTextBox.Header" xml:space="preserve"><value>名称</value></data>
+  <data name="JoinCollaborationRoomDialogContent_RoomNameTextBox.PlaceholderText" xml:space="preserve"><value>未命名</value></data>
+  <data name="JoinCollaborationRoom_e36ec42" xml:space="preserve"><value>加入房间</value></data>
+  <data name="Join_fd30fe6" xml:space="preserve"><value>加入</value></data>
+  <data name="Joining_5a2b16b" xml:space="preserve"><value>正在加入 {0}…</value></data>
+  <data name="KB_111056c" xml:space="preserve"><value>{0:0.#} KB</value></data>
+  <data name="KeepActiveToolQ_248d2f5" xml:space="preserve"><value>锁定当前工具 (Q)</value></data>
+  <data name="KeepActiveTool_daa3d63" xml:space="preserve"><value>锁定工具</value></data>
+  <data name="KeepCloudVersion_49eeb19" xml:space="preserve"><value>保留云端版本</value></data>
+  <data name="KeepDeletion_21f0e91" xml:space="preserve"><value>保留删除状态</value></data>
+  <data name="KeepEditable" xml:space="preserve"><value>保留可编辑性</value></data>
+  <data name="KeepLocalVersion_7c32e81" xml:space="preserve"><value>保留本地版本</value></data>
+  <data name="KeepMyFilesAvailableAcross_e4042af" xml:space="preserve"><value>在多台设备上访问「我的文件」。</value></data>
+  <data name="KeepSelectedVersion_ea099fd" xml:space="preserve"><value>使用所选版本</value></data>
+  <data name="KeepSnapshotsInMind_60ca60e" xml:space="preserve"><value>了解快照</value></data>
+  <data name="KeepThisKeySomewhereSafe_0c46ef0" xml:space="preserve"><value>请妥善保存此密钥。你需要用它在其他设备上恢复锁定的绘图。</value></data>
+  <data name="KeepYourRecoveryKeyAs_01cacee" xml:space="preserve"><value>请保留恢复密钥作为备用。ExcalidrawZ 会将其保存在此设备的 Windows 凭据管理器中，以便后续锁定内容及使用 Windows Hello 解锁。</value></data>
+  <data name="KeyboardShortcuts_e9bef0b" xml:space="preserve"><value>键盘快捷键</value></data>
+  <data name="LaTeXExpression_da31ad5" xml:space="preserve"><value>LaTeX 表达式</value></data>
+  <data name="LaTeXMath_48745cd" xml:space="preserve"><value>数学公式</value></data>
+  <data name="Landscape" xml:space="preserve"><value>横向</value></data>
+  <data name="Large_ab80540" xml:space="preserve"><value>大</value></data>
+  <data name="LastDays_0603dec" xml:space="preserve"><value>过去7天</value></data>
+  <data name="LastSlide_4d15ece" xml:space="preserve"><value>上一张幻灯片</value></data>
+  <data name="LayoutOptions_6bf721d" xml:space="preserve"><value>布局选项</value></data>
+  <data name="LearnAboutBasicAndOptimized_a4ddb54" xml:space="preserve"><value>了解基本和优化的 MCP 模式可以做什么。</value></data>
+  <data name="LearnWhatBasicAndOptimized_3291a15" xml:space="preserve"><value>了解基本和优化的 MCP 模式可以做什么。</value></data>
+  <data name="Left_58eb903" xml:space="preserve"><value>左对齐</value></data>
+  <data name="Left_bce319c" xml:space="preserve"><value> 剩余</value></data>
+  <data name="Legal_4787eaf" xml:space="preserve"><value>美式法律用纸 (Legal)</value></data>
+  <data name="Letter_1bf163f" xml:space="preserve"><value>美式信纸 (Letter)</value></data>
+  <data name="LibrariesExcalidrawCom_87562bc" xml:space="preserve"><value>libraries.excalidraw.com</value></data>
+  <data name="Libraries_62ef6fd" xml:space="preserve"><value>素材库</value></data>
+  <data name="LibraryActionFailed_9765e7d" xml:space="preserve"><value>素材库操作失败：{0}</value></data>
+  <data name="LibraryDownloadProgress_c872c64" xml:space="preserve"><value>素材库下载进度</value></data>
+  <data name="LibraryExported_a44fa6e" xml:space="preserve"><value>导出成功</value></data>
+  <data name="LibraryImportView_1.Content" xml:space="preserve"><value>全选</value></data>
+  <data name="LibraryImportView_2.Content" xml:space="preserve"><value>取消</value></data>
+  <data name="LibraryImportView_DownloadProgressBar.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>素材库下载进度</value></data>
+  <data name="LibraryImportView_ImportButton.Content" xml:space="preserve"><value>导入</value></data>
+  <data name="LibraryImportView_ImportTitle.Text" xml:space="preserve"><value>导入素材库项目</value></data>
+  <data name="LibraryImportView_RetryDownloadButton.Content" xml:space="preserve"><value>重试下载</value></data>
+  <data name="LibraryImportView_SelectAllBox.Content" xml:space="preserve"><value>全选</value></data>
+  <data name="LibraryLoadFailed_ae9320a" xml:space="preserve"><value>素材库加载失败：{0}</value></data>
+  <data name="LibraryOptions_d7cd251" xml:space="preserve"><value>素材库选项</value></data>
+  <data name="LibraryTrashView_1.Text" xml:space="preserve"><value>最近删除</value></data>
+  <data name="LibraryTrashView_2.Text" xml:space="preserve"><value>没有最近删除的文件。</value></data>
+  <data name="LibraryTrashView_DeleteMenuItem.Text" xml:space="preserve"><value>永久删除</value></data>
+  <data name="LibraryTrashView_EmptyMenuItem.Text" xml:space="preserve"><value>倾倒</value></data>
+  <data name="LibraryTrashView_MoreButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>“最近删除”操作</value></data>
+  <data name="LibraryTrashView_MoreButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>更多</value></data>
+  <data name="LibraryTrashView_RecoverMenuItem.Text" xml:space="preserve"><value>恢复</value></data>
+  <data name="Light" xml:space="preserve"><value>浅色</value></data>
+  <data name="LinkALocalFolderOr_e808ab1" xml:space="preserve"><value>关联本地文件夹或云存储，在一处浏览所有绘图。</value></data>
+  <data name="LinkFolderFailed_4a29e77" xml:space="preserve"><value>链接文件夹失败：{0}</value></data>
+  <data name="LinkLocalFolder_b823308" xml:space="preserve"><value>关联本地文件夹</value></data>
+  <data name="LinkedStorage" xml:space="preserve"><value>已连接的位置</value></data>
+  <data name="LiveCollaboration_7f9770f" xml:space="preserve"><value>实时协作</value></data>
+  <data name="LiveCollaboration_8d8f59f" xml:space="preserve"><value>实时协作</value></data>
+  <data name="LoadMore_ac8991e" xml:space="preserve"><value>加载更多</value></data>
+  <data name="LoadingCloudFolder_c0409d0" xml:space="preserve"><value>正在加载文件夹</value></data>
+  <data name="LoadingCollaborationCanvas_0dd3cab" xml:space="preserve"><value>正在加载协作画布</value></data>
+  <data name="LoadingFolders_1c1f1d2" xml:space="preserve"><value>正在加载文件夹</value></data>
+  <data name="LoadingFullHistory_75ad221" xml:space="preserve"><value>正在加载完整历史</value></data>
+  <data name="LoadingLockedContent_dc2faa6" xml:space="preserve"><value>正在加载锁定内容...</value></data>
+  <data name="LoadingPDF_4235e95" xml:space="preserve"><value>正在加载...</value></data>
+  <data name="Loading_ba3bbbe" xml:space="preserve"><value>加载中...</value></data>
+  <data name="LocalFirstCanvas_d355b6d" xml:space="preserve"><value>本地优先的画布</value></data>
+  <data name="LocalFolders_fb5025d" xml:space="preserve"><value>本地文件夹</value></data>
+  <data name="LocalHTTPEndpointForCompatible_bb5ffa7" xml:space="preserve"><value>使用 ExcalidrawZ 的本地 HTTP 服务器连接兼容的 MCP 客户端。</value></data>
+  <data name="LockConversation_0b39a97" xml:space="preserve"><value>锁定对话</value></data>
+  <data name="LockDrawing_74c89be" xml:space="preserve"><value>锁定文件</value></data>
+  <data name="Lock_db44b8d" xml:space="preserve"><value>锁定</value></data>
+  <data name="LockedContentIsProtected_5ad803b" xml:space="preserve"><value>锁定的内容是受保护的</value></data>
+  <data name="LockedContentPermanentlyDeleted_e5bf6a5" xml:space="preserve"><value>锁定内容已删除</value></data>
+  <data name="LockedDrawing_b31b470" xml:space="preserve"><value>此文件已锁定。</value></data>
+  <data name="LockedDrawingsCanBeIncluded_346845c" xml:space="preserve"><value>可以将 {0} 个锁定的绘图作为已解锁的绘图文件包含在内。</value></data>
+  <data name="LockedDrawings_5fd8064" xml:space="preserve"><value>已锁定的绘图</value></data>
+  <data name="LockedFilesAndRecoveryKeys_edc4970" xml:space="preserve"><value>锁定文件与恢复密钥</value></data>
+  <data name="LockedFilesIncludingRecentlyDeleted_c2b2e6f" xml:space="preserve"><value>锁定的文件（包括“最近删除”）：{0}
+加密的备份绘图：{1}</value></data>
+  <data name="LostRecoveryKey_9b95846" xml:space="preserve"><value>丢失恢复密钥？</value></data>
+  <data name="MCPConfiguration_ed6c3ce" xml:space="preserve"><value>MCP 配置</value></data>
+  <data name="MCPServer_960e444" xml:space="preserve"><value>MCP 服务器</value></data>
+  <data name="MCPServicesAreNotAvailable_6def04f" xml:space="preserve"><value>
+
+Windows 暂不支持 MCP 服务。</value></data>
+  <data name="MCPSettings_c63c58c" xml:space="preserve"><value>MCP 设置</value></data>
+  <data name="MainWindow_1.Text" xml:space="preserve"><value>数学公式</value></data>
+  <data name="MainWindow_10.Content" xml:space="preserve"><value>授予访问权限…</value></data>
+  <data name="MainWindow_11.Label" xml:space="preserve"><value>打开</value></data>
+  <data name="MainWindow_12.Label" xml:space="preserve"><value>关闭所有文件</value></data>
+  <data name="MainWindow_13.Text" xml:space="preserve"><value>实时协作</value></data>
+  <data name="MainWindow_14.Text" xml:space="preserve"><value>邀请人们来协作你的绘画。</value></data>
+  <data name="MainWindow_15.Text" xml:space="preserve"><value>请放心，会议是端到端加密的，完全私人。连我们的服务器都无法看到你画的内容。</value></data>
+  <data name="MainWindow_16.Text" xml:space="preserve"><value>正在加载文件...</value></data>
+  <data name="MainWindow_17.Text" xml:space="preserve"><value>显示欢迎</value></data>
+  <data name="MainWindow_18.Text" xml:space="preserve"><value>MCP 设置</value></data>
+  <data name="MainWindow_19.Text" xml:space="preserve"><value>AI 设置</value></data>
+  <data name="MainWindow_2.Text" xml:space="preserve"><value>插入 PDF</value></data>
+  <data name="MainWindow_20.Text" xml:space="preserve"><value>清除聊天</value></data>
+  <data name="MainWindow_21.Text" xml:space="preserve"><value>画布背景</value></data>
+  <data name="MainWindow_22.Text" xml:space="preserve"><value>选择方式</value></data>
+  <data name="MainWindow_23.Text" xml:space="preserve"><value>工具锁定</value></data>
+  <data name="MainWindow_24.Text" xml:space="preserve"><value>贴靠对象</value></data>
+  <data name="MainWindow_25.Text" xml:space="preserve"><value>Alt+S</value></data>
+  <data name="MainWindow_26.Text" xml:space="preserve"><value>切换网格</value></data>
+  <data name="MainWindow_27.Text" xml:space="preserve"><value>Ctrl+&apos;</value></data>
+  <data name="MainWindow_28.Text" xml:space="preserve"><value>禅模式</value></data>
+  <data name="MainWindow_29.Text" xml:space="preserve"><value>Alt+Z</value></data>
+  <data name="MainWindow_3.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>新建文件</value></data>
+  <data name="MainWindow_30.Text" xml:space="preserve"><value>视图模式</value></data>
+  <data name="MainWindow_31.Text" xml:space="preserve"><value>Alt+R</value></data>
+  <data name="MainWindow_32.Text" xml:space="preserve"><value>画布与形状属性</value></data>
+  <data name="MainWindow_33.Text" xml:space="preserve"><value>Alt+/</value></data>
+  <data name="MainWindow_34.Text" xml:space="preserve"><value>箭头绑定</value></data>
+  <data name="MainWindow_35.Text" xml:space="preserve"><value>吸附到中点</value></data>
+  <data name="MainWindow_36.Text" xml:space="preserve"><value>绘制偏好设置</value></data>
+  <data name="MainWindow_37.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>上一个结果</value></data>
+  <data name="MainWindow_37.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>上一个结果</value></data>
+  <data name="MainWindow_38.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>下一个结果</value></data>
+  <data name="MainWindow_38.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>下一个结果</value></data>
+  <data name="MainWindow_39.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>清除搜索</value></data>
+  <data name="MainWindow_39.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>清除搜索</value></data>
+  <data name="MainWindow_4.Text" xml:space="preserve"><value>新建文件</value></data>
+  <data name="MainWindow_40.Content" xml:space="preserve"><value>完成</value></data>
+  <data name="MainWindow_5.Text" xml:space="preserve"><value>从剪贴板新建文件</value></data>
+  <data name="MainWindow_6.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>关闭连接位置的建议</value></data>
+  <data name="MainWindow_6.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>忽略</value></data>
+  <data name="MainWindow_7.Text" xml:space="preserve"><value>关联本地文件夹或云存储，在一处浏览所有绘图。</value></data>
+  <data name="MainWindow_8.Text" xml:space="preserve"><value>添加存储</value></data>
+  <data name="MainWindow_9.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>排序文件</value></data>
+  <data name="MainWindow_9.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>排序文件</value></data>
+  <data name="MainWindow_AiChatIslandHeaderButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>打开 AI 聊天浮窗</value></data>
+  <data name="MainWindow_AiChatIslandHeaderButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Windows 暂不支持 AI 聊天浮窗。</value></data>
+  <data name="MainWindow_AiChatMoreHeaderButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>AI 聊天选项</value></data>
+  <data name="MainWindow_AiChatMoreHeaderButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>AI 聊天选项</value></data>
+  <data name="MainWindow_CanvasAiChatTabButton.Label" xml:space="preserve"><value>AI 聊天</value></data>
+  <data name="MainWindow_CanvasAiChatTabButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>AI 聊天</value></data>
+  <data name="MainWindow_CanvasBackgroundBlueButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>蓝色背景</value></data>
+  <data name="MainWindow_CanvasBackgroundBronzeButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>铜色背景</value></data>
+  <data name="MainWindow_CanvasBackgroundCustomButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>画布背景</value></data>
+  <data name="MainWindow_CanvasBackgroundCustomButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>画布背景</value></data>
+  <data name="MainWindow_CanvasBackgroundSlateButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>青灰色背景</value></data>
+  <data name="MainWindow_CanvasBackgroundWhiteButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>白色背景</value></data>
+  <data name="MainWindow_CanvasBackgroundYellowButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>黄色背景</value></data>
+  <data name="MainWindow_CanvasDrawingPreferencesDescription.Text" xml:space="preserve"><value>遵循设置 → Excalidraw 的全局默认设置。</value></data>
+  <data name="MainWindow_CanvasHistoryTabButton.Label" xml:space="preserve"><value>文件历史记录</value></data>
+  <data name="MainWindow_CanvasHistoryTabButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>文件历史记录</value></data>
+  <data name="MainWindow_CanvasLibraryTabButton.Label" xml:space="preserve"><value>素材库</value></data>
+  <data name="MainWindow_CanvasLibraryTabButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>素材库</value></data>
+  <data name="MainWindow_CanvasPreferencesTabButton.Label" xml:space="preserve"><value>画布首选项</value></data>
+  <data name="MainWindow_CanvasPreferencesTabButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>画布首选项</value></data>
+  <data name="MainWindow_CanvasPresentationTabButton.Label" xml:space="preserve"><value>演示</value></data>
+  <data name="MainWindow_CanvasPresentationTabButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>演示</value></data>
+  <data name="MainWindow_CanvasSearchBox.PlaceholderText" xml:space="preserve"><value>搜索画布…</value></data>
+  <data name="MainWindow_CanvasSearchCaseButton.Content" xml:space="preserve"><value>Aa</value></data>
+  <data name="MainWindow_CanvasSearchCaseButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>区分大小写</value></data>
+  <data name="MainWindow_CanvasSearchCaseButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>区分大小写</value></data>
+  <data name="MainWindow_CanvasSearchTabButton.Label" xml:space="preserve"><value>搜索</value></data>
+  <data name="MainWindow_CanvasSearchTabButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>搜索 (Ctrl+F)</value></data>
+  <data name="MainWindow_CanvasSelectionContainButton.Content" xml:space="preserve"><value>完全包含</value></data>
+  <data name="MainWindow_CanvasSelectionOverlapButton.Content" xml:space="preserve"><value>相交</value></data>
+  <data name="MainWindow_CollaborationLoadingRing.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>正在加载协作画布</value></data>
+  <data name="MainWindow_CollaborationLoadingText.Text" xml:space="preserve"><value>正在打开房间…</value></data>
+  <data name="MainWindow_CollaborationNameTextBox.PlaceholderText" xml:space="preserve"><value>你的名字</value></data>
+  <data name="MainWindow_CreateRoomButton.Content" xml:space="preserve"><value>创建新房间</value></data>
+  <data name="MainWindow_DenseToolPickerButton.Label" xml:space="preserve"><value>选择</value></data>
+  <data name="MainWindow_DenseToolPickerButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>活动工具</value></data>
+  <data name="MainWindow_FileHomeCloudRetryButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>重试云同步</value></data>
+  <data name="MainWindow_FileHomeCloudRetryButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>重试云同步</value></data>
+  <data name="MainWindow_FileHomeEmptyText.Text" xml:space="preserve"><value>暂无文件...</value></data>
+  <data name="MainWindow_FileHomeGoogleDriveAccess.Message" xml:space="preserve"><value>Google 云端硬盘仅显示你已授权访问的文件。</value></data>
+  <data name="MainWindow_FileHomeMoreButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>更多选项</value></data>
+  <data name="MainWindow_FileHomeMoreButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>更多选项</value></data>
+  <data name="MainWindow_FileHomeTitleText.Text" xml:space="preserve"><value>默认</value></data>
+  <data name="MainWindow_FileOpenLockIcon.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>此文件已锁定。</value></data>
+  <data name="MainWindow_JoinRoomButton.Content" xml:space="preserve"><value>加入房间</value></data>
+  <data name="MainWindow_LibraryOptionsHeaderButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>素材库选项</value></data>
+  <data name="MainWindow_LibraryOptionsHeaderButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>素材库选项</value></data>
+  <data name="MainWindow_LibraryRemoveSelectionHeaderButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>删除...</value></data>
+  <data name="MainWindow_LibraryRemoveSelectionHeaderButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>移除所选项目</value></data>
+  <data name="MainWindow_LibrarySelectHeaderButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>选择素材库项目</value></data>
+  <data name="MainWindow_MoreToolsButton.Label" xml:space="preserve"><value>更多工具</value></data>
+  <data name="MainWindow_MoreToolsButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>更多工具</value></data>
+  <data name="MainWindow_PresentationStartHeaderButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>开始演示</value></data>
+  <data name="MainWindow_PresentationStartHeaderButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>开始演示</value></data>
+  <data name="MainWindow_TipModalCloseButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>关闭</value></data>
+  <data name="MainWindow_TitleBarBackButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>返回</value></data>
+  <data name="MainWindow_TitleBarBackButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>返回 (Alt+Left)</value></data>
+  <data name="MainWindow_ToolLockButton.Label" xml:space="preserve"><value>锁定工具</value></data>
+  <data name="MainWindow_ToolLockButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>锁定当前工具 (Q)</value></data>
+  <data name="MainWindow_ToolbarOverflowButton.Label" xml:space="preserve"><value>更多工具</value></data>
+  <data name="MainWindow_ToolbarOverflowButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>更多工具</value></data>
+  <data name="MainWindow_TrailingSidebarResizeThumb.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>调整检查器宽度</value></data>
+  <data name="MainWindow_TrailingSidebarTitle.Text" xml:space="preserve"><value>画布首选项</value></data>
+  <data name="Margins" xml:space="preserve"><value>页边距</value></data>
+  <data name="MathInsertView_1.Text" xml:space="preserve"><value>插入数学公式</value></data>
+  <data name="MathInsertView_2.Content" xml:space="preserve"><value>编辑器</value></data>
+  <data name="MathInsertView_3.Content" xml:space="preserve"><value>预览</value></data>
+  <data name="MathInsertView_4.Content" xml:space="preserve"><value>工具</value></data>
+  <data name="MathInsertView_5.Text" xml:space="preserve"><value>函数</value></data>
+  <data name="MathInsertView_6.Text" xml:space="preserve"><value>按 Ctrl+Enter 插入</value></data>
+  <data name="MathInsertView_7.Text" xml:space="preserve"><value>添加到画布</value></data>
+  <data name="MathInsertView_AddFunctionButton.Content" xml:space="preserve"><value>添加函数</value></data>
+  <data name="MathInsertView_ClearButton.Content" xml:space="preserve"><value>清除</value></data>
+  <data name="MathInsertView_CloseButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>关闭</value></data>
+  <data name="MathInsertView_CloseButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>关闭 (Esc)</value></data>
+  <data name="MathInsertView_CompactPage.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>数学工作区视图</value></data>
+  <data name="MathInsertView_FormulaTab.Content" xml:space="preserve"><value>公式</value></data>
+  <data name="MathInsertView_FunctionTab.Content" xml:space="preserve"><value>函数</value></data>
+  <data name="MathInsertView_GenerateButton.Content" xml:space="preserve"><value>使用 AI 生成</value></data>
+  <data name="MathInsertView_PasteButton.Content" xml:space="preserve"><value>粘贴</value></data>
+  <data name="MathInsertView_PreviewImage.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>公式预览</value></data>
+  <data name="MathInsertView_PreviewStatus.Text" xml:space="preserve"><value>输入 LaTeX 以查看预览。</value></data>
+  <data name="MathInsertView_SourceBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>LaTeX 表达式</value></data>
+  <data name="MathInsertView_TemplateSearch.PlaceholderText" xml:space="preserve"><value>搜索模板...</value></data>
+  <data name="MathInsertView_TemplateSearch.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>搜索模板...</value></data>
+  <data name="MathInsertView_ToolMode.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>数学工具</value></data>
+  <data name="MathInsertView_ToolsButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>显示模板和设置</value></data>
+  <data name="MathInsertView_ToolsButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>显示模板和设置</value></data>
+  <data name="MathInserted_ea75f40" xml:space="preserve"><value>公式已插入</value></data>
+  <data name="MathPreview_c9b3485" xml:space="preserve"><value>公式预览</value></data>
+  <data name="MathTools_283e4ec" xml:space="preserve"><value>数学工具</value></data>
+  <data name="MathWorkspaceView_20b123a" xml:space="preserve"><value>数学工作区视图</value></data>
+  <data name="MaxXAICredits_2cf066e" xml:space="preserve"><value>Max 10 倍，5,400 AI 点数</value></data>
+  <data name="MaxXAICredits_ca70158" xml:space="preserve"><value>Max 3 倍，1,800 AI 点数</value></data>
+  <data name="MaxX_834955f" xml:space="preserve"><value>Max 3 倍</value></data>
+  <data name="Max_a1a5936" xml:space="preserve"><value>最大</value></data>
+  <data name="McpBasicHelp" xml:space="preserve"><value>对应 excalidraw-mcp 工具集：阅读指南、创建视图并交换 MCP 检查点。</value></data>
+  <data name="McpBasicReadMe" xml:space="preserve"><value>基础 MCP 使用说明</value></data>
+  <data name="McpClient" xml:space="preserve"><value>MCP 客户端</value></data>
+  <data name="McpConnectClient" xml:space="preserve"><value>连接 MCP 客户端</value></data>
+  <data name="McpDiagram" xml:space="preserve"><value>MCP 图表</value></data>
+  <data name="McpModeBasic" xml:space="preserve"><value>基础</value></data>
+  <data name="McpModeOptimized" xml:space="preserve"><value>优化</value></data>
+  <data name="McpOptimizedHelp" xml:space="preserve"><value>面向完整的 ExcalidrawZ 工作流，涵盖编辑现有文件、检查、导出和重复使用应用内容。</value></data>
+  <data name="McpRestoreDefault" xml:space="preserve"><value>恢复默认值</value></data>
+  <data name="McpSavedToMyFiles" xml:space="preserve"><value>已将 {0} 保存到“我的文件”</value></data>
+  <data name="McpSettingsSubtitle" xml:space="preserve"><value>允许外部 AI 应用控制 ExcalidrawZ MCP 画布。</value></data>
+  <data name="MediaGallery_985075e" xml:space="preserve"><value>媒体库</value></data>
+  <data name="Media_d357175" xml:space="preserve"><value>媒体</value></data>
+  <data name="Medium_8e588cd" xml:space="preserve"><value>中</value></data>
+  <data name="MenuEdit" xml:space="preserve"><value>编辑</value></data>
+  <data name="MenuFile" xml:space="preserve"><value>文件</value></data>
+  <data name="MenuHelp" xml:space="preserve"><value>帮助</value></data>
+  <data name="MenuTools" xml:space="preserve"><value>工具</value></data>
+  <data name="MenuView" xml:space="preserve"><value>视图</value></data>
+  <data name="MermaidDefinition_6cc6bdc" xml:space="preserve"><value>Mermaid 定义</value></data>
+  <data name="MermaidDiagramPreview_46fbd4e" xml:space="preserve"><value>Mermaid 图表预览</value></data>
+  <data name="MermaidInsertView_1.Text" xml:space="preserve"><value>添加到画布</value></data>
+  <data name="MermaidInsertView_CloseButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>关闭</value></data>
+  <data name="MermaidInsertView_CloseButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>关闭 (Esc)</value></data>
+  <data name="MermaidInsertView_InputHeading.Text" xml:space="preserve"><value>输入</value></data>
+  <data name="MermaidInsertView_InputTab.Content" xml:space="preserve"><value>输入</value></data>
+  <data name="MermaidInsertView_InsertButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>添加到画布 (Ctrl+Enter)</value></data>
+  <data name="MermaidInsertView_PasteButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>粘贴 Mermaid 定义</value></data>
+  <data name="MermaidInsertView_PasteButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>粘贴</value></data>
+  <data name="MermaidInsertView_PreviewHeading.Text" xml:space="preserve"><value>预览</value></data>
+  <data name="MermaidInsertView_PreviewImage.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Mermaid 图表预览</value></data>
+  <data name="MermaidInsertView_PreviewStatus.Text" xml:space="preserve"><value>在此输入 Mermaid 语法以预览。</value></data>
+  <data name="MermaidInsertView_PreviewTab.Content" xml:space="preserve"><value>预览</value></data>
+  <data name="MermaidInsertView_SourceBox.PlaceholderText" xml:space="preserve"><value>flowchart TD
+    A[开始] --&gt; B[结束]</value></data>
+  <data name="MermaidInsertView_SourceBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Mermaid 定义</value></data>
+  <data name="MermaidInserted_37d293b" xml:space="preserve"><value>Mermaid 图表已插入</value></data>
+  <data name="MissingDrawingCopyFailed" xml:space="preserve"><value>无法保存恢复的图纸</value></data>
+  <data name="MissingDrawingProtectionUnavailable" xml:space="preserve"><value>无法验证原图纸的加密状态。</value></data>
+  <data name="MissingDrawingRecoveryHelp" xml:space="preserve"><value>将当前修改另存为「我的文件」中的新图纸。</value></data>
+  <data name="MissingDrawingTitle" xml:space="preserve"><value>原图纸已找不到</value></data>
+  <data name="Mm_cad4077" xml:space="preserve"><value>{0:0.#} × {1:0.#} 毫米</value></data>
+  <data name="Mm_eb8656e" xml:space="preserve"><value>210 × 297 毫米</value></data>
+  <data name="Mo_dcc9543" xml:space="preserve"><value>/月</value></data>
+  <data name="Model_5e2c614" xml:space="preserve"><value>模型</value></data>
+  <data name="Monthly_9b11f6b" xml:space="preserve"><value>月付</value></data>
+  <data name="MoreOptions_bc79cdf" xml:space="preserve"><value>更多选项</value></data>
+  <data name="MoreTools_5918cb5" xml:space="preserve"><value>更多工具</value></data>
+  <data name="More_d47d7cb" xml:space="preserve"><value>更多</value></data>
+  <data name="MoveAcrossSpaces_a7622ff" xml:space="preserve"><value>跨位置移动</value></data>
+  <data name="MoveCaptureArea_f39ed31" xml:space="preserve"><value>移动捕获区域</value></data>
+  <data name="MoveDown_40bb50d" xml:space="preserve"><value>下移</value></data>
+  <data name="MoveSelectedItemsTo_a56ef96" xml:space="preserve"><value>将所选项目移动到</value></data>
+  <data name="MoveTheDrawingIntoMy_ebb00ca" xml:space="preserve"><value>请先将绘图移至“我的文件”，然后再锁定。</value></data>
+  <data name="MoveTo_beb8194" xml:space="preserve"><value>移动到...</value></data>
+  <data name="MoveToolDown_e27a2a7" xml:space="preserve"><value>下移工具</value></data>
+  <data name="MoveToolUp_637e093" xml:space="preserve"><value>上移工具</value></data>
+  <data name="MoveUp_c66feb5" xml:space="preserve"><value>上移</value></data>
+  <data name="MovedToRecentlyDeleted_4644633" xml:space="preserve"><value>已将 {0} 移至“最近删除”</value></data>
+  <data name="MovedTo_2359ac2" xml:space="preserve"><value>已将 {0} 移至 </value></data>
+  <data name="MovedTo_a12ed70" xml:space="preserve"><value>已将 {0} 移动到 {1}。</value></data>
+  <data name="Moved_f5586aa" xml:space="preserve"><value>已移动 {0}</value></data>
+  <data name="MyFiles" xml:space="preserve"><value>我的文件</value></data>
+  <data name="MyFiles_a1acced" xml:space="preserve"><value>我的文件</value></data>
+  <data name="NOfNCreditsUsed_4d90c1a" xml:space="preserve"><value>已使用 {0:N0}/{1:N0} 点数</value></data>
+  <data name="NSaved_c5d062f" xml:space="preserve"><value>已保存 {0:N0}</value></data>
+  <data name="Name_dcd1d52" xml:space="preserve"><value>名称</value></data>
+  <data name="NarrowMargins" xml:space="preserve"><value>窄（6.35 毫米）</value></data>
+  <data name="NewConversation_396c946" xml:space="preserve"><value>新建对话</value></data>
+  <data name="NewDrawing" xml:space="preserve"><value>新建绘图</value></data>
+  <data name="NewFile" xml:space="preserve"><value>新建文件</value></data>
+  <data name="NewFileFailed_cba3682" xml:space="preserve"><value>新建文件失败：{0}</value></data>
+  <data name="NewFileFromClipboard_f94206f" xml:space="preserve"><value>从剪贴板新建文件</value></data>
+  <data name="NewFolder" xml:space="preserve"><value>新建文件夹</value></data>
+  <data name="NewGroup" xml:space="preserve"><value>新建分组</value></data>
+  <data name="NextPage_c08ac73" xml:space="preserve"><value>下一页</value></data>
+  <data name="NextResult_bf56a19" xml:space="preserve"><value>下一个结果</value></data>
+  <data name="NextSlide_cdc93d1" xml:space="preserve"><value>下一张幻灯片</value></data>
+  <data name="Next_1ff57a2" xml:space="preserve"><value>下一个</value></data>
+  <data name="NoAIModelsAreAvailable_5349a3b" xml:space="preserve"><value>当前方案没有可用的 AI 模型。</value></data>
+  <data name="NoActivityYet_a288d2d" xml:space="preserve"><value>还没有活动。</value></data>
+  <data name="NoCheckpointsYet_9777947" xml:space="preserve"><value>暂无历史记录</value></data>
+  <data name="NoConnectedAccounts_337ecfe" xml:space="preserve"><value>没有连接的帐户</value></data>
+  <data name="NoDocument" xml:space="preserve"><value>无文档</value></data>
+  <data name="NoDrawingsInThisFolder_685d8d1" xml:space="preserve"><value>此文件夹中没有绘图。</value></data>
+  <data name="NoEmbeddedImagesFound_76ad4d1" xml:space="preserve"><value>没有找到嵌入的图片。</value></data>
+  <data name="NoFilesInThisFolder_e09d9c6" xml:space="preserve"><value>暂无文件...</value></data>
+  <data name="NoFrames_4ed79b8" xml:space="preserve"><value>没有画框</value></data>
+  <data name="NoGenerationModelIsAvailable_a6c83ee" xml:space="preserve"><value>没有可用的生成模型。</value></data>
+  <data name="NoLibraryItems_bd2f62e" xml:space="preserve"><value>无素材</value></data>
+  <data name="NoLockedContent_3833c7d" xml:space="preserve"><value>没有锁定的内容</value></data>
+  <data name="NoMargins" xml:space="preserve"><value>无</value></data>
+  <data name="NoMatchingLibraryItems_6bf21ef" xml:space="preserve"><value>没有匹配的素材库项目</value></data>
+  <data name="NoMatchingTemplates_2c21a55" xml:space="preserve"><value>没有匹配的模板。</value></data>
+  <data name="NoRecentFiles" xml:space="preserve"><value>暂无最近访问的文件</value></data>
+  <data name="NoRecentlyDeletedFiles_676a099" xml:space="preserve"><value>没有最近删除的文件。</value></data>
+  <data name="NoSnapshotsSaved_7ee32d0" xml:space="preserve"><value>尚未保存快照</value></data>
+  <data name="NoSubfolders_db964e0" xml:space="preserve"><value>没有文件夹</value></data>
+  <data name="NoTemporaryFilesOpen_8582e59" xml:space="preserve"><value>没有打开的临时文件。</value></data>
+  <data name="NoUnusedMediaFound_785846e" xml:space="preserve"><value>没有可清理的媒体</value></data>
+  <data name="NormalMargins" xml:space="preserve"><value>普通（12.7 毫米）</value></data>
+  <data name="Normal_a7248ee" xml:space="preserve"><value>标准</value></data>
+  <data name="Off_ca7981b" xml:space="preserve"><value>关闭</value></data>
+  <data name="OneImagePerPageArranged_eec0a0f" xml:space="preserve"><value>每页作为一张图像插入，并在画布上排列。</value></data>
+  <data name="OneObjectWithPageControls_a8e1b96" xml:space="preserve"><value>作为单个对象插入，并提供页面控件。保留原始 PDF。</value></data>
+  <data name="OneOfTheVersionsChanged_4b6b346" xml:space="preserve"><value>其中一个版本已更改。请刷新后重新选择。</value></data>
+  <data name="Opacity_6062652" xml:space="preserve"><value>不透明度</value></data>
+  <data name="Open" xml:space="preserve"><value>打开…</value></data>
+  <data name="OpenACanvasBeforeAdding_9aeccf2" xml:space="preserve"><value>请先打开画布，再添加素材库项目。</value></data>
+  <data name="OpenADrawingAndChoose_82967c6" xml:space="preserve"><value>打开绘图，然后从画布右侧控件中选择“文件历史记录”。选择快照进行查看，需要恢复早期状态时再进行还原。</value></data>
+  <data name="OpenADrawingFirst_8418aa2" xml:space="preserve"><value>请先打开一个绘图。</value></data>
+  <data name="OpenADrawingThenSwitch_d73b292" xml:space="preserve"><value>打开绘图，然后从右侧控件切换到 AI 标签。你可以让 AI 总结画布、整理图表、生成新元素，或解释画布上的现有内容。</value></data>
+  <data name="OpenADrawingToView_9112a2c" xml:space="preserve"><value>打开绘图以查看演示</value></data>
+  <data name="OpenADrawingToView_a0b20b1" xml:space="preserve"><value>打开绘图以查看其历史记录</value></data>
+  <data name="OpenAIChatInA_3ee1eba" xml:space="preserve"><value>在窗口中打开 AI 聊天</value></data>
+  <data name="OpenAIChatIsland_12b2e81" xml:space="preserve"><value>打开 AI 聊天浮窗</value></data>
+  <data name="OpenCloudRecycleBin_9cfbc16" xml:space="preserve"><value>打开云端回收站</value></data>
+  <data name="OpenFailed_e86bd5f" xml:space="preserve"><value>打开失败：{0}</value></data>
+  <data name="OpenFileHistory_09ac70c" xml:space="preserve"><value>文件历史</value></data>
+  <data name="OpenFile_0527d4d" xml:space="preserve"><value>打开</value></data>
+  <data name="OpenInDefaultPDFApp_09c07e3" xml:space="preserve"><value>在默认 PDF 应用中打开</value></data>
+  <data name="OpenInFileExplorer_0957afc" xml:space="preserve"><value>在文件资源管理器中打开</value></data>
+  <data name="OpenRecent" xml:space="preserve"><value>打开最近访问的文件</value></data>
+  <data name="OpenTheRoomAgainTo_81be859" xml:space="preserve"><value>请重新打开房间以重新连接。</value></data>
+  <data name="OpenViewer" xml:space="preserve"><value>打开画布查看器</value></data>
+  <data name="OpenWebsiteForAI_62a4b20" xml:space="preserve"><value>打开 AI 网站？</value></data>
+  <data name="OpenWindowsFontSettings_341bc40" xml:space="preserve"><value>打开 Windows 字体设置</value></data>
+  <data name="Open_ed077f3" xml:space="preserve"><value>打开</value></data>
+  <data name="OpeningDrawing_a673e0c" xml:space="preserve"><value>正在加载文件...</value></data>
+  <data name="OpeningRoom_be16361" xml:space="preserve"><value>正在打开房间…</value></data>
+  <data name="Opening_17e2087" xml:space="preserve"><value>正在打开 {0}…</value></data>
+  <data name="OptimizedMCPServicesAreIncluded_2aee954" xml:space="preserve"><value>Optimized MCP Services 需要 Starter 或更高方案。</value></data>
+  <data name="Options_eb67916" xml:space="preserve"><value>{0} 个选项</value></data>
+  <data name="OrCloudStorage_ae31bcd" xml:space="preserve"><value>或云存储</value></data>
+  <data name="OrganizeFiles" xml:space="preserve"><value>整理文件</value></data>
+  <data name="OrganizeFilesDescription" xml:space="preserve"><value>使用文件夹整理绘图。</value></data>
+  <data name="OrganizeThisFlowchartIntoClear_f34fa97" xml:space="preserve"><value>• 将此流程图整理成清晰的分区。
+• 将这张草图整理成简洁的架构图。
+• 解释此画布并列出尚待解决的问题。
+• 添加标签并明确各项之间的关系。</value></data>
+  <data name="Orientation" xml:space="preserve"><value>方向</value></data>
+  <data name="Overlap_38b163f" xml:space="preserve"><value>相交</value></data>
+  <data name="PDFFile_3b7d2ed" xml:space="preserve"><value>PDF 文件</value></data>
+  <data name="PDFGenerationTimedOutWhile_abca18c" xml:space="preserve"><value>生成 PDF 时 {0} 超时。请重试。</value></data>
+  <data name="PDFInserted_9bcf1d8" xml:space="preserve"><value>已插入 PDF</value></data>
+  <data name="PDFPage_5c7d813" xml:space="preserve"><value>PDF 页面</value></data>
+  <data name="PDFPage_e4eb8f3" xml:space="preserve"><value>第{0}页</value></data>
+  <data name="PDFViewer_87de31e" xml:space="preserve"><value>PDF 查看器</value></data>
+  <data name="PageImages_f9e94a4" xml:space="preserve"><value>页面图像</value></data>
+  <data name="PageOptions_66c1ae3" xml:space="preserve"><value>选项</value></data>
+  <data name="PageSetup" xml:space="preserve"><value>页面设置</value></data>
+  <data name="PageTransition_ac0cb59" xml:space="preserve"><value>页面切换效果</value></data>
+  <data name="Page_502a795" xml:space="preserve"><value>第{0}页</value></data>
+  <data name="PagesPerColumn_7b8e986" xml:space="preserve"><value>每列项目数</value></data>
+  <data name="PagesPerRow_07e7add" xml:space="preserve"><value>每行项目数</value></data>
+  <data name="Pagination" xml:space="preserve"><value>分页</value></data>
+  <data name="PaperSize" xml:space="preserve"><value>纸张大小</value></data>
+  <data name="ParentFolder_158f5a0" xml:space="preserve"><value>上级文件夹</value></data>
+  <data name="Password_e7cf3ef" xml:space="preserve"><value>密码</value></data>
+  <data name="PasteMermaidDefinition_5d787d9" xml:space="preserve"><value>粘贴 Mermaid 定义</value></data>
+  <data name="Paste_f3380f7" xml:space="preserve"><value>粘贴</value></data>
+  <data name="PdfCanvasProportions" xml:space="preserve"><value>与画布比例一致</value></data>
+  <data name="PdfDrawingHint" xml:space="preserve"><value>生成与绘图同尺寸的单页 PDF，无页边距。</value></data>
+  <data name="PdfDrawingPaperDetails" xml:space="preserve"><value>与画布比例一致</value></data>
+  <data name="PdfInsertView_1.Text" xml:space="preserve"><value>插入 PDF</value></data>
+  <data name="PdfInsertView_10.Content" xml:space="preserve"><value>水平</value></data>
+  <data name="PdfInsertView_11.Text" xml:space="preserve"><value>预览</value></data>
+  <data name="PdfInsertView_2.Text" xml:space="preserve"><value>PDF 文件</value></data>
+  <data name="PdfInsertView_3.Text" xml:space="preserve"><value>显示模式</value></data>
+  <data name="PdfInsertView_4.Text" xml:space="preserve"><value>PDF 查看器</value></data>
+  <data name="PdfInsertView_5.Text" xml:space="preserve"><value>作为单个对象插入，并提供页面控件。保留原始 PDF。</value></data>
+  <data name="PdfInsertView_6.Text" xml:space="preserve"><value>页面图像</value></data>
+  <data name="PdfInsertView_7.Text" xml:space="preserve"><value>每页作为一张图像插入，并在画布上排列。</value></data>
+  <data name="PdfInsertView_8.Text" xml:space="preserve"><value>布局选项</value></data>
+  <data name="PdfInsertView_9.Content" xml:space="preserve"><value>垂直</value></data>
+  <data name="PdfInsertView_ChangeButton.Content" xml:space="preserve"><value>更改</value></data>
+  <data name="PdfInsertView_ChooseButton.Content" xml:space="preserve"><value>选择 PDF 文件</value></data>
+  <data name="PdfInsertView_CloseButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>关闭</value></data>
+  <data name="PdfInsertView_CloseButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>关闭 (Esc)</value></data>
+  <data name="PdfInsertView_DirectionBox.Header" xml:space="preserve"><value>方向</value></data>
+  <data name="PdfInsertView_InsertButton.Content" xml:space="preserve"><value>插入 PDF</value></data>
+  <data name="PdfInsertView_InsertButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>插入 PDF (Ctrl+Enter)</value></data>
+  <data name="PdfInsertView_PlaceholderLabel.Text" xml:space="preserve"><value>选择要预览的 PDF 文件</value></data>
+  <data name="PdfInsertView_WrapBox.Header" xml:space="preserve"><value>每列项目数</value></data>
+  <data name="PdfOnePageHint" xml:space="preserve"><value>将整幅绘图居中放在一页上。</value></data>
+  <data name="PdfPreviewUnavailable" xml:space="preserve"><value>PDF 可以保存，但无法显示预览。</value></data>
+  <data name="PdfPreviewView_1.Content" xml:space="preserve"><value>适合页面</value></data>
+  <data name="PdfPreviewView_2.Content" xml:space="preserve"><value>适合宽度</value></data>
+  <data name="PdfPreviewView_NextButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>下一页</value></data>
+  <data name="PdfPreviewView_NextButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>下一页</value></data>
+  <data name="PdfPreviewView_OpenButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>在默认 PDF 应用中打开</value></data>
+  <data name="PdfPreviewView_OpenButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>在默认 PDF 应用中打开</value></data>
+  <data name="PdfPreviewView_PageImage.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>PDF 页面</value></data>
+  <data name="PdfPreviewView_PreviousButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>上一页</value></data>
+  <data name="PdfPreviewView_PreviousButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>上一页</value></data>
+  <data name="PdfPreviewView_RetryButton.Content" xml:space="preserve"><value>重试</value></data>
+  <data name="PdfPreviewView_StatusLabel.Text" xml:space="preserve"><value>正在生成 PDF…</value></data>
+  <data name="PdfPreviewView_ZoomBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>缩放</value></data>
+  <data name="PdfPreviewView_ZoomInButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>放大</value></data>
+  <data name="PdfPreviewView_ZoomInButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>放大</value></data>
+  <data name="PdfPreviewView_ZoomOutButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>缩小</value></data>
+  <data name="PdfPreviewView_ZoomOutButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>缩小</value></data>
+  <data name="PdfScalePercent" xml:space="preserve"><value>PDF 缩放百分比</value></data>
+  <data name="PdfTileHint" xml:space="preserve"><value>缩放为 100% 时，96 个画布单位等于 1 英寸。页面从左至右、从上至下排列。</value></data>
+  <data name="PickTheAmountOfAI_5c22ab2" xml:space="preserve"><value>选择你所需的 AI 力量。每个付费计划都保持核心绘图、同步、导出、库和协作功能解锁。</value></data>
+  <data name="Plan_fa8ed0b" xml:space="preserve"><value>订阅方案</value></data>
+  <data name="Policies_d3ad1f1" xml:space="preserve"><value>政策</value></data>
+  <data name="Port_72e9a59" xml:space="preserve"><value>端口</value></data>
+  <data name="Portrait" xml:space="preserve"><value>纵向</value></data>
+  <data name="PreparingCanvas_9fd535c" xml:space="preserve"><value>正在准备画布…</value></data>
+  <data name="PreparingDrawing" xml:space="preserve"><value>正在准备绘图…</value></data>
+  <data name="PreparingLibrary_656771c" xml:space="preserve"><value>正在准备素材库</value></data>
+  <data name="PreparingPreview" xml:space="preserve"><value>正在准备预览…</value></data>
+  <data name="PreparingPreview_11e66e1" xml:space="preserve"><value>正在准备预览…</value></data>
+  <data name="PreparingTheAnnotationWindow_dcb7b3c" xml:space="preserve"><value>正在准备标注窗口</value></data>
+  <data name="PreparingTheImage_faed260" xml:space="preserve"><value>正在准备图像</value></data>
+  <data name="PreparingToSave_afd8752" xml:space="preserve"><value>正在准备保存</value></data>
+  <data name="PresentYourCanvas_67217f2" xml:space="preserve"><value>演示你的画布</value></data>
+  <data name="PresentationIsIncludedWithStarter_ad1a217" xml:space="preserve"><value>演示功能需要 Starter 或更高版本。</value></data>
+  <data name="PresentationOverview_1.Text" xml:space="preserve"><value>全部幻灯片</value></data>
+  <data name="PresentationOverview_2.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>返回演示</value></data>
+  <data name="PresentationOverview_2.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>返回演示</value></data>
+  <data name="PresentationPanel_1.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>刷新演示</value></data>
+  <data name="PresentationPanel_1.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>刷新演示</value></data>
+  <data name="PresentationPanel_2.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>页面切换效果</value></data>
+  <data name="PresentationPanel_2.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>页面切换效果</value></data>
+  <data name="PresentationPanel_3.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>持续时间</value></data>
+  <data name="PresentationPanel_4.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>选项</value></data>
+  <data name="PresentationPanel_4.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>选项</value></data>
+  <data name="PresentationPanel_EmptyText.Text" xml:space="preserve"><value>没有画框</value></data>
+  <data name="PresentationPanel_RetryButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>刷新演示</value></data>
+  <data name="PresentationPanel_RetryButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>刷新演示</value></data>
+  <data name="PresentationRequiresStarterOrAbove_ff625c4" xml:space="preserve"><value>演示功能需要 Starter 或更高版本。</value></data>
+  <data name="PresentationSettingsHaveNotBeen_08b1431" xml:space="preserve"><value>演示设置尚未保存。请重试后再继续。</value></data>
+  <data name="PresentationWelcomeView_1.Text" xml:space="preserve"><value>演示你的画布</value></data>
+  <data name="PresentationWelcomeView_2.Text" xml:space="preserve"><value>将画框编排为幻灯片、设置转场，并直接从画布开始演示。</value></data>
+  <data name="PresentationWelcomeView_3.Content" xml:space="preserve"><value>解锁演示功能</value></data>
+  <data name="PresentationWelcomeView_4.Text" xml:space="preserve"><value>Starter 或更高版本可用。</value></data>
+  <data name="Presentation_5d5ee15" xml:space="preserve"><value>演示</value></data>
+  <data name="PressAShortcutWithCtrl_139d6d0" xml:space="preserve"><value>按包含 Ctrl、Alt 或 Windows 键的快捷键</value></data>
+  <data name="Pressure_1f8407f" xml:space="preserve"><value>压感</value></data>
+  <data name="PreviewIsUnavailable_8d864d0" xml:space="preserve"><value>预览不可用。</value></data>
+  <data name="PreviewTimedOutCloseAnd_a0687b4" xml:space="preserve"><value>预览超时。请关闭并重新打开“插入公式”后重试。</value></data>
+  <data name="PreviewTimedOutCloseAnd_b0b6416" xml:space="preserve"><value>预览超时。请关闭并重新打开 Mermaid 后重试。</value></data>
+  <data name="PreviewUnavailable_b99fa6c" xml:space="preserve"><value>预览不可用。</value></data>
+  <data name="PreviewUpdatesWhenYouPause_a449511" xml:space="preserve"><value>暂停输入后更新预览。</value></data>
+  <data name="Preview_324b134" xml:space="preserve"><value>预览</value></data>
+  <data name="PreviousPage_1208ec0" xml:space="preserve"><value>上一页</value></data>
+  <data name="PreviousResult_965bc32" xml:space="preserve"><value>上一个结果</value></data>
+  <data name="Previous_a57b08a" xml:space="preserve"><value>上一个</value></data>
+  <data name="Print" xml:space="preserve"><value>打印</value></data>
+  <data name="PrintMenu" xml:space="preserve"><value>打印…</value></data>
+  <data name="PrivacyPolicy_506ff39" xml:space="preserve"><value>隐私政策</value></data>
+  <data name="PrivacyPolicy_ba445cf" xml:space="preserve"><value>隐私政策</value></data>
+  <data name="PromptIdeas_168e0f7" xml:space="preserve"><value>提示词示例</value></data>
+  <data name="ReadMe_e09b5a2" xml:space="preserve"><value>自述文件</value></data>
+  <data name="ReadWhatYouVeDrawn_06db00c" xml:space="preserve"><value>阅读您所绘制的内容</value></data>
+  <data name="ReadingAnnotations_1657e33" xml:space="preserve"><value>正在读取标注</value></data>
+  <data name="ReadingFile_509b5cf" xml:space="preserve"><value>正在加载文件...</value></data>
+  <data name="RecentlyDeleted" xml:space="preserve"><value>最近删除</value></data>
+  <data name="RecentlyDeletedActions_8933588" xml:space="preserve"><value>“最近删除”操作</value></data>
+  <data name="RecentlyVisited" xml:space="preserve"><value>最近访问</value></data>
+  <data name="Recommended_d70604e" xml:space="preserve"><value>推荐</value></data>
+  <data name="ReconnectCloudStorageBeforeDeleting_095ce55" xml:space="preserve"><value>请重新连接云存储，然后再删除此绘图。</value></data>
+  <data name="ReconnectCloudStorageBeforeMoving_c843158" xml:space="preserve"><value>请重新连接云存储，然后再移动此绘图。</value></data>
+  <data name="ReconnectCloudStorageBeforeRenaming_25a29b8" xml:space="preserve"><value>请重新连接云存储，然后再重命名此文件夹。</value></data>
+  <data name="ReconnectCloudStorageBeforeRenaming_35d03ac" xml:space="preserve"><value>请重新连接云存储，然后再重命名此绘图。</value></data>
+  <data name="ReconnectThisCloudAccount_c9f5709" xml:space="preserve"><value>请重新连接此云账号。</value></data>
+  <data name="ReconnectThisWebDAVAccount_aba942f" xml:space="preserve"><value>请重新连接此 WebDAV 账号。</value></data>
+  <data name="Reconnect_bf8a9ea" xml:space="preserve"><value>重新连接</value></data>
+  <data name="RecordShortcut_8cb3da9" xml:space="preserve"><value>录制快捷键</value></data>
+  <data name="RecoverItems_3f030c8" xml:space="preserve"><value>恢复 {0} 个项目</value></data>
+  <data name="Recover_0c5327f" xml:space="preserve"><value>恢复</value></data>
+  <data name="RecoveredDrawingName" xml:space="preserve"><value>{0}（已恢复）</value></data>
+  <data name="RecoveryKeyUpdateCouldNot_4f1f310" xml:space="preserve"><value>无法完成恢复密钥更新： </value></data>
+  <data name="RecoveryKeyUpdated_47a9461" xml:space="preserve"><value>恢复密钥已更新</value></data>
+  <data name="RecoveryKey_69b9692" xml:space="preserve"><value>恢复密钥</value></data>
+  <data name="RecycleBin_fa56abc" xml:space="preserve"><value>回收站</value></data>
+  <data name="Redo" xml:space="preserve"><value>重做</value></data>
+  <data name="RefreshDrawing_0db7cc9" xml:space="preserve"><value>刷新</value></data>
+  <data name="RefreshPresentation_128c988" xml:space="preserve"><value>刷新演示</value></data>
+  <data name="RefreshVersions_1f56927" xml:space="preserve"><value>刷新版本</value></data>
+  <data name="Refresh_0e91610" xml:space="preserve"><value>刷新</value></data>
+  <data name="RemoveAllLibraryItems_6339d96" xml:space="preserve"><value>你确定要移除所有素材？</value></data>
+  <data name="RemoveAll_ef7b7e6" xml:space="preserve"><value>清空</value></data>
+  <data name="RemoveAndItsItemsThis_c7cf12b" xml:space="preserve"><value>移除 {0} 及其 {1} 个项目？此操作无法撤销。</value></data>
+  <data name="RemoveFromList_82963c7" xml:space="preserve"><value>从列表移除</value></data>
+  <data name="RemoveFunction_2ce5c3d" xml:space="preserve"><value>删除函数</value></data>
+  <data name="RemoveItem_5a89edf" xml:space="preserve"><value>移除</value></data>
+  <data name="RemoveLibraryItems_a4b29be" xml:space="preserve"><value>移除素材库项目？</value></data>
+  <data name="RemoveLibrary_1cd9f91" xml:space="preserve"><value>移除素材库？</value></data>
+  <data name="RemoveLibrary_df40e52" xml:space="preserve"><value>移除</value></data>
+  <data name="RemoveLinkedFolder_1755f0f" xml:space="preserve"><value>移除已链接的文件夹</value></data>
+  <data name="RemoveLock_0a84b04" xml:space="preserve"><value>撤销锁定</value></data>
+  <data name="RemoveSelectedFonts_9b3b2b8" xml:space="preserve"><value>移除所选字体</value></data>
+  <data name="RemoveSelectedItemsThisCannot_7018581" xml:space="preserve"><value>移除所选的 {0} 个项目？此操作无法撤销。</value></data>
+  <data name="RemoveSelectedItems_8bee161" xml:space="preserve"><value>移除所选项目</value></data>
+  <data name="RemoveSelectedLibraryItems_8933905" xml:space="preserve"><value>删除...</value></data>
+  <data name="Remove_c3812fc" xml:space="preserve"><value>移除</value></data>
+  <data name="RemovedLinkedFolder_37512fc" xml:space="preserve"><value>已移除已链接的文件夹 {0}</value></data>
+  <data name="RemovedUnusedMediaEntriesA_48822a4" xml:space="preserve"><value>已移除 {0} 个未使用的媒体条目。已先创建备份。</value></data>
+  <data name="RenameFile_e3526ab" xml:space="preserve"><value>重命名文件</value></data>
+  <data name="RenameFolder_7249f19" xml:space="preserve"><value>重命名</value></data>
+  <data name="RenameGroup_98d254a" xml:space="preserve"><value>重命名分组</value></data>
+  <data name="RenameLibrary_0f36d3c" xml:space="preserve"><value>重命名</value></data>
+  <data name="Rename_3064d79" xml:space="preserve"><value>重命名</value></data>
+  <data name="RenamedFolderTo_0ea1af9" xml:space="preserve"><value>文件夹已重命名为 {0}</value></data>
+  <data name="RenamedGroupTo_562d503" xml:space="preserve"><value>已将分组重命名为 {0}</value></data>
+  <data name="RenamedTo_c654cba" xml:space="preserve"><value>已重命名为 {0}</value></data>
+  <data name="RenderingPageOf_5613947" xml:space="preserve"><value>正在渲染第 {0}/{1} 页…</value></data>
+  <data name="ReplaceCurrentDrawing_e1f6030" xml:space="preserve"><value>替换当前绘图</value></data>
+  <data name="Requests_26f9894" xml:space="preserve"><value>{0} 个请求</value></data>
+  <data name="ResetKey_5dec763" xml:space="preserve"><value>重置密钥</value></data>
+  <data name="ResetRecoveryKey_77c8063" xml:space="preserve"><value>重置恢复密钥...</value></data>
+  <data name="ResetTips_00c83b5" xml:space="preserve"><value>重置提示</value></data>
+  <data name="Reset_daee760" xml:space="preserve"><value>重置</value></data>
+  <data name="ResetsD_c48e100" xml:space="preserve"><value> · 重置于 {0:d}</value></data>
+  <data name="ResizeCaptureArea_b167694" xml:space="preserve"><value>调整捕获区域大小 </value></data>
+  <data name="ResizeInspector_9c90c48" xml:space="preserve"><value>调整检查器宽度</value></data>
+  <data name="RestoreDrawing_cd31e90" xml:space="preserve"><value>恢复</value></data>
+  <data name="RestoreEarlierDrawingVersions_3f6734b" xml:space="preserve"><value>了解如何使用“文件历史记录”恢复文件数据</value></data>
+  <data name="RestorePurchases_c639992" xml:space="preserve"><value>恢复购买</value></data>
+  <data name="Restore_a76e13b" xml:space="preserve"><value>恢复</value></data>
+  <data name="RestoredCopyTo_28cbac5" xml:space="preserve"><value>已将恢复的副本保存到 </value></data>
+  <data name="RestoringCreatesASeparateFile_cc6a54f" xml:space="preserve"><value>恢复时会创建单独的文件，当前绘图将予以保留。</value></data>
+  <data name="RestoringSubscriptionsIsNotAvailable_68201f6" xml:space="preserve"><value>Windows 暂不支持恢复订阅。</value></data>
+  <data name="Resume_d640c74" xml:space="preserve"><value>继续</value></data>
+  <data name="ResumingLiveScreen_d044823" xml:space="preserve"><value>正在恢复实时屏幕…</value></data>
+  <data name="Retry" xml:space="preserve"><value>重试</value></data>
+  <data name="RetryCloudSync_1f783a2" xml:space="preserve"><value>重试云同步</value></data>
+  <data name="RetryDownload_9e90b86" xml:space="preserve"><value>重试下载</value></data>
+  <data name="ReturnToPresentation_7b66e3c" xml:space="preserve"><value>返回演示</value></data>
+  <data name="RevertAIChanges_ad8e8f9" xml:space="preserve"><value>撤销 AI 更改</value></data>
+  <data name="RevertAnyTurn_98851bc" xml:space="preserve"><value>撤回任何回合</value></data>
+  <data name="ReviewGeneratedChanges_e26a755" xml:space="preserve"><value>检查生成的更改</value></data>
+  <data name="ReviewTheCurrentPrivacyPolicy_f25d4b1" xml:space="preserve"><value>查看当前的隐私政策和使用条款，以获取有关AI数据处理、服务提供商、订阅和使用条款的详细信息。</value></data>
+  <data name="ReviewYourAICreditsAnd_31c6606" xml:space="preserve"><value>查看 AI 点数和活动记录。</value></data>
+  <data name="Right_883361d" xml:space="preserve"><value>右对齐</value></data>
+  <data name="RoomDisconnected_303f65e" xml:space="preserve"><value>房间已断开连接</value></data>
+  <data name="RoomName_c90ad8c" xml:space="preserve"><value>房间名称</value></data>
+  <data name="Root_44cb005" xml:space="preserve"><value>根目录</value></data>
+  <data name="Round_cd9558a" xml:space="preserve"><value>圆角</value></data>
+  <data name="RunExcalidrawZFromItsDesktop_609b19d" xml:space="preserve"><value>请从桌面应用程序启动 ExcalidrawZ，以注册登录回调。</value></data>
+  <data name="RunTheDesktopExecutableTo_713c4f1" xml:space="preserve"><value>请运行桌面应用程序以注册绘图文件关联。</value></data>
+  <data name="Running_f4ccae2" xml:space="preserve"><value>运行中</value></data>
+  <data name="Save" xml:space="preserve"><value>保存</value></data>
+  <data name="SaveAnnotationToDrawing_f5c4450" xml:space="preserve"><value>将标注保存到绘图</value></data>
+  <data name="SaveCopyToMyFiles" xml:space="preserve"><value>另存到我的文件</value></data>
+  <data name="SaveFailed_ca59c7d" xml:space="preserve"><value>保存失败：{0}</value></data>
+  <data name="SaveImage_3867f27" xml:space="preserve"><value>存储</value></data>
+  <data name="SaveRecoveryKey_59e1972" xml:space="preserve"><value>保存恢复密钥</value></data>
+  <data name="SaveRecoveryKey_65169c3" xml:space="preserve"><value>保存恢复密钥</value></data>
+  <data name="SaveTheDrawingBeforeApplying_60ab612" xml:space="preserve"><value>应用更改前请先保存绘图。</value></data>
+  <data name="SaveToMyFiles_8a42ecf" xml:space="preserve"><value>保存到“我的文件”</value></data>
+  <data name="SaveYourChangesBeforeDeleting_a032293" xml:space="preserve"><value>删除锁定内容前，请先保存更改。</value></data>
+  <data name="SaveYourChangesBeforeResetting_3aa05bf" xml:space="preserve"><value>重置恢复密钥前，请先保存更改。</value></data>
+  <data name="SaveYourRecoveryKey_7f54608" xml:space="preserve"><value>保存恢复密钥</value></data>
+  <data name="Saved" xml:space="preserve"><value>已保存。</value></data>
+  <data name="SavedScreenAnnotationToMy_63ee082" xml:space="preserve"><value>屏幕标注已保存到“我的文件”： </value></data>
+  <data name="SavedToMyFiles_74c1118" xml:space="preserve"><value>已保存到“我的文件”。</value></data>
+  <data name="Saved_b5c120b" xml:space="preserve"><value>已保存</value></data>
+  <data name="SavingAnnotation_b16db02" xml:space="preserve"><value>正在保存标注…</value></data>
+  <data name="SavingNewerChanges_91f301f" xml:space="preserve"><value>正在保存较新的更改…</value></data>
+  <data name="SavingTheFile_6eaca5a" xml:space="preserve"><value>正在保存文件</value></data>
+  <data name="SavingToMyFiles_925a88f" xml:space="preserve"><value>正在保存到“我的文件”</value></data>
+  <data name="Saving_23e3929" xml:space="preserve"><value>正在保存…</value></data>
+  <data name="Scale" xml:space="preserve"><value>缩放</value></data>
+  <data name="ScreenAnnotationShortcut_8850e12" xml:space="preserve"><value>屏幕标注快捷键</value></data>
+  <data name="ScreenAnnotation_9582e24" xml:space="preserve"><value>屏幕注释</value></data>
+  <data name="ScreenAnnotation_9fb866d" xml:space="preserve"><value>屏幕注释: </value></data>
+  <data name="Screen_6e56137" xml:space="preserve"><value>屏幕</value></data>
+  <data name="Search" xml:space="preserve"><value>搜索</value></data>
+  <data name="SearchCtrlF_a661bd9" xml:space="preserve"><value>搜索 (Ctrl+F)</value></data>
+  <data name="SearchLibraryItems_69a1a24" xml:space="preserve"><value>搜索素材库项目</value></data>
+  <data name="SearchMathTemplates_cb1ffe7" xml:space="preserve"><value>搜索模板...</value></data>
+  <data name="SearchTemplates_04b9835" xml:space="preserve"><value>搜索模板...</value></data>
+  <data name="SearchTextAndFrames_e692b9a" xml:space="preserve"><value>搜索画布…</value></data>
+  <data name="Security_8f6fb4e" xml:space="preserve"><value>安全</value></data>
+  <data name="SelectADrawing_5c20b74" xml:space="preserve"><value>选择绘图</value></data>
+  <data name="SelectAPDFFileTo_0b74945" xml:space="preserve"><value>选择要预览的 PDF 文件</value></data>
+  <data name="SelectAScreenRegionExcalidrawZ_e0f04f5" xml:space="preserve"><value>选择屏幕区域 — ExcalidrawZ</value></data>
+  <data name="SelectAll" xml:space="preserve"><value>全选</value></data>
+  <data name="SelectAnotherPDFFileTo_80e1fa8" xml:space="preserve"><value>请另选一个 PDF 文件以继续。</value></data>
+  <data name="SelectFolder_2ed6bf9" xml:space="preserve"><value>选择文件夹</value></data>
+  <data name="SelectFonts_89beca0" xml:space="preserve"><value>选择字体</value></data>
+  <data name="SelectLibraryItems_d4afc0c" xml:space="preserve"><value>选择素材库项目</value></data>
+  <data name="SelectOn_a91557e" xml:space="preserve"><value>选择方式</value></data>
+  <data name="SelectPDFFile_5835040" xml:space="preserve"><value>选择 PDF 文件</value></data>
+  <data name="SelectTheAccountIDAnd_0d24436" xml:space="preserve"><value>选中账号 ID 后按 Ctrl+C 复制。</value></data>
+  <data name="SelectTheConfigurationAndPress_19b59fa" xml:space="preserve"><value>选择配置并按 Ctrl+C 复制。</value></data>
+  <data name="SelectTheDetailsAndPress_0e9545b" xml:space="preserve"><value>选择详情并按 Ctrl+C 复制。</value></data>
+  <data name="SelectTheOriginalGoogleDrive_705b1be" xml:space="preserve"><value>请选择原始 Google Drive 文件夹以重新连接。</value></data>
+  <data name="Selected_acc5536" xml:space="preserve"><value>选择了{0}个素材。</value></data>
+  <data name="Send_f6f4688" xml:space="preserve"><value>发送</value></data>
+  <data name="ServerFolder_65d69ce" xml:space="preserve"><value>服务器文件夹</value></data>
+  <data name="ServiceDetailsDataHandlingControls_f320945" xml:space="preserve"><value>ExcalidrawZ AI 的服务细节、数据处理、控制和政策链接。</value></data>
+  <data name="SessionsAreEndToEnd_631d00f" xml:space="preserve"><value>请放心，会议是端到端加密的，完全私人。连我们的服务器都无法看到你画的内容。</value></data>
+  <data name="Settings" xml:space="preserve"><value>设置</value></data>
+  <data name="Share" xml:space="preserve"><value>分享</value></data>
+  <data name="ShareDescription" xml:space="preserve"><value>与他人分享您的绘图。</value></data>
+  <data name="SharingYourWorkInExcalidrawZ_61e3da0" xml:space="preserve"><value>在 ExcalidrawZ 中分享您的作品</value></data>
+  <data name="Sharp_1a3c4b3" xml:space="preserve"><value>尖角</value></data>
+  <data name="ShowContextualTipsWhileWorking_537c821" xml:space="preserve"><value>编辑绘图时显示相关提示。</value></data>
+  <data name="ShowInFileExplorer_b390c3c" xml:space="preserve"><value>在文件资源管理器中显示</value></data>
+  <data name="ShowTemplatesAndSettings_5f50535" xml:space="preserve"><value>显示模板和设置</value></data>
+  <data name="ShowWelcome_4cf8146" xml:space="preserve"><value>显示欢迎</value></data>
+  <data name="ShowingOfTransactions_e65de74" xml:space="preserve"><value>正在显示 {0}/{1} 笔交易</value></data>
+  <data name="SidebarAddStorage.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>添加存储</value></data>
+  <data name="SidebarLinkedStorage.Text" xml:space="preserve"><value>已连接的位置</value></data>
+  <data name="SidebarMyFiles.Text" xml:space="preserve"><value>我的文件</value></data>
+  <data name="SidebarNewGroup.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>新建分组</value></data>
+  <data name="SidebarRecentlyDeleted.Content" xml:space="preserve"><value>最近删除</value></data>
+  <data name="SidebarSettings.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>设置</value></data>
+  <data name="SidebarSettings.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>设置</value></data>
+  <data name="SignInToYourAI_3d410b4" xml:space="preserve"><value>请在设置中登录 AI 账号。</value></data>
+  <data name="SignInToYourAI_99a281f" xml:space="preserve"><value>请重新登录 AI 账号。</value></data>
+  <data name="SignInWithTheGoogle_81d02e3" xml:space="preserve"><value>请使用最初链接此文件夹的 Google 账号登录。</value></data>
+  <data name="SignOut_48f0d3d" xml:space="preserve"><value>退出登录</value></data>
+  <data name="Size_1af8519" xml:space="preserve"><value>大小</value></data>
+  <data name="SkippedLockedDrawings_ba77ea3" xml:space="preserve"><value> 已跳过 {0} 个锁定的绘图。</value></data>
+  <data name="SlateBackground_935d3fc" xml:space="preserve"><value>青灰色背景</value></data>
+  <data name="Slide_6bb4c11" xml:space="preserve"><value>滑动</value></data>
+  <data name="Sloppiness_c1ee4e7" xml:space="preserve"><value>随意度</value></data>
+  <data name="Small_5263293" xml:space="preserve"><value>小</value></data>
+  <data name="SnapObjects_03274d7" xml:space="preserve"><value>贴靠对象</value></data>
+  <data name="SnapToMidpoints_e11c02e" xml:space="preserve"><value>吸附到中点</value></data>
+  <data name="SnapshotTheCanvasSoThe_32017b0" xml:space="preserve"><value>对画布进行快照，以便AI可以视觉推理。</value></data>
+  <data name="Snapshot_6846493" xml:space="preserve"><value>快照 · </value></data>
+  <data name="Snapshots_f187f78" xml:space="preserve"><value>每日快照</value></data>
+  <data name="Solid_b8b311b" xml:space="preserve"><value>实线</value></data>
+  <data name="SortByTimeToFind_031a828" xml:space="preserve"><value>按时间排序可查找最近的内容，按名称排序可按字母排列，也可以使用自定义顺序。</value></data>
+  <data name="SortFiles_2c15af8" xml:space="preserve"><value>排序文件</value></data>
+  <data name="SpeakerNotes_29e0947" xml:space="preserve"><value>演讲者备注</value></data>
+  <data name="SponsorAuthor_d43ec3c" xml:space="preserve"><value>赞助作者</value></data>
+  <data name="StartArrowhead_dc34df1" xml:space="preserve"><value>起点箭头</value></data>
+  <data name="StartFromTheAITab_67f615c" xml:space="preserve"><value>从 AI 标签开始</value></data>
+  <data name="StartPresentation_e6ffde9" xml:space="preserve"><value>开始演示</value></data>
+  <data name="StartWithAnEmptyCanvas_0373968" xml:space="preserve"><value>从空白画布开始。</value></data>
+  <data name="StartingWebView_419f202" xml:space="preserve"><value>正在启动 WebView2…</value></data>
+  <data name="Status_920e413" xml:space="preserve"><value>状态</value></data>
+  <data name="Stop_cae7d57" xml:space="preserve"><value>停止</value></data>
+  <data name="Stopped_1a4f630" xml:space="preserve"><value>已停止</value></data>
+  <data name="StrokeStyle_4e16711" xml:space="preserve"><value>线条样式</value></data>
+  <data name="StrokeWidth_facec26" xml:space="preserve"><value>线宽</value></data>
+  <data name="Stroke_1582a13" xml:space="preserve"><value>线条</value></data>
+  <data name="SubscriptionUpgradeView_1.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Windows 暂不支持 AI 账号与用量。</value></data>
+  <data name="SubscriptionUpgradeView_2.Text" xml:space="preserve"><value>AI 使用量</value></data>
+  <data name="SubscriptionUpgradeView_3.Content" xml:space="preserve"><value>恢复购买</value></data>
+  <data name="SubscriptionUpgradeView_3.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Windows 暂不支持恢复订阅。</value></data>
+  <data name="SubscriptionUpgradeView_4.Content" xml:space="preserve"><value>隐私政策</value></data>
+  <data name="SubscriptionUpgradeView_5.Content" xml:space="preserve"><value>使用条款</value></data>
+  <data name="SubscriptionUpgradeView_6.Content" xml:space="preserve"><value>赞助作者</value></data>
+  <data name="SubscriptionUpgradeView_7.Text" xml:space="preserve"><value>AI 请求由 ExcalidrawZ 云 AI 服务处理，并可能被转发到第三方模型提供商。</value></data>
+  <data name="SubscriptionUpgradeView_CloseButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>关闭</value></data>
+  <data name="SubscriptionUpgradeView_CloseButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>关闭 (Esc)</value></data>
+  <data name="SubscriptionUpgradeView_Headline.Text" xml:space="preserve"><value>升级您的计划</value></data>
+  <data name="SubscriptionUpgradeView_MonthlyButton.Content" xml:space="preserve"><value>月付</value></data>
+  <data name="SubscriptionUpgradeView_PurchaseButton.Content" xml:space="preserve"><value>敬请期待</value></data>
+  <data name="SubscriptionUpgradeView_PurchaseButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>敬请期待</value></data>
+  <data name="SubscriptionUpgradeView_Subtitle.Text" xml:space="preserve"><value>选择你所需的 AI 力量。每个付费计划都保持核心绘图、同步、导出、库和协作功能解锁。</value></data>
+  <data name="SubscriptionUpgradeView_YearlyButton.Content" xml:space="preserve"><value>年付</value></data>
+  <data name="SubscriptionsAreComingSoon_e84c254" xml:space="preserve"><value>敬请期待</value></data>
+  <data name="SyncFailed_abf3e80" xml:space="preserve"><value>同步失败</value></data>
+  <data name="SyncingChanges_02211c6" xml:space="preserve"><value>云端正在处理…</value></data>
+  <data name="TemporarilyUnlockedDrawingS_3c3f8d2" xml:space="preserve"><value>{0} 个绘图已临时解锁</value></data>
+  <data name="TemporarilyUnlocked_84b7c17" xml:space="preserve"><value>已临时解锁</value></data>
+  <data name="Temporary_a29c13b" xml:space="preserve"><value>临时</value></data>
+  <data name="TermsOfUse_12a0015" xml:space="preserve"><value>使用条款</value></data>
+  <data name="TermsOfUse_8c45a48" xml:space="preserve"><value>使用条款</value></data>
+  <data name="TextAlignment_9a5e5af" xml:space="preserve"><value>文本对齐</value></data>
+  <data name="ThatLinkBelongsToAn_c43c175" xml:space="preserve"><value>该链接属于之前的登录尝试。请完成当前浏览器请求，或重试。</value></data>
+  <data name="TheAIActivityResponseContains_38f9aa1" xml:space="preserve"><value>AI 活动记录中没有交易列表。</value></data>
+  <data name="TheAIActivityResponseContains_65dc96f" xml:space="preserve"><value>AI 活动记录包含无效金额。</value></data>
+  <data name="TheAIActivityResponseContains_8184972" xml:space="preserve"><value>AI 活动记录包含无效日期。</value></data>
+  <data name="TheAICreditsResponseContains_0e2b945" xml:space="preserve"><value>AI 点数余额无效。</value></data>
+  <data name="TheAIServiceReturnedAn_0fadb05" xml:space="preserve"><value>AI 服务返回的活动历史记录不完整。</value></data>
+  <data name="TheAIServiceReturnedNo_31dcc3e" xml:space="preserve"><value>AI 服务未返回可用的公式。</value></data>
+  <data name="TheAccountHasNotBeen_0c00070" xml:space="preserve"><value>账号尚未连接。</value></data>
+  <data name="TheActiveDrawingChangedBefore_f3ecc96" xml:space="preserve"><value>移动前当前绘图已更改。</value></data>
+  <data name="TheActiveDrawingChangedStart_12e6685" xml:space="preserve"><value>当前绘图已更改。请在此绘图中开始新一轮操作。</value></data>
+  <data name="TheActiveDrawingHasChanged_133ac46" xml:space="preserve"><value>当前绘图已更改。请重新打开其历史记录。</value></data>
+  <data name="TheActiveDrawingHasChanged_5c16b71" xml:space="preserve"><value>当前绘图已更改。</value></data>
+  <data name="TheApplicationExecutableCouldNot_4b47004" xml:space="preserve"><value>找不到应用程序可执行文件。</value></data>
+  <data name="TheBundledExcalidrawCanvasRuns_2f817d3" xml:space="preserve"><value>内置 Excalidraw 画布在本地运行，并遵循应用和系统的颜色主题。</value></data>
+  <data name="TheCanvasCouldNotStart_ef35950" xml:space="preserve"><value>画布无法启动。请重新启动 ExcalidrawZ 并再次打开绘图。</value></data>
+  <data name="TheCanvasHasNotConfirmed_0129c6c" xml:space="preserve"><value>画布尚未确认插入图像。请检查画布后再重试。</value></data>
+  <data name="TheCanvasHasNotConfirmed_c6ba6b5" xml:space="preserve"><value>画布尚未确认插入操作。请关闭此工作表并检查画布，然后再重试。</value></data>
+  <data name="TheCanvasImageIsNot_9aaef5a" xml:space="preserve"><value>画布图像尚未准备好。</value></data>
+  <data name="TheCanvasImageIsToo_b6e0099" xml:space="preserve"><value>画布图像过大。请缩小视图范围后重试。</value></data>
+  <data name="TheCanvasPreviewRendererIs_98488a5" xml:space="preserve"><value>画布预览渲染器尚未就绪。</value></data>
+  <data name="TheCanvasProcessStopped_14fa010" xml:space="preserve"><value>画布进程已停止。</value></data>
+  <data name="TheChangesAreOnThe_88e2364" xml:space="preserve"><value>更改已应用到画布。需要重试保存。</value></data>
+  <data name="TheClipboardHasNoText_f935043" xml:space="preserve"><value>剪贴板中没有文本。</value></data>
+  <data name="TheClipboardImageIsToo_d97e836" xml:space="preserve"><value>剪贴板图像过大。</value></data>
+  <data name="TheClipboardIsStillBusy_2c9dd84" xml:space="preserve"><value>剪贴板仍在使用中。ExcalidrawZ 将保持打开，以便保留已复制的图像。再次关闭应用即可重试。</value></data>
+  <data name="TheCloudConnectionChanged_4eb1f52" xml:space="preserve"><value>云存储连接已更改。</value></data>
+  <data name="TheCloudDrawingWillBe_d9c749b" xml:space="preserve"><value>此设备上的版本将替换云端版本。</value></data>
+  <data name="TheCloudRecycleBinCould_53a00c2" xml:space="preserve"><value>无法打开云端回收站。</value></data>
+  <data name="TheCollaborationFolderIsUnavailable_005d709" xml:space="preserve"><value>协作文件夹不可用。</value></data>
+  <data name="TheCollaborationProfileCouldNot_daffca0" xml:space="preserve"><value>无法保存协作资料。</value></data>
+  <data name="TheCollaborationProfileCouldNot_f9297a2" xml:space="preserve"><value>无法读取协作资料。</value></data>
+  <data name="TheConversationIsNoLonger_88fea84" xml:space="preserve"><value>此对话已不可用。</value></data>
+  <data name="TheCurrentDocumentHasNo_e98ce94" xml:space="preserve"><value>当前文档没有磁盘版本。</value></data>
+  <data name="TheCurrentDrawingChangedWhile_ac891d3" xml:space="preserve"><value>重命名期间当前绘图已更改。</value></data>
+  <data name="TheCurrentDrawingCouldNot_4441509" xml:space="preserve"><value>切换文件前无法保存当前绘图。</value></data>
+  <data name="TheCurrentDrawingCouldNot_ac57290" xml:space="preserve"><value>无法保存当前绘图，因此未恢复任何内容。</value></data>
+  <data name="TheCurrentDrawingCouldNot_ea5473e" xml:space="preserve"><value>无法保存当前绘图。</value></data>
+  <data name="TheCurrentDrawingHasNo_69d2e60" xml:space="preserve"><value>当前绘图没有磁盘版本。</value></data>
+  <data name="TheCurrentDrawingWillBe_b63c937" xml:space="preserve"><value>恢复此检查点前，会先将当前绘图保存到文件历史记录。</value></data>
+  <data name="TheDefaultGroupMustHave_171c31a" xml:space="preserve"><value>默认分组必须包含素材库根目录。</value></data>
+  <data name="TheDestinationDrawingIsNo_fb306fa" xml:space="preserve"><value>目标绘图已不可用。请选择其他绘图。</value></data>
+  <data name="TheDrawingChangedOrCould_cd48941" xml:space="preserve"><value>绘图已更改，或无法保存。</value></data>
+  <data name="TheDrawingChanged_966f8e4" xml:space="preserve"><value>绘图已更改。</value></data>
+  <data name="TheDrawingCouldNotBe_42d5460" xml:space="preserve"><value>无法验证此绘图。</value></data>
+  <data name="TheDrawingHasChangedOpen_afd073c" xml:space="preserve"><value>绘图已更改。请重新打开“导出”。</value></data>
+  <data name="TheDrawingIsNotIn_080b382" xml:space="preserve"><value>绘图不在素材库中。</value></data>
+  <data name="TheDrawingOrItsAccess_6937222" xml:space="preserve"><value>绘图或其访问设置已更改。</value></data>
+  <data name="TheExecutablePathIsUnavailable_2396ea3" xml:space="preserve"><value>可执行文件路径不可用。</value></data>
+  <data name="TheExpressionIsLimitedTo_74799d2" xml:space="preserve"><value>表达式最多可包含 100,000 个字符。</value></data>
+  <data name="TheFolderIsNoLonger_4f1fb3b" xml:space="preserve"><value>此文件夹已不可用。</value></data>
+  <data name="TheFolderIsNoLonger_6e7b76f" xml:space="preserve"><value>此文件夹已不再链接到 ExcalidrawZ。</value></data>
+  <data name="TheGeneratedPDFContainsNo_16a7349" xml:space="preserve"><value>生成的 PDF 不包含任何页面。</value></data>
+  <data name="TheGenerationModelIsNot_fa72260" xml:space="preserve"><value>当前方案无法使用此生成模型。</value></data>
+  <data name="TheImageFormatIsNot_2bd6b18" xml:space="preserve"><value>不支持图像格式“{0}”。</value></data>
+  <data name="TheImageScaleWasReduced_70f7f82" xml:space="preserve"><value>图像缩放比例已降低，以适应支持的最大图像尺寸。</value></data>
+  <data name="TheInsertionAcknowledgementDoesNot_e00f7f5" xml:space="preserve"><value>插入确认与目标画布不匹配。</value></data>
+  <data name="TheInvitationIsInvalid_21cc827" xml:space="preserve"><value>邀请无效。</value></data>
+  <data name="TheItemMovedButIts_35e387a" xml:space="preserve"><value>项目已移动，但无法移动本地元数据。{0}</value></data>
+  <data name="TheKeySavedOnThis_04d0916" xml:space="preserve"><value>此设备上保存的密钥无法解锁此内容。请使用恢复密钥尝试原密钥。</value></data>
+  <data name="TheLatestChangesCouldNot_4f70ae1" xml:space="preserve"><value>无法保存最新更改。请重试导出。</value></data>
+  <data name="TheLibraryCatalogCouldNot_ed43eb5" xml:space="preserve"><value>无法加载素材库目录。请重试，或导入本地素材库文件。</value></data>
+  <data name="TheLibraryIsNotAvailable_ee91f76" xml:space="preserve"><value>素材库暂不可用。请重新打开设置后重试。</value></data>
+  <data name="TheLocalDrawingWillBe_deb6ace" xml:space="preserve"><value>云端版本将替换此设备上尚未同步的版本。</value></data>
+  <data name="TheLocalFolderIsUnavailable_f610945" xml:space="preserve"><value>本地文件夹不可用。</value></data>
+  <data name="TheMyFilesCatalogIs_89998dd" xml:space="preserve"><value>“我的文件”目录不可用。</value></data>
+  <data name="TheOtherVersionWillBe_fdd0cda" xml:space="preserve"><value>另一个版本将被删除。</value></data>
+  <data name="ThePDFIsReadyTo_64c191f" xml:space="preserve"><value>PDF 已准备好保存，但无法显示其预览。{0}</value></data>
+  <data name="ThePDFRendererProducedAn_4b6bea5" xml:space="preserve"><value>PDF 渲染器生成了意外的页面布局。请尝试更改纸张或分页设置。</value></data>
+  <data name="ThePDFRendererReturnedAn_245f4ba" xml:space="preserve"><value>PDF 渲染器返回了空文件或不支持的文件。</value></data>
+  <data name="ThePendingLockIsOutside_d9e8bfa" xml:space="preserve"><value>待处理的锁定操作位于“我的文件”之外。</value></data>
+  <data name="ThePendingLockNeedsThe_cc25f55" xml:space="preserve"><value>待处理的锁定操作需要此设备凭据存储中的恢复密钥。</value></data>
+  <data name="ThePendingLockOperationIs_785c85a" xml:space="preserve"><value>待处理的锁定操作已损坏。</value></data>
+  <data name="TheRecoveryKeyIsIncorrect_0d38681" xml:space="preserve"><value>恢复密钥不正确或此锁定内容已损坏。</value></data>
+  <data name="TheRecoveryKeyUpdateNeeds_04559c9" xml:space="preserve"><value>恢复密钥更新需要此设备凭据存储中的新密钥。受保护的文件已保留。</value></data>
+  <data name="TheSavedCloudConnectionCatalog_a713ba1" xml:space="preserve"><value>无法读取已保存的云连接目录。请重启应用后再连接账号。</value></data>
+  <data name="TheSavedCloudConnectionsCould_90ac786" xml:space="preserve"><value>无法读取已保存的云连接。</value></data>
+  <data name="TheSavedCollaborationRoomList_c915e66" xml:space="preserve"><value>无法读取已保存的协作房间列表。</value></data>
+  <data name="TheSelectedScreenIsToo_0859164" xml:space="preserve"><value>所选屏幕过大，无法捕获。</value></data>
+  <data name="TheTargetCanvasHasChanged_38b894b" xml:space="preserve"><value>目标画布已更改。请重新打开插入对话框。</value></data>
+  <data name="TheTargetCanvasHasChanged_8c61064" xml:space="preserve"><value>目标画布已更改。请重新拖入素材库项目。</value></data>
+  <data name="TheTargetDrawingHasNot_40c661a" xml:space="preserve"><value>目标绘图尚未加载完成。</value></data>
+  <data name="TheViewerCouldNotStart_29db9e7" xml:space="preserve"><value>Viewer 无法启动。请重试打开。</value></data>
+  <data name="TheWindowsClientIsTaking_b1e4a6e" xml:space="preserve"><value>Windows 客户端正在逐步完善。</value></data>
+  <data name="ThereAreNoFoldersAvailable_425a3cc" xml:space="preserve"><value>没有可用的文件夹。</value></data>
+  <data name="TheseDefaultsApplyToNew_0d299ed" xml:space="preserve"><value>这些默认设置适用于新建画布。</value></data>
+  <data name="TheseItemsAndTheirHistory_c27d149" xml:space="preserve"><value>这些项目及其历史记录无法恢复。</value></data>
+  <data name="Thin_da68daa" xml:space="preserve"><value>细</value></data>
+  <data name="ThisCloudConnectionWillBe_1bcccfe" xml:space="preserve"><value>此云存储连接将在后续版本中提供。</value></data>
+  <data name="ThisCloudProviderIsUnavailable_a003834" xml:space="preserve"><value>此云存储服务暂不可用。</value></data>
+  <data name="ThisConversationIsLocked_8ccb096" xml:space="preserve"><value>此对话已锁定</value></data>
+  <data name="ThisDrawingChangedBothHere_61651cb" xml:space="preserve"><value>此文件在本设备和云端均有修改。请选择要保留的版本。</value></data>
+  <data name="ThisFileAndItsHistory_d8892a1" xml:space="preserve"><value>此文件及其历史记录无法恢复。</value></data>
+  <data name="ThisFileOrInvitationIs_da0e73e" xml:space="preserve"><value>不支持此文件或邀请。</value></data>
+  <data name="ThisFolderIsNoLonger_328787f" xml:space="preserve"><value>此文件夹已不再链接。</value></data>
+  <data name="ThisGoogleDriveFolderIs_a780fa5" xml:space="preserve"><value>此 Google Drive 文件夹已链接。</value></data>
+  <data name="ThisGoogleDriveFolderIs_b5b345f" xml:space="preserve"><value>此 Google Drive 文件夹已不再链接。</value></data>
+  <data name="ThisInvitationLinkOrRoom_69110f8" xml:space="preserve"><value>此邀请链接或房间 ID 无效。</value></data>
+  <data name="ThisIsAnEarlyWindows_4643376" xml:space="preserve"><value>这是早期 Windows 版本。部分 macOS 功能仍在移植和完善中。</value></data>
+  <data name="ThisPermanentlyDeletes_0d971a5" xml:space="preserve"><value>这将永久删除：</value></data>
+  <data name="ThisRemovesTheAccountIts_fff7861" xml:space="preserve"><value>将从 ExcalidrawZ 移除该账号、关联文件夹和本地缓存，云端文件会保留。</value></data>
+  <data name="ThisRemovesTheConversationFrom_df4c297" xml:space="preserve"><value>此操作会从这台设备中移除此对话。</value></data>
+  <data name="ThisShortcutIsAlreadyIn_fd2ab7a" xml:space="preserve"><value>此快捷键已被占用。请选择其他屏幕标注快捷键。</value></data>
+  <data name="ThisSignInAttemptHas_a1898c6" xml:space="preserve"><value>此次登录已过期。请重新连接账号以打开新的授权页面。</value></data>
+  <data name="ThisSignInLinkIs_88a375d" xml:space="preserve"><value>此登录链接已失效，请重新连接账号。</value></data>
+  <data name="ThisSignInLinkIs_f6727bc" xml:space="preserve"><value>此登录链接已失效。请使用当前授权页面，或重新连接账号。</value></data>
+  <data name="ThisVersionIsLockedIts_97fc494" xml:space="preserve"><value>此版本已锁定，其内容仍保持加密。</value></data>
+  <data name="ThisVersionWasDeleted_4703217" xml:space="preserve"><value>此版本已删除。</value></data>
+  <data name="TilePages" xml:space="preserve"><value>跨页平铺</value></data>
+  <data name="TipExportDescription" xml:space="preserve"><value>保存图片或绘图、生成 PDF，或导出素材库归档。</value></data>
+  <data name="TipExportTitle" xml:space="preserve"><value>导出绘图</value></data>
+  <data name="TipInsertDescription" xml:space="preserve"><value>可在「更多工具」中使用 Mermaid、输入数学公式或插入 PDF。</value></data>
+  <data name="TipInsertTitle" xml:space="preserve"><value>插入图表、公式和 PDF</value></data>
+  <data name="TipLibraryDescription" xml:space="preserve"><value>导入素材库后，将素材拖到画布上。</value></data>
+  <data name="TipLibraryTitle" xml:space="preserve"><value>复用素材库中的绘图</value></data>
+  <data name="TipSearchDescription" xml:space="preserve"><value>搜索绘图和画框，然后在匹配结果之间跳转。</value></data>
+  <data name="TipSearchTitle" xml:space="preserve"><value>查找画布上的文本</value></data>
+  <data name="Tips" xml:space="preserve"><value>提示</value></data>
+  <data name="Today_2b065c7" xml:space="preserve"><value>今天</value></data>
+  <data name="ToggleGrid_406c3a0" xml:space="preserve"><value>切换网格</value></data>
+  <data name="ToolLock_198fabf" xml:space="preserve"><value>工具锁定</value></data>
+  <data name="ToolResult_9bb620e" xml:space="preserve"><value>工具结果</value></data>
+  <data name="Tool_arrow" xml:space="preserve"><value>箭头</value></data>
+  <data name="Tool_diamond" xml:space="preserve"><value>菱形</value></data>
+  <data name="Tool_ellipse" xml:space="preserve"><value>圆形</value></data>
+  <data name="Tool_embeddable" xml:space="preserve"><value>嵌入网页</value></data>
+  <data name="Tool_eraser" xml:space="preserve"><value>橡皮擦</value></data>
+  <data name="Tool_frame" xml:space="preserve"><value>画框</value></data>
+  <data name="Tool_freedraw" xml:space="preserve"><value>绘制</value></data>
+  <data name="Tool_hand" xml:space="preserve"><value>抓手</value></data>
+  <data name="Tool_image" xml:space="preserve"><value>图片</value></data>
+  <data name="Tool_laser" xml:space="preserve"><value>激光指针</value></data>
+  <data name="Tool_lasso" xml:space="preserve"><value>套索选择</value></data>
+  <data name="Tool_line" xml:space="preserve"><value>线条</value></data>
+  <data name="Tool_magicframe" xml:space="preserve"><value>魔法画框</value></data>
+  <data name="Tool_rectangle" xml:space="preserve"><value>矩形</value></data>
+  <data name="Tool_selection" xml:space="preserve"><value>选择</value></data>
+  <data name="Tool_text" xml:space="preserve"><value>文本</value></data>
+  <data name="ToolbarOrderAndDefaultDrawing_c3e4e7c" xml:space="preserve"><value>工具栏顺序与绘图默认设置</value></data>
+  <data name="ToolbarOrder_e2386f6" xml:space="preserve"><value>工具栏</value></data>
+  <data name="TransitionDuration_e17611b" xml:space="preserve"><value>持续时间</value></data>
+  <data name="Transparent_aac7e89" xml:space="preserve"><value>透明</value></data>
+  <data name="TreeStructure_4a7fa41" xml:space="preserve"><value>树状结构</value></data>
+  <data name="TryAgain_d8b8392" xml:space="preserve"><value>重试</value></data>
+  <data name="TryEnteringTheRoomAgain_127fe21" xml:space="preserve"><value>画布准备好后，请再试一次。</value></data>
+  <data name="TurnOnMCPServerIn_08e5aee" xml:space="preserve"><value>连接前，请先在设置中启用 MCP 服务器。</value></data>
+  <data name="TypeDELETEToConfirm_1f644ad" xml:space="preserve"><value>输入 DELETE 以确认。</value></data>
+  <data name="Type_baaddf7" xml:space="preserve"><value>类型</value></data>
+  <data name="UnableToLoadAccount_fdab597" xml:space="preserve"><value>无法加载帐户信息</value></data>
+  <data name="UnableToLoadActivity_a36d0aa" xml:space="preserve"><value>无法加载活动记录。</value></data>
+  <data name="Unavailable_3cdfb51" xml:space="preserve"><value>{0}（不可用）</value></data>
+  <data name="Unavailable_ca18449" xml:space="preserve"><value>不可用</value></data>
+  <data name="Undo" xml:space="preserve"><value>撤回</value></data>
+  <data name="UnlockBackupPreview_41731a6" xml:space="preserve"><value>解锁预览</value></data>
+  <data name="UnlockConversation_db11d17" xml:space="preserve"><value>解锁对话</value></data>
+  <data name="UnlockDrawing_2bd923f" xml:space="preserve"><value>解锁文件</value></data>
+  <data name="UnlockDrawingsForArchiveExport_b6a2ab6" xml:space="preserve"><value>解锁绘图以导出存档</value></data>
+  <data name="UnlockFile_818573e" xml:space="preserve"><value>解锁文件</value></data>
+  <data name="UnlockLockedContentInExcalidrawZ_b58118a" xml:space="preserve"><value>在 ExcalidrawZ 中解锁内容</value></data>
+  <data name="UnlockPresentation_79a3560" xml:space="preserve"><value>解锁演示功能</value></data>
+  <data name="UnlockTheDestinationDrawingTo_1306899" xml:space="preserve"><value>请解锁目标绘图以插入标注。</value></data>
+  <data name="UnlockThisConversationToContinue_9c2bcbc" xml:space="preserve"><value>解锁此对话以继续。</value></data>
+  <data name="UnlockThisDrawingToContinue_723a79b" xml:space="preserve"><value>请解锁此绘图以继续。</value></data>
+  <data name="UnlockToContinueWhereYou_c17a6d7" xml:space="preserve"><value>解锁以继续之前的操作。</value></data>
+  <data name="UnlockToContinue_eb7480e" xml:space="preserve"><value>解锁“{0}”以继续。</value></data>
+  <data name="UnlockToViewAndManage_9598d8f" xml:space="preserve"><value>解锁以查看和管理锁定的内容。</value></data>
+  <data name="UnlockWithWindowsHelloTo_dbe7716" xml:space="preserve"><value>使用 Windows Hello 解锁以继续。</value></data>
+  <data name="UnlockWithWindowsHello_c7ae2ff" xml:space="preserve"><value>使用 Windows Hello 解锁</value></data>
+  <data name="Unlock_4ac709a" xml:space="preserve"><value>解锁</value></data>
+  <data name="Unlocked_531c7b2" xml:space="preserve"><value>文件已解锁</value></data>
+  <data name="UnsavedChanges_a710c2b" xml:space="preserve"><value>有未保存的更改</value></data>
+  <data name="Untitled_f59ab8d" xml:space="preserve"><value>未命名</value></data>
+  <data name="UpToDate_ce29b7f" xml:space="preserve"><value>已同步</value></data>
+  <data name="Updates_22e2bad" xml:space="preserve"><value>更新</value></data>
+  <data name="UpdatingImagePreview" xml:space="preserve"><value>正在更新图片预览</value></data>
+  <data name="UpdatingPreview" xml:space="preserve"><value>正在更新预览</value></data>
+  <data name="UpgradeForAHigherMonthly_bafcd14" xml:space="preserve"><value>升级以获得更高的每月配额。</value></data>
+  <data name="UpgradeYourPlan_ab4a03b" xml:space="preserve"><value>升级您的计划</value></data>
+  <data name="Upgrade_7ec0261" xml:space="preserve"><value>升级</value></data>
+  <data name="Uploading_5ce44dd" xml:space="preserve"><value>正在上传…</value></data>
+  <data name="UsageModelsMCPAndAccount_8caa425" xml:space="preserve"><value>用量、模型、MCP 和账号信息</value></data>
+  <data name="UseAMermaidDefinitionOf_2dfdc47" xml:space="preserve"><value>Mermaid 定义最多可包含 100,000 个字符。</value></data>
+  <data name="UseGroupsToKeepDrafts_34f77aa" xml:space="preserve"><value>使用分组将草稿、已完成的项目和参考资料分别整理。通过“我的文件”菜单创建分组，然后使用上下文菜单移动绘图。</value></data>
+  <data name="UseICloudForWindows_f8a4509" xml:space="preserve"><value>使用 Windows 版 iCloud。</value></data>
+  <data name="UseRecoveryKey_b10a76e" xml:space="preserve"><value>使用恢复密钥</value></data>
+  <data name="UseTheShareControlTo_5e5acea" xml:space="preserve"><value>使用“分享”控件可导出 PNG、选择浅色或深色外观、保留透明背景，或嵌入源数据以便日后再次编辑图像。</value></data>
+  <data name="UseWindowsHelloToUnlock_f552099" xml:space="preserve"><value>使用 Windows Hello 解锁此内容。</value></data>
+  <data name="UseWindowsHello_4ed0e04" xml:space="preserve"><value>使用 Windows Hello</value></data>
+  <data name="UseYourDropboxFolder_b3d675e" xml:space="preserve"><value>使用 Dropbox 文件夹。</value></data>
+  <data name="UseYourOneDriveFolder_9404659" xml:space="preserve"><value>使用 OneDrive 文件夹。</value></data>
+  <data name="Username_e3b89e9" xml:space="preserve"><value>用户名</value></data>
+  <data name="UsingDrawingPreferencesCustomizedFor_237690a" xml:space="preserve"><value>正在使用为此画布自定义的绘图偏好设置。</value></data>
+  <data name="VSCodeAddToVscode_cb3e451" xml:space="preserve"><value>VS Code：将内容添加到工作区的 .vscode\mcp.json。</value></data>
+  <data name="Variable_e57e998" xml:space="preserve"><value>可变</value></data>
+  <data name="VectorPDFExportPreservesSharp_04c19e4" xml:space="preserve"><value>矢量 PDF 导出可在任意缩放级别保持线条清晰，并可通过系统打印对话框保存。</value></data>
+  <data name="VersionANativeWindowsWorkspace_ce85e33" xml:space="preserve"><value>版本 {0}
+Excalidraw 的原生 Windows 工作区。</value></data>
+  <data name="VersionDeveloperAndLegalInformation_46c2f49" xml:space="preserve"><value>版本、开发者及法律信息</value></data>
+  <data name="Version_dd16790" xml:space="preserve"><value>版本</value></data>
+  <data name="Vertical_727cd3a" xml:space="preserve"><value>垂直</value></data>
+  <data name="ViewFilesYourWay_698e9c3" xml:space="preserve"><value>按自己的方式查看文件</value></data>
+  <data name="ViewMode_18997f2" xml:space="preserve"><value>视图模式</value></data>
+  <data name="ViewPlans_a72e2bd" xml:space="preserve"><value>查看方案</value></data>
+  <data name="ViewerCollapse" xml:space="preserve"><value>收起控件</value></data>
+  <data name="ViewerConnecting" xml:space="preserve"><value>正在连接画布…</value></data>
+  <data name="ViewerCustomColor" xml:space="preserve"><value>自定义指针颜色</value></data>
+  <data name="ViewerExpand" xml:space="preserve"><value>展开控件</value></data>
+  <data name="ViewerFollow" xml:space="preserve"><value>跟随画布</value></data>
+  <data name="ViewerLocked" xml:space="preserve"><value>在编辑器中解锁绘图，即可在此显示。</value></data>
+  <data name="ViewerPointerColor" xml:space="preserve"><value>指针颜色</value></data>
+  <data name="ViewerPreparing" xml:space="preserve"><value>正在准备查看器…</value></data>
+  <data name="ViewerShowPointer" xml:space="preserve"><value>显示指针</value></data>
+  <data name="ViewerStopped" xml:space="preserve"><value>查看器已停止。</value></data>
+  <data name="ViewerStoppedRetry" xml:space="preserve"><value>查看器已停止。请尝试重新连接。</value></data>
+  <data name="ViewerSwatch" xml:space="preserve"><value>指针颜色 {0}</value></data>
+  <data name="ViewerTitle" xml:space="preserve"><value>画布查看器 — ExcalidrawZ</value></data>
+  <data name="ViewerUpdateFailed" xml:space="preserve"><value>查看器无法更新。请尝试重新连接。</value></data>
+  <data name="ViewerWaiting" xml:space="preserve"><value>在编辑器窗口中打开绘图，即可在此显示。</value></data>
+  <data name="WITH_8872ee1" xml:space="preserve"><value>WITH </value></data>
+  <data name="WaitForTheCurrentDrawing_7e3d26a" xml:space="preserve"><value>请等待当前绘图加载完成，再重命名其分组。</value></data>
+  <data name="WaitForTheCurrentDrawing_a06e8fc" xml:space="preserve"><value>请等待当前绘图加载完成，再重命名。</value></data>
+  <data name="WaitForThePDFTo_9c445c4" xml:space="preserve"><value>请等待 PDF 准备完成后再打印。</value></data>
+  <data name="WaitingForConnection_28ee760" xml:space="preserve"><value>等待网络连接…</value></data>
+  <data name="WaitingToDownload_1573e61" xml:space="preserve"><value>等待下载</value></data>
+  <data name="WaitingToUpload_a8431b7" xml:space="preserve"><value>排队等待上传</value></data>
+  <data name="Website" xml:space="preserve"><value>ExcalidrawZ 官网</value></data>
+  <data name="WebsiteAccessWasDeclined_0ab2380" xml:space="preserve"><value>已拒绝网站访问权限。</value></data>
+  <data name="Website_b5a229a" xml:space="preserve"><value>网站</value></data>
+  <data name="WeixinMiniProgram_447711c" xml:space="preserve"><value>微信小程序</value></data>
+  <data name="Welcome" xml:space="preserve"><value>欢迎使用 ExcalidrawZ</value></data>
+  <data name="Welcome_0e2226b" xml:space="preserve"><value>欢迎</value></data>
+  <data name="WhatSNewInExcalidrawZ_3c3595b" xml:space="preserve"><value>ExcalidrawZ新功能</value></data>
+  <data name="WhatsNew" xml:space="preserve"><value>新功能</value></data>
+  <data name="WhatsNewDescription" xml:space="preserve"><value>查看 ExcalidrawZ 的最新功能。</value></data>
+  <data name="WhatsNewMenu" xml:space="preserve"><value>新功能</value></data>
+  <data name="WhatsNewView_1.Text" xml:space="preserve"><value>ExcalidrawZ新功能</value></data>
+  <data name="WhatsNewView_10.Text" xml:space="preserve"><value>创建或加入私密协作房间，并在应用内进入共享画布。</value></data>
+  <data name="WhatsNewView_11.Text" xml:space="preserve"><value>这是早期 Windows 版本。部分 macOS 功能仍在移植和完善中。</value></data>
+  <data name="WhatsNewView_2.Text" xml:space="preserve"><value>Windows 客户端正在逐步完善。</value></data>
+  <data name="WhatsNewView_3.Text" xml:space="preserve"><value>原生 Windows 主页</value></data>
+  <data name="WhatsNewView_4.Text" xml:space="preserve"><value>在 Windows 11 界面中浏览最近的绘图、整理分组，并管理已连接的位置。</value></data>
+  <data name="WhatsNewView_5.Text" xml:space="preserve"><value>本地优先的画布</value></data>
+  <data name="WhatsNewView_6.Text" xml:space="preserve"><value>内置 Excalidraw 画布在本地运行，并遵循应用和系统的颜色主题。</value></data>
+  <data name="WhatsNewView_7.Text" xml:space="preserve"><value>文件库和预览图</value></data>
+  <data name="WhatsNewView_8.Text" xml:space="preserve"><value>按照与 macOS 版 ExcalidrawZ 相同的文件库结构创建、导入、预览和重新打开绘图。</value></data>
+  <data name="WhatsNewView_9.Text" xml:space="preserve"><value>实时协作</value></data>
+  <data name="WhenOffExcalidrawZWillNot_6722f0f" xml:space="preserve"><value>关闭时，ExcalidrawZ 将不会发送 AI 请求或刷新 AI 账户及积分数据。</value></data>
+  <data name="WhiteBackground_9f516c1" xml:space="preserve"><value>白色背景</value></data>
+  <data name="WindowsCouldNotEnumerateInstalled_a86bd28" xml:space="preserve"><value>Windows 无法枚举已安装的字体。</value></data>
+  <data name="WindowsCouldNotOpenThe_2c1de7e" xml:space="preserve"><value>Windows 无法打开登录页面。请检查默认浏览器，然后重试。</value></data>
+  <data name="WindowsCouldNotOpenThe_769f42f" xml:space="preserve"><value>Windows 无法打开 PDF。请先保存文件，然后选择 PDF 应用打开。</value></data>
+  <data name="WindowsHelloAndASaved_18a8720" xml:space="preserve"><value>此操作需要 Windows Hello 和已保存的恢复密钥。请使用恢复密钥。</value></data>
+  <data name="WindowsHelloCouldNotVerify_977fcce" xml:space="preserve"><value>Windows Hello 无法验证你的身份。请重试或使用恢复密钥。</value></data>
+  <data name="WithinThisCloudFolder_3e055fb" xml:space="preserve"><value>在此云端文件夹中…</value></data>
+  <data name="WithoutYourRecoveryKeyOr_55c8a2a" xml:space="preserve"><value>没有恢复密钥或系统解锁方式，将无法恢复锁定内容。你可以永久删除这些内容，然后开始使用新密钥。</value></data>
+  <data name="WorkWithAIOnYour_f487862" xml:space="preserve"><value>在您的画布上与 AI 合作</value></data>
+  <data name="Wrap_70bfd7f" xml:space="preserve"><value>完全包含</value></data>
+  <data name="YSinX_e196441" xml:space="preserve"><value>y = sin(x)</value></data>
+  <data name="Yearly_6e69b59" xml:space="preserve"><value>年付</value></data>
+  <data name="YellowBackground_b9e14c9" xml:space="preserve"><value>黄色背景</value></data>
+  <data name="Yesterday_5661812" xml:space="preserve"><value>昨天</value></data>
+  <data name="YouCanSelectThisFolder_8dc0331" xml:space="preserve"><value>选择当前文件夹，或返回上一级。</value></data>
+  <data name="You_08b0419" xml:space="preserve"><value>你</value></data>
+  <data name="YourCopiedContentIsBeing_ce6b040" xml:space="preserve"><value>正在保留你复制的内容，以便继续使用。 </value></data>
+  <data name="YourFilesStayOnThis_278b6dd" xml:space="preserve"><value>云同步推出前，文件保存在此设备上。</value></data>
+  <data name="YourName_2c6b2e2" xml:space="preserve"><value>你的名字</value></data>
+  <data name="YyyyMMDdCredits_a73646a" xml:space="preserve"><value>{0:yyyy-MM-dd}：{1:0.##} 点数</value></data>
+  <data name="ZenMode_7224fdd" xml:space="preserve"><value>禅模式</value></data>
+  <data name="ZoomIn_0e47f09" xml:space="preserve"><value>放大</value></data>
+  <data name="ZoomOut_bc7b631" xml:space="preserve"><value>缩小</value></data>
+  <data name="Zoom_509c517" xml:space="preserve"><value>缩放</value></data>
+</root>

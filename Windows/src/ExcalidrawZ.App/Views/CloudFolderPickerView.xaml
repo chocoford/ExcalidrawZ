@@ -22,21 +22,21 @@
   </UserControl.KeyboardAccelerators>
   <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="16">
     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-      <TextBlock Text="Choose a cloud folder" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-      <Button Width="32" Height="32" MinWidth="32" Grid.Column="1" Padding="0"
-        Click="Close_Click" Style="{StaticResource SubtleButtonStyle}" ToolTipService.ToolTip="Close (Esc)" AutomationProperties.Name="Close">
+      <TextBlock x:Uid="CloudFolderPickerView_1" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+      <Button x:Uid="CloudFolderPickerView_2" Width="32" Height="32" MinWidth="32" Grid.Column="1" Padding="0"
+        Click="Close_Click" Style="{StaticResource SubtleButtonStyle}">
         <FontIcon Glyph="&#xE711;" FontSize="12" />
       </Button>
     </Grid>
     <Border Grid.Row="1" CornerRadius="4" Padding="4" BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}">
       <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-        <Button x:Name="BackButton" Width="32" Height="32" MinWidth="32" Padding="0" IsEnabled="False"
-          Click="Back_Click" Style="{StaticResource SubtleButtonStyle}" ToolTipService.ToolTip="Back" AutomationProperties.Name="Back">
+        <Button x:Uid="CloudFolderPickerView_BackButton" x:Name="BackButton" Width="32" Height="32" MinWidth="32" Padding="0" IsEnabled="False"
+          Click="Back_Click" Style="{StaticResource SubtleButtonStyle}">
           <FontIcon Glyph="&#xE72B;" FontSize="14" />
         </Button>
-        <TextBlock x:Name="CurrentPath" Grid.Column="1" Text="Root" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-        <ProgressRing x:Name="LoadingRing" Grid.Column="2" Width="20" Height="20" Margin="4,0"
-          IsActive="False" Visibility="Collapsed" AutomationProperties.Name="Loading folders" />
+        <TextBlock x:Uid="CloudFolderPickerView_CurrentPath" x:Name="CurrentPath" Grid.Column="1" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <ProgressRing x:Uid="CloudFolderPickerView_LoadingRing" x:Name="LoadingRing" Grid.Column="2" Width="20" Height="20" Margin="4,0"
+          IsActive="False" Visibility="Collapsed" />
       </Grid>
     </Border>
     <Grid Grid.Row="2" RowDefinitions="Auto,*" RowSpacing="8">
@@ -44,22 +44,22 @@
       <Border Grid.Row="1" CornerRadius="4" BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
         Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
         <Grid>
-          <ListView x:Name="FolderList" IsItemClickEnabled="True" SelectionMode="None" ItemClick="FolderList_ItemClick"
+          <ListView x:Uid="CloudFolderPickerView_FolderList" x:Name="FolderList" IsItemClickEnabled="True" SelectionMode="None" ItemClick="FolderList_ItemClick"
             ItemTemplate="{StaticResource FolderTemplate}" ItemContainerStyle="{StaticResource FolderItemStyle}"
             ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollMode="Disabled"
-            ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Cloud folders" />
+            ScrollViewer.VerticalScrollBarVisibility="Auto" />
           <StackPanel x:Name="EmptyState" Visibility="Collapsed" IsHitTestVisible="False" Margin="16" Spacing="6"
             HorizontalAlignment="Center" VerticalAlignment="Center">
-            <TextBlock Text="No subfolders" FontWeight="SemiBold" TextAlignment="Center" />
-            <TextBlock Text="You can select this folder." TextAlignment="Center" TextWrapping="Wrap"
+            <TextBlock x:Uid="CloudFolderPickerView_3" FontWeight="SemiBold" TextAlignment="Center" />
+            <TextBlock x:Uid="CloudFolderPickerView_4" TextAlignment="Center" TextWrapping="Wrap"
               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
           </StackPanel>
         </Grid>
       </Border>
     </Grid>
     <Grid Grid.Row="3" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-      <Button Grid.Column="1" Content="Cancel" Click="Close_Click" />
-      <Button x:Name="SelectButton" Grid.Column="2" Content="Select folder" IsEnabled="False"
+      <Button x:Uid="CloudFolderPickerView_5" Grid.Column="1" Click="Close_Click" />
+      <Button x:Uid="CloudFolderPickerView_SelectButton" x:Name="SelectButton" Grid.Column="2" IsEnabled="False"
         Style="{StaticResource AccentButtonStyle}" Click="Select_Click" />
     </Grid>
   </Grid>

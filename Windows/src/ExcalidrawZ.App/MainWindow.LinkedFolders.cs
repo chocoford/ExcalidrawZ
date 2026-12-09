@@ -25,7 +25,7 @@ public sealed partial class MainWindow
     {
         if (libraryWorkspace.IsInLibrary(path)) return libraryWorkspace;
         SidebarLinkedFolderItem root = FindLinkedFolderRoot(path) ??
-            throw new InvalidOperationException("The folder is no longer linked to ExcalidrawZ.");
+            throw new InvalidOperationException(AppText.Get("TheFolderIsNoLonger_6e7b76f"));
         if (!Directory.Exists(path)) throw new DirectoryNotFoundException("The local folder is unavailable.");
         return new LibraryWorkspaceService(root.Path);
     }
@@ -42,7 +42,7 @@ public sealed partial class MainWindow
                 throw new DirectoryNotFoundException("The folder is no longer linked.");
             if (flushCanvas && currentPage == MainPage.Canvas)
             {
-                if (!await FlushCurrentDocumentAsync("openLinkedFolder"))
+                if (!await FlushCurrentDocumentAsync(recoverMissing: true, allowDiscard: true))
                 {
                     SelectActiveDocumentNavigationItem();
                     return;
@@ -50,7 +50,7 @@ public sealed partial class MainWindow
                 InvalidateCurrentDocumentCoverIfNeeded();
             }
             if (isDisposed || generation != linkedFolderNavigationGeneration) return;
-            ViewModel.StatusText = $"Opening {Path.GetFileName(fullPath)}…";
+            ViewModel.StatusText = AppText.Format("Opening_17e2087", Path.GetFileName(fullPath));
             Stack<string> ancestors = new();
             for (string? parent = Path.GetDirectoryName(fullPath);
                 parent is not null && IsPathInside(parent, root.Path);
@@ -69,14 +69,14 @@ public sealed partial class MainWindow
             SetActiveGroup(fullPath);
             if (expandSidebarFolder && FindLinkedFolderNavigationItem(fullPath) is { } item) item.IsExpanded = true;
             ShowPage(MainPage.FileHome, direction);
-            ViewModel.StatusText = $"{Path.GetFileName(fullPath)} · {ViewModel.GroupDocuments.Count} drawings";
+            ViewModel.StatusText = AppText.Format("Drawings_959acc6", Path.GetFileName(fullPath), ViewModel.GroupDocuments.Count);
         }
         catch (OperationCanceledException) when (isDisposed) { }
         catch (Exception exception)
         {
             if (isDisposed || generation != linkedFolderNavigationGeneration) return;
             SelectActiveDocumentNavigationItem();
-            await ShowErrorDialogAsync("Couldn’t open the local folder", exception.Message);
+            await ShowErrorDialogAsync(AppText.Get("CouldnTOpenTheLocal_650003b"), exception.Message);
         }
     }
 
@@ -178,6 +178,13 @@ public sealed partial class MainWindow
         {
             SidebarLinkedFolderItem child = new(entry.Name, entry.Path);
             NavigationViewItem childItem = previousChildren.GetValueOrDefault(entry.Path) ?? CreateLinkedFolderNavigationItem(child);
+            if (childItem.DataContext is SidebarLinkedFolderItem old && old != child)
+            {
+                childItem.DataContext = childItem.Tag = child;
+                childItem.Content = child.DisplayName;
+                childItem.ContextFlyout = CreateLinkedFolderContextFlyout(child);
+                ToolTipService.SetToolTip(childItem, child.Path);
+            }
             PopulateLinkedFolderNavigationItem(childItem, child);
             children.Add(childItem);
         }
@@ -203,6 +210,7 @@ public sealed partial class MainWindow
             ContextFlyout = CreateLinkedFolderContextFlyout(folder, isRoot),
         };
         item.RowInvoked += SidebarNavigationItem_RowInvoked;
+        ConfigureGroupNavigationDrop(item);
         if (isRoot) ConfigureFolderOrdering(item);
         ToolTipService.SetToolTip(item, folder.Path);
         return item;
@@ -214,7 +222,7 @@ public sealed partial class MainWindow
             linkedFolderEntries.ContainsKey(folder.Path)) return;
         try { await LoadLinkedFolderContentsAsync(folder.Path); }
         catch (OperationCanceledException) when (isDisposed) { }
-        catch (Exception exception) { if (!isDisposed) ViewModel.StatusText = $"Couldn’t read {folder.DisplayName}: {exception.Message}"; }
+        catch (Exception exception) { if (!isDisposed) ViewModel.StatusText = AppText.Format("CouldnTRead_274dab7", folder.DisplayName, exception.Message); }
     }
 
     private void RetryCloudFolder_Click(object sender, RoutedEventArgs args)
@@ -243,7 +251,7 @@ public sealed partial class MainWindow
         UpdateLinkedStorageEmptyState();
         RefreshDocumentDisplayLocations();
         if (wasActive && currentPage == MainPage.FileHome) ShowPage(MainPage.FileHome);
-        if (await SaveLinkedFolderCatalogAsync()) ViewModel.StatusText = $"Removed linked folder {root.DisplayName}";
+        if (await SaveLinkedFolderCatalogAsync()) ViewModel.StatusText = AppText.Format("RemovedLinkedFolder_37512fc", root.DisplayName);
     }
 
     private void RemoveMissingLinkedFolderIndex(string missingPath)

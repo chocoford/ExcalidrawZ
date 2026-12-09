@@ -332,8 +332,9 @@ public sealed class NativeOAuthTests
             Assert.IsFalse(fields.ContainsKey("client_secret"));
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"access_token":"renewed","expires_in":3600}""") };
         }));
-        var result = await OAuthPkce.RefreshAsync(http, Client(), new("expired", "saved-refresh", DateTimeOffset.UtcNow.AddMinutes(-1)));
+        var result = await OAuthPkce.RefreshAsync(http, Client(), new("expired", "saved-refresh", DateTimeOffset.UtcNow.AddMinutes(-1), "original-account"));
         Assert.AreEqual("renewed", result.AccessToken); Assert.AreEqual("saved-refresh", result.RefreshToken);
+        Assert.AreEqual("original-account", result.ProviderAccountId);
     }
 
     [TestMethod]

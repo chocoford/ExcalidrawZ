@@ -38,14 +38,25 @@ public sealed class LibraryWorkspaceService(string libraryRootPath, LibraryCatal
         {
             cancellationToken.ThrowIfCancellationRequested();
             string source = Path.GetFullPath(sourcePath);
-            byte[] content = await File.ReadAllBytesAsync(source, cancellationToken);
-            ExcalidrawDocument scene = DrawingSceneImporter.Read(content, Path.GetExtension(source));
-            if (DrawingSceneImporter.IsSceneImage(source))
-                content = System.Text.Encoding.UTF8.GetBytes(scene.ToJson(writeIndented: true));
+            byte[] content = (await DocumentFileAccess.ReadAsync(source, cancellationToken)).Content;
+            string extension = Path.GetExtension(source);
+            if (extension.Equals(".excalidraw", StringComparison.OrdinalIgnoreCase) && LockedContentEnvelope.IsLocked(content))
+            {
+                if (content.Length > DrawingSceneImporter.MaximumBytes)
+                    throw new InvalidDataException("Choose a drawing no larger than 64 MB.");
+                if (LockedContentEnvelope.Inspect(content).ContentType != "file")
+                    throw new InvalidDataException("The encrypted content is not a drawing.");
+            }
+            else
+            {
+                ExcalidrawDocument scene = DrawingSceneImporter.Read(content, extension);
+                if (DrawingSceneImporter.IsSceneImage(source))
+                    content = System.Text.Encoding.UTF8.GetBytes(scene.ToJson(writeIndented: true));
+            }
 
             string displayName = DrawingSceneImporter.DisplayName(source);
-            string destination = FindAvailableFilePath(destinationGroup, displayName);
-            await File.WriteAllBytesAsync(destination, content, cancellationToken);
+            string destination = await CreateUniqueDrawingAsync(destinationGroup, displayName,
+                path => AtomicFileDocumentStore.CreateNewAsync(path, content, cancellationToken), cancellationToken);
             catalog?.RegisterFile(destination);
             importedPaths.Add(destination);
         }
@@ -102,7 +113,7 @@ public sealed class LibraryWorkspaceService(string libraryRootPath, LibraryCatal
             string destination = Path.Combine(
                 destinationRoot,
                 Path.GetRelativePath(sourceFolder, sourceFile));
-            await File.WriteAllBytesAsync(destination, content, cancellationToken);
+            await AtomicFileDocumentStore.CreateNewAsync(destination, content, cancellationToken);
             catalog?.RegisterFile(destination);
             importedPaths.Add(destination);
         }
@@ -202,14 +213,20 @@ public sealed class LibraryWorkspaceService(string libraryRootPath, LibraryCatal
     {
         for (int suffix = 0; ; suffix++)
         {
-            string candidateName = suffix == 0 ? displayName : $"{displayName}-{suffix}";
-            string candidate = Path.Combine(directoryPath, $"{candidateName}.excalidraw");
-            if (!File.Exists(candidate))
+            string candidate = DrawingPath(directoryPath, displayName, suffix);
+            if (!File.Exists(candidate) && !Directory.Exists(candidate))
             {
                 return candidate;
             }
         }
     }
+
+    internal static Task<string> CreateUniqueDrawingAsync(string directory, string displayName,
+        Func<string, Task> create, CancellationToken token) =>
+        AtomicFileDocumentStore.CreateAtAvailablePathAsync(suffix => DrawingPath(directory, displayName, suffix), create, token);
+
+    private static string DrawingPath(string directory, string name, int suffix) =>
+        Path.Combine(directory, suffix == 0 ? $"{name}.excalidraw" : $"{name}-{suffix}.excalidraw");
 
     private static string FindAvailableDirectoryPath(string parentPath, string displayName)
     {

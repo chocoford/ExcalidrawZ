@@ -9,7 +9,7 @@
     <Grid Grid.Row="1">
       <StackPanel x:Name="EmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" Spacing="12">
         <FontIcon Glyph="&#xE81C;" FontSize="32" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-        <TextBlock x:Name="EmptyText" Text="No checkpoints yet" TextWrapping="Wrap" TextAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        <TextBlock x:Uid="FileHistoryPanel_EmptyText" x:Name="EmptyText" TextWrapping="Wrap" TextAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
       </StackPanel>
       <ProgressRing x:Name="LoadingRing" Width="24" Height="24" Visibility="Collapsed" />
       <ListView

@@ -9,11 +9,11 @@ public sealed partial class MainWindow
     private async Task ConnectGoogleDriveAsync(CloudConnection? reconnect)
     {
         RequireGoogleDriveConfiguration();
-        if (!cloudConnectionsLoaded) throw new IOException("The saved cloud connections could not be read.");
+        if (!cloudConnectionsLoaded) throw new IOException(AppText.Get("TheSavedCloudConnectionsCould_90ac786"));
         var authorization = await AuthorizeGooglePickerAsync(GoogleDrivePickerMode.Folder, reconnect?.RootId);
         string folderId = authorization.PickedIds.Single();
         if (reconnect is not null && !folderId.Equals(reconnect.RootId, StringComparison.Ordinal))
-            throw new IOException("Select the original Google Drive folder to reconnect it.");
+            throw new IOException(AppText.Get("SelectTheOriginalGoogleDrive_705b1be"));
 
         var provider = new GoogleDriveProvider(cloudHttp, _ => Task.FromResult(authorization.Tokens.AccessToken));
         var account = await provider.GetAccountAsync(authorizationLifetime.Token);
@@ -27,9 +27,9 @@ public sealed partial class MainWindow
         }
         if (cloudConnections.Any(connection => connection.Provider == "googledrive" &&
             connection.ProviderAccountId == account.Id && connection.RootId == folderId))
-            throw new IOException("This Google Drive folder is already linked.");
+            throw new IOException(AppText.Get("ThisGoogleDriveFolderIs_a780fa5"));
         if (string.IsNullOrWhiteSpace(authorization.Tokens.RefreshToken))
-            throw new IOException("Google Drive did not grant offline access. Connect again and confirm access.");
+            throw new IOException(AppText.Get("GoogleDriveDidNotGrant_636f56d"));
 
         string providerName = CloudProviderName("googledrive");
         CloudConnection link = new(Guid.NewGuid().ToString("N"), "googledrive",
@@ -60,13 +60,13 @@ public sealed partial class MainWindow
     private async Task SaveGoogleDriveAuthorizationAsync(CloudConnection connection, GoogleDriveAccount account, CloudTokens tokens)
     {
         if (connection.ProviderAccountId != account.Id)
-            throw new UnauthorizedAccessException("Sign in with the Google account that was originally linked to this folder.");
-        if (!cloudConnections.Contains(connection)) throw new IOException("This Google Drive folder is no longer linked.");
+            throw new UnauthorizedAccessException(AppText.Get("SignInWithTheGoogle_81d02e3"));
+        if (!cloudConnections.Contains(connection)) throw new IOException(AppText.Get("ThisGoogleDriveFolderIs_b5b345f"));
         if (string.IsNullOrWhiteSpace(tokens.RefreshToken))
         {
             string? saved = CloudCredential(connection.Id);
             var previous = saved is null ? null : JsonSerializer.Deserialize<CloudTokens>(saved);
-            if (string.IsNullOrWhiteSpace(previous?.RefreshToken)) throw new IOException("Google Drive did not grant offline access. Connect again and confirm access.");
+            if (string.IsNullOrWhiteSpace(previous?.RefreshToken)) throw new IOException(AppText.Get("GoogleDriveDidNotGrant_636f56d"));
             tokens = tokens with { RefreshToken = previous.RefreshToken };
         }
 
@@ -81,7 +81,7 @@ public sealed partial class MainWindow
     private static void RequireGoogleDriveConfiguration()
     {
         if (!CloudProviderConfigured("googledrive"))
-            throw new InvalidOperationException("Google Drive sign-in hasn’t been configured for this build.");
+            throw new InvalidOperationException(AppText.Get("GoogleDriveSignInHasn_9bb1345"));
     }
 
     private async void GrantGoogleDriveAccess_Click(object sender, RoutedEventArgs args)

@@ -9,6 +9,15 @@ public sealed class OneDriveProvider(HttpClient client, Func<CancellationToken, 
     private const string Api = "https://graph.microsoft.com/v1.0";
     private static string ItemPath(string id) => id == "root" ? "/me/drive/root" : "/me/drive/items/" + CloudResponse.Segment(id);
 
+    public async Task<string> GetAccountDriveIdAsync(CancellationToken token = default)
+    {
+        using var request = await RequestAsync(HttpMethod.Get, Api + "/me/drive?$select=id", token);
+        using var response = await client.SendAsync(request, token);
+        await CloudResponse.EnsureSuccessAsync(response, token);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token));
+        return CloudResponse.ReadAccountId(json.RootElement, "id");
+    }
+
     public async Task<Uri?> GetWebUrlAsync(string itemId, CancellationToken token = default)
     {
         using var request = await RequestAsync(HttpMethod.Get, Api + ItemPath(itemId) + "?$select=webUrl", token);
@@ -36,7 +45,10 @@ public sealed class OneDriveProvider(HttpClient client, Func<CancellationToken, 
         return items;
     }
 
-    public async Task<byte[]> DownloadAsync(CloudItem item, CancellationToken token = default)
+    public Task<byte[]> DownloadAsync(CloudItem item, CancellationToken token = default) =>
+        CloudResponse.DownloadAsync(client.Timeout, deadline => DownloadCoreAsync(item, deadline), token);
+
+    private async Task<byte[]> DownloadCoreAsync(CloudItem item, CancellationToken token)
     {
         using var request = await RequestAsync(HttpMethod.Get, Api + ItemPath(item.Id) + "/content", token);
         using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);

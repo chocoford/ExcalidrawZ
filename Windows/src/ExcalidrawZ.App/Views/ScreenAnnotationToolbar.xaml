@@ -17,7 +17,7 @@
       <Grid x:Name="ToolRow" ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="8"
         HorizontalAlignment="Left" SizeChanged="ToolRow_SizeChanged">
         <ToggleButton x:Name="LockButton" Width="36" Height="36" MinWidth="36" Padding="0" CornerRadius="18"
-          Click="Lock_Click" AutomationProperties.Name="Lock tool" ToolTipService.ToolTip="Lock tool (Q)">
+          Click="Lock_Click" x:Uid="AnnotationLockButton">
           <FontIcon x:Name="LockIcon" Glyph="&#xE785;" FontSize="20" />
         </ToggleButton>
         <Border x:Name="ToolsBorder" Grid.Column="1" Padding="3" CornerRadius="9" Background="{ThemeResource ControlFillColorSecondaryBrush}">
@@ -27,13 +27,13 @@
         </Border>
         <Button x:Name="CloseButton" Grid.Column="2" Width="28" Height="32" MinWidth="28" Padding="0" VerticalAlignment="Top"
           Style="{StaticResource SubtleButtonStyle}" Click="Close_Click"
-          AutomationProperties.Name="Exit screen annotation" ToolTipService.ToolTip="Exit screen annotation (Esc)">
+          x:Uid="AnnotationExitButton">
           <FontIcon Glyph="&#xE711;" FontSize="13" />
         </Button>
       </Grid>
       <Grid x:Name="ActionsRow" Width="0" ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="8">
         <Button x:Name="ClearButton" Width="36" Height="36" MinWidth="36" Padding="0" CornerRadius="18"
-          Click="Clear_Click" AutomationProperties.Name="Clear annotations" ToolTipService.ToolTip="Clear annotations">
+          Click="Clear_Click" x:Uid="AnnotationClearButton">
           <Grid Width="20" Height="20">
             <Path Data="M1,5 L1,2 L4,2 M7,2 L10,2 M13,2 L16,2 L16,5 M16,8 L16,10 M1,8 L1,11 M1,14 L1,17 L4,17 M7,17 L9,17"
               Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeThickness="1.2" />
@@ -41,7 +41,7 @@
           </Grid>
         </Button>
         <ToggleButton x:Name="FreezeButton" Grid.Column="1" Width="36" Height="36" MinWidth="36" Padding="0" CornerRadius="18"
-          Click="Freeze_Click" AutomationProperties.Name="Freeze screen" ToolTipService.ToolTip="Freeze screen">
+          Click="Freeze_Click" x:Uid="AnnotationFreezeButton">
           <Grid Width="20" Height="20">
             <Path x:Name="FreezeIcon" Data="M1,6 L1,1 L6,1 M14,1 L19,1 L19,6 M19,14 L19,19 L14,19 M6,19 L1,19 L1,14 M5,6 L8,6 L9,4 L12,4 L13,6 L16,6 L16,15 L5,15 Z M13,10.5 A2.5,2.5 0 1 1 8,10.5 A2.5,2.5 0 1 1 13,10.5"
               Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeThickness="1.2" />
@@ -53,7 +53,7 @@
           </Grid>
         </ToggleButton>
         <Border x:Name="DragHandle" Grid.Column="2" Padding="10,6" CornerRadius="18" Background="{ThemeResource ControlFillColorSecondaryBrush}"
-          ToolTipService.ToolTip="Drag to move toolbar">
+          x:Uid="AnnotationDragHandle">
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
             <Grid Width="16" Height="16" VerticalAlignment="Center">
               <FontIcon x:Name="StatusIcon" Glyph="&#xE946;" FontSize="14" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
@@ -63,12 +63,12 @@
               TextTrimming="CharacterEllipsis" Style="{StaticResource AnnotationStatusStyle}" />
           </Grid>
         </Border>
-        <Button x:Name="OptionsButton" Grid.Column="3" Content="Options" MinHeight="36" CornerRadius="18" Padding="12,6" />
-        <Button x:Name="SaveButton" Grid.Column="4" Content="Save" MinWidth="76" MinHeight="36" CornerRadius="18"
+        <Button x:Name="OptionsButton" x:Uid="AnnotationOptionsButton" Grid.Column="3" MinHeight="36" CornerRadius="18" Padding="12,6" />
+        <Button x:Name="SaveButton" x:Uid="AnnotationSaveButton" Grid.Column="4" MinWidth="76" MinHeight="36" CornerRadius="18"
           Padding="16,6" Click="Save_Click" Style="{StaticResource AccentButtonStyle}" />
       </Grid>
       <InfoBar x:Name="ErrorNotice" IsOpen="False" IsClosable="True" Severity="Error"
-        Title="Couldn’t complete screen annotation" />
+        x:Uid="AnnotationError" />
     </StackPanel>
   </Border>
 </UserControl>

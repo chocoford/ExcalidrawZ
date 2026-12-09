@@ -16,19 +16,8 @@ public sealed partial class CloudWorkspaceSynchronizer
     private async Task<List<CloudPendingConflict>> ReadConflictsAsync(CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        string json;
-        try
-        {
-            // The index is published by atomic replacement. Keep this read from blocking that replacement on Windows.
-            using var reader = new StreamReader(new FileStream(ConflictIndex, FileMode.Open, FileAccess.Read,
-                FileShare.ReadWrite | FileShare.Delete, bufferSize: 4096, useAsync: true));
-            json = await reader.ReadToEndAsync(token).ConfigureAwait(false);
-        }
-        catch (IOException exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
-        {
-            return [];
-        }
-        var records = JsonSerializer.Deserialize<List<CloudPendingConflict>>(json) ?? throw new InvalidDataException("The cloud conflict index is damaged.");
+        var records = await ReadPublishedJsonAsync<List<CloudPendingConflict>>(ConflictIndex,
+            "The cloud conflict index is damaged.", token).ConfigureAwait(false) ?? [];
         foreach (var record in records) { if (record.Id == Guid.Empty) throw new InvalidDataException("Invalid cloud conflict identity."); _ = LocalPath(record.RelativePath); }
         if (records.Select(item => item.RelativePath).Distinct(StringComparer.OrdinalIgnoreCase).Count() != records.Count) throw new InvalidDataException("Duplicate cloud conflicts.");
         return records;
@@ -51,10 +40,26 @@ public sealed partial class CloudWorkspaceSynchronizer
         var conflict = (await ReadConflictsAsync(token).ConfigureAwait(false)).SingleOrDefault(item => item.Id == id) ?? throw new IOException("This conflict has already been resolved.");
         Dictionary<string, string> folders = new(StringComparer.OrdinalIgnoreCase) { [""] = rootId };
         var item = await FindRemoteConflictItemAsync(conflict.RelativePath, folders, token).ConfigureAwait(false);
+        var state = await ReadWorkspaceIndexAsync(token).ConfigureAwait(false);
+        await CheckConflictIdentityAsync(conflict.RelativePath, item, state, token).ConfigureAwait(false);
         string path = LocalPath(conflict.RelativePath);
-        byte[]? local = File.Exists(path) ? await File.ReadAllBytesAsync(path, token).ConfigureAwait(false) : null;
+        var local = await ReadCachedDrawingAsync(path, token).ConfigureAwait(false);
         byte[]? theirs = item is null ? null : await provider.DownloadAsync(item, token).ConfigureAwait(false);
-        return new(conflict, local, theirs, item, local is null ? null : Hash(local), theirs is null ? null : Hash(theirs));
+        return new(conflict, local?.Content, theirs, item, local?.Version.ToLowerInvariant(), theirs is null ? null : Hash(theirs));
+    }
+
+    private async Task CheckConflictIdentityAsync(string relative, CloudItem? candidate, CloudWorkspaceState? state, CancellationToken token)
+    {
+        if (state?.Files.GetValueOrDefault(relative)?.Remote is not { } previous || candidate?.Id == previous.Id) return;
+        if (candidate is null && !await provider.ConfirmMissingItemRemovedAsync(previous, token).ConfigureAwait(false))
+            throw new CloudConflictException();
+        if (!provider.HasStableItemIds) return;
+
+        Dictionary<string, CloudItem> files = new(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, string> folders = new(StringComparer.OrdinalIgnoreCase) { [""] = rootId };
+        await EnumerateRemoteAsync(rootId, "", files, folders, token).ConfigureAwait(false);
+        // Let normal sync rebase the conflict before offering actions on the old path.
+        if (files.Values.Any(item => item.Id == previous.Id)) throw new CloudConflictException();
     }
 
     private async Task<CloudItem?> FindRemoteConflictItemAsync(string relative, Dictionary<string, string> folders, CancellationToken token)
@@ -83,21 +88,21 @@ public sealed partial class CloudWorkspaceSynchronizer
             if (!records.Any(record => record.Id == snapshot.Conflict.Id && record.RelativePath == snapshot.Conflict.RelativePath)) throw new IOException("This conflict has already been resolved.");
             string relative = snapshot.Conflict.RelativePath, path = LocalPath(relative);
             Dictionary<string, string> folders = new(StringComparer.OrdinalIgnoreCase) { [""] = rootId };
+            var state = await ReadWorkspaceIndexAsync(token).ConfigureAwait(false) ??
+                new(new(StringComparer.OrdinalIgnoreCase), new(StringComparer.OrdinalIgnoreCase));
             var currentRemote = await FindRemoteConflictItemAsync(relative, folders, token).ConfigureAwait(false);
             if (currentRemote?.Id != snapshot.RemoteItem?.Id || currentRemote?.Version != snapshot.RemoteItem?.Version) throw new CloudConflictException();
+            await CheckConflictIdentityAsync(relative, currentRemote, state, token).ConfigureAwait(false);
             byte[]? remoteBytes = currentRemote is null ? null : await provider.DownloadAsync(currentRemote, token).ConfigureAwait(false);
             if ((remoteBytes is null ? null : Hash(remoteBytes)) != snapshot.RemoteHash) throw new CloudConflictException();
             if (localWriteGate is not null) await localWriteGate.WaitAsync(token).ConfigureAwait(false);
             try
             {
-                byte[]? current = File.Exists(path) ? await File.ReadAllBytesAsync(path, token).ConfigureAwait(false) : null;
-                if ((current is null ? null : Hash(current)) != snapshot.LocalHash) throw new CloudConflictException();
-                CloudItem? selectedRemote = currentRemote; byte[]? selected = choice == CloudConflictChoice.Local ? current : remoteBytes;
-                if (selected is not null)
-                {
-                    if (ExcalidrawZ.Domain.Documents.LockedContentEnvelope.IsLocked(selected)) _ = ExcalidrawZ.Domain.Documents.LockedContentEnvelope.Inspect(selected);
-                    else _ = DrawingSceneImporter.Read(selected, ".excalidraw");
-                }
+                var current = await ReadCachedDrawingAsync(path, token).ConfigureAwait(false);
+                if (current?.Version.ToLowerInvariant() != snapshot.LocalHash) throw new CloudConflictException();
+                token.ThrowIfCancellationRequested();
+                CloudItem? selectedRemote = currentRemote; byte[]? selected = choice == CloudConflictChoice.Local ? current?.Content : remoteBytes;
+                if (selected is not null) ValidateDrawing(selected);
                 if (choice == CloudConflictChoice.Local)
                 {
                     if (selected is null) { if (currentRemote is not null) await provider.DeleteAsync(currentRemote, token).ConfigureAwait(false); selectedRemote = null; }
@@ -114,14 +119,24 @@ public sealed partial class CloudWorkspaceSynchronizer
                     }
                 }
                 else if (selected is null) File.Delete(path);
+                else if (writer is AtomicFileDocumentStore)
+                {
+                    try
+                    {
+                        if (current is null) await AtomicFileDocumentStore.CreateNewAsync(path, selected, token).ConfigureAwait(false);
+                        else await AtomicFileDocumentStore.ReplaceExistingAsync(path, selected, current.Version, token).ConfigureAwait(false);
+                    }
+                    catch (IOException error) when (error is DocumentFileConflictException or FileNotFoundException or DirectoryNotFoundException ||
+                        current is null && (File.Exists(path) || Directory.Exists(path)))
+                    { throw new CloudConflictException(); }
+                }
                 else await writer.WriteAsync(path, selected, token).ConfigureAwait(false);
-                var state = File.Exists(statePath) ? JsonSerializer.Deserialize<CloudWorkspaceState>(await File.ReadAllTextAsync(statePath, token).ConfigureAwait(false)) : null;
-                state ??= new(new(StringComparer.OrdinalIgnoreCase), folders);
                 if (selected is not null && selectedRemote is not null) state.Files[relative] = new(selectedRemote, Hash(selected)); else state.Files.Remove(relative);
                 foreach (var (relativeFolder, folderId) in folders) state.Folders[relativeFolder] = folderId;
-                await writer.WriteAsync(statePath, JsonSerializer.SerializeToUtf8Bytes(state), token).ConfigureAwait(false);
+                // Once a choice has changed either copy, finish recording it even if the dialog closes.
+                await SaveWorkspaceIndexAsync(state.Files, state.Folders, CancellationToken.None).ConfigureAwait(false);
                 records.RemoveAll(record => record.Id == snapshot.Conflict.Id);
-                await writer.WriteAsync(ConflictIndex, JsonSerializer.SerializeToUtf8Bytes(records), token).ConfigureAwait(false);
+                await writer.WriteAsync(ConflictIndex, JsonSerializer.SerializeToUtf8Bytes(records), CancellationToken.None).ConfigureAwait(false);
                 string directory = ContainedStoragePath.Resolve(statePath + ".conflicts", snapshot.Conflict.Id.ToString("N"));
                 if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
             }

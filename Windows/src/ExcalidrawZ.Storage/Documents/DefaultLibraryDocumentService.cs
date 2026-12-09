@@ -48,11 +48,14 @@ public sealed class DefaultLibraryDocumentService(
         if (catalog?.Contains(destinationGroupPath) == true && !catalog.IsInitialized)
             throw new InvalidOperationException("The My Files catalog is not available.");
         Directory.CreateDirectory(destinationGroupPath);
-        string destinationPath = FindAvailablePath(destinationGroupPath, displayName);
         byte[] bytes = Encoding.UTF8.GetBytes(document.ToJson(writeIndented: true));
-        if (documentStore is ProtectedDocumentStore protectedStore)
-            await protectedStore.WriteNewDocumentAsync(destinationPath, bytes, cancellationToken);
-        else await documentStore.WriteAsync(destinationPath, bytes, cancellationToken);
+        string destinationPath = await LibraryWorkspaceService.CreateUniqueDrawingAsync(destinationGroupPath, SafeDisplayName(displayName),
+            path => documentStore switch
+            {
+                ProtectedDocumentStore protectedStore => protectedStore.WriteNewDocumentAsync(path, bytes, cancellationToken),
+                AtomicFileDocumentStore => AtomicFileDocumentStore.CreateNewAsync(path, bytes, cancellationToken),
+                _ => documentStore.WriteAsync(path, bytes, cancellationToken),
+            }, cancellationToken);
 
         if (catalog?.Contains(destinationPath) == true) catalog.RegisterFile(destinationPath);
 
@@ -61,20 +64,12 @@ public sealed class DefaultLibraryDocumentService(
             destinationPath);
     }
 
-    private static string FindAvailablePath(string directoryPath, string? displayName)
+    private static string SafeDisplayName(string? displayName)
     {
         string name = displayName?.Trim().TrimEnd('.') ?? "";
         if (name.Length == 0 || name.Length > 160 || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
             System.Text.RegularExpressions.Regex.IsMatch(name.Split('.')[0], @"^(CON|PRN|AUX|NUL|COM[0-9¹²³]|LPT[0-9¹²³])$", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
             name = "Untitled";
-        for (int suffix = 0; ; suffix++)
-        {
-            string availableName = suffix == 0 ? name : $"{name}-{suffix}";
-            string path = Path.Combine(directoryPath, $"{availableName}.excalidraw");
-            if (!File.Exists(path))
-            {
-                return path;
-            }
-        }
+        return name;
     }
 }

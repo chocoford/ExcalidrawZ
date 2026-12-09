@@ -6,13 +6,12 @@
   <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
     <StackPanel x:Name="PageContent" Padding="48,42,48,56" Spacing="24">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-        <TextBlock Text="Recently Deleted" Style="{StaticResource TitleTextBlockStyle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-        <Button x:Name="MoreButton" Grid.Column="1" Width="36" Height="36" Style="{StaticResource SubtleButtonStyle}"
-          ToolTipService.ToolTip="More" AutomationProperties.Name="Recently Deleted actions">
+        <TextBlock x:Uid="LibraryTrashView_1" Style="{StaticResource TitleTextBlockStyle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <Button x:Uid="LibraryTrashView_MoreButton" x:Name="MoreButton" Grid.Column="1" Width="36" Height="36" Style="{StaticResource SubtleButtonStyle}">
           <FontIcon Glyph="&#xE712;" FontSize="18" />
           <Button.Flyout>
             <MenuFlyout>
-              <MenuFlyoutItem x:Name="EmptyMenuItem" Text="Empty" Click="Empty_Click" Foreground="{ThemeResource SystemFillColorCriticalBrush}">
+              <MenuFlyoutItem x:Uid="LibraryTrashView_EmptyMenuItem" x:Name="EmptyMenuItem" Click="Empty_Click" Foreground="{ThemeResource SystemFillColorCriticalBrush}">
                 <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE74D;" /></MenuFlyoutItem.Icon>
               </MenuFlyoutItem>
             </MenuFlyout>
@@ -24,10 +23,10 @@
           HorizontalAlignment="Stretch" SelectionChanged="Items_SelectionChanged">
           <GridView.ContextFlyout>
             <MenuFlyout>
-              <MenuFlyoutItem x:Name="RecoverMenuItem" Text="Recover" Click="Recover_Click">
+              <MenuFlyoutItem x:Uid="LibraryTrashView_RecoverMenuItem" x:Name="RecoverMenuItem" Click="Recover_Click">
                 <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE7A7;" /></MenuFlyoutItem.Icon>
               </MenuFlyoutItem>
-              <MenuFlyoutItem x:Name="DeleteMenuItem" Text="Delete permanently" Click="Delete_Click" Foreground="{ThemeResource SystemFillColorCriticalBrush}">
+              <MenuFlyoutItem x:Uid="LibraryTrashView_DeleteMenuItem" x:Name="DeleteMenuItem" Click="Delete_Click" Foreground="{ThemeResource SystemFillColorCriticalBrush}">
                 <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE74D;" /></MenuFlyoutItem.Icon>
               </MenuFlyoutItem>
             </MenuFlyout>
@@ -64,7 +63,7 @@
         </GridView>
         <StackPanel x:Name="EmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" Spacing="12">
           <FontIcon Glyph="&#xE74D;" FontSize="44" HorizontalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-          <TextBlock Text="No recently deleted files." Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+          <TextBlock x:Uid="LibraryTrashView_2" Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
         </StackPanel>
       </Grid>
     </StackPanel>

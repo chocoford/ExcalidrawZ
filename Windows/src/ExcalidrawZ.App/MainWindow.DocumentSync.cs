@@ -36,53 +36,30 @@ public sealed partial class MainWindow
     }
 
     private sealed record DocumentSnapshotPayload(byte[] Json, long? Revision);
+    private sealed record PendingAppStateSave(DocumentSaveTarget Target, JsonElement AppState);
 
     private DocumentSyncSession documentSyncSession => activeCanvasSession.Sync;
     private readonly SemaphoreSlim documentTransitionGate = new(1, 1);
     private readonly SemaphoreSlim documentSaveGate = new(1, 1);
-    private PendingDocumentLoad? pendingDocumentLoad
-    {
-        get => activeCanvasSession.PendingLoad;
-        set => activeCanvasSession.PendingLoad = value;
-    }
-    private PendingDocumentSnapshot? pendingDocumentSnapshot
-    {
-        get => activeCanvasSession.PendingSnapshot;
-        set => activeCanvasSession.PendingSnapshot = value;
-    }
+    private PendingDocumentLoad? pendingDocumentLoad => activeCanvasSession.PendingLoad;
     private CancellationTokenSource? autosaveCancellation;
     private Task? autosaveTask;
     private CancellationTokenSource? appStateAutosaveCancellation;
-    private long appStateAutosaveGeneration;
     private DateTimeOffset? lastSnapshotStartedAt;
-    private ExcalidrawDocument? currentDocumentBase
-    {
-        get => activeCanvasSession.DocumentBase;
-        set => activeCanvasSession.DocumentBase = value;
-    }
-    private string? currentDocumentDiskVersion
-    {
-        get => activeCanvasSession.DiskVersion;
-        set => activeCanvasSession.DiskVersion = value;
-    }
+    private ExcalidrawDocument? currentDocumentBase => activeCanvasSession.DocumentBase;
+    private string? currentDocumentDiskVersion => activeCanvasSession.DiskVersion;
 
-    private static void HandleDocumentLoaded(BridgeMessage message, CanvasSession session)
+    private static bool HandleDocumentLoaded(BridgeMessage message, CanvasSession session)
     {
-        if (message.CorrelationId is null ||
+        if (session.PendingLoad is not { } pending ||
+            !string.Equals(pending.MessageId, message.CorrelationId, StringComparison.Ordinal) ||
             !message.Payload.TryGetProperty("fileId", out JsonElement fileIdElement) ||
             fileIdElement.GetString() is not string fileId ||
-            !session.Sync.TryConfirmLoad(message.CorrelationId, fileId))
-        {
-            return;
-        }
+            !session.Sync.TryConfirmLoad(pending.MessageId, fileId)) return false;
 
-        PendingDocumentLoad? pending = session.PendingLoad;
-        if (pending is not null &&
-            string.Equals(pending.MessageId, message.CorrelationId, StringComparison.Ordinal))
-        {
-            session.PendingLoad = null;
-            pending.Completion.TrySetResult();
-        }
+        session.PendingLoad = null;
+        pending.Completion.TrySetResult();
+        return true;
     }
 
     private void HandleDocumentChanged(BridgeMessage message, CanvasSession session)
@@ -118,7 +95,7 @@ public sealed partial class MainWindow
         if (!ReferenceEquals(activeCanvasSession, session)) return;
 
         ViewModel.IsDirty = true;
-        ViewModel.StatusText = "Unsaved changes";
+        ViewModel.StatusText = AppText.Get("UnsavedChanges_a710c2b");
         MarkCurrentDocumentCoverDirty();
 
         if (shouldPullFullSnapshot || session.Sync.IsContentDirty)
@@ -128,7 +105,7 @@ public sealed partial class MainWindow
         }
         else
         {
-            ScheduleAppStateAutosave(appState.Clone());
+            ScheduleAppStateAutosave(session, appState);
         }
     }
 
@@ -260,9 +237,13 @@ public sealed partial class MainWindow
         return false;
     }
 
-    private async Task<bool> SaveCanvasDocumentAsync(CanvasSession session, string reason)
+    private async Task<bool> SaveCanvasDocumentAsync(
+        CanvasSession session,
+        PendingAppStateSave? appStateSave = null,
+        CancellationToken cancellationToken = default)
     {
-        await documentSaveGate.WaitAsync();
+        await documentSaveGate.WaitAsync(cancellationToken);
+        DocumentSaveTarget? target = null;
         try
         {
             if (!session.Sync.IsDirty)
@@ -270,69 +251,65 @@ public sealed partial class MainWindow
                 return true;
             }
 
-            DocumentSaveTarget? target = session.Sync.CaptureSaveTarget(session.DocumentPath);
+            target = appStateSave?.Target ?? session.Sync.CaptureSaveTarget(session.DocumentPath);
             if (target is null || session.IsFaulted || !session.IsReady)
             {
                 return !session.Sync.IsDirty;
             }
 
-            ExcalidrawDocument baseDocument = session.DocumentBase ??
-                ExcalidrawDocument.Parse(Encoding.UTF8.GetString((await documentStore.ReadAsync(target.Path)).Content));
+            if (appStateSave is not null && !session.Sync.CanPersistAppState(target)) return false;
             string expectedDiskVersion = session.DiskVersion ??
-                throw new InvalidOperationException("The current document has no disk version.");
-            if (ReferenceEquals(activeCanvasSession, session))
-            {
-                CancelScheduledAppStateAutosave();
-                ViewModel.StatusText = "Saving…";
-            }
-            lastSnapshotStartedAt = DateTimeOffset.UtcNow;
+                throw new InvalidOperationException(AppText.Get("TheCurrentDocumentHasNo_e98ce94"));
+            ExcalidrawDocument baseDocument = session.DocumentBase ??
+                ExcalidrawDocument.Parse(Encoding.UTF8.GetString((await documentStore.ReadAsync(target.Path, cancellationToken)).Content));
 
-            DocumentSnapshotPayload snapshot = await RequestDocumentSnapshotAsync(session, target);
-            if (!session.Sync.CanPersist(target))
+            bool includesContent = appStateSave is null;
+            DocumentSnapshotPayload? snapshot = null;
+            ExcalidrawDocument merged;
+            if (appStateSave is null)
             {
-                return false;
+                if (ReferenceEquals(activeCanvasSession, session))
+                {
+                    CancelScheduledAppStateAutosave();
+                    ViewModel.StatusText = AppText.Get("Saving_23e3929");
+                }
+                lastSnapshotStartedAt = DateTimeOffset.UtcNow;
+                snapshot = await RequestDocumentSnapshotAsync(session, target);
+                merged = baseDocument.WithSceneSnapshot(ExcalidrawDocument.Parse(Encoding.UTF8.GetString(snapshot.Json)).Root);
+            }
+            else
+            {
+                merged = baseDocument.WithAppState(appStateSave.AppState);
             }
 
-            string snapshotJson = Encoding.UTF8.GetString(snapshot.Json);
-            ExcalidrawDocument scene = ExcalidrawDocument.Parse(snapshotJson);
-            ExcalidrawDocument merged = baseDocument.WithSceneSnapshot(scene.Root);
             byte[] mergedBytes = Encoding.UTF8.GetBytes(merged.ToJson(writeIndented: false));
-            await DocumentFileAccess.EnsureUnchangedAsync(target.Path, expectedDiskVersion);
-            if (!session.Sync.CanPersist(target))
-            {
-                return false;
-            }
-            string writtenVersion = await documentStore.WriteWithVersionAsync(
-                target.Path,
-                mergedBytes);
+            if (includesContent ? !session.Sync.CanPersist(target) : !session.Sync.CanPersistAppState(target)) return false;
+            string writtenVersion = await documentStore.ReplaceExistingAsync(
+                target.Path, mergedBytes, expectedDiskVersion, cancellationToken);
 
-            if (!session.Sync.CanPersist(target))
-            {
-                return false;
-            }
+            if (!session.Sync.CanPersist(target)) return false;
 
-            session.DocumentBase = merged;
-            session.DiskVersion = writtenVersion;
-            bool isCurrentRevisionSaved = session.Sync.MarkCommitted(
-                target,
-                snapshot.Revision);
-            if (ReferenceEquals(activeCanvasSession, session))
+            session.SetDocumentBaseline(merged, writtenVersion);
+            bool isCurrentRevisionSaved = session.Sync.MarkCommitted(target, snapshot?.Revision, includesContent);
+            if (!isDisposed && ReferenceEquals(activeCanvasSession, session))
             {
                 ViewModel.IsDirty = session.Sync.IsDirty;
-                ViewModel.StatusText = isCurrentRevisionSaved
-                    ? "Document saved"
-                    : "Saving newer changes…";
-                RefreshDocumentAfterSave(target.Path);
+                ViewModel.StatusText = !session.Sync.IsDirty
+                    ? AppText.Get("DocumentSaved_e81ddea")
+                    : AppText.Get(includesContent ? "SavingNewerChanges_91f301f" : "UnsavedChanges_a710c2b");
+                RefreshDocumentAfterSave(target.Path, invalidateCover: includesContent);
             }
-            if (session.Room is null) await RecordSavedFileHistoryAsync(target, baseDocument, merged);
+            if (includesContent && session.Room is null) await RecordSavedFileHistoryAsync(target, baseDocument, merged);
             return isCurrentRevisionSaved;
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            if (ReferenceEquals(activeCanvasSession, session))
+            RememberMissingSaveTarget(session, target, exception);
+            if (!isDisposed && !cancellationToken.IsCancellationRequested && ReferenceEquals(activeCanvasSession, session) &&
+                (appStateSave is null || session.Sync.CanPersistAppState(appStateSave.Target)))
             {
                 ViewModel.IsDirty = session.Sync.IsDirty;
-                ViewModel.StatusText = $"Save failed: {exception.Message}";
+                ViewModel.StatusText = AppText.Format("SaveFailed_ca59c7d", exception.Message);
             }
             return false;
         }
@@ -342,7 +319,7 @@ public sealed partial class MainWindow
         }
     }
 
-    private async Task<bool> FlushCurrentDocumentAsync(string reason)
+    private async Task<bool> FlushCurrentDocumentAsync(bool recoverMissing = false, bool allowDiscard = false)
     {
         CancelScheduledAutosave();
         CancelScheduledAppStateAutosave();
@@ -351,7 +328,11 @@ public sealed partial class MainWindow
         // cached cover and let navigation/reentry establish a fresh connection.
         if (activeCanvasSession is { Room: not null, IsFaulted: true }) return true;
         // A scheduled save may commit the drawing while navigation waits for the local save gate.
-        if (documentSyncSession.IsDirty && !await SaveCanvasDocumentAsync(activeCanvasSession, reason)) return false;
+        CanvasSession session = activeCanvasSession;
+        if (session.Sync.IsDirty &&
+            (IsSaveTargetStillMissing(session) || !await SaveCanvasDocumentAsync(session)) &&
+            (!recoverMissing || !IsSaveTargetStillMissing(session) ||
+             !await RecoverMissingDrawingAsync(session, allowDiscard))) return false;
         await CacheCurrentCollaborationPreviewAsync();
         return true;
     }
@@ -368,6 +349,7 @@ public sealed partial class MainWindow
             fileName = Path.GetFileName(path),
             fileId,
         });
+        CancelScheduledAppStateAutosave();
         var request = session.Sync.BeginLoad(fileId, message.MessageId, path);
         PendingDocumentLoad pending = new(request.FileId, request.MessageId,
             new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
@@ -418,7 +400,8 @@ public sealed partial class MainWindow
 
     private void ScheduleDocumentAutosave()
     {
-        if (isDisposed || activeCanvasSession.IsFaulted || autosaveTask is { IsCompleted: false })
+        if (isDisposed || activeCanvasSession.IsFaulted || autosaveTask is { IsCompleted: false } ||
+            IsSaveTargetStillMissing(activeCanvasSession))
         {
             return;
         }
@@ -444,7 +427,8 @@ public sealed partial class MainWindow
         {
             await Task.Delay(delay, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            await SaveCanvasDocumentAsync(session, "stateChangedThrottled");
+            // Navigation may cancel the timer, but a snapshot already in progress must finish.
+            await SaveCanvasDocumentAsync(session, cancellationToken: CancellationToken.None);
         }
         catch (OperationCanceledException)
         {
@@ -467,27 +451,26 @@ public sealed partial class MainWindow
         autosaveCancellation?.Cancel();
     }
 
-    private void ScheduleAppStateAutosave(JsonElement appState)
+    private void ScheduleAppStateAutosave(CanvasSession session, JsonElement appState)
     {
         CancelScheduledAppStateAutosave();
-        long generation = ++appStateAutosaveGeneration;
+        if (IsSaveTargetStillMissing(session) ||
+            session.Sync.CaptureSaveTarget(session.DocumentPath) is not { } target) return;
+
         CancellationTokenSource cancellation = new();
         appStateAutosaveCancellation = cancellation;
-        _ = RunScheduledAppStateAutosaveAsync(
-            appState,
-            generation,
-            cancellation);
+        _ = RunScheduledAppStateAutosaveAsync(session, new(target, appState.Clone()), cancellation);
     }
 
     private async Task RunScheduledAppStateAutosaveAsync(
-        JsonElement appState,
-        long generation,
+        CanvasSession session,
+        PendingAppStateSave pending,
         CancellationTokenSource cancellation)
     {
         try
         {
             await Task.Delay(AppStateAutosaveDelay, cancellation.Token);
-            await SaveAppStateOnlyAsync(appState, generation);
+            await SaveCanvasDocumentAsync(session, pending, cancellation.Token);
         }
         catch (OperationCanceledException)
         {
@@ -503,74 +486,18 @@ public sealed partial class MainWindow
         }
     }
 
-    private async Task SaveAppStateOnlyAsync(JsonElement appState, long generation)
+    private static void RememberMissingSaveTarget(CanvasSession session, DocumentSaveTarget? target, Exception error)
     {
-        await documentSaveGate.WaitAsync();
-        try
-        {
-            if (generation != appStateAutosaveGeneration)
-            {
-                return;
-            }
-
-            if (documentSyncSession.IsContentDirty)
-            {
-                ScheduleDocumentAutosave();
-                return;
-            }
-
-            DocumentSaveTarget? target = documentSyncSession.CaptureSaveTarget(currentDocumentPath);
-            if (target is null)
-            {
-                return;
-            }
-
-            ExcalidrawDocument baseDocument = currentDocumentBase ??
-                ExcalidrawDocument.Parse(Encoding.UTF8.GetString((await documentStore.ReadAsync(target.Path)).Content));
-            string expectedDiskVersion = currentDocumentDiskVersion ??
-                throw new InvalidOperationException("The current document has no disk version.");
-            ExcalidrawDocument merged = baseDocument.WithAppState(appState);
-            if (!documentSyncSession.CanPersist(target) || documentSyncSession.IsContentDirty)
-            {
-                return;
-            }
-
-            byte[] mergedBytes = Encoding.UTF8.GetBytes(merged.ToJson(writeIndented: false));
-            await DocumentFileAccess.EnsureUnchangedAsync(target.Path, expectedDiskVersion);
-            if (!documentSyncSession.CanPersist(target) || documentSyncSession.IsContentDirty)
-            {
-                return;
-            }
-            string writtenVersion = await documentStore.WriteWithVersionAsync(target.Path, mergedBytes);
-            if (!documentSyncSession.CanPersist(target))
-            {
-                return;
-            }
-
-            currentDocumentBase = merged;
-            currentDocumentDiskVersion = writtenVersion;
-            documentSyncSession.MarkCommitted(target, snapshotRevision: null, includesContent: false);
-            ViewModel.IsDirty = documentSyncSession.IsDirty;
-            ViewModel.StatusText = documentSyncSession.IsDirty
-                ? "Unsaved changes"
-                : "Document saved";
-            RefreshDocumentAfterSave(target.Path, invalidateCover: false);
-        }
-        catch (Exception exception)
-        {
-            ViewModel.StatusText = $"Save failed: {exception.Message}";
-        }
-        finally
-        {
-            documentSaveGate.Release();
-        }
+        if (target is not null && error is FileNotFoundException or DirectoryNotFoundException &&
+            session.Sync.CanPersist(target) && !File.Exists(target.Path))
+            session.MissingSavePath = target.Path;
     }
 
-    private void CancelScheduledAppStateAutosave()
-    {
-        appStateAutosaveGeneration++;
-        appStateAutosaveCancellation?.Cancel();
-    }
+    private static bool IsSaveTargetStillMissing(CanvasSession session) =>
+        session.MissingSavePath is { } path &&
+        string.Equals(path, session.DocumentPath, StringComparison.OrdinalIgnoreCase) && !File.Exists(path);
+
+    private void CancelScheduledAppStateAutosave() => appStateAutosaveCancellation?.Cancel();
 
     private void RefreshDocumentAfterSave(string path, bool invalidateCover = true)
     {

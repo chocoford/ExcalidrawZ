@@ -31,34 +31,35 @@ public sealed partial class MainWindow
     {
         if (temporaryDocuments.Contains(document.Path)) return CreateTemporaryDocumentMenu(document);
         MenuFlyout flyout = new();
-        flyout.Items.Add(MenuItem("Open", "\uE8A7", async () =>
+        flyout.Items.Add(MenuItem(AppText.Get("Open_ed077f3"), "\uE8A7", async () =>
             await OpenDocumentFromItemAsync(document)));
-        flyout.Items.Add(MenuItem("Rename", "\uE70F", async () =>
+        flyout.Items.Add(MenuItem(AppText.Get("Rename_3064d79"), "\uE70F", async () =>
             await RenameDocumentAsync(document)));
-        flyout.Items.Add(MenuItem("Duplicate", "\uE8C8", async () =>
+        flyout.Items.Add(MenuItem(AppText.Get("Duplicate_02cdaab"), "\uE8C8", async () =>
             await DuplicateDocumentAsync(document)));
         if (AppFeatureAvailability.ContentEncryption && libraryWorkspace.IsInLibrary(document.Path))
-            flyout.Items.Add(MenuItem("Lock drawing", "\uE72E", async () => await LockDrawingAsync(document.Path)));
+            flyout.Items.Add(MenuItem(AppText.Get("LockDrawing_74c89be"), "\uE72E", async () => await LockDrawingAsync(document.Path)));
+        flyout.Items.Add(CreateAutomationFileAccessMenu(document));
 
         MenuFlyoutSubItem moveMenu = new()
         {
-            Text = "Move to",
+            Text = AppText.Get("MoveTo_beb8194"),
             Icon = new FontIcon { Glyph = "\uE8DE" },
         };
         AddGroupDestinations(moveMenu.Items, libraryRootPath, document);
         if (CloudSessionForPath(document.Path) is not null)
-            moveMenu.Items.Insert(0, MenuItem("Within this cloud folder…", "\uE8B7", async () => await RunCloudActionAsync(() => MoveDrawingWithinCloudAsync(document))));
+            moveMenu.Items.Insert(0, MenuItem(AppText.Get("WithinThisCloudFolder_3e055fb"), "\uE8B7", async () => await RunCloudActionAsync(() => MoveDrawingWithinCloudAsync(document))));
         moveMenu.IsEnabled = moveMenu.Items.Count > 0;
         flyout.Items.Add(moveMenu);
 
         if (!libraryWorkspace.IsInLibrary(document.Path))
         {
             flyout.Items.Add(new MenuFlyoutSeparator());
-            flyout.Items.Add(MenuItem("Show in File Explorer", "\uE8B7", () =>
+            flyout.Items.Add(MenuItem(AppText.Get("ShowInFileExplorer_b390c3c"), "\uE8B7", () =>
                 RevealInFileExplorer(document.Path)));
         }
         flyout.Items.Add(new MenuFlyoutSeparator());
-        var delete = MenuItem("Delete", "\uE74D", async () => await DeleteDocumentAsync(document));
+        var delete = MenuItem(AppText.Get("Delete_e2d0a54"), "\uE74D", async () => await DeleteDocumentAsync(document));
         delete.Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
         flyout.Items.Add(delete);
         return flyout;
@@ -97,24 +98,24 @@ public sealed partial class MainWindow
         MenuFlyout flyout = new();
         if (includeOpen)
         {
-            flyout.Items.Add(MenuItem("Open", "\uE8A7", () => OpenGroup(group.Path)));
+            flyout.Items.Add(MenuItem(AppText.Get("Open_ed077f3"), "\uE8A7", () => OpenGroup(group.Path)));
         }
 
-        flyout.Items.Add(MenuItem("New file", "\uE70F", async () =>
+        flyout.Items.Add(MenuItem(AppText.Get("NewFile"), "\uE70F", async () =>
         {
             SetActiveGroup(group.Path);
             await CreateNewFileAsync();
         }));
-        flyout.Items.Add(MenuItem("Create subgroup", "\uE8F4", async () =>
+        flyout.Items.Add(MenuItem(AppText.Get("CreateSubgroup_6159318"), "\uE8F4", async () =>
             await ShowCreateGroupDialogAsync(group.Path)));
         flyout.Items.Add(CreateImportMenu(group.Path, group.Path));
         flyout.Items.Add(new MenuFlyoutSeparator());
 
-        MenuFlyoutItem rename = MenuItem("Rename", "\uE70F", async () =>
+        MenuFlyoutItem rename = MenuItem(AppText.Get("Rename_3064d79"), "\uE70F", async () =>
             await RenameGroupAsync(group));
         flyout.Items.Add(rename);
         flyout.Items.Add(new MenuFlyoutSeparator());
-        MenuFlyoutItem delete = MenuItem("Delete", "\uE74D", async () =>
+        MenuFlyoutItem delete = MenuItem(AppText.Get("Delete_e2d0a54"), "\uE74D", async () =>
             await DeleteGroupAsync(group));
         delete.Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
         delete.IsEnabled = !group.IsDefault;
@@ -125,40 +126,42 @@ public sealed partial class MainWindow
     private MenuFlyout CreateLibraryHeaderContextFlyout()
     {
         MenuFlyout flyout = new();
-        flyout.Items.Add(MenuItem("Create group", "\uE8F4", async () =>
+        flyout.Items.Add(MenuItem(AppText.Get("CreateGroup_35be9c5"), "\uE8F4", async () =>
             await ShowCreateGroupDialogAsync(libraryRootPath)));
         flyout.Items.Add(CreateImportMenu(defaultGroupPath, libraryRootPath));
         flyout.Items.Add(new MenuFlyoutSeparator());
-        flyout.Items.Add(MenuItem("Cloud sync…", "\uE753", async () =>
-            await RunMenuActionAsync("Cloud sync", ShowCloudSyncSetupAsync)));
+        flyout.Items.Add(MenuItem(AppText.Get("CloudSync_133e3a8"), "\uE753", async () =>
+            await RunMenuActionAsync(AppText.Get("CloudSync_b656469"), ShowCloudSyncSetupAsync)));
         return flyout;
     }
 
     private MenuFlyout CreateLinkedFolderContextFlyout(SidebarLinkedFolderItem folder, bool isRoot = false)
     {
         MenuFlyout flyout = new();
-        flyout.Items.Add(MenuItem("Open", "\uE8A7", async () => await OpenLinkedFolderAsync(folder.Path)));
-        flyout.Items.Add(MenuItem("New file", "\uE70F", async () =>
+        flyout.Items.Add(MenuItem(AppText.Get("Open_ed077f3"), "\uE8A7", async () => await OpenLinkedFolderAsync(folder.Path)));
+        flyout.Items.Add(MenuItem(AppText.Get("NewFile"), "\uE70F", async () =>
         {
             if (!Directory.Exists(folder.Path))
             {
-                await ShowErrorDialogAsync("Couldn’t create the file", "The local folder is unavailable.");
+                await ShowErrorDialogAsync(AppText.Get("CouldnTCreateTheFile_4f66685"), AppText.Get("TheLocalFolderIsUnavailable_f610945"));
                 return;
             }
             SetActiveGroup(folder.Path);
             await CreateNewFileAsync();
         }));
-        flyout.Items.Add(MenuItem("New folder", "\uE8F4", async () => await ShowCreateGroupDialogAsync(folder.Path)));
+        flyout.Items.Add(MenuItem(AppText.Get("NewFolder"), "\uE8F4", async () => await ShowCreateGroupDialogAsync(folder.Path)));
         flyout.Items.Add(CreateImportMenu(folder.Path, folder.Path));
         flyout.Items.Add(new MenuFlyoutSeparator());
-        flyout.Items.Add(MenuItem("Open in File Explorer", "\uE8A7", () =>
+        flyout.Items.Add(MenuItem(AppText.Get("OpenInFileExplorer_0957afc"), "\uE8A7", () =>
             RevealInFileExplorer(folder.Path)));
         isRoot |= LinkedStorageHeader.MenuItems.OfType<NavigationViewItem>().Any(item =>
             item.DataContext is SidebarLinkedFolderItem root && string.Equals(root.Path, folder.Path, StringComparison.OrdinalIgnoreCase));
+        if (!isRoot && IsPathInside(folder.Path, CloudDataPath))
+            flyout.Items.Add(MenuItem(AppText.Get("Rename_3064d79"), "\uE70F", async () => await RunCloudActionAsync(() => RenameCloudFolderAsync(folder))));
         if (isRoot)
         {
             flyout.Items.Add(new MenuFlyoutSeparator());
-            flyout.Items.Add(MenuItem("Remove linked folder", "\uE74D", async () => await RemoveLinkedFolderAsync(folder)));
+            flyout.Items.Add(MenuItem(AppText.Get("RemoveLinkedFolder_1755f0f"), "\uE74D", async () => await RemoveLinkedFolderAsync(folder)));
         }
         return flyout;
     }
@@ -180,12 +183,12 @@ public sealed partial class MainWindow
     {
         MenuFlyoutSubItem import = new()
         {
-            Text = "Import…",
+            Text = AppText.Get("Import_ea94509"),
             Icon = new FontIcon { Glyph = "\uE8B5" },
         };
-        import.Items.Add(MenuItem("Choose files…", "\uE8B5", async () =>
+        import.Items.Add(MenuItem(AppText.Get("ChooseFiles"), "\uE8B5", async () =>
             await ImportFilesAsync(fileDestinationPath)));
-        import.Items.Add(MenuItem("Choose folder…", "\uE8B7", async () =>
+        import.Items.Add(MenuItem(AppText.Get("ChooseFolder"), "\uE8B7", async () =>
             await ImportFolderAsync(folderDestinationPath)));
         return import;
     }
@@ -195,10 +198,10 @@ public sealed partial class MainWindow
         bool isLocal = !libraryWorkspace.IsInLibrary(parentPath);
         string suggestedName = GetAvailableGroupName(parentPath);
         string? name = await ShowNameDialogAsync(
-            isLocal ? "Create folder" : "Create group",
-            isLocal ? "Folder name" : "Group name",
+            isLocal ? AppText.Get("CreateFolder_82b9e1e") : AppText.Get("CreateGroup_35be9c5"),
+            isLocal ? AppText.Get("FolderName_14d34ed") : AppText.Get("GroupName_762ebb7"),
             suggestedName,
-            "Create");
+            AppText.Get("Create_4759498"));
         if (name is null)
         {
             return;
@@ -217,11 +220,11 @@ public sealed partial class MainWindow
             SetActiveGroup(groupPath);
             RefreshRecentDocumentNavigationItems();
             ShowPage(MainPage.FileHome);
-            ViewModel.StatusText = $"Created {Path.GetFileName(groupPath)}";
+            ViewModel.StatusText = AppText.Format("Created_304b99c", Path.GetFileName(groupPath));
         }
         catch (Exception exception)
         {
-            await ShowErrorDialogAsync("Couldn’t create the group", exception.Message);
+            await ShowErrorDialogAsync(AppText.Get("CouldnTCreateTheGroup_a7b8b8d"), exception.Message);
         }
     }
 
@@ -271,12 +274,12 @@ public sealed partial class MainWindow
             QueueMissingFileCovers();
             ShowPage(MainPage.FileHome);
             ViewModel.StatusText = imported.Count == 1
-                ? "Imported 1 file"
-                : $"Imported {imported.Count} files";
+                ? AppText.Get("ImportedFile_db4f904")
+                : AppText.Format("ImportedFiles_4b79d3e", imported.Count);
         }
         catch (Exception exception)
         {
-            await ShowErrorDialogAsync("Couldn’t import the files", exception.Message);
+            await ShowErrorDialogAsync(AppText.Get("CouldnTImportTheFiles_b40118d"), exception.Message);
         }
     }
 
@@ -311,51 +314,55 @@ public sealed partial class MainWindow
             RefreshRecentDocumentNavigationItems();
             QueueMissingFileCovers();
             ShowPage(MainPage.FileHome);
-            ViewModel.StatusText = $"Imported {folder.Name}";
+            ViewModel.StatusText = AppText.Format("Imported_eb52c00", folder.Name);
         }
         catch (Exception exception)
         {
-            await ShowErrorDialogAsync("Couldn’t import the folder", exception.Message);
+            await ShowErrorDialogAsync(AppText.Get("CouldnTImportTheFolder_f6ff62f"), exception.Message);
         }
     }
 
-    private async Task RenameDocumentAsync(SidebarDocumentItem document, string? proposedName = null, CancellationToken token = default)
+    private async Task<string?> RenameDocumentAsync(SidebarDocumentItem document, string? proposedName = null,
+        bool automation = false, CancellationToken token = default)
     {
         string sourcePath = document.Path;
         string? name = await ShowNameDialogAsync(
-            "Rename file",
-            "File name",
+            AppText.Get("RenameFile_e3526ab"),
+            AppText.Get("FileName"),
             proposedName ?? document.DisplayName,
-            "Rename");
+            AppText.Get("Rename_3064d79"));
         if (name is null)
         {
-            return;
+            return null;
         }
 
         token.ThrowIfCancellationRequested();
         await documentTransitionGate.WaitAsync(token);
         try
         {
+            if (automation) await EnsureAiFileAllowedAsync(sourcePath, token);
             bool wasActive = string.Equals(
                 currentDocumentPath,
                 sourcePath,
                 StringComparison.OrdinalIgnoreCase);
-            if (wasActive && !await FlushCurrentDocumentAsync("renameFile"))
+            if (wasActive && !await FlushCurrentDocumentAsync())
             {
-                return;
+                return null;
             }
-            if (!await FlushPresentationSettingsAsync()) return;
+            if (!await FlushPresentationSettingsAsync()) return null;
 
             string destination;
             if (wasActive) await documentSaveGate.WaitAsync(token);
             try
             {
                 if (wasActive && !string.Equals(documentSyncSession.LoadedPath, sourcePath, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException("Wait for the current drawing to finish loading before renaming it.");
+                    throw new InvalidOperationException(AppText.Get("WaitForTheCurrentDrawing_a06e8fc"));
+                if (automation && !IsAutomationFileAllowed(sourcePath))
+                    throw new UnauthorizedAccessException(AppText.Get("AIAndMCPAccessIs_fe5aaff"));
                 token.ThrowIfCancellationRequested();
                 if (IsPathInside(sourcePath, CloudDataPath))
                 {
-                    var cloudMove = CloudSessionForPath(sourcePath) ?? throw new IOException("Reconnect cloud storage before renaming this drawing.");
+                    var cloudMove = CloudSessionForPath(sourcePath) ?? throw new IOException(AppText.Get("ReconnectCloudStorageBeforeRenaming_35d03ac"));
                     destination = Path.Combine(Path.GetDirectoryName(sourcePath)!, name + Path.GetExtension(sourcePath));
                     await cloudMove.Synchronizer.MoveLocalAsync(sourcePath, destination, token);
                 }
@@ -366,6 +373,7 @@ public sealed partial class MainWindow
                     RelocateRetainedDocument(sourcePath, destination);
                 }
                 preferencesService.TransferFileRank(sourcePath, destination, append: false);
+                RelocateAutomationFileAccess(sourcePath, destination);
                 temporaryDocuments.Relocate(sourcePath, destination);
                 if (!libraryWorkspace.IsInLibrary(sourcePath)) ViewModel.RemoveRecentDocument(sourcePath);
                 AddOrPromoteRecentDocument(destination);
@@ -383,11 +391,13 @@ public sealed partial class MainWindow
                 if (documentSyncSession.IsDirty) ScheduleDocumentAutosave();
             }
             QueueMissingFileCovers();
-            ViewModel.StatusText = $"Renamed to {Path.GetFileNameWithoutExtension(destination)}";
+            ViewModel.StatusText = AppText.Format("RenamedTo_c654cba", Path.GetFileNameWithoutExtension(destination));
+            return destination;
         }
-        catch (Exception exception)
+        catch (Exception exception) when (!automation)
         {
-            await ShowErrorDialogAsync("Couldn’t rename the file", exception.Message);
+            await ShowErrorDialogAsync(AppText.Get("CouldnTRenameTheFile_7898d0f"), exception.Message);
+            return null;
         }
         finally { documentTransitionGate.Release(); }
     }
@@ -406,11 +416,11 @@ public sealed partial class MainWindow
             SetActiveGroup(Path.GetDirectoryName(destination) ?? activeGroupPath);
             RefreshRecentDocumentNavigationItems();
             QueueMissingFileCovers();
-            ViewModel.StatusText = $"Duplicated {document.DisplayName}";
+            ViewModel.StatusText = AppText.Format("Duplicated_8b46551", document.DisplayName);
         }
         catch (Exception exception)
         {
-            await ShowErrorDialogAsync("Couldn’t duplicate the file", exception.Message);
+            await ShowErrorDialogAsync(AppText.Get("CouldnTDuplicateTheFile_8e0abc8"), exception.Message);
         }
     }
 
@@ -419,16 +429,18 @@ public sealed partial class MainWindow
         string destinationGroupPath,
         bool activateDestination = true,
         bool refreshNavigation = true,
-        bool updateFileRank = true)
+        bool updateFileRank = true,
+        bool reopenMovedDrawing = true)
     {
         string sourcePath = document.Path;
         try
         {
+            string automationKey = AutomationDrawingKey(sourcePath);
             bool wasActive = string.Equals(
                 currentDocumentPath,
                 sourcePath,
                 StringComparison.OrdinalIgnoreCase);
-            if (wasActive && !await FlushCurrentDocumentAsync("moveFile"))
+            if (wasActive && !await FlushCurrentDocumentAsync())
             {
                 return null;
             }
@@ -442,7 +454,7 @@ public sealed partial class MainWindow
             else
             {
                 if ((sourceManaged || destinationManaged) && !libraryCatalog.IsInitialized)
-                    throw new InvalidOperationException("The My Files catalog is not available.");
+                    throw new InvalidOperationException(AppText.Get("TheMyFilesCatalogIs_89998dd"));
                 var cloudMove = CloudSessionForPath(sourcePath);
                 if (cloudMove is not null && IsPathInside(destination, cloudMove.Synchronizer.CacheRoot))
                 {
@@ -450,7 +462,7 @@ public sealed partial class MainWindow
                     try
                     {
                         if (wasActive && !string.Equals(documentSyncSession.LoadedPath, sourcePath, StringComparison.OrdinalIgnoreCase))
-                            throw new IOException("The active drawing changed before it could be moved.");
+                            throw new IOException(AppText.Get("TheActiveDrawingChangedBefore_f3ecc96"));
                         await cloudMove.Synchronizer.MoveLocalAsync(sourcePath, destination);
                         if (wasActive) { RelocateRetainedDocument(sourcePath, destination); editorRelocated = true; }
                     }
@@ -459,6 +471,7 @@ public sealed partial class MainWindow
                 else File.Move(sourcePath, destination);
                 if (destinationManaged) libraryCatalog.RegisterFile(destination);
             }
+            TransferAutomationFileAccess(automationKey, destination);
             await RelocatePresentationAsync(sourcePath, destination);
             await RelocateFileHistoryAsync(sourcePath, destination);
             if (updateFileRank)
@@ -469,9 +482,12 @@ public sealed partial class MainWindow
             if (!sourceManaged) temporaryDocuments.Close(sourcePath);
             if (!sourceManaged || !destinationManaged) ViewModel.RemoveRecentDocument(sourcePath);
             AddOrPromoteRecentDocument(destination);
-            await RefreshLinkedDocumentFolderAsync(sourcePath);
-            if (!string.Equals(Path.GetDirectoryName(sourcePath), Path.GetDirectoryName(destination), StringComparison.OrdinalIgnoreCase))
-                await RefreshLinkedDocumentFolderAsync(destination);
+            if (refreshNavigation)
+            {
+                await RefreshLinkedDocumentFolderAsync(sourcePath);
+                if (!string.Equals(Path.GetDirectoryName(sourcePath), Path.GetDirectoryName(destination), StringComparison.OrdinalIgnoreCase))
+                    await RefreshLinkedDocumentFolderAsync(destination);
+            }
             if (activateDestination)
             {
                 SetActiveGroup(destinationGroupPath);
@@ -489,14 +505,14 @@ public sealed partial class MainWindow
             else if (wasActive)
             {
                 ResetCurrentDocumentState();
-                await OpenDocumentAsync(destination);
+                if (reopenMovedDrawing) await OpenDocumentAsync(destination);
             }
-            ViewModel.StatusText = $"Moved {document.DisplayName}";
+            ViewModel.StatusText = AppText.Format("Moved_f5586aa", document.DisplayName);
             return destination;
         }
         catch (Exception exception)
         {
-            await ShowErrorDialogAsync("Couldn’t move the file", exception.Message);
+            await ShowErrorDialogAsync(AppText.Get("CouldnTMoveTheFile_08aed8e"), exception.Message);
             return null;
         }
     }
@@ -504,20 +520,24 @@ public sealed partial class MainWindow
     private async Task DeleteDocumentAsync(SidebarDocumentItem document)
     {
         bool managed = libraryWorkspace.IsInLibrary(document.Path);
+        bool cloud = IsPathInside(document.Path, CloudDataPath);
+        string explanation = AppText.Format(managed ? "DeleteManagedDrawingExplanation"
+            : cloud ? "DeleteCloudDrawingExplanation" : "DeleteLocalDrawingExplanation", document.DisplayName);
         if (!await ConfirmDestructiveActionAsync(
-            "Delete file?",
-            managed ? $"{document.DisplayName} can be recovered from Recently Deleted with its history and presentation settings." : $"{document.DisplayName} can be restored from the Windows Recycle Bin.", "Delete"))
+            AppText.Get("DeleteFile_37c5b89"), explanation, AppText.Get("Delete_e2d0a54")))
         {
             return;
         }
 
+        if (cloud) await documentTransitionGate.WaitAsync();
         try
         {
+            void Recycle(string path) => FileSystem.DeleteFile(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
             bool wasActive = string.Equals(
                 currentDocumentPath,
                 document.Path,
                 StringComparison.OrdinalIgnoreCase);
-            if (wasActive && !await FlushCurrentDocumentAsync("deleteFile"))
+            if (wasActive && !await FlushCurrentDocumentAsync())
             {
                 return;
             }
@@ -525,10 +545,20 @@ public sealed partial class MainWindow
             if (managed) libraryCatalog.MoveToTrash(document.Path);
             else
             {
-                FileSystem.DeleteFile(
-                    document.Path,
-                    UIOption.OnlyErrorDialogs,
-                    RecycleOption.SendToRecycleBin);
+                if (cloud)
+                {
+                    var session = CloudSessionForPath(document.Path) ?? throw new IOException(AppText.Get("ReconnectCloudStorageBeforeDeleting_095ce55"));
+                    await documentSaveGate.WaitAsync(session.Cancellation.Token);
+                    try
+                    {
+                        await session.Synchronizer.DeleteLocalDrawingAsync(document.Path, Recycle, session.Cancellation.Token);
+                        if (wasActive) ResetCurrentDocumentState();
+                    }
+                    finally { documentSaveGate.Release(); }
+                    session.NextAttempt = DateTimeOffset.MinValue;
+                    QueueCloudUpload(document.Path);
+                }
+                else Recycle(document.Path);
                 await RemovePresentationAsync(document.Path);
                 await RemoveFileHistoryAsync(document.Path);
                 preferencesService.RemoveFileRanksUnder(document.Path);
@@ -539,24 +569,25 @@ public sealed partial class MainWindow
             RefreshRecentDocumentNavigationItems();
             if (wasActive)
             {
-                ResetCurrentDocumentState();
+                if (!cloud) ResetCurrentDocumentState();
                 ShowPage(MainPage.FileHome);
             }
-            ViewModel.StatusText = $"Moved {document.DisplayName} to " + (managed ? "Recently Deleted" : "Recycle Bin");
+            ViewModel.StatusText = AppText.Format("MovedTo_2359ac2", document.DisplayName) + (managed ? AppText.Get("RecentlyDeleted") : AppText.Get("RecycleBin_fa56abc"));
         }
         catch (Exception exception)
         {
-            await ShowErrorDialogAsync("Couldn’t delete the file", exception.Message);
+            await ShowErrorDialogAsync(AppText.Get("CouldnTDeleteTheFile_d1dd10a"), exception.Message);
         }
+        finally { if (cloud) documentTransitionGate.Release(); }
     }
 
     private async Task RenameGroupAsync(SidebarGroupItem group)
     {
         string? name = await ShowNameDialogAsync(
-            "Rename group",
-            "Group name",
+            AppText.Get("RenameGroup_98d254a"),
+            AppText.Get("GroupName_762ebb7"),
             group.DisplayName,
-            "Rename");
+            AppText.Get("Rename_3064d79"));
         if (name is null)
         {
             return;
@@ -573,7 +604,7 @@ public sealed partial class MainWindow
             }
             string? retainedRelativePath = CurrentDocumentRelativeTo(group.Path);
             string? retainedDocumentPath = currentDocumentPath;
-            if (retainedRelativePath is not null && !await FlushCurrentDocumentAsync("renameGroup"))
+            if (retainedRelativePath is not null && !await FlushCurrentDocumentAsync())
             {
                 return;
             }
@@ -584,7 +615,7 @@ public sealed partial class MainWindow
             {
                 if (retainedRelativePath is not null && (pendingDocumentLoad is not null ||
                     !string.Equals(documentSyncSession.LoadedPath, retainedDocumentPath, StringComparison.OrdinalIgnoreCase)))
-                    throw new InvalidOperationException("Wait for the current drawing to finish loading before renaming its group.");
+                    throw new InvalidOperationException(AppText.Get("WaitForTheCurrentDrawing_7e3d26a"));
                 destination = libraryWorkspace.RenameGroup(group.Path, name);
                 if (retainedRelativePath is not null)
                     RelocateRetainedDocument(retainedDocumentPath!, Path.Combine(destination, retainedRelativePath));
@@ -604,11 +635,11 @@ public sealed partial class MainWindow
                 InvalidatePresentation(delayed: true);
                 if (documentSyncSession.IsDirty) ScheduleDocumentAutosave();
             }
-            ViewModel.StatusText = $"Renamed group to {Path.GetFileName(destination)}";
+            ViewModel.StatusText = AppText.Format("RenamedGroupTo_562d503", Path.GetFileName(destination));
         }
         catch (Exception exception)
         {
-            await ShowErrorDialogAsync("Couldn’t rename the group", exception.Message);
+            await ShowErrorDialogAsync(AppText.Get("CouldnTRenameTheGroup_8cdeb13"), exception.Message);
         }
         finally { documentTransitionGate.Release(); }
     }
@@ -618,7 +649,7 @@ public sealed partial class MainWindow
         // Back navigation keeps a cached editor. Updating its save path must not
         // reopen it or change the current page, scene, selection or undo history.
         if (!documentSyncSession.TryRelocate(sourcePath, destination))
-            throw new InvalidOperationException("The current drawing changed while it was being renamed.");
+            throw new InvalidOperationException(AppText.Get("TheCurrentDrawingChangedWhile_ac891d3"));
         currentDocumentPath = destination;
         if (securityLockedDocumentPath is not null) securityLockedDocumentPath = destination;
         if (string.Equals(startupDocumentPath, sourcePath, StringComparison.OrdinalIgnoreCase)) startupDocumentPath = destination;
@@ -633,8 +664,8 @@ public sealed partial class MainWindow
     {
         if (group.IsDefault || string.Equals(Path.GetFullPath(group.Path), defaultGroupPath, StringComparison.OrdinalIgnoreCase)) return;
         if (!await ConfirmDestructiveActionAsync(
-            $"Are you sure to delete the folder {group.DisplayName}?",
-            $"{group.DisplayName} and everything inside it can be recovered from Recently Deleted with their history and presentation settings.", "Delete"))
+            AppText.Format("AreYouSureToDelete_09dcf7c", group.DisplayName),
+            AppText.Format("AndEverythingInsideItCan_8d539ff", group.DisplayName), AppText.Get("Delete_e2d0a54")))
         {
             return;
         }
@@ -642,7 +673,7 @@ public sealed partial class MainWindow
         try
         {
             bool containsActiveDocument = CurrentDocumentRelativeTo(group.Path) is not null;
-            if (containsActiveDocument && !await FlushCurrentDocumentAsync("deleteGroup"))
+            if (containsActiveDocument && !await FlushCurrentDocumentAsync())
             {
                 return;
             }
@@ -656,11 +687,11 @@ public sealed partial class MainWindow
             activeGroupPath = defaultGroupPath;
             RefreshRecentDocumentNavigationItems();
             ShowPage(MainPage.FileHome);
-            ViewModel.StatusText = $"Moved {group.DisplayName} to Recently Deleted";
+            ViewModel.StatusText = AppText.Format("MovedToRecentlyDeleted_4644633", group.DisplayName);
         }
         catch (Exception exception)
         {
-            await ShowErrorDialogAsync("Couldn’t delete the group", exception.Message);
+            await ShowErrorDialogAsync(AppText.Get("CouldnTDeleteTheGroup_89573c4"), exception.Message);
         }
     }
 
@@ -711,7 +742,7 @@ public sealed partial class MainWindow
             Title = title,
             Content = textBox,
             PrimaryButtonText = primaryButtonText,
-            CloseButtonText = "Cancel",
+            CloseButtonText = AppText.Get("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(initialValue),
         };
@@ -721,7 +752,7 @@ public sealed partial class MainWindow
         return result == ContentDialogResult.Primary ? textBox.Text.Trim() : null;
     }
 
-    private async Task<bool> ConfirmDestructiveActionAsync(string title, string message, string actionText = "Move to Recycle Bin")
+    private async Task<bool> ConfirmDestructiveActionAsync(string title, string message, string actionText)
     {
         ContentDialog dialog = new()
         {
@@ -730,7 +761,7 @@ public sealed partial class MainWindow
             Title = title,
             Content = message,
             PrimaryButtonText = actionText,
-            CloseButtonText = "Cancel",
+            CloseButtonText = AppText.Get("Cancel"),
         };
         DialogButtonRoles.Apply(dialog, destructive: true);
         dialog.Opened += (_, _) =>
@@ -748,7 +779,7 @@ public sealed partial class MainWindow
             XamlRoot = RootGrid.XamlRoot,
             Title = title,
             Content = message,
-            CloseButtonText = "OK",
+            CloseButtonText = AppText.Get("ActionOkay"),
         };
         await dialog.ShowAsync();
     }
@@ -787,17 +818,12 @@ public sealed partial class MainWindow
     {
         CancelScheduledAutosave();
         CancelScheduledAppStateAutosave();
-        pendingDocumentLoad?.Completion.TrySetCanceled();
-        pendingDocumentLoad = null;
-        pendingDocumentSnapshot?.Completion.TrySetCanceled();
-        pendingDocumentSnapshot = null;
-        documentSyncSession.Reset();
+        activeCanvasSession.ResetDocumentSync();
         currentDocumentPath = null;
-        currentDocumentBase = null;
-        currentDocumentDiskVersion = null;
+        activeCanvasSession.DocumentProtectionId = null;
         ResetFileHistorySession();
         ResetPresentationSession();
-        ViewModel.DocumentName = "No document";
+        ViewModel.DocumentName = AppText.Get("NoDocument");
         ViewModel.IsDirty = false;
     }
 
@@ -827,7 +853,7 @@ public sealed partial class MainWindow
             string candidate = Path.Combine(
                 directory,
                 index == 0 ? fileName : $"{displayName}-{index}{extension}");
-            if (!File.Exists(candidate))
+            if (!File.Exists(candidate) && !Directory.Exists(candidate))
             {
                 return candidate;
             }

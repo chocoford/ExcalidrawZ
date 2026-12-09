@@ -47,6 +47,32 @@ public sealed class McpRuntimeTests
         var result = await runtime.HandleAsync(Call("read_checkpoint", new() { ["id"] = "../../outside" }));
         Assert.IsFalse(result!["result"]!["isError"]!.GetValue<bool>());
     }
+
+    [TestMethod]
+    public async Task OptimizedRuntimeReturnsAttachmentsAndKeepsBasicModeSeparate()
+    {
+        using TestDirectory directory = new();
+        bool optimized = true;
+        McpBasicRuntime runtime = new(directory.Path, new AtomicFileDocumentStore(), (_, _, _) => throw new InvalidOperationException())
+        {
+            OptimizedEnabled = () => optimized,
+            OptimizedReadMe = "Original optimized guide",
+            OptimizedTools = new JsonArray(new JsonObject { ["name"] = "read_me" }, new JsonObject { ["name"] = "export" }),
+            CallOptimized = (_, _, _) => Task.FromResult(new JsonObject
+            {
+                ["message"] = "Exported.", ["fileName"] = "drawing.pdf", ["mimeType"] = "application/pdf",
+                ["sizeBytes"] = 5, ["uri"] = "resource://excalidrawz/canvas/drawing.pdf", ["artifactData"] = "JVBERi0=",
+            }),
+        };
+        var guide = await runtime.HandleAsync(Call("read_me", new()));
+        Assert.AreEqual("Original optimized guide", guide!["result"]!["content"]![0]!["text"]!.GetValue<string>());
+        var export = (await runtime.HandleAsync(Call("export", new())))!["result"]!;
+        Assert.AreEqual("JVBERi0=", export["content"]![1]!["resource"]!["blob"]!.GetValue<string>());
+        Assert.IsNull(export["structuredContent"]!["artifactData"]);
+        optimized = false;
+        var denied = await runtime.HandleAsync(Call("export", new()));
+        Assert.AreEqual(-32602, denied!["error"]!["code"]!.GetValue<int>());
+    }
     private static JsonObject Call(string name, JsonObject arguments) => new() { ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = "tools/call", ["params"] = new JsonObject { ["name"] = name, ["arguments"] = arguments } };
     private sealed class TestDirectory : IDisposable
     {

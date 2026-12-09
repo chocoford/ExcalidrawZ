@@ -14,6 +14,7 @@ public sealed class McpBasicRuntime(string directory, IAtomicDocumentStore write
     public Func<bool>? OptimizedEnabled { get; set; }
     public JsonArray? OptimizedTools { get; set; }
     public string? OptimizedInstructions { get; set; }
+    public string? OptimizedReadMe { get; set; }
     public Func<string, JsonObject, CancellationToken, Task<JsonObject>>? CallOptimized { get; set; }
 
     public async Task<JsonNode?> HandleAsync(JsonObject request, CancellationToken token = default)
@@ -44,10 +45,52 @@ public sealed class McpBasicRuntime(string directory, IAtomicDocumentStore write
     private async Task<JsonNode> CallAsync(JsonObject parameters, CancellationToken token)
     {
         string name = parameters["name"]?.GetValue<string>() ?? ""; JsonObject arguments = parameters["arguments"]?.AsObject() ?? new();
-        if (OptimizedEnabled?.Invoke() == true && CallOptimized is not null && OptimizedTools?.Any(tool => tool?["name"]?.GetValue<string>() == name) == true)
+        if (OptimizedEnabled?.Invoke() == true)
         {
-            JsonObject value = await CallOptimized(name, arguments, token).ConfigureAwait(false);
-            var result = Text(value.ToJsonString()); result["structuredContent"] = value; return result;
+            if (CallOptimized is null || OptimizedTools?.Any(tool => tool?["name"]?.GetValue<string>() == name) != true)
+                return Text("Unknown Optimized MCP tool: " + name, error: true);
+            if (name == "read_me") return Text(OptimizedReadMe ?? throw new InvalidOperationException("The Optimized MCP guide is unavailable."));
+            try
+            {
+                JsonObject value = await CallOptimized(name, arguments, token).ConfigureAwait(false);
+                if (name == "read_canvas_image" && value["files"]?[0]?["data"]?.GetValue<string>() is { } image &&
+                    image.StartsWith("data:image/png;base64,", StringComparison.Ordinal))
+                {
+                    return new JsonObject { ["content"] = new JsonArray(new JsonObject
+                        { ["type"] = "image", ["mimeType"] = "image/png", ["data"] = image["data:image/png;base64,".Length..] }), ["isError"] = false };
+                }
+                JsonObject result;
+                if (name == "export" && value["artifactData"]?.GetValue<string>() is { } data)
+                {
+                    string mimeType = value["mimeType"]!.GetValue<string>();
+                    value.Remove("artifactData");
+                    result = Text($"{value["message"]} {value["fileName"]} ({value["sizeBytes"]} bytes).");
+                    result["content"]!.AsArray().Add(mimeType.StartsWith("image/", StringComparison.Ordinal)
+                        ? new JsonObject { ["type"] = "image", ["mimeType"] = mimeType, ["data"] = data }
+                        : new JsonObject
+                        {
+                            ["type"] = "resource", ["resource"] = new JsonObject
+                            {
+                                ["uri"] = value["uri"]!.DeepClone(), ["mimeType"] = mimeType, ["blob"] = data,
+                            },
+                        });
+                }
+                else if (name == "replace_view")
+                {
+                    string? warning = value["appCheckpointWarning"]?.GetValue<string>();
+                    string checkpoint = value["appFileHistoryCheckpointStatus"]?.GetValue<string>() == "recorded"
+                        ? "App file-history checkpoints recorded. Call get_current_file_checkpoints to retrieve their ids." + (warning is null ? "" : $" {warning}")
+                        : warning ?? "App file-history checkpoints: unavailable for this target.";
+                    result = Text($"View replaced in ExcalidrawZ.\n{checkpoint}\nNext, call read_canvas_image once to inspect the rendered canvas before your final answer.\nIf you need App checkpoint ids for current-file history or rollback, call get_current_file_checkpoints.");
+                }
+                else result = Text(value.ToJsonString());
+                result["structuredContent"] = value;
+                return result;
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                return Text(exception.Message, error: true);
+            }
         }
         switch (name)
         {
@@ -68,30 +111,17 @@ public sealed class McpBasicRuntime(string directory, IAtomicDocumentStore write
             {
                 string input = Required(arguments, "elements");
                 if (Encoding.UTF8.GetByteCount(input) > 5 * 1024 * 1024) return Text("Elements input exceeds the 5 MB limit.", true);
-                JsonArray elements = JsonNode.Parse(input)?.AsArray() ?? throw new ArgumentException("Expected an element array.");
-                JsonArray resolved = []; JsonObject? camera = null;
-                foreach (var element in elements)
+                JsonArray resolved;
+                JsonObject? camera;
+                try
                 {
-                    if (element is not JsonObject item) throw new ArgumentException("Each element must be an object.");
-                    switch (item["type"]?.GetValue<string>())
+                    (resolved, camera) = await McpViewInput.ResolveAsync(input, async (id, cancellation) =>
                     {
-                        case "restoreCheckpoint":
-                        {
-                            JsonNode? stored = await ReadCheckpointAsync(Required(item, "id"), token).ConfigureAwait(false);
-                            var previous = stored is JsonArray array ? array : stored?["elements"]?.AsArray();
-                            if (previous is null) return Text("Checkpoint not found.", true);
-                            foreach (var restored in previous) resolved.Add(restored?.DeepClone()); break;
-                        }
-                        case "delete":
-                        {
-                            HashSet<string> ids = Required(item, "ids").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
-                            for (int i = resolved.Count - 1; i >= 0; i--) if (ids.Contains(resolved[i]?["id"]?.GetValue<string>() ?? "")) resolved.RemoveAt(i);
-                            break;
-                        }
-                        case "cameraUpdate": camera = item.DeepClone().AsObject(); break;
-                        default: resolved.Add(item.DeepClone()); break;
-                    }
+                        JsonNode? stored = await ReadCheckpointAsync(id, cancellation).ConfigureAwait(false);
+                        return stored is JsonArray array ? array : stored?["elements"]?.AsArray();
+                    }, token).ConfigureAwait(false);
                 }
+                catch (FileNotFoundException exception) { return Text(exception.Message, true); }
                 McpPublishedDiagram published = await publish(resolved, camera, token).ConfigureAwait(false);
                 await writer.WriteAsync(CheckpointPath(published.CheckpointId), Encoding.UTF8.GetBytes(published.Scene.ToJsonString()), token).ConfigureAwait(false);
                 JsonObject result = Text($"Diagram displayed. Checkpoint id: \"{published.CheckpointId}\". Use restoreCheckpoint with this id before adding or deleting elements.");

@@ -47,9 +47,9 @@ public sealed class DrawingSettingsPanel : UserControl
             return;
         }
         StackPanel? fillSection = null;
-        AddField("Stroke", () => ColorOptions("currentItemStrokeColor", "#1e1e1e",
+        AddField("strokeColor", AppText.Get("Stroke_1582a13"), () => ColorOptions("currentItemStrokeColor", "#1e1e1e",
             ["#1e1e1e", "#e03131", "#2f9e44", "#1971c2", "#f08c00"]));
-        AddField("Background", () => ColorOptions("currentItemBackgroundColor", "transparent",
+        AddField("backgroundColor", AppText.Get("Background_ea2b8a8"), () => ColorOptions("currentItemBackgroundColor", "transparent",
             ["transparent", "#ffc9c9", "#b2f2bb", "#a5d8ff", "#ffec99"], () =>
             {
                 if (fillSection is not null)
@@ -58,37 +58,37 @@ public sealed class DrawingSettingsPanel : UserControl
                         ? Visibility.Collapsed : Visibility.Visible;
                 }
             }));
-        AddField("Font family", () => Options("currentItemFontFamily", "5",
-            [("5", "Hand-drawn", "font-hand"), ("6", "Normal", "font-normal"), ("8", "Code", "font-code")],
+        AddField("fontFamily", AppText.Get("FontFamily_119ef3f"), () => Options("currentItemFontFamily", "5",
+            [("5", AppText.Get("HandDrawn_3b67e6f"), "font-hand"), ("6", AppText.Get("Normal_a7248ee"), "font-normal"), ("8", AppText.Get("Code_340f463"), "font-code")],
             numeric: true));
-        AddField("Font size", () => Options("currentItemFontSize", "20",
-            property is null ? [("16", "Small", "S"), ("20", "Medium", "M"), ("28", "Large", "L"), ("36", "Extra large", "XL")]
+        AddField("fontSize", AppText.Get("FontSize_6d784d9"), () => Options("currentItemFontSize", "20",
+            property is null ? [("16", AppText.Get("Small_5263293"), "S"), ("20", AppText.Get("Medium_8e588cd"), "M"), ("28", AppText.Get("Large_ab80540"), "L"), ("36", AppText.Get("ExtraLarge_cc16912"), "XL")]
                 : [("16", "16", "16"), ("20", "20", "20"), ("28", "28", "28"), ("36", "36", "36")],
             numeric: true));
-        AddField("Text alignment", () => Options("currentItemTextAlign", "left",
-            [("left", "Left", "align-left"), ("center", "Center", "align-center"), ("right", "Right", "align-right")]));
-        fillSection = AddField("Fill", () => Options("currentItemFillStyle", "solid",
-            [("hachure", "Hachure", "fill-hachure"), ("cross-hatch", "Cross-hatch", "fill-cross"), ("solid", "Solid", "fill-solid")]));
+        AddField("textAlign", AppText.Get("TextAlignment_9a5e5af"), () => Options("currentItemTextAlign", "left",
+            [("left", AppText.Get("Left_58eb903"), "align-left"), ("center", AppText.Get("Center_d946067"), "align-center"), ("right", AppText.Get("Right_883361d"), "align-right")]));
+        fillSection = AddField("fillStyle", AppText.Get("Fill_033955d"), () => Options("currentItemFillStyle", "solid",
+            [("hachure", AppText.Get("Hachure_597217a"), "fill-hachure"), ("cross-hatch", AppText.Get("CrossHatch_85ba1d2"), "fill-cross"), ("solid", AppText.Get("Solid_b8b311b"), "fill-solid")]));
         fillSection.Visibility = property is null && Value("currentItemBackgroundColor", "transparent") == "transparent"
             ? Visibility.Collapsed : Visibility.Visible;
-        AddField("Stroke width", () => Options("currentItemStrokeWidthKey", "medium",
-            [("thin", "Thin", "width-thin"), ("medium", "Medium", "width-medium"), ("bold", "Bold", "width-bold")]));
-        AddField("Pressure", () => Options("currentItemStrokeVariability", "constant",
-            [("constant", "Constant", "pressure-constant"), ("variable", "Variable", "pressure-variable")]));
-        AddField("Stroke style", () => Options("currentItemStrokeStyle", "solid",
-            [("solid", "Solid", "stroke-solid"), ("dashed", "Dashed", "stroke-dashed"), ("dotted", "Dotted", "stroke-dotted")]));
-        AddField("Sloppiness", () => Options("currentItemRoughness", "1",
-            [("0", "Architect", "rough-0"), ("1", "Artist", "rough-1"), ("2", "Cartoonist", "rough-2")],
+        AddField("strokeWidthKey", AppText.Get("StrokeWidth_facec26"), () => Options("currentItemStrokeWidthKey", "medium",
+            [("thin", AppText.Get("Thin_da68daa"), "width-thin"), ("medium", AppText.Get("Medium_8e588cd"), "width-medium"), ("bold", AppText.Get("Bold_94fee62"), "width-bold")]));
+        AddField("strokeVariability", AppText.Get("Pressure_1f8407f"), () => Options("currentItemStrokeVariability", "constant",
+            [("constant", AppText.Get("Constant_8ab253e"), "pressure-constant"), ("variable", AppText.Get("Variable_e57e998"), "pressure-variable")]));
+        AddField("strokeStyle", AppText.Get("StrokeStyle_4e16711"), () => Options("currentItemStrokeStyle", "solid",
+            [("solid", AppText.Get("Solid_b8b311b"), "stroke-solid"), ("dashed", AppText.Get("Dashed_2fe14ad"), "stroke-dashed"), ("dotted", AppText.Get("Dotted_be454f3"), "stroke-dotted")]));
+        AddField("roughness", AppText.Get("Sloppiness_c1ee4e7"), () => Options("currentItemRoughness", "1",
+            [("0", AppText.Get("Architect_861eea3"), "rough-0"), ("1", AppText.Get("Artist_1d3981b"), "rough-1"), ("2", AppText.Get("Cartoonist_a358aff"), "rough-2")],
             numeric: true));
-        AddField("Edges", () => Options("currentItemRoundness", "round",
-            [("sharp", "Sharp", "edge-sharp"), ("round", "Round", "edge-round")]));
-        AddField("Arrow type", () => Options("currentItemArrowType", "sharp",
-            [("sharp", "Sharp", "arrow-sharp"), ("round", "Round", "arrow-round"), ("elbow", "Elbow", "arrow-elbow")]));
+        AddField("roundness", AppText.Get("Edges_658b158"), () => Options("currentItemRoundness", "round",
+            [("sharp", AppText.Get("Sharp_1a3c4b3"), "edge-sharp"), ("round", AppText.Get("Round_cd9558a"), "edge-round")]));
+        AddField("arrowType", AppText.Get("ArrowType_992aae7"), () => Options("currentItemArrowType", "sharp",
+            [("sharp", AppText.Get("Sharp_1a3c4b3"), "arrow-sharp"), ("round", AppText.Get("Round_cd9558a"), "arrow-round"), ("elbow", AppText.Get("Elbow_45bd315"), "arrow-elbow")]));
 
         StackPanel heads = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
         heads.Children.Add(ArrowheadButton("currentItemStartArrowhead", "none", reverse: true));
         heads.Children.Add(ArrowheadButton("currentItemEndArrowhead", "arrow", reverse: false));
-        AddField("Arrowheads", () => heads);
+        AddField("arrowheads", AppText.Get("Arrowheads_2d5a31e"), () => heads);
 
         StackPanel opacity = new() { Spacing = 4 };
         Slider slider = new()
@@ -99,7 +99,7 @@ public sealed class DrawingSettingsPanel : UserControl
             Value = double.TryParse(Value("currentItemOpacity", "100"), CultureInfo.InvariantCulture, out double value)
                 ? Math.Clamp(value, 0, 100) : 100,
         };
-        AutomationProperties.SetName(slider, "Opacity");
+        AutomationProperties.SetName(slider, AppText.Get("Opacity_6062652"));
         slider.ValueChanged += (_, args) => settings["currentItemOpacity"] = Math.Round(args.NewValue);
         slider.ManipulationCompleted += (_, _) => NotifyChanged();
         slider.AddHandler(PointerReleasedEvent, new PointerEventHandler((_, _) => NotifyChanged()), true);
@@ -122,18 +122,12 @@ public sealed class DrawingSettingsPanel : UserControl
             limits.Children.Clear(); limits.Children.Add(valueLabel);
             slider.ValueChanged += (_, args) => valueLabel.Text = Math.Round(args.NewValue).ToString(CultureInfo.InvariantCulture);
         }
-        AddField("Opacity", () => opacity);
+        AddField("opacity", AppText.Get("Opacity_6062652"), () => opacity);
     }
 
-    private StackPanel AddField(string title, Func<UIElement> content)
+    private StackPanel AddField(string key, string title, Func<UIElement> content)
     {
         StackPanel field = new() { Spacing = 8 };
-        string? key = title switch
-        {
-            "Stroke" => "strokeColor", "Background" => "backgroundColor", "Font family" => "fontFamily", "Font size" => "fontSize",
-            "Text alignment" => "textAlign", "Fill" => "fillStyle", "Stroke width" => "strokeWidthKey", "Pressure" => "strokeVariability",
-            "Stroke style" => "strokeStyle", "Sloppiness" => "roughness", "Edges" => "roundness", "Arrow type" => "arrowType", "Opacity" => "opacity", _ => null,
-        };
         if (property is not null && property != key && !(key == "opacity" && property is "strokeColor" or "backgroundColor")) return field;
         if (property is null) field.Children.Add(new TextBlock
         {
@@ -229,13 +223,13 @@ public sealed class DrawingSettingsPanel : UserControl
         flyoutContent.Children.Add(picker);
         if (key == "currentItemBackgroundColor")
         {
-            Button transparent = new() { Content = "Transparent" };
+            Button transparent = new() { Content = AppText.Get("Transparent_aac7e89") };
             transparent.Click += (_, _) => Select("transparent");
             flyoutContent.Children.Add(transparent);
         }
         custom.Flyout = new Flyout { Content = flyoutContent };
-        AutomationProperties.SetName(custom, "Custom color");
-        ToolTipService.SetToolTip(custom, "Custom color");
+        AutomationProperties.SetName(custom, AppText.Get("CustomColor_a5f69a1"));
+        ToolTipService.SetToolTip(custom, AppText.Get("CustomColor_a5f69a1"));
         group.Children.Add(custom);
         picker.ColorChanged += (_, args) =>
         {
@@ -272,7 +266,7 @@ public sealed class DrawingSettingsPanel : UserControl
             Style = Resource<Style>("DrawingColorButtonStyle"),
             Content = ArrowheadIcon(Value(key, fallback), reverse),
         };
-        string title = reverse ? "Start arrowhead" : "End arrowhead";
+        string title = reverse ? AppText.Get("StartArrowhead_dc34df1") : AppText.Get("EndArrowhead_f1e4223");
         AutomationProperties.SetName(button, title);
         ToolTipService.SetToolTip(button, title);
         Flyout flyout = new();

@@ -6,7 +6,7 @@ using ExcalidrawZ.Domain.Documents;
 namespace ExcalidrawZ.Storage.Documents;
 
 public sealed record LibraryBackupFile(string RelativePath, long Length, string Sha256, JsonElement? Presentation = null,
-    string? SourceId = null, string? SourceName = null, string? SourceRelativePath = null)
+    string? SourceId = null, string? SourceName = null, string? SourceRelativePath = null, Guid? LibraryItemId = null)
 {
     public string DisplayPath => SourceName is null ? RelativePath : SourceName + " / " + SourceRelativePath;
 }
@@ -32,14 +32,17 @@ public sealed class LibraryBackupStore(string root, string backups, IAtomicDocum
     {
         List<LibraryBackupRecord> result = [];
         if (!Directory.Exists(backups)) return result;
-        foreach (string path in Directory.EnumerateFiles(backups, "manifest.json", SearchOption.AllDirectories))
+        foreach (string directory in Directory.EnumerateDirectories(backups, "*", new EnumerationOptions
+            { AttributesToSkip = FileAttributes.ReparsePoint }))
         {
+            token.ThrowIfCancellationRequested();
+            string id = Path.GetFileName(directory);
+            if (!IsId(id)) continue;
             try
             {
-                var record = JsonSerializer.Deserialize<LibraryBackupRecord>(await File.ReadAllTextAsync(path, token));
-                if (record is not null && record.Id == Path.GetFileName(Path.GetDirectoryName(path)) && IsId(record.Id)) result.Add(record);
+                result.Add(await ReadPublishedBackupAsync(id, token));
             }
-            catch (Exception exception) when (exception is IOException or JsonException) { }
+            catch (Exception exception) when (exception is IOException or JsonException or InvalidDataException) { }
         }
         return result.OrderByDescending(item => item.CreatedAt).ToArray();
     }
@@ -53,55 +56,97 @@ public sealed class LibraryBackupStore(string root, string backups, IAtomicDocum
             await protection.WaitAsync(token);
             try
             {
-            EnsureBackupOutsideSource(root);
-            foreach (var source in linkedSources ?? []) EnsureBackupOutsideSource(source.Path);
-            Directory.CreateDirectory(root);
-            string id = Guid.NewGuid().ToString("N");
-            string destination = Path.Combine(backups, id);
-            List<LibraryBackupFile> files = [];
-            foreach (string path in Directory.EnumerateFiles(root, "*.excalidraw", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint }))
-            {
-                string relative = Path.GetRelativePath(root, path);
-                byte[] bytes = await File.ReadAllBytesAsync(path, token);
-                await writer.WriteAsync(ContainedPath(destination, relative), bytes, token);
-                files.Add(new(relative, bytes.LongLength, Convert.ToHexStringLower(SHA256.HashData(bytes)), capturePresentation is null ? null : await capturePresentation(path)));
-            }
-            foreach (LibraryBackupSource source in (linkedSources ?? []).DistinctBy(source => source.Id))
-            {
-                string sourceRoot = Path.GetFullPath(source.Path);
-                if (!Directory.Exists(sourceRoot)) throw new DirectoryNotFoundException($"The linked backup folder '{source.Name}' is unavailable.");
-                string prefix = Path.Combine("_ExcalidrawZ_Linked", LibraryGroupDisplayNames.Validate(source.Name) + "-" + source.Id);
-                foreach (string path in Directory.EnumerateFiles(sourceRoot, "*", new EnumerationOptions { RecurseSubdirectories = true,
-                    AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.Hidden | FileAttributes.System | FileAttributes.Offline }))
+                EnsureBackupOutsideSource(root);
+                foreach (var source in linkedSources ?? []) EnsureBackupOutsideSource(source.Path);
+                Directory.CreateDirectory(root);
+                string destination = ContainedPath(backups, Guid.NewGuid().ToString("N"));
+                LibraryBackupRecord record;
+                try { record = await WriteBackupAsync(destination, token); }
+                catch
                 {
-                    string sourceRelative = Path.GetRelativePath(sourceRoot, path);
-                    _ = ContainedPath(sourceRoot, sourceRelative);
-                    string relative = Path.Combine(prefix, sourceRelative);
-                    if (files.Any(file => file.RelativePath.Equals(relative, StringComparison.OrdinalIgnoreCase))) throw new IOException("The backup contains conflicting file paths.");
-                    byte[] bytes = await File.ReadAllBytesAsync(path, token);
-                    await writer.WriteAsync(ContainedPath(destination, relative), bytes, token);
-                    JsonElement? presentation = Path.GetExtension(path).Equals(".excalidraw", StringComparison.OrdinalIgnoreCase) && capturePresentation is not null ? await capturePresentation(path) : null;
-                    files.Add(new(relative, bytes.LongLength, Convert.ToHexStringLower(SHA256.HashData(bytes)), presentation, source.Id, source.Name, sourceRelative));
+                    TryRemoveUnpublishedBackup(destination);
+                    throw;
                 }
-            }
-            LibraryBackupRecord record = new(id, DateTimeOffset.UtcNow, files);
-            await writer.WriteAsync(Path.Combine(destination, "manifest.json"), JsonSerializer.SerializeToUtf8Bytes(record), token);
-            await PruneAsync(record.CreatedAt.LocalDateTime.Date, token);
-            return record;
+                await PruneAsync(record.CreatedAt.LocalDateTime.Date, token);
+                return record;
             }
             finally { protection.Release(); }
         }
         finally { gate.Release(); }
     }
 
+    private async Task<LibraryBackupRecord> WriteBackupAsync(string destination, CancellationToken token)
+    {
+        List<LibraryBackupFile> files = [];
+        foreach (string path in Directory.EnumerateFiles(root, "*.excalidraw", new EnumerationOptions { RecurseSubdirectories = true,
+            AttributesToSkip = FileAttributes.ReparsePoint, MatchCasing = MatchCasing.CaseInsensitive }))
+        {
+            string relative = Path.GetRelativePath(root, path);
+            Guid? itemId = ManagedItemId(path);
+            byte[] bytes = await File.ReadAllBytesAsync(path, token);
+            JsonElement? presentation = capturePresentation is null ? null : await capturePresentation(path);
+            if (itemId != ManagedItemId(path)) throw new IOException("The drawing moved while it was being backed up. Try the backup again.");
+            await writer.WriteAsync(ContainedPath(destination, relative), bytes, token);
+            files.Add(new(relative, bytes.LongLength, Convert.ToHexStringLower(SHA256.HashData(bytes)),
+                presentation, LibraryItemId: itemId));
+        }
+        foreach (LibraryBackupSource source in (linkedSources ?? []).DistinctBy(source => source.Id))
+        {
+            string sourceRoot = Path.GetFullPath(source.Path);
+            if (!Directory.Exists(sourceRoot)) throw new DirectoryNotFoundException($"The linked backup folder '{source.Name}' is unavailable.");
+            string prefix = Path.Combine("_ExcalidrawZ_Linked", LibraryGroupDisplayNames.Validate(source.Name) + "-" + source.Id);
+            foreach (string path in Directory.EnumerateFiles(sourceRoot, "*", new EnumerationOptions { RecurseSubdirectories = true,
+                AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.Hidden | FileAttributes.System | FileAttributes.Offline }))
+            {
+                string sourceRelative = Path.GetRelativePath(sourceRoot, path);
+                _ = ContainedPath(sourceRoot, sourceRelative);
+                string relative = Path.Combine(prefix, sourceRelative);
+                if (files.Any(file => file.RelativePath.Equals(relative, StringComparison.OrdinalIgnoreCase))) throw new IOException("The backup contains conflicting file paths.");
+                byte[] bytes = await File.ReadAllBytesAsync(path, token);
+                await writer.WriteAsync(ContainedPath(destination, relative), bytes, token);
+                JsonElement? presentation = Path.GetExtension(path).Equals(".excalidraw", StringComparison.OrdinalIgnoreCase) && capturePresentation is not null ? await capturePresentation(path) : null;
+                files.Add(new(relative, bytes.LongLength, Convert.ToHexStringLower(SHA256.HashData(bytes)), presentation, source.Id, source.Name, sourceRelative));
+            }
+        }
+        LibraryBackupRecord record = new(Path.GetFileName(destination), DateTimeOffset.UtcNow, files);
+        await writer.WriteAsync(Path.Combine(destination, "manifest.json"), JsonSerializer.SerializeToUtf8Bytes(record), token);
+        return record;
+    }
+
+    private static void TryRemoveUnpublishedBackup(string destination)
+    {
+        if (File.Exists(Path.Combine(destination, "manifest.json"))) return;
+        try { Directory.Delete(destination, recursive: true); }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+    }
+
     public async Task<byte[]> ReadFileAsync(LibraryBackupRecord record, string relativePath, CancellationToken token = default)
     {
-        if (!IsId(record.Id)) throw new InvalidDataException("Invalid backup identifier.");
-        var stored = (await ListAsync(token)).SingleOrDefault(item => item.Id == record.Id)
-            ?? throw new IOException("The backup no longer exists.");
-        var entry = stored.Files.SingleOrDefault(file => file.RelativePath == relativePath)
-            ?? throw new IOException("The drawing is not part of this backup.");
-        byte[] bytes = await File.ReadAllBytesAsync(ContainedPath(Path.Combine(backups, record.Id), relativePath), token);
+        var stored = await ReadPublishedBackupAsync(record.Id, token);
+        return await ReadVerifiedBackupFileAsync(stored.Id, FindBackupFile(stored, relativePath), token);
+    }
+
+    private async Task<LibraryBackupRecord> ReadPublishedBackupAsync(string id, CancellationToken token)
+    {
+        if (!IsId(id)) throw new InvalidDataException("Invalid backup identifier.");
+        string manifest = ContainedPath(backups, Path.Combine(id, "manifest.json"));
+        string json;
+        try { json = await File.ReadAllTextAsync(manifest, token); }
+        catch (IOException error) when (error is FileNotFoundException or DirectoryNotFoundException)
+        { throw new IOException("The backup no longer exists.", error); }
+        if (JsonSerializer.Deserialize<LibraryBackupRecord>(json) is not { Files: not null } stored || stored.Id != id ||
+            stored.Files.Any(file => file is null))
+            throw new InvalidDataException("The backup manifest is damaged.");
+        return stored;
+    }
+
+    private static LibraryBackupFile FindBackupFile(LibraryBackupRecord record, string relativePath) =>
+        record.Files.SingleOrDefault(file => file.RelativePath == relativePath)
+        ?? throw new IOException("The drawing is not part of this backup.");
+
+    private async Task<byte[]> ReadVerifiedBackupFileAsync(string id, LibraryBackupFile entry, CancellationToken token)
+    {
+        byte[] bytes = await File.ReadAllBytesAsync(ContainedPath(Path.Combine(backups, id), entry.RelativePath), token);
         if (bytes.LongLength != entry.Length || Convert.ToHexStringLower(SHA256.HashData(bytes)) != entry.Sha256)
             throw new InvalidDataException("The backup drawing is incomplete or damaged.");
         return bytes;
@@ -109,20 +154,23 @@ public sealed class LibraryBackupStore(string root, string backups, IAtomicDocum
 
     public async Task<string> RestoreCopyAsync(LibraryBackupRecord record, string relativePath, CancellationToken token = default)
     {
-        byte[] bytes = await ReadFileAsync(record, relativePath, token);
-        LibraryBackupFile entry = record.Files.First(file => file.RelativePath == relativePath);
-        LibraryBackupSource? source = (linkedSources ?? []).FirstOrDefault(source => source.Id == entry.SourceId);
+        var stored = await ReadPublishedBackupAsync(record.Id, token);
+        LibraryBackupFile entry = FindBackupFile(stored, relativePath);
+        byte[] bytes = await ReadVerifiedBackupFileAsync(stored.Id, entry, token);
+        LibraryBackupSource? source = (linkedSources ?? []).FirstOrDefault(source => source.Id == entry.SourceId && Directory.Exists(source.Path));
         string original = entry.SourceId is null ? ContainedPath(root, relativePath) : source is not null
             ? ContainedPath(source.Path, entry.SourceRelativePath ?? throw new InvalidDataException("The backup's source path is missing."))
             : ContainedPath(root, Path.Combine("Restored " + LibraryGroupDisplayNames.Validate(entry.SourceName ?? "local folder"), entry.SourceRelativePath ?? throw new InvalidDataException("The backup's source path is missing.")));
         string directory = Path.GetDirectoryName(original)!;
         string stem = Path.GetFileNameWithoutExtension(original) + " (restored)";
         string extension = Path.GetExtension(original);
-        string destination = Path.Combine(directory, stem + extension);
-        for (int i = 2; File.Exists(destination); i++) destination = Path.Combine(directory, $"{stem} {i}{extension}");
-        await writer.WriteAsync(destination, bytes, token);
+        string destination = await AtomicFileDocumentStore.CreateAtAvailablePathAsync(
+            suffix => Path.Combine(directory, suffix == 0 ? stem + extension : $"{stem} {suffix + 1}{extension}"),
+            path => writer is AtomicFileDocumentStore
+                ? AtomicFileDocumentStore.CreateNewAsync(path, bytes, token)
+                : writer.WriteAsync(path, bytes, token), token);
         if (catalog?.Contains(destination) == true && extension.Equals(".excalidraw", StringComparison.OrdinalIgnoreCase)) catalog.RegisterFile(destination);
-        if (restorePresentation is not null && record.Files.First(file => file.RelativePath == relativePath).Presentation is { } presentation)
+        if (restorePresentation is not null && entry.Presentation is { } presentation)
             await restorePresentation(destination, presentation);
         return destination;
     }
@@ -156,11 +204,12 @@ public sealed class LibraryBackupStore(string root, string backups, IAtomicDocum
 
     public async Task ExportAsync(LibraryBackupRecord record, string destination, CancellationToken token = default)
     {
+        var stored = await ReadPublishedBackupAsync(record.Id, token);
         using MemoryStream bytes = new();
         using (ZipArchive zip = new(bytes, ZipArchiveMode.Create, leaveOpen: true))
-            foreach (var file in record.Files)
+            foreach (var file in stored.Files)
             {
-                byte[] content = await ReadFileAsync(record, file.RelativePath, token);
+                byte[] content = await ReadVerifiedBackupFileAsync(stored.Id, file, token);
                 using (Stream stream = zip.CreateEntry(file.RelativePath.Replace('\\', '/')).Open()) await stream.WriteAsync(content, token);
                 if (file.Presentation is { } metadata)
                 {
@@ -174,31 +223,43 @@ public sealed class LibraryBackupStore(string root, string backups, IAtomicDocum
     public async Task ProtectDrawingAsync(string drawingPath, string recoveryKey, string contentId, CancellationToken token = default)
     {
         string relative = Path.GetRelativePath(root, drawingPath);
+        Guid? itemId = ManagedItemId(drawingPath);
         foreach (var old in await ListAsync(token))
         {
-            if (!old.Files.Any(file => file.RelativePath == relative)) continue;
-            byte[] target = await ReadFileAsync(old, relative, token);
-            if (LockedContentEnvelope.IsLocked(target)) continue;
+            var matches = old.Files.Where(file => file.SourceId is null &&
+                (file.LibraryItemId is { } backupItem && itemId is { } currentItem ? backupItem == currentItem :
+                    file.RelativePath.Equals(relative, StringComparison.OrdinalIgnoreCase))).ToArray();
+            if (matches.Length == 0) continue;
+            Dictionary<string, byte[]> protectedFiles = new(StringComparer.Ordinal);
+            foreach (var match in matches)
+            {
+                byte[] bytes = await ReadVerifiedBackupFileAsync(old.Id, match, token);
+                if (!LockedContentEnvelope.IsLocked(bytes))
+                    protectedFiles.Add(match.RelativePath, LockedContentEnvelope.Encrypt(bytes, recoveryKey, "file", contentId));
+            }
+            if (protectedFiles.Count == 0) continue;
             string id = Guid.NewGuid().ToString("N"); List<LibraryBackupFile> files = [];
             foreach (var file in old.Files)
             {
-                byte[] bytes = file.RelativePath == relative
-                    ? LockedContentEnvelope.Encrypt(target, recoveryKey, "file", contentId)
-                    : await ReadFileAsync(old, file.RelativePath, token);
+                bool protectedDrawing = protectedFiles.TryGetValue(file.RelativePath, out byte[]? encrypted);
+                byte[] bytes = encrypted ?? await ReadVerifiedBackupFileAsync(old.Id, file, token);
                 await writer.WriteAsync(ContainedPath(Path.Combine(backups, id), file.RelativePath), bytes, token);
                 JsonElement? metadata = file.Presentation;
-                if (file.RelativePath == relative && metadata is { } value)
+                if (protectedDrawing && metadata is { } value)
                 {
                     byte[] clear = System.Text.Encoding.UTF8.GetBytes(value.GetRawText());
                     if (!LockedContentEnvelope.IsLocked(clear)) metadata = JsonSerializer.Deserialize<JsonElement>(LockedContentEnvelope.Encrypt(clear, recoveryKey, "presentation", contentId));
                 }
-                files.Add(file with { Length = bytes.LongLength, Sha256 = Convert.ToHexStringLower(SHA256.HashData(bytes)), Presentation = metadata });
+                files.Add(file with { Length = bytes.LongLength, Sha256 = Convert.ToHexStringLower(SHA256.HashData(bytes)),
+                    Presentation = metadata, LibraryItemId = protectedDrawing ? itemId ?? file.LibraryItemId : file.LibraryItemId });
             }
             var replacement = new LibraryBackupRecord(id, old.CreatedAt, files);
             await writer.WriteAsync(Path.Combine(backups, id, "manifest.json"), JsonSerializer.SerializeToUtf8Bytes(replacement), token);
             Delete(old);
         }
     }
+
+    private Guid? ManagedItemId(string path) => catalog?.IsInitialized == true ? catalog.Find(path)?.Id : null;
 
     public void Delete(LibraryBackupRecord record)
     {

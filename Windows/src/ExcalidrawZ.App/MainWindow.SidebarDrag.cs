@@ -74,8 +74,8 @@ public sealed partial class MainWindow
         }
         catch (Exception exception)
         {
-            ViewModel.StatusText = $"Open failed: {exception.Message}";
-            await ShowErrorDialogAsync("Couldn’t open the drawing", exception.Message);
+            ViewModel.StatusText = AppText.Format("OpenFailed_e86bd5f", exception.Message);
+            await ShowErrorDialogAsync(AppText.Get("CouldnTOpenTheDrawing_6505004"), exception.Message);
         }
         finally
         {
@@ -216,6 +216,23 @@ public sealed partial class MainWindow
 
     private void GroupNavigationItem_DragOver(object sender, DragEventArgs args)
     {
+        if (args.DataView.Contains(FileHomeDrawingDragFormat) && sender is NavigationViewItem item &&
+            SidebarFolderDropPath(item) is { } path)
+        {
+            if (CanDropFileHomeSelection(path, args))
+            {
+                PreviewFileHomeDrop(args);
+                ShowSidebarGroupDropIndicator(item);
+            }
+            else
+            {
+                ClearSidebarDropIndicator();
+                args.AcceptedOperation = DataPackageOperation.None;
+                args.Handled = true;
+            }
+            return;
+        }
+
         if (FindSidebarDocumentDropTarget(args) is { } documentItem)
         {
             PreviewSidebarDocumentDrop(documentItem, args);
@@ -224,7 +241,7 @@ public sealed partial class MainWindow
         if (sender is not NavigationViewItem
             {
                 DataContext: SidebarGroupItem group,
-            } item || sidebarDraggedDocumentItem is null || isCompletingSidebarDrop ||
+            } groupItem || sidebarDraggedDocumentItem is null || isCompletingSidebarDrop ||
             !libraryWorkspace.IsInLibrary(group.Path))
         {
             return;
@@ -233,13 +250,20 @@ public sealed partial class MainWindow
         args.AcceptedOperation = DataPackageOperation.Move;
         args.DragUIOverride.IsCaptionVisible = false;
         args.DragUIOverride.IsGlyphVisible = false;
-        ShowSidebarGroupDropIndicator(item);
+        ShowSidebarGroupDropIndicator(groupItem);
         args.Handled = true;
     }
 
     private async void GroupNavigationItem_Drop(object sender, DragEventArgs args)
     {
         if (isCompletingSidebarDrop) return;
+        if (sender is NavigationViewItem item && SidebarFolderDropPath(item) is { } path &&
+            args.DataView.Contains(FileHomeDrawingDragFormat))
+        {
+            await DropFileHomeSelectionAsync(path, args);
+            return;
+        }
+
         if (FindSidebarDocumentDropTarget(args) is { } documentItem)
         {
             await DropSidebarDocumentAsync(documentItem, args);
@@ -265,13 +289,20 @@ public sealed partial class MainWindow
         }
         catch (Exception exception)
         {
-            await ShowErrorDialogAsync("Couldn’t move the file", exception.Message);
+            await ShowErrorDialogAsync(AppText.Get("CouldnTMoveTheFile_08aed8e"), exception.Message);
         }
         finally
         {
             ClearSidebarDragState();
         }
     }
+
+    private static string? SidebarFolderDropPath(NavigationViewItem item) => item.DataContext switch
+    {
+        SidebarGroupItem group => group.Path,
+        SidebarLinkedFolderItem folder => folder.Path,
+        _ => null,
+    };
 
     private async void DocumentNavigationItem_Drop(object sender, DragEventArgs args)
     {
@@ -304,7 +335,7 @@ public sealed partial class MainWindow
                 {
                     preferencesService.SetCustomFileOrders(new[] { session.Order });
                     SetActiveGroup(activeGroupPath);
-                    ViewModel.StatusText = "File order updated.";
+                    ViewModel.StatusText = AppText.Get("FileOrderUpdated_7d0a137");
                 }
                 sidebarReorderSession = null;
             }
@@ -316,7 +347,7 @@ public sealed partial class MainWindow
         }
         catch (Exception exception)
         {
-            await ShowErrorDialogAsync("Couldn’t reorder the file", exception.Message);
+            await ShowErrorDialogAsync(AppText.Get("CouldnTReorderTheFile_16e97ad"), exception.Message);
         }
         finally
         {
@@ -403,7 +434,7 @@ public sealed partial class MainWindow
         {
             targetGroupItem.IsExpanded = true;
         }
-        ViewModel.StatusText = "File order updated.";
+        ViewModel.StatusText = AppText.Get("FileOrderUpdated_7d0a137");
     }
 
     private List<string> GetOrderedGroupPaths(string groupPath)
@@ -462,7 +493,7 @@ public sealed partial class MainWindow
         {
             targetGroupItem.IsExpanded = true;
         }
-        ViewModel.StatusText = $"Moved {sourceDocument.DisplayName} to {targetGroup.DisplayName}.";
+        ViewModel.StatusText = AppText.Format("MovedTo_a12ed70", sourceDocument.DisplayName, targetGroup.DisplayName);
     }
 
     private void ShowSidebarDropIndicator(NavigationViewItem target, SidebarFileDropPlacement placement)

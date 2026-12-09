@@ -2,6 +2,15 @@ namespace ExcalidrawZ.Storage.Documents;
 
 public static class ContainedStoragePath
 {
+    internal static bool ExistsWithExactName(string path, bool isDirectory)
+    {
+        string parent = Path.GetDirectoryName(path)!;
+        if (!Directory.Exists(parent)) return false;
+        string name = Path.GetFileName(path);
+        var entries = isDirectory ? Directory.EnumerateDirectories(parent) : Directory.EnumerateFiles(parent);
+        return entries.Any(entry => Path.GetFileName(entry) == name);
+    }
+
     public static string Resolve(string root, string relative)
     {
         string parent = Path.GetFullPath(root), path = Path.GetFullPath(Path.Combine(parent, relative));

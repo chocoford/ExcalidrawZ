@@ -13,7 +13,7 @@ public sealed partial class MainWindow
 
     private void InitializeAdministrationSettings()
     {
-        SettingsViewControl.CloudSyncRequested += async (_, _) => await RunMenuActionAsync("Cloud sync", ShowCloudSyncSetupAsync);
+        SettingsViewControl.CloudSyncRequested += async (_, _) => await RunMenuActionAsync(AppText.Get("CloudSync_b656469"), ShowCloudSyncSetupAsync);
         InitializeAiChat();
         SettingsViewControl.CreateManagementPage = category => category switch
         {
@@ -23,7 +23,7 @@ public sealed partial class MainWindow
             "fonts" => CreateFontSettings(),
             _ => libraryManagementPage = new LibraryManagementView(category, libraryRootPath, LibraryBackupPath,
                 WinRT.Interop.WindowNative.GetWindowHandle(this), preferencesService,
-                async () => await FlushCurrentDocumentAsync("libraryAdministration") && await FlushPresentationSettingsAsync(), async path =>
+                async () => await FlushCurrentDocumentAsync() && await FlushPresentationSettingsAsync(), async path =>
                 {
                     LoadDefaultLibraryDocuments(); await OpenDocumentAsync(path);
                 }, path => presentationStore.ExportEntryAsync(path), (path, entry) => presentationStore.ImportEntryAsync(path, entry),
@@ -55,7 +55,7 @@ public sealed partial class MainWindow
                 try { await Validate(current); } catch (System.Security.Cryptography.CryptographicException) { return null; }
             }
             else if (useRecoveryKey == true)
-                await RequestRecoveryKeyAsync("Unlock backup preview", "Enter the Recovery Key for this backup.", Validate, allowSaved: false);
+                await RequestRecoveryKeyAsync(AppText.Get("UnlockBackupPreview_41731a6"), AppText.Get("EnterTheRecoveryKeyFor_4be5259"), Validate, allowSaved: false, cancellationToken: token);
             else
             {
                 string? key = await AuthenticateRecoveryKeyAsync(null, operation.Token);

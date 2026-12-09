@@ -67,7 +67,7 @@ public sealed partial class MainWindow
     private bool CanGenerateFileCovers => !isDisposed && canvasHost is not null &&
         // Preview export renders the supplied saved scene offscreen; it is safe while another file is visible.
         ViewModel.IsCanvasReady &&
-        pendingDocumentLoad is null && pendingDocumentSnapshot is null;
+        pendingDocumentLoad is null && activeCanvasSession.PendingSnapshot is null;
 
     private void TryStartNextFileCover()
     {

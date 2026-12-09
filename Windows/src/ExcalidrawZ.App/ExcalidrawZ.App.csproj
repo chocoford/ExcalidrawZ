@@ -151,6 +151,7 @@
       SourceFiles="@(CanvasOutputFile)"
       DestinationFiles="@(CanvasOutputFile->'$(CanvasOutputRoot)\%(RecursiveDir)%(Filename)%(Extension)')"
       SkipUnchangedFiles="false" />
+    <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\..\scripts\Enable-CanvasLocales.ps1&quot; -RootPath &quot;$(CanvasOutputRoot)&quot;" />
     <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(CanvasValidationScript)&quot; -RootPath &quot;$(CanvasOutputRoot)&quot;" />
     <Copy SourceFiles="$(MSBuildProjectDirectory)\..\..\..\ExcalidrawZ\Resources\MathRendering\mathjax-svg-3.2.2.js;$(MSBuildProjectDirectory)\..\..\..\ExcalidrawZ\Resources\MathRendering\mathjax-svg-3.2.2.LICENSE.txt"
           DestinationFolder="$(CanvasOutputRoot)\native" />
@@ -159,6 +160,7 @@
   </Target>
 
   <Target Name="MirrorCanvasContentToPublish" AfterTargets="Publish" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Copy SourceFiles="$(ProjectPriFullPath)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
     <PropertyGroup>
       <CanvasPublishSourceRoot>$(MSBuildProjectDirectory)\Content\Canvas</CanvasPublishSourceRoot>
       <CanvasPublishRoot>$(PublishDir)CanvasContent</CanvasPublishRoot>
@@ -177,6 +179,7 @@
       SourceFiles="@(CanvasPublishFile)"
       DestinationFiles="@(CanvasPublishFile->'$(CanvasPublishRoot)\%(RecursiveDir)%(Filename)%(Extension)')"
       SkipUnchangedFiles="false" />
+    <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\..\scripts\Enable-CanvasLocales.ps1&quot; -RootPath &quot;$(CanvasPublishRoot)&quot;" />
     <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(CanvasPublishValidationScript)&quot; -RootPath &quot;$(CanvasPublishRoot)&quot;" />
     <Copy SourceFiles="$(MSBuildProjectDirectory)\..\..\..\ExcalidrawZ\Resources\MathRendering\mathjax-svg-3.2.2.js;$(MSBuildProjectDirectory)\..\..\..\ExcalidrawZ\Resources\MathRendering\mathjax-svg-3.2.2.LICENSE.txt"
           DestinationFolder="$(CanvasPublishRoot)\native" />

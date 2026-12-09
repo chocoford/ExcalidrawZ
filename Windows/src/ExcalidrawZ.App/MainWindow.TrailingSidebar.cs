@@ -159,12 +159,12 @@ public sealed partial class MainWindow
 
         TrailingSidebarTitle.Text = activeTrailingSidebarTab switch
         {
-            TrailingSidebarTab.Preferences => "Canvas preferences",
-            TrailingSidebarTab.Search => "Search",
-            TrailingSidebarTab.Library => "Libraries",
-            TrailingSidebarTab.History => "File history",
-            TrailingSidebarTab.Presentation => "Presentation",
-            TrailingSidebarTab.AiChat => "AI Chat",
+            TrailingSidebarTab.Preferences => AppText.Get("CanvasPreferences_0e8cf26"),
+            TrailingSidebarTab.Search => AppText.Get("Search"),
+            TrailingSidebarTab.Library => AppText.Get("Libraries_62ef6fd"),
+            TrailingSidebarTab.History => AppText.Get("FileHistory"),
+            TrailingSidebarTab.Presentation => AppText.Get("Presentation_5d5ee15"),
+            TrailingSidebarTab.AiChat => AppText.Get("AIChat_fe98f42"),
             _ => throw new ArgumentOutOfRangeException(),
         };
 
@@ -570,8 +570,8 @@ public sealed partial class MainWindow
             !JsonNode.DeepEquals(currentCanvasDrawingSettings, CreateGlobalDrawingSettings());
         CanvasDrawingPreferencesSwitch.IsOn = isCustomizing;
         CanvasDrawingPreferencesDescription.Text = isCustomizing
-            ? "Using drawing preferences customized for this canvas."
-            : "Following the global defaults from Settings > Excalidraw.";
+            ? AppText.Get("UsingDrawingPreferencesCustomizedFor_237690a")
+            : AppText.Get("FollowingTheGlobalDefaultsFrom_74d8481");
         CanvasDrawingSettingsPanel.IsEnabled = isCustomizing;
         CanvasDrawingSettingsPanel.Opacity = isCustomizing ? 1 : 0.55;
     }
@@ -682,7 +682,7 @@ public sealed partial class MainWindow
                 : "CanvasSearchOptionUncheckedForegroundBrush"];
         ToolTipService.SetToolTip(
             CanvasSearchCaseButton,
-            canvasSearchCaseSensitive ? "Case sensitive: on" : "Case sensitive: off");
+            canvasSearchCaseSensitive ? AppText.Get("CaseSensitiveOn_dfba78e") : AppText.Get("CaseSensitiveOff_5c07fd5"));
     }
 
     private void SendCanvasSearch()

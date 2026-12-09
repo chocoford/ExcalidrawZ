@@ -8,7 +8,31 @@ public static class AiToolContracts
     public const string McpFile = "macos-optimized-mcp-tools.json";
     public const string McpInstructions = "macos-optimized-mcp-instructions.md";
     public static bool AiAvailable(string directory) => File.Exists(Path.Combine(directory, AiFile));
+    public static bool BasicAvailable(string directory) => File.Exists(Path.Combine(directory, "Apple", "source.json"));
     public static bool McpAvailable(string directory) => File.Exists(Path.Combine(directory, McpFile)) && File.Exists(Path.Combine(directory, McpInstructions));
+
+    public static JsonArray LoadBasic(string directory, bool edits, bool files)
+    {
+        var definitions = AiToolCatalog.Create(edits, files);
+        var resources = new AppleAiToolResources(directory);
+        JsonArray tools = [new JsonObject
+        {
+            ["name"] = "read_me",
+            ["description"] = "Read the Basic MCP drawing element guide before drawing.",
+            ["parameters"] = new JsonObject { ["type"] = "object", ["properties"] = new JsonObject() },
+        }];
+        foreach (var tool in definitions.OfType<JsonObject>())
+        {
+            string name = tool["name"]!.GetValue<string>();
+            if (name is "web_search" or "web_fetch") continue;
+            var definition = tool.DeepClone().AsObject();
+            if (name is "read_file" or "adjust_elements" or "navigate_canvas" or "insert_math")
+                definition["parameters"] = resources.LoadAiSchema(name);
+            if (name == "adjust_elements") definition["description"] = resources.LoadDrawingDescription();
+            tools.Add(definition);
+        }
+        return tools;
+    }
     public static JsonArray LoadAi(string directory, bool edits, bool files)
     {
         var all = Load(Path.Combine(directory, AiFile), "parameters");

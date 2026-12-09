@@ -1,5 +1,6 @@
 using ExcalidrawZ.App.ViewModels;
 using ExcalidrawZ.Domain.Documents;
+using ExcalidrawZ.Storage.Presentation;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -8,23 +9,26 @@ namespace ExcalidrawZ.App;
 public sealed partial class MainWindow
 {
     private readonly TemporaryDocumentWorkspace temporaryDocuments = new();
-    private readonly Queue<string> externalFileRequests = new();
-    private bool openingExternalFiles, isTemporaryFileHome, canvasStartupFailed;
+    private readonly Queue<ExternalOpenTarget> externalFileRequests = new();
+    private ExternalOpenTarget? openingExternalTarget;
+    private string? startupExternalDrawingPath;
+    private bool isTemporaryFileHome, canvasStartupFailed;
 
     internal void OpenExternalFiles(IReadOnlyList<string> paths)
     {
         if (isDisposed || paths.Count == 0) return;
         if (canvasStartupFailed)
         {
-            _ = ShowErrorDialogAsync("Couldn’t open the drawing", "The canvas could not start. Restart ExcalidrawZ and open the drawing again.");
+            _ = ShowErrorDialogAsync(AppText.Get("CouldnTOpenTheDrawing_6505004"), AppText.Get("TheCanvasCouldNotStart_ef35950"));
             return;
         }
         foreach (string request in paths)
         {
             if (ExternalOpenTarget.Parse(request) is not { } target) continue;
             string path = target.Value;
-            if (externalFileRequests.Contains(path, StringComparer.Ordinal)) continue;
-            externalFileRequests.Enqueue(path);
+            if (openingExternalTarget?.HasSameDestination(target) == true ||
+                externalFileRequests.Any(target.HasSameDestination)) continue;
+            externalFileRequests.Enqueue(target);
             if (target.Kind == ExternalOpenKind.Drawing && IsUnlinkedExternalDocument(path))
             {
                 temporaryDocuments.Register(path);
@@ -38,26 +42,34 @@ public sealed partial class MainWindow
 
     private async Task OpenQueuedExternalFilesAsync()
     {
-        if (openingExternalFiles || externalFileRequests.Count == 0 || !RootGrid.IsLoaded || !localCanvasSession.IsReady || isDisposed) return;
-        openingExternalFiles = true;
-        try
+        if (openingExternalTarget is not null || !RootGrid.IsLoaded || !localCanvasSession.IsReady || isDisposed) return;
+        while (!isDisposed && externalFileRequests.TryDequeue(out var target))
         {
-            while (externalFileRequests.TryDequeue(out string? path) && !isDisposed)
+            openingExternalTarget = target;
+            try { await OpenExternalTargetAsync(target); }
+            catch (Exception exception)
             {
-                try { await OpenExternalTargetAsync(path); }
-                catch (Exception exception)
-                {
-                    CancelFileOpenTransition(activeFileOpenTransition);
-                    if (currentDocumentPath is null)
-                    {
-                        if (ExternalOpenTarget.Parse(path)?.Kind == ExternalOpenKind.Drawing && temporaryDocuments.Contains(path)) ShowTemporaryFileHome();
-                        else ShowPage(MainPage.Home);
-                    }
-                    await ShowErrorDialogAsync("Couldn’t open the item", exception.Message);
-                }
+                ClearUnusedExternalStartupCover(target);
+                if (!isDisposed)
+                    await ShowErrorDialogAsync(AppText.Get("CouldnTOpenTheItem_603fe49"), exception.Message);
+            }
+            finally
+            {
+                ClearUnusedExternalStartupCover(target);
+                openingExternalTarget = null;
             }
         }
-        finally { openingExternalFiles = false; }
+    }
+
+    private void ClearUnusedExternalStartupCover(ExternalOpenTarget target)
+    {
+        if (target.Kind != ExternalOpenKind.Drawing || !string.Equals(startupExternalDrawingPath, target.Value, StringComparison.OrdinalIgnoreCase)) return;
+        startupExternalDrawingPath = null;
+        if (isDisposed || currentPage != MainPage.Canvas || activeFileOpenTransition is not null ||
+            currentDocumentPath is not null || currentCollaborationRoom is not null) return;
+        CancelFileOpenTransition(null);
+        if (temporaryDocuments.Contains(target.Value)) ShowTemporaryFileHome();
+        else ShowPage(MainPage.Home);
     }
 
     private bool IsUnlinkedExternalDocument(string path) => !libraryCatalog.Contains(path) && FindLinkedFolderRoot(path) is null;
@@ -84,6 +96,7 @@ public sealed partial class MainWindow
 
     private void ShowTemporaryFileHome(PageTransitionDirection direction = PageTransitionDirection.Automatic)
     {
+        if (!isTemporaryFileHome) FileHomeDocumentsGrid.SelectedItems.Clear();
         isTemporaryFileHome = true;
         UpdateTemporaryFileHome();
         ShowPage(MainPage.FileHome, direction);
@@ -91,7 +104,7 @@ public sealed partial class MainWindow
 
     private void UpdateTemporaryFileHome()
     {
-        FileHomeTitleText.Text = "Temporary";
+        FileHomeTitleText.Text = AppText.Get("Temporary_a29c13b");
         FileHomeCommandBar.Visibility = Visibility.Collapsed;
         TemporaryFileHomeCommandBar.Visibility = Visibility.Visible;
         FileHomeCloudRetryButton.Visibility = Visibility.Collapsed;
@@ -103,20 +116,21 @@ public sealed partial class MainWindow
     private MenuFlyout CreateTemporaryGroupMenu()
     {
         MenuFlyout menu = new();
-        menu.Items.Add(TemporaryMenuAction("Open file…", "\uE8A7", PickAndOpenDocumentAsync));
+        menu.Items.Add(TemporaryMenuAction(AppText.Get("OpenFile_0527d4d"), "\uE8A7", PickAndOpenDocumentAsync));
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(TemporaryMenuAction("Close all", "\uE711", () => CloseTemporaryDocumentsAsync(temporaryDocuments.Paths.ToArray())));
+        menu.Items.Add(TemporaryMenuAction(AppText.Get("CloseAll_5d1552a"), "\uE711", () => CloseTemporaryDocumentsAsync(temporaryDocuments.Paths.ToArray())));
         return menu;
     }
 
     private MenuFlyout CreateTemporaryDocumentMenu(SidebarDocumentItem document)
     {
         MenuFlyout menu = new();
-        menu.Items.Add(TemporaryMenuAction("Open", "\uE8A7", () => OpenDocumentFromItemAsync(document)));
-        menu.Items.Add(TemporaryMenuAction("Save to My Files", "\uE8B7", () => SaveTemporaryDocumentToLibraryAsync(document)));
-        menu.Items.Add(MenuItem("Show in File Explorer", "\uE8B7", () => RevealInFileExplorer(document.Path)));
+        menu.Items.Add(TemporaryMenuAction(AppText.Get("Open_ed077f3"), "\uE8A7", () => OpenDocumentFromItemAsync(document)));
+        menu.Items.Add(TemporaryMenuAction(AppText.Get("SaveToMyFiles_8a42ecf"), "\uE8B7", () => SaveTemporaryDocumentToLibraryAsync(document)));
+        menu.Items.Add(MenuItem(AppText.Get("ShowInFileExplorer_b390c3c"), "\uE8B7", () => RevealInFileExplorer(document.Path)));
+        menu.Items.Add(CreateAutomationFileAccessMenu(document));
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(TemporaryMenuAction("Close", "\uE711", () => CloseTemporaryDocumentsAsync([document.Path])));
+        menu.Items.Add(TemporaryMenuAction(AppText.Get("Close"), "\uE711", () => CloseTemporaryDocumentsAsync([document.Path])));
         return menu;
     }
 
@@ -128,55 +142,106 @@ public sealed partial class MainWindow
 
     private async Task SaveTemporaryDocumentToLibraryAsync(SidebarDocumentItem document)
     {
-        if (!await FlushCurrentDocumentAsync("saveTemporaryToLibrary") || !await FlushPresentationSettingsAsync()) return;
-        var paths = await libraryWorkspace.ImportAsync([document.Path], defaultGroupPath);
-        string destination = paths.Single();
-        await presentationStore.CopyAsync(document.Path, destination);
-        bool wasVisible = currentPage == MainPage.Canvas && string.Equals(currentDocumentPath, document.Path, StringComparison.OrdinalIgnoreCase);
-        bool wasTemporaryHome = isTemporaryFileHome && currentPage == MainPage.FileHome;
-        if (!await CloseTemporaryDocumentsAsync([document.Path])) return;
-        AddOrPromoteRecentDocument(destination);
-        if (wasVisible || wasTemporaryHome) SetActiveGroup(defaultGroupPath);
-        RefreshRecentDocumentNavigationItems();
-        if (wasVisible) await OpenDocumentAsync(destination);
-        else if (wasTemporaryHome) ShowPage(MainPage.FileHome);
+        if (isDisposed) return;
+        string source = document.Path;
+        string? destinationToOpen = null;
+        var token = securityAccessCancellation.Token;
+        await documentTransitionGate.WaitAsync(token);
+        try
+        {
+            if (isDisposed || !temporaryDocuments.Contains(source)) return;
+            var session = activeCanvasSession;
+            bool retained = string.Equals(session.DocumentPath, source, StringComparison.OrdinalIgnoreCase);
+            long openIntent = documentOpenIntentGeneration;
+            if ((retained && !await FlushCurrentDocumentAsync()) || !await FlushPresentationSettingsAsync()) return;
+            token.ThrowIfCancellationRequested();
+
+            var revision = session.Sync.CaptureSaveTarget(source);
+            string? diskVersion = session.DiskVersion;
+            string presentationKey = PresentationConfigurationStore.FileKey(source);
+            var presentation = editedPresentationConfigurations.GetValueOrDefault(presentationKey);
+            string destination = (await libraryWorkspace.ImportAsync([source], defaultGroupPath, token)).Single();
+            if (isDisposed) return;
+            AddOrPromoteRecentDocument(destination);
+            try { await presentationStore.CopyAsync(source, destination, token); }
+            finally { if (!isDisposed) RefreshRecentDocumentNavigationItems(); }
+            if (isDisposed) return;
+
+            // The copied bytes may precede edits received by WebView while the copy was written.
+            // Keep that editor and its newer state open rather than switching to the copy.
+            bool drawingChanged = retained && (documentOpenIntentGeneration != openIntent || session.Sync.IsDirty ||
+                session.DiskVersion != diskVersion || session.Sync.CaptureSaveTarget(source) != revision);
+            bool presentationChanged = !ReferenceEquals(editedPresentationConfigurations.GetValueOrDefault(presentationKey), presentation);
+            if (drawingChanged || presentationChanged)
+            {
+                ViewModel.StatusText = AppText.Get("SavedToMyFiles_74c1118");
+                return;
+            }
+
+            bool wasVisible = retained && currentPage == MainPage.Canvas;
+            bool wasTemporaryHome = isTemporaryFileHome && currentPage == MainPage.FileHome;
+            RemoveTemporaryDocuments([source]);
+            if (wasVisible) destinationToOpen = destination;
+            else if (wasTemporaryHome && temporaryDocuments.Paths.Count == 0)
+            {
+                SetActiveGroup(defaultGroupPath);
+                ShowPage(MainPage.FileHome);
+            }
+        }
+        finally { documentTransitionGate.Release(); }
+        if (destinationToOpen is not null) await OpenDocumentAsync(destinationToOpen);
     }
 
-    private async Task<bool> CloseTemporaryDocumentsAsync(IReadOnlyList<string> paths)
+    private async Task CloseTemporaryDocumentsAsync(IReadOnlyList<string> paths)
     {
         await documentTransitionGate.WaitAsync();
         try
         {
+            if (isDisposed) return;
             bool closesRetained = currentDocumentPath is { } retained && paths.Contains(retained, StringComparer.OrdinalIgnoreCase);
-            bool closesVisible = closesRetained && currentPage == MainPage.Canvas;
-            bool closesLoading = currentDocumentPath is null && externalFileRequests.TryPeek(out string? opening) && paths.Contains(opening, StringComparer.OrdinalIgnoreCase);
-            if (closesRetained && (!await FlushCurrentDocumentAsync("closeTemporary") || !await FlushPresentationSettingsAsync())) return false;
-            if (closesRetained) ResetCurrentDocumentState();
-            if (closesLoading) CancelFileOpenTransition(activeFileOpenTransition);
-            string[] pending = externalFileRequests.Where(path => !paths.Contains(path, StringComparer.OrdinalIgnoreCase)).ToArray();
-            externalFileRequests.Clear();
-            foreach (string path in pending) externalFileRequests.Enqueue(path);
-            foreach (string path in paths)
+            if (closesRetained)
             {
-                if (!temporaryDocuments.Close(path)) continue;
-                ViewModel.RemoveRecentDocument(path);
-                if (generatedTemporaryDrawings.Remove(path))
+                do
                 {
-                    try { File.Delete(path); }
-                    catch (Exception error) when (error is IOException or UnauthorizedAccessException) { System.Diagnostics.Debug.WriteLine(error.Message); }
+                    if (!await FlushCurrentDocumentAsync() || !await FlushPresentationSettingsAsync() || isDisposed) return;
                 }
+                while (documentSyncSession.IsDirty);
             }
-            RefreshRecentDocumentNavigationItems();
-            if (closesVisible || closesLoading || isTemporaryFileHome && currentPage == MainPage.FileHome)
-            {
-                if (temporaryDocuments.Paths.Count > 0) ShowTemporaryFileHome();
-                else { isTemporaryFileHome = false; ShowPage(MainPage.Home); }
-            }
-            return true;
+            RemoveTemporaryDocuments(paths);
         }
         finally { documentTransitionGate.Release(); }
     }
 
+    private void RemoveTemporaryDocuments(IReadOnlyList<string> paths)
+    {
+        bool closesRetained = currentDocumentPath is { } retained && paths.Contains(retained, StringComparer.OrdinalIgnoreCase);
+        bool closesVisible = closesRetained && currentPage == MainPage.Canvas;
+        bool closesLoading = currentDocumentPath is null && startupExternalDrawingPath is { } opening && paths.Contains(opening, StringComparer.OrdinalIgnoreCase);
+        if (closesRetained) ResetCurrentDocumentState();
+        if (closesLoading)
+        {
+            startupExternalDrawingPath = null;
+            documentOpenIntentGeneration++;
+            CancelFileOpenTransition(activeFileOpenTransition);
+        }
+        var pending = externalFileRequests.Where(target => target.Kind != ExternalOpenKind.Drawing ||
+            !paths.Contains(target.Value, StringComparer.OrdinalIgnoreCase)).ToArray();
+        externalFileRequests.Clear();
+        foreach (var target in pending) externalFileRequests.Enqueue(target);
+        foreach (string path in paths)
+        {
+            if (!temporaryDocuments.Close(path)) continue;
+            ViewModel.RemoveRecentDocument(path);
+            DeleteGeneratedTemporaryDrawing(path);
+        }
+        RefreshRecentDocumentNavigationItems();
+        if (closesVisible || closesLoading || isTemporaryFileHome && currentPage == MainPage.FileHome)
+        {
+            if (temporaryDocuments.Paths.Count > 0) ShowTemporaryFileHome();
+            else { isTemporaryFileHome = false; ShowPage(MainPage.Home); }
+        }
+    }
+
     private async void CloseAllTemporaryFiles_Click(object sender, RoutedEventArgs args) =>
-        await RunMenuActionAsync("Close temporary files", () => CloseTemporaryDocumentsAsync(temporaryDocuments.Paths.ToArray()));
+        await RunMenuActionAsync(AppText.Get("CloseTemporaryFiles_6585dc2"), () => CloseTemporaryDocumentsAsync(temporaryDocuments.Paths.ToArray()));
 }

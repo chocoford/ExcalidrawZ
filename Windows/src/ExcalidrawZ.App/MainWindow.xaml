@@ -24,20 +24,18 @@
     <Grid x:Name="AppTitleBar" Grid.Row="0" Padding="8,0,148,0" Background="Transparent"
       ColumnDefinitions="Auto,Auto,*,64" SizeChanged="AppTitleBar_SizeChanged">
       <StackPanel x:Name="TitleBarNavigation" Orientation="Horizontal" VerticalAlignment="Center">
-      <Button
+      <Button x:Uid="MainWindow_TitleBarBackButton"
         x:Name="TitleBarBackButton"
         Width="36"
         Height="32"
         MinWidth="36"
         HorizontalAlignment="Left"
         VerticalAlignment="Center"
-        AutomationProperties.Name="Back"
         Background="Transparent"
         BorderThickness="0"
         Click="TitleBarBackButton_Click"
         IsEnabled="False"
-        Padding="0"
-        ToolTipService.ToolTip="Back (Alt+Left)">
+        Padding="0">
         <Button.Resources>
           <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent" />
           <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="Transparent" />
@@ -87,12 +85,10 @@
         </StackPanel.Resources>
 
         <Border x:Name="ToolLockSurface" Padding="1" Style="{StaticResource CanvasToolbarSurfaceStyle}">
-          <AppBarToggleButton
+          <AppBarToggleButton x:Uid="MainWindow_ToolLockButton"
             x:Name="ToolLockButton"
             BorderThickness="0"
-            Click="ToolLockButton_Click"
-            Label="Keep active tool"
-            ToolTipService.ToolTip="Keep active tool (Q)">
+            Click="ToolLockButton_Click">
             <AppBarToggleButton.Icon>
               <FontIcon x:Name="ToolLockIcon" Glyph="&#xE785;" />
             </AppBarToggleButton.Icon>
@@ -104,10 +100,8 @@
           Padding="2,1"
           Style="{StaticResource CanvasToolbarSurfaceStyle}">
           <StackPanel Orientation="Horizontal">
-            <AppBarButton
+            <AppBarButton x:Uid="MainWindow_DenseToolPickerButton"
               x:Name="DenseToolPickerButton"
-              Label="Selection"
-              ToolTipService.ToolTip="Active drawing tool"
               Visibility="Collapsed">
             <AppBarButton.Icon>
                 <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/selection.png" />
@@ -118,9 +112,8 @@
           Click="CanvasToolButton_Click"
           IsChecked="True"
           KeyboardAcceleratorTextOverride="1"
-          Label="Selection"
-          Tag="selection"
-          ToolTipService.ToolTip="Selection (V)">
+          x:Uid="CanvasTool_selection"
+          Tag="selection">
           <AppBarToggleButton.Icon>
             <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/selection.png" />
           </AppBarToggleButton.Icon>
@@ -129,9 +122,8 @@
           x:Name="RectangleToolButton"
           Click="CanvasToolButton_Click"
           KeyboardAcceleratorTextOverride="2"
-          Label="Rectangle"
-          Tag="rectangle"
-          ToolTipService.ToolTip="Rectangle (R)">
+          x:Uid="CanvasTool_rectangle"
+          Tag="rectangle">
           <AppBarToggleButton.Icon>
             <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/rectangle.png" />
           </AppBarToggleButton.Icon>
@@ -140,9 +132,8 @@
           x:Name="DiamondToolButton"
           Click="CanvasToolButton_Click"
           KeyboardAcceleratorTextOverride="3"
-          Label="Diamond"
-          Tag="diamond"
-          ToolTipService.ToolTip="Diamond (D)">
+          x:Uid="CanvasTool_diamond"
+          Tag="diamond">
           <AppBarToggleButton.Icon>
             <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/diamond.png" />
           </AppBarToggleButton.Icon>
@@ -151,9 +142,8 @@
           x:Name="EllipseToolButton"
           Click="CanvasToolButton_Click"
           KeyboardAcceleratorTextOverride="4"
-          Label="Ellipse"
-          Tag="ellipse"
-          ToolTipService.ToolTip="Ellipse (O)">
+          x:Uid="CanvasTool_ellipse"
+          Tag="ellipse">
           <AppBarToggleButton.Icon>
             <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/ellipse.png" />
           </AppBarToggleButton.Icon>
@@ -162,9 +152,8 @@
           x:Name="ArrowToolButton"
           Click="CanvasToolButton_Click"
           KeyboardAcceleratorTextOverride="5"
-          Label="Arrow"
-          Tag="arrow"
-          ToolTipService.ToolTip="Arrow (A)">
+          x:Uid="CanvasTool_arrow"
+          Tag="arrow">
           <AppBarToggleButton.Icon>
             <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/arrow.png" />
           </AppBarToggleButton.Icon>
@@ -173,9 +162,8 @@
           x:Name="LineToolButton"
           Click="CanvasToolButton_Click"
           KeyboardAcceleratorTextOverride="6"
-          Label="Line"
-          Tag="line"
-          ToolTipService.ToolTip="Line (L)">
+          x:Uid="CanvasTool_line"
+          Tag="line">
           <AppBarToggleButton.Icon>
             <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/line.png" />
           </AppBarToggleButton.Icon>
@@ -184,9 +172,8 @@
           x:Name="DrawToolButton"
           Click="CanvasToolButton_Click"
           KeyboardAcceleratorTextOverride="7"
-          Label="Draw"
-          Tag="freedraw"
-          ToolTipService.ToolTip="Draw (P)">
+          x:Uid="CanvasTool_freedraw"
+          Tag="freedraw">
           <AppBarToggleButton.Icon>
             <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/freedraw.png" />
           </AppBarToggleButton.Icon>
@@ -195,9 +182,8 @@
           x:Name="TextToolButton"
           Click="CanvasToolButton_Click"
           KeyboardAcceleratorTextOverride="8"
-          Label="Text"
-          Tag="text"
-          ToolTipService.ToolTip="Text (T)">
+          x:Uid="CanvasTool_text"
+          Tag="text">
           <AppBarToggleButton.Icon>
             <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/text.png" />
           </AppBarToggleButton.Icon>
@@ -206,9 +192,8 @@
           x:Name="ImageToolButton"
           Click="CanvasToolButton_Click"
           KeyboardAcceleratorTextOverride="9"
-          Label="Image"
-          Tag="image"
-          ToolTipService.ToolTip="Insert image (9)">
+          x:Uid="CanvasTool_image"
+          Tag="image">
           <AppBarToggleButton.Icon>
             <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/image.png" />
           </AppBarToggleButton.Icon>
@@ -217,9 +202,8 @@
           x:Name="EraserToolButton"
           Click="CanvasToolButton_Click"
           KeyboardAcceleratorTextOverride="0"
-          Label="Eraser"
-          Tag="eraser"
-          ToolTipService.ToolTip="Eraser (E)">
+          x:Uid="CanvasTool_eraser"
+          Tag="eraser">
           <AppBarToggleButton.Icon>
             <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/eraser.png" />
           </AppBarToggleButton.Icon>
@@ -227,9 +211,8 @@
         <AppBarToggleButton
           x:Name="LaserToolButton"
           Click="CanvasToolButton_Click"
-          Label="Laser pointer"
-          Tag="laser"
-          ToolTipService.ToolTip="Laser pointer (K)">
+          x:Uid="CanvasTool_laser"
+          Tag="laser">
           <AppBarToggleButton.Icon>
             <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/laser.png" />
           </AppBarToggleButton.Icon>
@@ -237,9 +220,8 @@
         <AppBarToggleButton
           x:Name="HandToolButton"
           Click="CanvasToolButton_Click"
-          Label="Hand"
-          Tag="hand"
-          ToolTipService.ToolTip="Hand (H)">
+          x:Uid="CanvasTool_hand"
+          Tag="hand">
           <AppBarToggleButton.Icon>
             <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/hand.png" />
           </AppBarToggleButton.Icon>
@@ -247,9 +229,8 @@
         <AppBarToggleButton
           x:Name="FrameToolButton"
           Click="CanvasToolButton_Click"
-          Label="Frame"
-          Tag="frame"
-          ToolTipService.ToolTip="Frame (F)">
+          x:Uid="CanvasTool_frame"
+          Tag="frame">
           <AppBarToggleButton.Icon>
             <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/frame.png" />
           </AppBarToggleButton.Icon>
@@ -257,9 +238,8 @@
         <AppBarToggleButton
           x:Name="LassoToolButton"
           Click="CanvasToolButton_Click"
-          Label="Lasso selection"
-          Tag="lasso"
-          ToolTipService.ToolTip="Lasso selection">
+          x:Uid="CanvasTool_lasso"
+          Tag="lasso">
           <AppBarToggleButton.Icon>
             <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/lasso.png" />
           </AppBarToggleButton.Icon>
@@ -267,9 +247,8 @@
         <AppBarToggleButton
           x:Name="WebEmbedToolButton"
           Click="CanvasToolButton_Click"
-          Label="Web embed"
-          Tag="embeddable"
-          ToolTipService.ToolTip="Web embed">
+          x:Uid="CanvasTool_embeddable"
+          Tag="embeddable">
           <AppBarToggleButton.Icon>
             <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/embed.png" />
           </AppBarToggleButton.Icon>
@@ -277,9 +256,8 @@
         <AppBarToggleButton
           x:Name="MagicFrameToolButton"
           Click="CanvasToolButton_Click"
-          Label="Magic frame"
-          Tag="magicframe"
-          ToolTipService.ToolTip="Magic frame">
+          x:Uid="CanvasTool_magicframe"
+          Tag="magicframe">
           <AppBarToggleButton.Icon>
             <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/magic.png" />
           </AppBarToggleButton.Icon>
@@ -292,10 +270,8 @@
           Padding="1"
           Style="{StaticResource CanvasToolbarSurfaceStyle}"
           Visibility="Collapsed">
-          <AppBarButton
-            x:Name="ToolbarOverflowButton"
-            Label="Hidden drawing tools"
-            ToolTipService.ToolTip="Hidden drawing tools">
+          <AppBarButton x:Uid="MainWindow_ToolbarOverflowButton"
+            x:Name="ToolbarOverflowButton">
             <AppBarButton.Icon>
               <FontIcon x:Name="ToolbarOverflowIcon" Glyph="&#xE712;" />
             </AppBarButton.Icon>
@@ -303,7 +279,7 @@
         </Border>
 
         <Border x:Name="MoreToolsSurface" Padding="1" Style="{StaticResource CanvasToolbarSurfaceStyle}">
-          <AppBarButton x:Name="MoreToolsButton" Label="More tools" ToolTipService.ToolTip="More tools">
+          <AppBarButton x:Uid="MainWindow_MoreToolsButton" x:Name="MoreToolsButton">
             <AppBarButton.Icon>
               <SymbolIcon Symbol="AllApps" />
             </AppBarButton.Icon>
@@ -312,11 +288,11 @@
                 <MenuFlyoutItem Text="Mermaid" Tag="mermaid" Click="InsertContentMenu_Click">
                   <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8D4;" /></MenuFlyoutItem.Icon>
                 </MenuFlyoutItem>
-                <MenuFlyoutItem Text="LaTeX math" Tag="latex" Click="InsertContentMenu_Click">
+                <MenuFlyoutItem x:Uid="MainWindow_1" Tag="latex" Click="InsertContentMenu_Click">
                   <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8EF;" /></MenuFlyoutItem.Icon>
                 </MenuFlyoutItem>
                 <MenuFlyoutSeparator />
-                <MenuFlyoutItem Text="Insert PDF" Tag="pdf" Click="InsertContentMenu_Click">
+                <MenuFlyoutItem x:Uid="MainWindow_2" Tag="pdf" Click="InsertContentMenu_Click">
                   <MenuFlyoutItem.Icon><FontIcon Glyph="&#xEA90;" /></MenuFlyoutItem.Icon>
                 </MenuFlyoutItem>
               </MenuFlyout>
@@ -348,22 +324,21 @@
 
       <controls:NavigationView.PaneHeader>
         <Grid Height="40" Padding="0,0,8,0">
-          <SplitButton
+          <SplitButton x:Uid="MainWindow_3"
             Height="32"
             HorizontalAlignment="Right"
-            Click="NewFileSplitButton_Click"
-            ToolTipService.ToolTip="New file">
+            Click="NewFileSplitButton_Click">
             <SplitButton.Content>
               <FontIcon FontSize="14" Glyph="&#xE70F;" />
             </SplitButton.Content>
             <SplitButton.Flyout>
               <MenuFlyout>
-                <MenuFlyoutItem Click="NewFileButton_Click" Text="New file">
+                <MenuFlyoutItem x:Uid="MainWindow_4" Click="NewFileButton_Click">
                   <MenuFlyoutItem.Icon>
                     <FontIcon Glyph="&#xE70F;" />
                   </MenuFlyoutItem.Icon>
                 </MenuFlyoutItem>
-                <MenuFlyoutItem Click="NewFileFromClipboard_Click" Text="New file from clipboard">
+                <MenuFlyoutItem x:Uid="MainWindow_5" Click="NewFileFromClipboard_Click">
                   <MenuFlyoutItem.Icon>
                     <FontIcon Glyph="&#xE77F;" />
                   </MenuFlyoutItem.Icon>
@@ -377,7 +352,7 @@
       <controls:NavigationView.MenuItems>
         <controls:NavigationViewItem
           x:Name="HomeNavigationItem"
-          Content="Home"
+          x:Uid="HomeNavigation"
           Tag="Home">
           <controls:NavigationViewItem.Icon>
             <SymbolIcon Symbol="Home" />
@@ -385,7 +360,7 @@
         </controls:NavigationViewItem>
         <controls:NavigationViewItem
           x:Name="CollaborationNavigationItem"
-          Content="Collaboration"
+          x:Uid="CollaborationNavigation"
           Tag="Collaboration">
           <controls:NavigationViewItem.Icon>
             <FontIcon Glyph="&#xE716;" />
@@ -413,7 +388,7 @@
                 VerticalAlignment="Center"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 FontWeight="SemiBold"
-                Text="My files" />
+                x:Uid="SidebarMyFiles" />
               <Button
                 Grid.Column="1"
                 Width="28"
@@ -421,7 +396,7 @@
                 Padding="0"
                 Click="NewGroupButton_Click"
                 Style="{StaticResource SubtleButtonStyle}"
-                ToolTipService.ToolTip="New group">
+                x:Uid="SidebarNewGroup">
                 <FontIcon FontSize="12" Glyph="&#xE710;" />
               </Button>
             </Grid>
@@ -429,7 +404,7 @@
           <controls:NavigationViewItem.MenuItems>
             <controls:NavigationViewItem
               x:Name="TrashNavigationItem"
-              Content="Recently Deleted"
+              x:Uid="SidebarRecentlyDeleted"
               Icon="Delete"
               Visibility="Collapsed" />
           </controls:NavigationViewItem.MenuItems>
@@ -456,7 +431,7 @@
                 VerticalAlignment="Center"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 FontWeight="SemiBold"
-                Text="Linked Storage" />
+                x:Uid="SidebarLinkedStorage" />
               <Button
                 x:Name="LinkedStorageAddButton"
                 Grid.Column="1"
@@ -464,7 +439,7 @@
                 Height="28"
                 Padding="0"
                 Style="{StaticResource SubtleButtonStyle}"
-                ToolTipService.ToolTip="Add storage">
+                x:Uid="SidebarAddStorage">
                 <FontIcon FontSize="12" Glyph="&#xE710;" />
               </Button>
             </Grid>
@@ -492,17 +467,15 @@
                   BorderThickness="1"
                   CornerRadius="12">
                   <Grid>
-                    <Button
+                    <Button x:Uid="MainWindow_6"
                       Width="26"
                       Height="26"
                       Margin="-8,-12,0,0"
                       Padding="0"
                       HorizontalAlignment="Left"
                       VerticalAlignment="Top"
-                      AutomationProperties.Name="Dismiss linked storage suggestion"
                       Click="DismissLinkedStoragePlaceholder_Click"
-                      Style="{StaticResource SubtleButtonStyle}"
-                      ToolTipService.ToolTip="Dismiss">
+                      Style="{StaticResource SubtleButtonStyle}">
                       <FontIcon FontSize="10" Glyph="&#xE711;" />
                     </Button>
 
@@ -523,10 +496,9 @@
                         <Image Width="34" Height="34" Source="ms-appx:///Assets/CloudStorage/WebDAV.png" />
                       </StackPanel>
 
-                      <TextBlock
+                      <TextBlock x:Uid="MainWindow_7"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         Style="{StaticResource CaptionTextBlockStyle}"
-                        Text="Link a local folder or cloud storage to browse drawings from one place."
                         TextAlignment="Center"
                         TextWrapping="Wrap" />
 
@@ -538,7 +510,7 @@
                         Style="{StaticResource AccentButtonStyle}">
                         <StackPanel Orientation="Horizontal" Spacing="7">
                           <FontIcon FontSize="13" Glyph="&#xE71B;" />
-                          <TextBlock Text="Add storage" />
+                          <TextBlock x:Uid="MainWindow_8" />
                         </StackPanel>
                       </Button>
                     </StackPanel>
@@ -554,22 +526,19 @@
       <controls:NavigationView.PaneFooter>
         <Grid x:Name="SidebarPaneFooter" Style="{StaticResource SidebarPaneFooterStyle}" ColumnDefinitions="*,Auto"
           Loaded="SidebarPaneFooter_Loaded" SizeChanged="SidebarPaneFooter_SizeChanged">
-          <Button
+          <Button x:Uid="MainWindow_9"
             HorizontalAlignment="Left"
-            AutomationProperties.Name="Sort files"
             Click="SortButton_Click"
-            Style="{StaticResource SubtleButtonStyle}"
-            ToolTipService.ToolTip="Sort files">
+            Style="{StaticResource SubtleButtonStyle}">
             <FontIcon FontSize="16" Glyph="&#xE8CB;" />
           </Button>
           <ToggleButton
             x:Name="SettingsButton"
             Grid.Column="1"
             HorizontalAlignment="Right"
-            AutomationProperties.Name="Settings"
+            x:Uid="SidebarSettings"
             Click="SettingsButton_Click"
-            Style="{StaticResource SidebarSettingsButtonStyle}"
-            ToolTipService.ToolTip="Settings">
+            Style="{StaticResource SidebarSettingsButtonStyle}">
             <FontIcon FontSize="16" Glyph="&#xE713;" />
           </ToggleButton>
         </Grid>
@@ -589,14 +558,14 @@
               Margin="0,26,0,0"
               HorizontalAlignment="Center"
               Style="{StaticResource TitleTextBlockStyle}"
-              Text="Welcome to ExcalidrawZ" />
+              x:Uid="HomeWelcome" />
 
             <AutoSuggestBox
               x:Name="HomeSearchBox"
               Width="560"
               Height="40"
               HorizontalAlignment="Center"
-              PlaceholderText="Search"
+              x:Uid="HomeSearch"
               QueryIcon="Find"
               ItemsSource="{x:Bind ViewModel.HomeSearchResults, Mode=OneWay}"
               MaxSuggestionListHeight="360"
@@ -623,7 +592,7 @@
             <StackPanel Spacing="12">
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <FontIcon FontSize="16" Glyph="&#xE823;" />
-                <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Recently visited" />
+                <TextBlock x:Uid="HomeRecentlyVisited" Style="{StaticResource BodyStrongTextBlockStyle}" />
               </StackPanel>
 
               <Grid MinHeight="190">
@@ -687,7 +656,7 @@
                     VerticalAlignment="Center"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     Style="{StaticResource BodyTextBlockStyle}"
-                    Text="No recent files yet…" />
+                    x:Uid="HomeNoRecentFiles" />
                 </Border>
               </Grid>
             </StackPanel>
@@ -695,7 +664,7 @@
             <StackPanel Spacing="12">
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <FontIcon FontSize="16" Glyph="&#xE82F;" />
-                <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Tips" />
+                <TextBlock x:Uid="HomeTips" Style="{StaticResource BodyStrongTextBlockStyle}" />
               </StackPanel>
 
               <ScrollViewer
@@ -706,7 +675,7 @@
                 VerticalScrollMode="Disabled">
                 <StackPanel Margin="0,0,0,12" Orientation="Horizontal" Spacing="10">
                   <Button
-                    AutomationProperties.Name="What's new"
+                    x:Uid="HomeWhatsNewButton"
                     Click="WhatsNewTip_Click"
                     Style="{StaticResource HomeTipCardButtonStyle}">
                     <Grid RowDefinitions="Auto,*">
@@ -717,13 +686,13 @@
                           Source="ms-appx:///Assets/AppIcon.png" />
                       </Grid>
                       <Grid Grid.Row="1" Padding="{StaticResource HomeCardTextPadding}" Background="{ThemeResource LayerFillColorAltBrush}" RowDefinitions="Auto,Auto">
-                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="What's new" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Grid.Row="1" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="The latest ExcalidrawZ features." TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="The latest ExcalidrawZ features." />
+                        <TextBlock x:Uid="HomeWhatsNewTitle" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Uid="HomeWhatsNewDescription" Grid.Row="1" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" />
                       </Grid>
                     </Grid>
                   </Button>
                   <Button
-                    AutomationProperties.Name="AI chat"
+                    x:Uid="HomeAiChatButton"
                     Click="AiTip_Click"
                     Style="{StaticResource HomeTipCardButtonStyle}">
                     <Grid RowDefinitions="Auto,*">
@@ -731,13 +700,13 @@
                         <FontIcon FontSize="42" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Glyph="&#xE945;" />
                       </Grid>
                       <Grid Grid.Row="1" Padding="{StaticResource HomeCardTextPadding}" Background="{ThemeResource LayerFillColorAltBrush}" RowDefinitions="Auto,Auto">
-                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="AI chat" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Grid.Row="1" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="Read, explain, and edit your canvas." TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="Read, explain, and edit your canvas." />
+                        <TextBlock x:Uid="HomeAiChatTitle" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Uid="HomeAiChatDescription" Grid.Row="1" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" />
                       </Grid>
                     </Grid>
                   </Button>
                   <Button
-                    AutomationProperties.Name="Organize files"
+                    x:Uid="HomeOrganizeFilesButton"
                     Click="OrganizeFilesTip_Click"
                     Style="{StaticResource HomeTipCardButtonStyle}">
                     <Grid RowDefinitions="Auto,*">
@@ -745,13 +714,13 @@
                         <FontIcon FontSize="42" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Glyph="&#xE8FD;" />
                       </Grid>
                       <Grid Grid.Row="1" Padding="{StaticResource HomeCardTextPadding}" Background="{ThemeResource LayerFillColorAltBrush}" RowDefinitions="Auto,Auto">
-                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Organize files" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Grid.Row="1" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="Keep drawings together in folders." TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="Keep drawings together in folders." />
+                        <TextBlock x:Uid="HomeOrganizeFilesTitle" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Uid="HomeOrganizeFilesDescription" Grid.Row="1" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" />
                       </Grid>
                     </Grid>
                   </Button>
                   <Button
-                    AutomationProperties.Name="File history"
+                    x:Uid="HomeFileHistoryButton"
                     Click="FileHistoryTip_Click"
                     Style="{StaticResource HomeTipCardButtonStyle}">
                     <Grid RowDefinitions="Auto,*">
@@ -759,13 +728,13 @@
                         <FontIcon FontSize="42" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Glyph="&#xE81C;" />
                       </Grid>
                       <Grid Grid.Row="1" Padding="{StaticResource HomeCardTextPadding}" Background="{ThemeResource LayerFillColorAltBrush}" RowDefinitions="Auto,Auto">
-                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="File history" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Grid.Row="1" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="Recover earlier drawing versions." TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="Recover earlier drawing versions." />
+                        <TextBlock x:Uid="HomeFileHistoryTitle" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Uid="HomeFileHistoryDescription" Grid.Row="1" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" />
                       </Grid>
                     </Grid>
                   </Button>
                   <Button
-                    AutomationProperties.Name="Share"
+                    x:Uid="HomeShareButton"
                     Click="ShareTip_Click"
                     Style="{StaticResource HomeTipCardButtonStyle}">
                     <Grid RowDefinitions="Auto,*">
@@ -773,8 +742,8 @@
                         <FontIcon FontSize="42" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Glyph="&#xE72D;" />
                       </Grid>
                       <Grid Grid.Row="1" Padding="{StaticResource HomeCardTextPadding}" Background="{ThemeResource LayerFillColorAltBrush}" RowDefinitions="Auto,Auto">
-                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Share" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Grid.Row="1" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="Share drawings with other people." TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="Share drawings with other people." />
+                        <TextBlock x:Uid="HomeShareTitle" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Uid="HomeShareDescription" Grid.Row="1" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" />
                       </Grid>
                     </Grid>
                   </Button>
@@ -791,24 +760,20 @@
           Visibility="Collapsed">
           <StackPanel Padding="48,42,48,56" Spacing="24">
             <Grid ColumnDefinitions="*,Auto,Auto">
-              <TextBlock
+              <TextBlock x:Uid="MainWindow_FileHomeTitleText"
                 x:Name="FileHomeTitleText"
                 Style="{StaticResource TitleTextBlockStyle}"
-                TextTrimming="CharacterEllipsis"
-                Text="default" />
-              <Button x:Name="FileHomeCloudRetryButton"
+                TextTrimming="CharacterEllipsis" />
+              <Button x:Uid="MainWindow_FileHomeCloudRetryButton" x:Name="FileHomeCloudRetryButton"
                 Grid.Column="1" Margin="0,0,8,0" Visibility="Collapsed"
-                AutomationProperties.Name="Retry cloud sync" ToolTipService.ToolTip="Retry cloud sync"
                 Click="RetryCloudFolder_Click" Style="{StaticResource SubtleButtonStyle}">
                 <FontIcon Glyph="&#xE72C;" />
               </Button>
-              <Button
+              <Button x:Uid="MainWindow_FileHomeMoreButton"
                 x:Name="FileHomeMoreButton"
                 Grid.Column="2"
-                AutomationProperties.Name="More options"
                 Click="FileHomeMoreButton_Click"
-                Style="{StaticResource SubtleButtonStyle}"
-                ToolTipService.ToolTip="More options">
+                Style="{StaticResource SubtleButtonStyle}">
                 <FontIcon Glyph="&#xE712;" />
               </Button>
             </Grid>
@@ -817,18 +782,18 @@
               <AppBarButton
                 Click="NewFileButton_Click"
                 Icon="Edit"
-                Label="New file" />
+                x:Uid="FileHomeNewFile" />
               <AppBarButton
                 Icon="OpenFile"
-                Label="Import">
+                x:Uid="FileHomeImport">
                 <AppBarButton.Flyout>
                   <MenuFlyout>
-                    <MenuFlyoutItem Click="ImportFilesButton_Click" Text="Choose files…">
+                    <MenuFlyoutItem Click="ImportFilesButton_Click" x:Uid="FileHomeChooseFiles">
                       <MenuFlyoutItem.Icon>
                         <FontIcon Glyph="&#xE8B5;" />
                       </MenuFlyoutItem.Icon>
                     </MenuFlyoutItem>
-                    <MenuFlyoutItem Click="ImportFolderButton_Click" Text="Choose folder…">
+                    <MenuFlyoutItem Click="ImportFolderButton_Click" x:Uid="FileHomeChooseFolder">
                       <MenuFlyoutItem.Icon>
                         <FontIcon Glyph="&#xE8B7;" />
                       </MenuFlyoutItem.Icon>
@@ -836,23 +801,22 @@
                   </MenuFlyout>
                 </AppBarButton.Flyout>
               </AppBarButton>
-              <AppBarButton Click="NewFolderButton_Click" Icon="NewFolder" Label="New folder" />
+              <AppBarButton Click="NewFolderButton_Click" Icon="NewFolder" x:Uid="FileHomeNewFolder" />
             </CommandBar>
 
-            <InfoBar
+            <InfoBar x:Uid="MainWindow_FileHomeGoogleDriveAccess"
               x:Name="FileHomeGoogleDriveAccess"
               IsClosable="False"
               IsOpen="True"
-              Message="Google Drive only shows files you’ve granted access to."
               Visibility="Collapsed">
               <InfoBar.ActionButton>
-                <Button Click="GrantGoogleDriveAccess_Click" Content="Grant access…" />
+                <Button x:Uid="MainWindow_10" Click="GrantGoogleDriveAccess_Click" />
               </InfoBar.ActionButton>
             </InfoBar>
 
             <CommandBar x:Name="TemporaryFileHomeCommandBar" Background="Transparent" DefaultLabelPosition="Right" Visibility="Collapsed">
-              <AppBarButton Click="OpenButton_Click" Icon="OpenFile" Label="Open file…" />
-              <AppBarButton Click="CloseAllTemporaryFiles_Click" Icon="Cancel" Label="Close all" />
+              <AppBarButton x:Uid="MainWindow_11" Click="OpenButton_Click" Icon="OpenFile" />
+              <AppBarButton x:Uid="MainWindow_12" Click="CloseAllTemporaryFiles_Click" Icon="Cancel" />
             </CommandBar>
 
             <GridView x:Name="FileHomeFoldersGrid" ItemsSource="{x:Bind ViewModel.GroupFolders, Mode=OneWay}" SelectionMode="None" Visibility="Collapsed">
@@ -877,6 +841,7 @@
                 <DataTemplate>
                   <Button Width="228" Height="76" Margin="0,0,12,12" Padding="14,10" CornerRadius="8"
                     Style="{StaticResource SettingsNavigationCardStyle}" Click="FileHomeFolder_Click" ContextRequested="FileHomeFolder_ContextRequested"
+                    AllowDrop="True" DragOver="FileHomeFolder_DragOver" Drop="FileHomeFolder_Drop"
                     ToolTipService.ToolTip="{Binding DisplayName}" AutomationProperties.Name="{Binding DisplayName}">
                     <Grid ColumnDefinitions="28,*,Auto" ColumnSpacing="12">
                       <FontIcon Glyph="&#xE8B7;" FontSize="24" VerticalAlignment="Center" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
@@ -891,11 +856,13 @@
               </GridView.ItemTemplate>
             </GridView>
 
-            <Grid MinHeight="420">
+            <Grid x:Name="FileHomeSelectionSurface" MinHeight="420" Background="Transparent"
+              PointerPressed="FileHomeSelection_PointerPressed" PointerMoved="FileHomeSelection_PointerMoved"
+              PointerReleased="FileHomeSelection_PointerReleased" PointerCaptureLost="FileHomeSelection_PointerCaptureLost">
               <GridView
                 x:Name="FileHomeDocumentsGrid"
                 ItemsSource="{x:Bind ViewModel.GroupDocuments, Mode=OneWay}"
-                SelectionMode="None">
+                SelectionMode="Multiple" IsMultiSelectCheckBoxEnabled="False">
                 <!-- The page itself owns Group navigation motion. Keeping this
                      collection explicitly empty prevents GridView from adding a
                      second, per-card entrance animation on top of that motion. -->
@@ -906,9 +873,6 @@
                   <SolidColorBrush x:Key="GridViewItemBackground" Color="Transparent" />
                   <SolidColorBrush x:Key="GridViewItemBackgroundPointerOver" Color="Transparent" />
                   <SolidColorBrush x:Key="GridViewItemBackgroundPressed" Color="Transparent" />
-                  <SolidColorBrush x:Key="GridViewItemBackgroundSelected" Color="Transparent" />
-                  <SolidColorBrush x:Key="GridViewItemBackgroundSelectedPointerOver" Color="Transparent" />
-                  <SolidColorBrush x:Key="GridViewItemBackgroundSelectedPressed" Color="Transparent" />
                 </GridView.Resources>
                 <GridView.ItemContainerStyle>
                   <Style
@@ -933,7 +897,8 @@
                       Margin="0,0,12,12"
                       ContextMenuRequested="FileHomeItemView_ContextMenuRequested"
                       Document="{Binding}"
-                      Invoked="FileHomeItemView_Invoked"
+                      Invoked="FileHomeGroupCard_Invoked"
+                      CanDrag="True" DragStarting="FileHomeCard_DragStarting" DropCompleted="FileHomeCard_DropCompleted"
                       Subtitle="{Binding ModifiedText}" />
                   </DataTemplate>
                 </GridView.ItemTemplate>
@@ -947,9 +912,14 @@
                 Spacing="12">
                 <ProgressRing x:Name="FileHomeLoadingRing" Width="28" Height="28" IsActive="False" Visibility="Collapsed" />
                 <FontIcon x:Name="FileHomeEmptyIcon" HorizontalAlignment="Center" FontSize="44" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="&#xE8B7;" />
-                <TextBlock x:Name="FileHomeEmptyText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource BodyTextBlockStyle}"
-                  MaxWidth="420" TextWrapping="Wrap" TextAlignment="Center" Text="No files in this folder yet." />
+                <TextBlock x:Uid="MainWindow_FileHomeEmptyText" x:Name="FileHomeEmptyText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource BodyTextBlockStyle}"
+                  MaxWidth="420" TextWrapping="Wrap" TextAlignment="Center" />
               </StackPanel>
+              <Canvas IsHitTestVisible="False">
+                <Border x:Name="FileHomeSelectionRectangle" Visibility="Collapsed"
+                  BorderThickness="1" BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
+                  Background="{ThemeResource AccentFillColorDefaultBrush}" Opacity="0.26" />
+              </Canvas>
             </Grid>
           </StackPanel>
         </ScrollViewer>
@@ -1132,19 +1102,16 @@
                     VerticalAlignment="Top"
                     Margin="0,112,0,0"
                     Spacing="20">
-                    <TextBlock
+                    <TextBlock x:Uid="MainWindow_13"
                       HorizontalAlignment="Center"
-                      Style="{StaticResource TitleTextBlockStyle}"
-                      Text="Live Collaboration" />
-                    <TextBlock
+                      Style="{StaticResource TitleTextBlockStyle}" />
+                    <TextBlock x:Uid="MainWindow_14"
                       HorizontalAlignment="Center"
                       Style="{StaticResource BodyStrongTextBlockStyle}"
-                      Text="Invite people to collaborate on your drawing."
                       TextAlignment="Center" />
-                    <TextBlock
+                    <TextBlock x:Uid="MainWindow_15"
                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                       Style="{StaticResource BodyTextBlockStyle}"
-                      Text="Sessions are end-to-end encrypted and fully private. Not even our server can see what you draw."
                       TextAlignment="Center"
                       TextWrapping="Wrap" />
                   </StackPanel>
@@ -1159,10 +1126,9 @@
                 <Border
                   Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
                   CornerRadius="4">
-                  <TextBox
+                  <TextBox x:Uid="MainWindow_CollaborationNameTextBox"
                     x:Name="CollaborationNameTextBox"
                     Background="Transparent"
-                    PlaceholderText="Your name"
                     TextChanged="CollaborationNameTextBox_TextChanged" />
                 </Border>
                 <Border
@@ -1174,18 +1140,16 @@
                   HorizontalAlignment="Center"
                   Orientation="Vertical"
                   Spacing="10">
-                  <Button
+                  <Button x:Uid="MainWindow_CreateRoomButton"
                     x:Name="CreateRoomButton"
                     Width="170"
                     Click="CreateRoomButton_Click"
-                    Content="Create a new room"
                     IsEnabled="False"
                     Style="{StaticResource AccentButtonStyle}" />
-                  <Button
+                  <Button x:Uid="MainWindow_JoinRoomButton"
                     x:Name="JoinRoomButton"
                     Width="170"
                     Click="JoinRoomButton_Click"
-                    Content="Join a room"
                     IsEnabled="False"
                     Style="{StaticResource AccentButtonStyle}" />
                 </StackPanel>
@@ -1274,12 +1238,12 @@
                     IsHitTestVisible="False">
                     <Grid>
                       <Image x:Name="FileOpenTransitionCover" IsHitTestVisible="False" Stretch="UniformToFill" />
-                      <FontIcon x:Name="FileOpenLockIcon" Glyph="&#xE72E;" FontSize="40" Visibility="Collapsed"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.Name="Locked drawing"
+                      <FontIcon x:Uid="MainWindow_FileOpenLockIcon" x:Name="FileOpenLockIcon" Glyph="&#xE72E;" FontSize="40" Visibility="Collapsed"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
                       <StackPanel x:Name="FileOpenLoadingPanel" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" Visibility="Collapsed">
                         <ProgressRing x:Name="FileOpenLoadingRing" Width="28" Height="28" IsActive="False" />
-                        <TextBlock Text="Opening drawing…" AutomationProperties.LiveSetting="Polite" />
+                        <TextBlock x:Uid="MainWindow_16" AutomationProperties.LiveSetting="Polite" />
                       </StackPanel>
                     </Grid>
                   </Border>
@@ -1292,9 +1256,8 @@
                     Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" MaxWidth="360" Margin="24">
                     <StackPanel Spacing="12" HorizontalAlignment="Center">
-                      <ProgressRing x:Name="CollaborationLoadingRing" Width="32" Height="32" IsActive="False"
-                        AutomationProperties.Name="Loading collaboration canvas" />
-                      <TextBlock x:Name="CollaborationLoadingText" Text="Opening room…" FontSize="14"
+                      <ProgressRing x:Uid="MainWindow_CollaborationLoadingRing" x:Name="CollaborationLoadingRing" Width="32" Height="32" IsActive="False" />
+                      <TextBlock x:Uid="MainWindow_CollaborationLoadingText" x:Name="CollaborationLoadingText" FontSize="14"
                         TextAlignment="Center" TextTrimming="CharacterEllipsis" MaxLines="1"
                         AutomationProperties.LiveSetting="Polite" />
                     </StackPanel>
@@ -1343,71 +1306,58 @@
                     </Style>
                   </StackPanel.Resources>
                   <Border>
-                    <AppBarButton x:Name="CanvasExportButton" Label="Export" AutomationProperties.Name="Export drawing"
-                      Click="CanvasExportButton_Click" IsEnabled="{x:Bind ViewModel.IsCanvasReady, Mode=OneWay}"
-                      ToolTipService.ToolTip="Export (Ctrl+Shift+S)">
+                    <AppBarButton x:Name="CanvasExportButton" x:Uid="CanvasExport"
+                      Click="CanvasExportButton_Click" IsEnabled="{x:Bind ViewModel.IsCanvasReady, Mode=OneWay}">
                       <AppBarButton.Icon>
                         <BitmapIcon Width="18" Height="18" ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/export.png" />
                       </AppBarButton.Icon>
                     </AppBarButton>
                   </Border>
                   <Border>
-                    <AppBarToggleButton
+                    <AppBarToggleButton x:Uid="MainWindow_CanvasPreferencesTabButton"
                       x:Name="CanvasPreferencesTabButton"
                       Click="TrailingSidebarTabButton_Click"
-                      Label="Canvas preferences"
-                      Tag="preferences"
-                      ToolTipService.ToolTip="Canvas preferences">
+                      Tag="preferences">
                       <AppBarToggleButton.Icon><FontIcon FontSize="16" Glyph="&#xE713;" /></AppBarToggleButton.Icon>
                     </AppBarToggleButton>
                   </Border>
                   <Border>
-                    <AppBarToggleButton
+                    <AppBarToggleButton x:Uid="MainWindow_CanvasSearchTabButton"
                       x:Name="CanvasSearchTabButton"
                       Click="TrailingSidebarTabButton_Click"
-                      Label="Search"
-                      Tag="search"
-                      ToolTipService.ToolTip="Search (Ctrl+F)">
+                      Tag="search">
                       <AppBarToggleButton.Icon><FontIcon FontSize="16" Glyph="&#xE721;" /></AppBarToggleButton.Icon>
                     </AppBarToggleButton>
                   </Border>
                   <Border>
-                    <AppBarToggleButton
+                    <AppBarToggleButton x:Uid="MainWindow_CanvasLibraryTabButton"
                       x:Name="CanvasLibraryTabButton"
                       Click="TrailingSidebarTabButton_Click"
-                      Label="Libraries"
-                      Tag="library"
-                      ToolTipService.ToolTip="Libraries">
+                      Tag="library">
                       <AppBarToggleButton.Icon><FontIcon FontSize="16" Glyph="&#xE8F1;" /></AppBarToggleButton.Icon>
                     </AppBarToggleButton>
                   </Border>
                   <Border>
-                    <AppBarToggleButton
+                    <AppBarToggleButton x:Uid="MainWindow_CanvasHistoryTabButton"
                       x:Name="CanvasHistoryTabButton"
                       Click="TrailingSidebarTabButton_Click"
-                      Label="File history"
-                      Tag="history"
-                      ToolTipService.ToolTip="File history">
+                      Tag="history">
                       <AppBarToggleButton.Icon><FontIcon FontSize="16" Glyph="&#xE81C;" /></AppBarToggleButton.Icon>
                     </AppBarToggleButton>
                   </Border>
                   <Border>
-                    <AppBarToggleButton
+                    <AppBarToggleButton x:Uid="MainWindow_CanvasPresentationTabButton"
                       x:Name="CanvasPresentationTabButton"
                       Click="TrailingSidebarTabButton_Click"
-                      Label="Presentation"
-                      Tag="presentation"
-                      ToolTipService.ToolTip="Presentation">
+                      Tag="presentation">
                       <AppBarToggleButton.Icon><FontIcon FontSize="16" Glyph="&#xE768;" /></AppBarToggleButton.Icon>
                     </AppBarToggleButton>
                   </Border>
                   <Border>
-                    <AppBarToggleButton
+                    <AppBarToggleButton x:Uid="MainWindow_CanvasAiChatTabButton"
                       x:Name="CanvasAiChatTabButton"
                       Click="TrailingSidebarTabButton_Click"
-                      Label="AI Chat"
-                      Tag="aiChat"
-                      ToolTipService.ToolTip="AI Chat">
+                      Tag="aiChat">
                       <AppBarToggleButton.Icon><FontIcon FontSize="16" Glyph="&#xE945;" /></AppBarToggleButton.Icon>
                     </AppBarToggleButton>
                   </Border>
@@ -1424,12 +1374,11 @@
                 Visibility="Collapsed">
                 <Border.RenderTransform><TranslateTransform x:Name="TrailingSidebarPaneTranslation" /></Border.RenderTransform>
                 <Grid>
-                <Thumb
+                <Thumb x:Uid="MainWindow_TrailingSidebarResizeThumb"
                   x:Name="TrailingSidebarResizeThumb"
                   Width="6"
                   HorizontalAlignment="Left"
                   Canvas.ZIndex="1"
-                  AutomationProperties.Name="Resize inspector"
                   Background="Transparent"
                   DragCompleted="TrailingSidebarResizeThumb_DragCompleted"
                   DragDelta="TrailingSidebarResizeThumb_DragDelta" />
@@ -1460,78 +1409,66 @@
                       HorizontalAlignment="Left"
                       Orientation="Horizontal"
                       Spacing="2">
-                      <Button
+                      <Button x:Uid="MainWindow_LibrarySelectHeaderButton"
                         x:Name="LibrarySelectHeaderButton"
-                        AutomationProperties.Name="Select library items"
                         Click="LibrarySelectHeaderButton_Click"
                         Style="{StaticResource InspectorHeaderButtonStyle}"
                         Visibility="Collapsed">
                         <FontIcon x:Name="LibrarySelectHeaderIcon" FontSize="14" Glyph="&#xE762;" />
                       </Button>
-                      <Button
+                      <Button x:Uid="MainWindow_AiChatIslandHeaderButton"
                         x:Name="AiChatIslandHeaderButton"
-                        AutomationProperties.Name="Open AI Chat island"
                         IsEnabled="False"
                         Style="{StaticResource InspectorHeaderButtonStyle}"
-                        ToolTipService.ToolTip="AI Chat island is not available on Windows yet."
                         Visibility="Collapsed">
                         <FontIcon FontSize="14" Glyph="&#xE7F4;" />
                       </Button>
                     </StackPanel>
-                    <TextBlock
+                    <TextBlock x:Uid="MainWindow_TrailingSidebarTitle"
                       x:Name="TrailingSidebarTitle"
                       Grid.Column="1"
                       HorizontalAlignment="Center"
                       VerticalAlignment="Center"
-                      Style="{StaticResource BodyStrongTextBlockStyle}"
-                      Text="Canvas preferences" />
+                      Style="{StaticResource BodyStrongTextBlockStyle}" />
                     <StackPanel
                       Grid.Column="2"
                       HorizontalAlignment="Right"
                       Orientation="Horizontal"
                       Spacing="2">
-                      <Button
+                      <Button x:Uid="MainWindow_PresentationStartHeaderButton"
                         x:Name="PresentationStartHeaderButton"
-                        AutomationProperties.Name="Start presentation"
                         Click="PresentationStartHeaderButton_Click"
                         IsEnabled="False"
                         Style="{StaticResource InspectorHeaderButtonStyle}"
-                        ToolTipService.ToolTip="Start presentation"
                         Visibility="Collapsed">
                         <FontIcon FontSize="14" Glyph="&#xE768;" />
                       </Button>
-                      <Button
+                      <Button x:Uid="MainWindow_LibraryRemoveSelectionHeaderButton"
                         x:Name="LibraryRemoveSelectionHeaderButton"
-                        AutomationProperties.Name="Remove selected library items"
                         Click="LibraryRemoveSelectionHeaderButton_Click"
                         Style="{StaticResource InspectorHeaderButtonStyle}"
-                        ToolTipService.ToolTip="Remove selected items"
                         Visibility="Collapsed">
                         <FontIcon FontSize="14" Glyph="&#xE74D;" />
                       </Button>
-                      <Button
+                      <Button x:Uid="MainWindow_LibraryOptionsHeaderButton"
                         x:Name="LibraryOptionsHeaderButton"
-                        AutomationProperties.Name="Library options"
                         Click="LibraryOptionsHeaderButton_Click"
                         Style="{StaticResource InspectorHeaderButtonStyle}"
-                        ToolTipService.ToolTip="Library options"
                         Visibility="Collapsed">
                         <FontIcon FontSize="14" Glyph="&#xE712;" />
                       </Button>
-                      <Button
+                      <Button x:Uid="MainWindow_AiChatMoreHeaderButton"
                         x:Name="AiChatMoreHeaderButton"
-                        AutomationProperties.Name="AI Chat options"
                         Style="{StaticResource InspectorHeaderButtonStyle}"
-                        ToolTipService.ToolTip="AI Chat options"
                         Visibility="Collapsed">
                         <Button.Flyout>
                           <MenuFlyout>
-                            <MenuFlyoutItem IsEnabled="False" Text="Show welcome" />
+                            <MenuFlyoutItem x:Uid="MainWindow_17" IsEnabled="False" />
                             <MenuFlyoutSeparator />
-                            <MenuFlyoutItem IsEnabled="False" Text="MCP settings" />
-                            <MenuFlyoutItem IsEnabled="False" Text="AI settings" />
+                            <MenuFlyoutItem x:Uid="MainWindow_18" IsEnabled="False" />
+                            <MenuFlyoutItem x:Uid="MainWindow_19" IsEnabled="False" />
                             <MenuFlyoutSeparator />
-                            <MenuFlyoutItem IsEnabled="False" Text="Clear chat">
+                            <MenuFlyoutItem x:Uid="MainWindow_20" IsEnabled="False">
                               <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE74D;" /></MenuFlyoutItem.Icon>
                             </MenuFlyoutItem>
                           </MenuFlyout>
@@ -1591,19 +1528,17 @@
                           </Style>
                         </StackPanel.Resources>
                         <StackPanel HorizontalAlignment="Stretch" Spacing="8">
-                          <TextBlock Text="Canvas background" />
+                          <TextBlock x:Uid="MainWindow_21" />
                           <StackPanel Orientation="Horizontal" Spacing="8">
-                            <ToggleButton x:Name="CanvasBackgroundWhiteButton" AutomationProperties.Name="White background" Click="CanvasBackgroundButton_Click" Style="{StaticResource CanvasBackgroundSwatchStyle}" Tag="#ffffff"><Border Width="28" Height="28" Background="#FFFFFF" CornerRadius="3" /></ToggleButton>
-                            <ToggleButton x:Name="CanvasBackgroundSlateButton" AutomationProperties.Name="Slate background" Click="CanvasBackgroundButton_Click" Style="{StaticResource CanvasBackgroundSwatchStyle}" Tag="#f8f9fa"><Border Width="28" Height="28" Background="#F8F9FA" CornerRadius="3" /></ToggleButton>
-                            <ToggleButton x:Name="CanvasBackgroundBlueButton" AutomationProperties.Name="Blue background" Click="CanvasBackgroundButton_Click" Style="{StaticResource CanvasBackgroundSwatchStyle}" Tag="#f5faff"><Border Width="28" Height="28" Background="#F5FAFF" CornerRadius="3" /></ToggleButton>
-                            <ToggleButton x:Name="CanvasBackgroundYellowButton" AutomationProperties.Name="Yellow background" Click="CanvasBackgroundButton_Click" Style="{StaticResource CanvasBackgroundSwatchStyle}" Tag="#fffce8"><Border Width="28" Height="28" Background="#FFFCE8" CornerRadius="3" /></ToggleButton>
-                            <ToggleButton x:Name="CanvasBackgroundBronzeButton" AutomationProperties.Name="Bronze background" Click="CanvasBackgroundButton_Click" Style="{StaticResource CanvasBackgroundSwatchStyle}" Tag="#fdf8f6"><Border Width="28" Height="28" Background="#FDF8F6" CornerRadius="3" /></ToggleButton>
+                            <ToggleButton x:Uid="MainWindow_CanvasBackgroundWhiteButton" x:Name="CanvasBackgroundWhiteButton" Click="CanvasBackgroundButton_Click" Style="{StaticResource CanvasBackgroundSwatchStyle}" Tag="#ffffff"><Border Width="28" Height="28" Background="#FFFFFF" CornerRadius="3" /></ToggleButton>
+                            <ToggleButton x:Uid="MainWindow_CanvasBackgroundSlateButton" x:Name="CanvasBackgroundSlateButton" Click="CanvasBackgroundButton_Click" Style="{StaticResource CanvasBackgroundSwatchStyle}" Tag="#f8f9fa"><Border Width="28" Height="28" Background="#F8F9FA" CornerRadius="3" /></ToggleButton>
+                            <ToggleButton x:Uid="MainWindow_CanvasBackgroundBlueButton" x:Name="CanvasBackgroundBlueButton" Click="CanvasBackgroundButton_Click" Style="{StaticResource CanvasBackgroundSwatchStyle}" Tag="#f5faff"><Border Width="28" Height="28" Background="#F5FAFF" CornerRadius="3" /></ToggleButton>
+                            <ToggleButton x:Uid="MainWindow_CanvasBackgroundYellowButton" x:Name="CanvasBackgroundYellowButton" Click="CanvasBackgroundButton_Click" Style="{StaticResource CanvasBackgroundSwatchStyle}" Tag="#fffce8"><Border Width="28" Height="28" Background="#FFFCE8" CornerRadius="3" /></ToggleButton>
+                            <ToggleButton x:Uid="MainWindow_CanvasBackgroundBronzeButton" x:Name="CanvasBackgroundBronzeButton" Click="CanvasBackgroundButton_Click" Style="{StaticResource CanvasBackgroundSwatchStyle}" Tag="#fdf8f6"><Border Width="28" Height="28" Background="#FDF8F6" CornerRadius="3" /></ToggleButton>
                             <Border Width="1" Height="28" VerticalAlignment="Center" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
-                            <Button
+                            <Button x:Uid="MainWindow_CanvasBackgroundCustomButton"
                               x:Name="CanvasBackgroundCustomButton"
-                              AutomationProperties.Name="Custom canvas background"
-                              Style="{StaticResource CanvasBackgroundPickerStyle}"
-                              ToolTipService.ToolTip="Custom canvas background">
+                              Style="{StaticResource CanvasBackgroundPickerStyle}">
                               <Border x:Name="CanvasBackgroundCustomSwatch" Width="28" Height="28" Background="#FFFFFF" CornerRadius="3" />
                               <Button.Flyout>
                                 <Flyout>
@@ -1620,33 +1555,33 @@
                         </StackPanel>
                         <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
                         <Grid ColumnDefinitions="*,Auto">
-                          <TextBlock VerticalAlignment="Center" Text="Select on" />
+                          <TextBlock x:Uid="MainWindow_22" VerticalAlignment="Center" />
                           <StackPanel Grid.Column="1" Orientation="Horizontal">
-                            <ToggleButton x:Name="CanvasSelectionContainButton" MinWidth="64" Click="CanvasSelectionModeButton_Click" Content="Wrap" CornerRadius="16,0,0,16" IsChecked="True" Tag="contain" />
-                            <ToggleButton x:Name="CanvasSelectionOverlapButton" MinWidth="64" Click="CanvasSelectionModeButton_Click" Content="Overlap" CornerRadius="0,16,16,0" Tag="overlap" />
+                            <ToggleButton x:Uid="MainWindow_CanvasSelectionContainButton" x:Name="CanvasSelectionContainButton" MinWidth="64" Click="CanvasSelectionModeButton_Click" CornerRadius="16,0,0,16" IsChecked="True" Tag="contain" />
+                            <ToggleButton x:Uid="MainWindow_CanvasSelectionOverlapButton" x:Name="CanvasSelectionOverlapButton" MinWidth="64" Click="CanvasSelectionModeButton_Click" CornerRadius="0,16,16,0" Tag="overlap" />
                           </StackPanel>
                         </Grid>
                         <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
                         <StackPanel HorizontalAlignment="Stretch" Spacing="8">
-                          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10"><TextBlock Style="{StaticResource CanvasInspectorLabelStyle}" Text="Tool lock" /><TextBlock Grid.Column="1" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontFamily="Consolas" Text="Q" /><ToggleSwitch x:Name="CanvasToolLockSwitch" Grid.Column="2" Style="{StaticResource CanvasInspectorToggleStyle}" Toggled="CanvasToolLockSwitch_Toggled" /></Grid>
-                          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10"><TextBlock Style="{StaticResource CanvasInspectorLabelStyle}" Text="Snap objects" /><TextBlock Grid.Column="1" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontFamily="Consolas" Text="Alt+S" /><ToggleSwitch x:Name="CanvasObjectsSnapSwitch" Grid.Column="2" Style="{StaticResource CanvasInspectorToggleStyle}" Tag="objectsSnapModeEnabled" Toggled="CanvasPreferenceToggle_Toggled" /></Grid>
-                          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10"><TextBlock Style="{StaticResource CanvasInspectorLabelStyle}" Text="Toggle grid" /><TextBlock Grid.Column="1" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontFamily="Consolas" Text="Ctrl+'" /><ToggleSwitch x:Name="CanvasGridSwitch" Grid.Column="2" Style="{StaticResource CanvasInspectorToggleStyle}" Tag="gridModeEnabled" Toggled="CanvasPreferenceToggle_Toggled" /></Grid>
-                          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10"><TextBlock Style="{StaticResource CanvasInspectorLabelStyle}" Text="Zen mode" /><TextBlock Grid.Column="1" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontFamily="Consolas" Text="Alt+Z" /><ToggleSwitch x:Name="CanvasZenSwitch" Grid.Column="2" Style="{StaticResource CanvasInspectorToggleStyle}" Tag="zenModeEnabled" Toggled="CanvasPreferenceToggle_Toggled" /></Grid>
-                          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10"><TextBlock Style="{StaticResource CanvasInspectorLabelStyle}" Text="View mode" /><TextBlock Grid.Column="1" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontFamily="Consolas" Text="Alt+R" /><ToggleSwitch x:Name="CanvasViewModeSwitch" Grid.Column="2" Style="{StaticResource CanvasInspectorToggleStyle}" Tag="viewModeEnabled" Toggled="CanvasPreferenceToggle_Toggled" /></Grid>
-                          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10"><TextBlock Style="{StaticResource CanvasInspectorLabelStyle}" Text="Canvas &amp; shape properties" /><TextBlock Grid.Column="1" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontFamily="Consolas" Text="Alt+/" /><ToggleSwitch x:Name="CanvasStatsSwitch" Grid.Column="2" Style="{StaticResource CanvasInspectorToggleStyle}" Tag="stats" Toggled="CanvasPreferenceToggle_Toggled" /></Grid>
+                          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10"><TextBlock x:Uid="MainWindow_23" Style="{StaticResource CanvasInspectorLabelStyle}" /><TextBlock Grid.Column="1" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontFamily="Consolas" Text="Q" /><ToggleSwitch x:Name="CanvasToolLockSwitch" Grid.Column="2" Style="{StaticResource CanvasInspectorToggleStyle}" Toggled="CanvasToolLockSwitch_Toggled" /></Grid>
+                          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10"><TextBlock x:Uid="MainWindow_24" Style="{StaticResource CanvasInspectorLabelStyle}" /><TextBlock x:Uid="MainWindow_25" Grid.Column="1" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontFamily="Consolas" /><ToggleSwitch x:Name="CanvasObjectsSnapSwitch" Grid.Column="2" Style="{StaticResource CanvasInspectorToggleStyle}" Tag="objectsSnapModeEnabled" Toggled="CanvasPreferenceToggle_Toggled" /></Grid>
+                          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10"><TextBlock x:Uid="MainWindow_26" Style="{StaticResource CanvasInspectorLabelStyle}" /><TextBlock x:Uid="MainWindow_27" Grid.Column="1" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontFamily="Consolas" /><ToggleSwitch x:Name="CanvasGridSwitch" Grid.Column="2" Style="{StaticResource CanvasInspectorToggleStyle}" Tag="gridModeEnabled" Toggled="CanvasPreferenceToggle_Toggled" /></Grid>
+                          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10"><TextBlock x:Uid="MainWindow_28" Style="{StaticResource CanvasInspectorLabelStyle}" /><TextBlock x:Uid="MainWindow_29" Grid.Column="1" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontFamily="Consolas" /><ToggleSwitch x:Name="CanvasZenSwitch" Grid.Column="2" Style="{StaticResource CanvasInspectorToggleStyle}" Tag="zenModeEnabled" Toggled="CanvasPreferenceToggle_Toggled" /></Grid>
+                          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10"><TextBlock x:Uid="MainWindow_30" Style="{StaticResource CanvasInspectorLabelStyle}" /><TextBlock x:Uid="MainWindow_31" Grid.Column="1" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontFamily="Consolas" /><ToggleSwitch x:Name="CanvasViewModeSwitch" Grid.Column="2" Style="{StaticResource CanvasInspectorToggleStyle}" Tag="viewModeEnabled" Toggled="CanvasPreferenceToggle_Toggled" /></Grid>
+                          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10"><TextBlock x:Uid="MainWindow_32" Style="{StaticResource CanvasInspectorLabelStyle}" /><TextBlock x:Uid="MainWindow_33" Grid.Column="1" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontFamily="Consolas" /><ToggleSwitch x:Name="CanvasStatsSwitch" Grid.Column="2" Style="{StaticResource CanvasInspectorToggleStyle}" Tag="stats" Toggled="CanvasPreferenceToggle_Toggled" /></Grid>
                         </StackPanel>
                         <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
                         <StackPanel HorizontalAlignment="Stretch" Spacing="8">
-                          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10"><TextBlock Style="{StaticResource CanvasInspectorLabelStyle}" Text="Arrow binding" /><ToggleSwitch x:Name="CanvasBindingSwitch" Grid.Column="1" Style="{StaticResource CanvasInspectorToggleStyle}" Tag="bindingPreference" Toggled="CanvasPreferenceToggle_Toggled" /></Grid>
-                          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10"><TextBlock Style="{StaticResource CanvasInspectorLabelStyle}" Text="Snap to midpoints" /><ToggleSwitch x:Name="CanvasMidpointSwitch" Grid.Column="1" Style="{StaticResource CanvasInspectorToggleStyle}" Tag="isMidpointSnappingEnabled" Toggled="CanvasPreferenceToggle_Toggled" /></Grid>
+                          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10"><TextBlock x:Uid="MainWindow_34" Style="{StaticResource CanvasInspectorLabelStyle}" /><ToggleSwitch x:Name="CanvasBindingSwitch" Grid.Column="1" Style="{StaticResource CanvasInspectorToggleStyle}" Tag="bindingPreference" Toggled="CanvasPreferenceToggle_Toggled" /></Grid>
+                          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10"><TextBlock x:Uid="MainWindow_35" Style="{StaticResource CanvasInspectorLabelStyle}" /><ToggleSwitch x:Name="CanvasMidpointSwitch" Grid.Column="1" Style="{StaticResource CanvasInspectorToggleStyle}" Tag="isMidpointSnappingEnabled" Toggled="CanvasPreferenceToggle_Toggled" /></Grid>
                         </StackPanel>
                         <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
                         <StackPanel HorizontalAlignment="Stretch" Spacing="8">
                           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                            <TextBlock VerticalAlignment="Center" Style="{StaticResource BodyStrongTextBlockStyle}" Text="Drawing Preferences" TextWrapping="Wrap" />
+                            <TextBlock x:Uid="MainWindow_36" VerticalAlignment="Center" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
                             <ToggleSwitch x:Name="CanvasDrawingPreferencesSwitch" Grid.Column="1" Style="{StaticResource CanvasInspectorToggleStyle}" Toggled="CanvasDrawingPreferencesSwitch_Toggled" />
                           </Grid>
-                          <TextBlock x:Name="CanvasDrawingPreferencesDescription" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12" Text="Following the global defaults from Settings &gt; Excalidraw." TextWrapping="Wrap" />
+                          <TextBlock x:Uid="MainWindow_CanvasDrawingPreferencesDescription" x:Name="CanvasDrawingPreferencesDescription" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
                           <views:DrawingSettingsPanel x:Name="CanvasDrawingSettingsPanel" Margin="0,4,0,0" SettingsChanged="CanvasDrawingSettingsPanel_SettingsChanged" />
                         </StackPanel>
                       </StackPanel>
@@ -1826,30 +1761,26 @@
                         </Style>
                       </Grid.Resources>
                       <Grid>
-                        <TextBox
+                        <TextBox x:Uid="MainWindow_CanvasSearchBox"
                           x:Name="CanvasSearchBox"
                           Padding="12,5,48,6"
-                          PlaceholderText="Search text and frames"
                           Style="{StaticResource CanvasSearchTextBoxStyle}"
                           TextChanged="CanvasSearchBox_TextChanged" />
-                        <Button
+                        <Button x:Uid="MainWindow_CanvasSearchCaseButton"
                           x:Name="CanvasSearchCaseButton"
                           Margin="0,0,6,0"
                           HorizontalAlignment="Right"
                           VerticalAlignment="Center"
-                          AutomationProperties.Name="Case sensitive"
                           Click="CanvasSearchCaseButton_Click"
-                          Content="Aa"
                           FontSize="11"
                           FontWeight="SemiBold"
-                          Style="{StaticResource CanvasSearchOptionButtonStyle}"
-                          ToolTipService.ToolTip="Case sensitive" />
+                          Style="{StaticResource CanvasSearchOptionButtonStyle}" />
                       </Grid>
                       <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4">
                         <TextBlock x:Name="CanvasSearchCountText" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="0 / 0" />
-                        <Button Grid.Column="1" AutomationProperties.Name="Previous result" Click="CanvasSearchPreviousButton_Click" Style="{StaticResource CanvasSearchNavigationButtonStyle}" ToolTipService.ToolTip="Previous result"><FontIcon FontSize="12" Glyph="&#xE72B;" /></Button>
-                        <Button Grid.Column="2" AutomationProperties.Name="Next result" Click="CanvasSearchNextButton_Click" Style="{StaticResource CanvasSearchNavigationButtonStyle}" ToolTipService.ToolTip="Next result"><FontIcon FontSize="12" Glyph="&#xE72A;" /></Button>
-                        <Button Grid.Column="3" AutomationProperties.Name="Clear search" Click="CanvasSearchClearButton_Click" Style="{StaticResource CanvasSearchNavigationButtonStyle}" ToolTipService.ToolTip="Clear search"><FontIcon FontSize="12" Glyph="&#xE711;" /></Button>
+                        <Button x:Uid="MainWindow_37" Grid.Column="1" Click="CanvasSearchPreviousButton_Click" Style="{StaticResource CanvasSearchNavigationButtonStyle}"><FontIcon FontSize="12" Glyph="&#xE72B;" /></Button>
+                        <Button x:Uid="MainWindow_38" Grid.Column="2" Click="CanvasSearchNextButton_Click" Style="{StaticResource CanvasSearchNavigationButtonStyle}"><FontIcon FontSize="12" Glyph="&#xE72A;" /></Button>
+                        <Button x:Uid="MainWindow_39" Grid.Column="3" Click="CanvasSearchClearButton_Click" Style="{StaticResource CanvasSearchNavigationButtonStyle}"><FontIcon FontSize="12" Glyph="&#xE711;" /></Button>
                       </Grid>
                       <ListView
                         x:Name="CanvasSearchResultsList"
@@ -1920,14 +1851,13 @@
               Margin="0,8,0,0"
               Style="{StaticResource SubtitleTextBlockStyle}"
               TextTrimming="CharacterEllipsis" />
-            <Button
+            <Button x:Uid="MainWindow_TipModalCloseButton"
               x:Name="TipModalCloseButton"
               Grid.Column="1"
               Width="36"
               Height="36"
               Click="TipModalCloseButton_Click"
-              Style="{StaticResource SubtleButtonStyle}"
-              ToolTipService.ToolTip="Close">
+              Style="{StaticResource SubtleButtonStyle}">
               <FontIcon FontSize="12" Glyph="&#xE711;" />
             </Button>
           </Grid>
@@ -1943,11 +1873,10 @@
                 <GradientStop x:Name="TipModalBottomSolidStop" Offset="0.34" Color="#FFF3F3F3" />
               </LinearGradientBrush>
             </Grid.Background>
-            <Button
+            <Button x:Uid="MainWindow_40"
               HorizontalAlignment="Right"
               VerticalAlignment="Bottom"
               Click="TipModalCloseButton_Click"
-              Content="Done"
               Style="{StaticResource AccentButtonStyle}" />
           </Grid>
         </Grid>

@@ -48,7 +48,8 @@ public sealed class WebViewCanvasHost : IDisposable
 
     public event EventHandler? ProcessFailed;
 
-    public async Task InitializeAsync(string contentRoot, int port = CanvasServerPort, bool screenAnnotation = false, bool viewer = false)
+    public async Task InitializeAsync(string contentRoot, int port = CanvasServerPort, bool screenAnnotation = false, bool viewer = false,
+        string? language = null)
     {
         ObjectDisposedException.ThrowIf(isDisposed, this);
         if (isInitialized)
@@ -61,7 +62,12 @@ public sealed class WebViewCanvasHost : IDisposable
         localServer.Start();
         Uri serverBaseUri = localServer.BaseUri ??
             throw new InvalidOperationException("The local canvas server did not provide an origin.");
-        localPage = new Uri(serverBaseUri, screenAnnotation ? "index.html?screenAnnotation=1" : viewer ? "index.html?viewer=1" : "index.html");
+        List<string> query = [];
+        if (screenAnnotation) query.Add("screenAnnotation=1");
+        else if (viewer) query.Add("viewer=1");
+        if (!string.IsNullOrEmpty(language)) query.Add("lng=" + Uri.EscapeDataString(language));
+        var index = new UriBuilder(new Uri(serverBaseUri, "index.html")) { Query = string.Join('&', query) };
+        localPage = index.Uri;
 
         await InitializeCoreAsync(fullContentRoot);
         await NavigateAsync(localPage, roomId: null);

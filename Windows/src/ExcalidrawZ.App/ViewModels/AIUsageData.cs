@@ -22,7 +22,7 @@ internal sealed record AIUsagePage(IReadOnlyList<AIUsageTransaction> Transaction
     {
         JsonObject data = response["data"] as JsonObject ?? response;
         var entries = data["transactions"] as JsonArray ?? response["data"] as JsonArray
-            ?? throw new IOException("The AI activity response contains no transaction list.");
+            ?? throw new IOException(AppText.Get("TheAIActivityResponseContains_38f9aa1"));
         List<AIUsageTransaction> values = [];
         foreach (JsonObject row in entries.OfType<JsonObject>())
         {
@@ -30,8 +30,8 @@ internal sealed record AIUsagePage(IReadOnlyList<AIUsageTransaction> Transaction
             if (metadata is null && row["userMetadata"] is JsonValue encoded && encoded.TryGetValue<string>(out string? text))
             { try { metadata = JsonNode.Parse(text) as JsonObject; } catch (System.Text.Json.JsonException) { } }
             string? stamp = row["createdAt"]?.ToString();
-            if (!DateTimeOffset.TryParse(stamp, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var created)) throw new IOException("The AI activity response contains an invalid date.");
-            if (!double.TryParse(row["amount"]?.ToString(), CultureInfo.InvariantCulture, out double amount) || !double.IsFinite(amount)) throw new IOException("The AI activity response contains an invalid amount.");
+            if (!DateTimeOffset.TryParse(stamp, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var created)) throw new IOException(AppText.Get("TheAIActivityResponseContains_8184972"));
+            if (!double.TryParse(row["amount"]?.ToString(), CultureInfo.InvariantCulture, out double amount) || !double.IsFinite(amount)) throw new IOException(AppText.Get("TheAIActivityResponseContains_65dc96f"));
             values.Add(new(row["id"]?.ToString() ?? $"{stamp}:{values.Count}", created, amount, row["type"]?.ToString() ?? "consume", row["reason"]?.ToString(), metadata?["fileName"]?.ToString(), metadata?["fileID"]?.ToString()));
         }
         int total = data["totalCount"]?.GetValue<int>() ?? response["totalCount"]?.GetValue<int>() ?? values.Count;

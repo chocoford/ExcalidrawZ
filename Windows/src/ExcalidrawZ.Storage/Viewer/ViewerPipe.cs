@@ -19,6 +19,7 @@ public sealed class ViewerPipe : IAsyncDisposable, IViewerPeer
     private readonly CancellationTokenSource lifetime = new();
     private readonly Channel<ViewerMessage> controls = Channel.CreateBounded<ViewerMessage>(new BoundedChannelOptions(32) { SingleReader = true, FullMode = BoundedChannelFullMode.Wait });
     private readonly SemaphoreSlim signal = new(0);
+    private readonly object lifecycleSync = new();
     private ViewerMessage? pointer;
     private Task reading = Task.CompletedTask, writing = Task.CompletedTask;
     private bool started;
@@ -28,12 +29,18 @@ public sealed class ViewerPipe : IAsyncDisposable, IViewerPeer
     public ViewerPipe(PipeStream stream) => this.stream = stream;
     public void Start()
     {
-        if (started) return; started = true;
-        reading = ReadAsync(); writing = WriteAsync();
+        lock (lifecycleSync)
+        {
+            if (started || disposed != 0) return;
+            started = true;
+            // A peer can already have disconnected. Publish both tasks before its callback can dispose them.
+            reading = Task.Run(ReadAsync);
+            writing = Task.Run(WriteAsync);
+        }
     }
     public bool Send(ViewerMessage message)
     {
-        if (lifetime.IsCancellationRequested) return false;
+        if (Volatile.Read(ref disposed) != 0 || lifetime.IsCancellationRequested) return false;
         if (message.Kind == "pointer") { if (Interlocked.Exchange(ref pointer, message) is not null) return true; }
         else if (!controls.Writer.TryWrite(message)) { _ = lifetime.CancelAsync(); return false; }
         try { signal.Release(); return true; } catch (ObjectDisposedException) { return false; }
@@ -54,7 +61,7 @@ public sealed class ViewerPipe : IAsyncDisposable, IViewerPeer
                 Received?.Invoke(message);
             }
         }
-        catch (Exception error) when (error is IOException or OperationCanceledException or ObjectDisposedException or JsonException) { }
+        catch (Exception error) when (error is IOException or InvalidDataException or OperationCanceledException or ObjectDisposedException or JsonException) { }
         finally { await lifetime.CancelAsync().ConfigureAwait(false); Disconnected?.Invoke(); }
     }
     private async Task WriteAsync()
@@ -68,7 +75,7 @@ public sealed class ViewerPipe : IAsyncDisposable, IViewerPeer
                 if (Interlocked.Exchange(ref pointer, null) is { } latest) await WriteFrameAsync(latest).ConfigureAwait(false);
             }
         }
-        catch (Exception error) when (error is IOException or OperationCanceledException or ObjectDisposedException or JsonException) { }
+        catch (Exception error) when (error is IOException or InvalidDataException or OperationCanceledException or ObjectDisposedException or JsonException) { }
         finally { await lifetime.CancelAsync().ConfigureAwait(false); }
     }
     private async Task WriteFrameAsync(ViewerMessage message)
@@ -88,9 +95,15 @@ public sealed class ViewerPipe : IAsyncDisposable, IViewerPeer
     }
     public async ValueTask DisposeAsync()
     {
-        if (Interlocked.Exchange(ref disposed, 1) != 0) return;
+        Task workers;
+        lock (lifecycleSync)
+        {
+            if (Interlocked.Exchange(ref disposed, 1) != 0) return;
+            workers = Task.WhenAll(reading, writing);
+        }
         await lifetime.CancelAsync().ConfigureAwait(false); stream.Dispose();
-        await Task.WhenAll(reading, writing).ConfigureAwait(false); signal.Dispose(); lifetime.Dispose();
+        try { await workers.ConfigureAwait(false); }
+        finally { signal.Dispose(); lifetime.Dispose(); }
     }
 }
 

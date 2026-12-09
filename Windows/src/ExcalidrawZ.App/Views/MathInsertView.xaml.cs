@@ -97,7 +97,7 @@ public sealed partial class MathInsertView : UserControl, IAsyncDisposable
         {
             if (key.EndsWith("Label", StringComparison.Ordinal)) { request[key] = value.Trim(); continue; }
             if (!double.TryParse(value, NumberStyles.Float, CultureInfo.CurrentCulture, out double number) || !double.IsFinite(number))
-                throw new InvalidOperationException("Enter a valid number for each axis bound.");
+                throw new InvalidOperationException(AppText.Get("EnterAValidNumberFor_ba0f6f6"));
             request[key] = number;
         }
         request["showGrid"] = showGrid;
@@ -117,8 +117,8 @@ public sealed partial class MathInsertView : UserControl, IAsyncDisposable
         // Keep the last completed image while typing; only the latest settled input is rendered.
         if (clearPreview || !hasInput) PreviewImage.Source = null;
         PreviewPlaceholder.Visibility = PreviewImage.Source is null ? Visibility.Visible : Visibility.Collapsed;
-        PreviewStatus.Text = hasInput ? "Preview updates when you pause typing."
-            : functionWorkspace ? "Enter a function to see a preview." : "Enter LaTeX to see a preview.";
+        PreviewStatus.Text = hasInput ? AppText.Get("PreviewUpdatesWhenYouPause_a449511")
+            : functionWorkspace ? AppText.Get("EnterAFunctionToSee_24e1319") : AppText.Get("EnterLaTeXToSeeA_92b06d4");
         PreviewStatus.Foreground = Brush(dark ? "#cccccc" : "#666666");
         MessageBar.IsOpen = false;
         MessageBar.Visibility = Visibility.Collapsed;
@@ -197,7 +197,7 @@ public sealed partial class MathInsertView : UserControl, IAsyncDisposable
         catch (Exception exception)
         {
             canRetry = exception is not TimeoutException;
-            ShowMessage(canRetry ? exception.Message : "The canvas has not confirmed the insertion. Close this sheet and check the canvas before trying again.");
+            ShowMessage(canRetry ? exception.Message : AppText.Get("TheCanvasHasNotConfirmed_c6ba6b5"));
         }
         finally { IsInserting = false; if (!closed) UpdateButtons(); }
         if (succeeded && !closed && !lifetime.IsCancellationRequested) CloseRequested?.Invoke(this, EventArgs.Empty);
@@ -249,7 +249,7 @@ public sealed partial class MathInsertView : UserControl, IAsyncDisposable
                 };
                 ToolItems.Children.Add(button);
             }
-            if (ToolItems.Children.Count == 0) ToolItems.Children.Add(new TextBlock { Text = "No matching templates.", TextWrapping = TextWrapping.Wrap });
+            if (ToolItems.Children.Count == 0) ToolItems.Children.Add(new TextBlock { Text = AppText.Get("NoMatchingTemplates_2c21a55"), TextWrapping = TextWrapping.Wrap });
         }
         else if (functionWorkspace) BuildPlotSettings();
         else
@@ -268,7 +268,7 @@ public sealed partial class MathInsertView : UserControl, IAsyncDisposable
                     button.Click += (_, _) =>
                     {
                         string separator = SourceBox.Text.Length == 0 || char.IsWhiteSpace(SourceBox.Text[^1]) ? "" : " ";
-                        if (SourceBox.Text.Length + separator.Length + snippet.Source.Length > SourceBox.MaxLength) { ShowMessage("The expression is limited to 100,000 characters."); return; }
+                        if (SourceBox.Text.Length + separator.Length + snippet.Source.Length > SourceBox.MaxLength) { ShowMessage(AppText.Get("TheExpressionIsLimitedTo_74799d2")); return; }
                         SourceBox.Text += separator + snippet.Source;
                         SourceBox.SelectionStart = SourceBox.Text.Length;
                         if (compact) CompactPage.SelectedIndex = 0;
@@ -291,11 +291,11 @@ public sealed partial class MathInsertView : UserControl, IAsyncDisposable
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             Button colorButton = CreateColorPicker(curve.Color, value => { curve.Color = value; SchedulePreview(); }, "Function color");
-            TextBox expression = new() { Text = curve.Expression, MaxLength = 10_000, FontFamily = new FontFamily("Consolas"), PlaceholderText = "y = sin(x)", MinWidth = 0 };
-            AutomationProperties.SetName(expression, "Function expression");
+            TextBox expression = new() { Text = curve.Expression, MaxLength = 10_000, FontFamily = new FontFamily("Consolas"), PlaceholderText = AppText.Get("YSinX_e196441"), MinWidth = 0 };
+            AutomationProperties.SetName(expression, AppText.Get("FunctionExpression_77eac89"));
             expression.TextChanged += (_, _) => { curve.Expression = expression.Text; SchedulePreview(); };
             Button remove = new() { Content = new FontIcon { Glyph = "\uE711", FontSize = 12 }, Width = 32, MinWidth = 32, Padding = new Thickness(0), IsEnabled = curves.Count > 1, Style = (Style)Application.Current.Resources["SubtleButtonStyle"] };
-            AutomationProperties.SetName(remove, "Remove function");
+            AutomationProperties.SetName(remove, AppText.Get("RemoveFunction_2ce5c3d"));
             remove.Click += (_, _) => { curves.Remove(curve); BuildFunctionRows(); SchedulePreview(); };
             Grid.SetColumn(expression, 1); Grid.SetColumn(remove, 2);
             row.Children.Add(colorButton); row.Children.Add(expression); row.Children.Add(remove);
@@ -315,7 +315,7 @@ public sealed partial class MathInsertView : UserControl, IAsyncDisposable
     {
         foreach (string axis in new[] { "x", "y" })
         {
-            ToolItems.Children.Add(new TextBlock { Text = axis.ToUpperInvariant() + " axis", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+            ToolItems.Children.Add(new TextBlock { Text = axis.ToUpperInvariant() + AppText.Get("Axis_f721008"), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
             foreach (var (suffix, label) in new[] { ("Min", "Minimum"), ("Max", "Maximum"), ("Label", "Label") })
             {
                 string key = axis + suffix;
@@ -324,7 +324,7 @@ public sealed partial class MathInsertView : UserControl, IAsyncDisposable
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(140) });
                 row.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
                 TextBox value = new() { Text = plotSettings[key], MaxLength = suffix == "Label" ? 100 : 32, MinWidth = 0 };
-                AutomationProperties.SetName(value, axis.ToUpperInvariant() + " axis " + label.ToLowerInvariant());
+                AutomationProperties.SetName(value, axis.ToUpperInvariant() + AppText.Get("Axis_118ae97") + label.ToLowerInvariant());
                 value.TextChanged += (_, _) => { plotSettings[key] = value.Text; SchedulePreview(); };
                 Grid.SetColumn(value, 1); row.Children.Add(value); ToolItems.Children.Add(row);
             }
@@ -333,11 +333,11 @@ public sealed partial class MathInsertView : UserControl, IAsyncDisposable
         grid.Toggled += (_, _) => { showGrid = grid.IsOn; SchedulePreview(); };
         ToolItems.Children.Add(SettingRow("Grid", grid));
         StackPanel background = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
-        CheckBox transparent = new() { Content = "Transparent", IsChecked = plotBackground is null };
+        CheckBox transparent = new() { Content = AppText.Get("Transparent_aac7e89"), IsChecked = plotBackground is null };
         Button picker = CreateColorPicker(plotBackground ?? "#ffffff", value => { plotBackground = value; transparent.IsChecked = false; SchedulePreview(); }, "Plot background");
         transparent.Click += (_, _) => { plotBackground = transparent.IsChecked == true ? null : "#ffffff"; SchedulePreview(); };
         background.Children.Add(transparent); background.Children.Add(picker);
-        ToolItems.Children.Add(new TextBlock { Text = "Background", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        ToolItems.Children.Add(new TextBlock { Text = AppText.Get("Background_ea2b8a8"), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         ToolItems.Children.Add(background);
     }
     private static Grid SettingRow(string label, FrameworkElement control)
@@ -355,7 +355,7 @@ public sealed partial class MathInsertView : UserControl, IAsyncDisposable
         foreach (string value in new[] { "#1e1e1e", "#e03131", "#2f9e44", "#1971c2" })
         {
             Button button = new() { Content = Swatch(value), Tag = value, Width = 28, Height = 28, MinWidth = 28, Padding = new Thickness(3) };
-            AutomationProperties.SetName(button, "Formula color " + value);
+            AutomationProperties.SetName(button, AppText.Get("FormulaColor_775fa92") + value);
             ToolTipService.SetToolTip(button, value);
             button.Click += (_, _) => { formulaColor = value; BuildFormulaColors(); SchedulePreview(); };
             FormulaColors.Children.Add(button);
@@ -389,10 +389,10 @@ public sealed partial class MathInsertView : UserControl, IAsyncDisposable
         try
         {
             var clipboard = Clipboard.GetContent();
-            if (!clipboard.Contains(StandardDataFormats.Text)) { ShowMessage("The clipboard has no text."); return; }
+            if (!clipboard.Contains(StandardDataFormats.Text)) { ShowMessage(AppText.Get("TheClipboardHasNoText_f935043")); return; }
             string text = await clipboard.GetTextAsync();
             if (closed || IsInserting || lifetime.IsCancellationRequested) return;
-            if (text.Length > SourceBox.MaxLength) throw new InvalidOperationException("The expression is limited to 100,000 characters.");
+            if (text.Length > SourceBox.MaxLength) throw new InvalidOperationException(AppText.Get("TheExpressionIsLimitedTo_74799d2"));
             SourceBox.Text = text;
             SourceBox.SelectionStart = text.Length;
             FocusEditor();

@@ -19,9 +19,13 @@ internal static class NativeDocumentActivation
         if (activation?.Kind == ExtendedActivationKind.Protocol && activation.Data is IProtocolActivatedEventArgs protocol)
             candidates.Add(protocol.Uri.AbsoluteUri);
         if (initialLaunch) candidates.AddRange(Environment.GetCommandLineArgs().Skip(1));
+        HashSet<string> paths = new(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> invitations = new(StringComparer.Ordinal);
         return candidates.Select(ExternalOpenTarget.Parse).OfType<ExternalOpenTarget>()
-            .Where(target => target.Kind == ExternalOpenKind.Collaboration || File.Exists(target.Value))
-            .Select(target => target.Value).Distinct(StringComparer.Ordinal).ToArray();
+            .Where(target => target.Kind == ExternalOpenKind.Collaboration
+                ? invitations.Add(target.Value)
+                : File.Exists(target.Value) && paths.Add(target.Value))
+            .Select(target => target.Value).ToArray();
     }
 
     private static string[] SplitCommandLine(string arguments)

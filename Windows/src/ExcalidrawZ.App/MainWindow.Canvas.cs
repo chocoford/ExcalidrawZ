@@ -36,14 +36,20 @@ public sealed partial class MainWindow
                 return;
             case BridgeEvents.CanvasReady:
                 session.IsReady = true;
+                session.SupportsFreehandAutoClose = message.HasCapability(BridgeEvents.SetFreehandAutoClose);
+                if (ReferenceEquals(session, localCanvasSession))
+                    SettingsViewControl.SetFreehandAutoCloseSupported(session.SupportsFreehandAutoClose);
+                ApplyFreehandAutoClose(session);
                 _ = ApplyCanvasFontsAsync();
                 if (session.Room is not null || !ReferenceEquals(activeCanvasSession, session)) return;
                 break;
             case BridgeEvents.DocumentLoaded:
-                if (ReferenceEquals(activeCanvasSession, session)) QueueFeatureTip();
-                HandleDocumentLoaded(message, session);
-                if (ReferenceEquals(activeCanvasSession, session)) UpdateViewerBinding();
-                if (ReferenceEquals(activeCanvasSession, session)) RefreshTrailingSidebarForLoadedDocument();
+                if (HandleDocumentLoaded(message, session) && ReferenceEquals(activeCanvasSession, session))
+                {
+                    QueueFeatureTip();
+                    UpdateViewerBinding();
+                    RefreshTrailingSidebarForLoadedDocument();
+                }
                 return;
             case BridgeEvents.DocumentChanged:
                 HandleDocumentChanged(message, session);
@@ -88,7 +94,7 @@ public sealed partial class MainWindow
                 long loadingGeneration = collaborationLoadingGeneration;
                 ViewModel.IsCanvasReady = true;
                 InvalidatePresentation(delayed: true);
-                ViewModel.StatusText = "Canvas bridge ready";
+                ViewModel.StatusText = AppText.Get("CanvasBridgeReady_b39c8c8");
                 if (startupDocumentPath is null)
                 {
                     CanvasWebView.Opacity = 1;
@@ -109,7 +115,7 @@ public sealed partial class MainWindow
                     }
                     catch (Exception exception)
                     {
-                        ViewModel.StatusText = $"Open failed: {exception.Message}";
+                        ViewModel.StatusText = AppText.Format("OpenFailed_e86bd5f", exception.Message);
                     }
                 }
                 await OpenQueuedExternalFilesAsync();
@@ -186,7 +192,7 @@ public sealed partial class MainWindow
                 string error = message.Payload.TryGetProperty("message", out JsonElement errorMessage)
                     ? errorMessage.GetString() ?? "Canvas reported an error"
                     : "Canvas reported an error";
-                ViewModel.StatusText = $"Canvas error: {error}";
+                ViewModel.StatusText = AppText.Format("CanvasError_87db054", error);
                 break;
         }
     }

@@ -25,8 +25,8 @@ internal static class NativeAuthorizationActivation
     {
         OAuthCallbackUri.ValidateRedirect(callback);
         if (!OAuthCallbackUri.IsNative(callback)) return;
-        string executable = Environment.ProcessPath ?? throw new IOException("The application executable could not be found.");
-        if (!executable.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || !File.Exists(executable)) throw new IOException("Run ExcalidrawZ from its desktop executable to register sign-in callbacks.");
+        string executable = Environment.ProcessPath ?? throw new IOException(AppText.Get("TheApplicationExecutableCouldNot_4b47004"));
+        if (!executable.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || !File.Exists(executable)) throw new IOException(AppText.Get("RunExcalidrawZFromItsDesktop_609b19d"));
         // Registration is per-user and does not require elevation. MSIX builds
         // must declare these same schemes in the package manifest instead.
         if (HasPackageIdentity()) return;

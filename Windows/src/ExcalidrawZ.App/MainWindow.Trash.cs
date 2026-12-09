@@ -1,5 +1,6 @@
 using ExcalidrawZ.App.Views;
 using ExcalidrawZ.App.ViewModels;
+using ExcalidrawZ.Domain.Documents;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -20,18 +21,34 @@ public sealed partial class MainWindow
         });
         trashPage.DeleteRequested += ids => _ = RunTrashActionAsync("Delete permanently", async () =>
         {
-            if (!await ConfirmDestructiveActionAsync(ids.Count == 1 ? "Delete permanently?" : $"Delete {ids.Count} items permanently?", "These items and their history cannot be recovered.", "Delete permanently")) return;
-            foreach (Guid id in ids)
-            {
-                var snapshots = libraryCatalog.HistoryContentIds(id);
-                libraryCatalog.DeleteFromTrash(id); await fileHistoryStore.DeleteDetachedSnapshotsAsync(snapshots);
-            }
+            if (!await ConfirmDestructiveActionAsync(ids.Count == 1 ? AppText.Get("DeletePermanently_c1b15a3") : AppText.Format("DeleteItemsPermanently_e5fe5a0", ids.Count), AppText.Get("TheseItemsAndTheirHistory_c27d149"), AppText.Get("DeletePermanently_280b10c"))) return;
+            DeleteTrashItems(ids);
         });
         trashPage.EmptyRequested += () => _ = RunTrashActionAsync("Empty Trash", async () =>
         {
-            if (!await ConfirmDestructiveActionAsync("Are you sure you want to permanently erase the items in the Trash?", "All items in Recently Deleted will be permanently deleted, including their history.", "Empty Trash")) return;
-            foreach (var item in libraryCatalog.TrashItems()) { var snapshots = libraryCatalog.HistoryContentIds(item.Id); libraryCatalog.DeleteFromTrash(item.Id); await fileHistoryStore.DeleteDetachedSnapshotsAsync(snapshots); }
+            if (!await ConfirmDestructiveActionAsync(AppText.Get("AreYouSureYouWant_87864e4"), AppText.Get("AllItemsInRecentlyDeleted_bf6c0a5"), AppText.Get("EmptyTrash_b85cf08"))) return;
+            DeleteTrashItems(libraryCatalog.TrashItems().Select(item => item.Id));
         });
+    }
+
+    private void DeleteTrashItems(IEnumerable<Guid> ids)
+    {
+        try { foreach (Guid id in ids) libraryCatalog.DeleteFromTrash(id); }
+        finally { QueueTrashHistoryCleanup(); }
+    }
+
+    private void QueueTrashHistoryCleanup()
+    {
+        if (!isDisposed) TrackHistoryTask(ResumeTrashHistoryCleanupAsync());
+    }
+
+    private async Task ResumeTrashHistoryCleanupAsync()
+    {
+        try { await fileHistoryStore.FinishTrashHistoryCleanupAsync(); }
+        catch (Exception exception)
+        {
+            if (!isDisposed) ViewModel.StatusText = $"{AppText.Get("FileDeletedHistoryCouldNot_709b175")} {exception.Message}";
+        }
     }
     private async Task RunTrashActionAsync(string name, Func<Task> action)
     {
@@ -58,8 +75,14 @@ public sealed partial class MainWindow
         var entries = libraryCatalog.TrashItems();
         trashPage.SetItems(entries, item =>
         {
-            string path = libraryCatalog.TrashContentPath(item.Id);
-            return SidebarDocumentItem.FromPath(path, modifiedAt: item.Kind == ExcalidrawZ.Domain.Documents.LibraryItemKind.File ? File.GetLastWriteTimeUtc(path) : item.DeletedAt.UtcDateTime, displayName: item.Name);
+            try
+            {
+                string path = libraryCatalog.TrashContentPath(item.Id);
+                return SidebarDocumentItem.FromPath(path,
+                    modifiedAt: item.Kind == LibraryItemKind.File ? File.GetLastWriteTimeUtc(path) : item.DeletedAt.UtcDateTime,
+                    displayName: item.Name);
+            }
+            catch (FileNotFoundException) { return null; }
         });
         UpdateTrashNavigationItem(entries.Count > 0);
         QueueMissingFileCovers();
@@ -67,7 +90,7 @@ public sealed partial class MainWindow
     }
     private async Task ShowLibraryTrashAsync()
     {
-        if (!await FlushCurrentDocumentAsync("openTrash") || !await FlushPresentationSettingsAsync()) return;
+        if (!await FlushCurrentDocumentAsync() || !await FlushPresentationSettingsAsync()) return;
         if (RefreshTrash()) { MyFilesHeader.IsExpanded = true; ShowPage(MainPage.Trash); }
         else ShowPage(MainPage.Home);
     }

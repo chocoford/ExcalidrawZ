@@ -7,9 +7,8 @@
   HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
   <Grid Padding="24" Background="#181818" RowDefinitions="Auto,*" RowSpacing="16">
     <Grid ColumnDefinitions="*,Auto">
-      <TextBlock Text="All slides" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
-      <Button Grid.Column="1" Width="40" Height="36" Padding="0" Click="CloseButton_Click"
-        ToolTipService.ToolTip="Return to presentation" AutomationProperties.Name="Return to presentation">
+      <TextBlock x:Uid="PresentationOverview_1" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+      <Button x:Uid="PresentationOverview_2" Grid.Column="1" Width="40" Height="36" Padding="0" Click="CloseButton_Click">
         <FontIcon Glyph="&#xE711;" FontSize="16" />
       </Button>
     </Grid>

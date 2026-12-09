@@ -37,11 +37,11 @@ public sealed partial class MainWindow
 
     private async Task<JsonElement> RequestDrawingExportAsync(string context, object payload, CancellationToken token)
     {
-        if (!CanExportDrawing || context != CurrentInsertContext) throw new InvalidOperationException("The drawing has changed. Open Export again.");
+        if (!CanExportDrawing || context != CurrentInsertContext) throw new InvalidOperationException(AppText.Get("TheDrawingHasChangedOpen_afd073c"));
         var message = BridgeMessage.Create(BridgeEvents.RequestExport, payload);
         JsonElement result = await canvasHost!.Client.RequestAsync(message, BridgeEvents.DocumentExport, TimeSpan.FromSeconds(60), token);
         if (!CanExportDrawing || result.GetProperty("contextId").GetString() != context || context != CurrentInsertContext)
-            throw new InvalidOperationException("The drawing has changed. Open Export again.");
+            throw new InvalidOperationException(AppText.Get("TheDrawingHasChangedOpen_afd073c"));
         return result;
     }
 
@@ -49,6 +49,11 @@ public sealed partial class MainWindow
     {
         if (!CanExportDrawing || exportDialog is not null || exportCancellation is not null || isInsertDialogOpen ||
             RootGrid.XamlRoot is not { } xamlRoot || CurrentInsertContext is not { } context) return;
+        if (documentSyncSession.IsDirty && currentDocumentPath is { } source && !File.Exists(source))
+        {
+            if (!await FlushCurrentDocumentAsync(recoverMissing: true) ||
+                !CanExportDrawing || exportDialog is not null || context != CurrentInsertContext) return;
+        }
         using CancellationTokenSource cancellation = new();
         exportCancellation = cancellation;
         double width = Math.Max(280, Math.Min(464, xamlRoot.Size.Width - 64));
@@ -78,13 +83,13 @@ public sealed partial class MainWindow
         {
             if (capturing || cancellation.IsCancellationRequested) return;
             capturing = true;
-            content.SetLoading("Preparing drawing...");
+            content.SetLoading(AppText.Get("PreparingDrawing"));
             try
             {
                 await documentTransitionGate.WaitAsync(cancellation.Token);
                 try
                 {
-                    if (!await FlushCurrentDocumentAsync("export")) throw new IOException("The latest changes could not be saved. Try exporting again.");
+                    if (!await FlushCurrentDocumentAsync()) throw new IOException(AppText.Get("TheLatestChangesCouldNot_4f70ae1"));
                     var reply = await RequestDrawingExportAsync(context, new { contextId = context, format = "snapshot" }, cancellation.Token);
                     snapshot = ExcalidrawDocument.Parse(reply.GetProperty("document").GetRawText()).Root;
                 }
@@ -116,7 +121,7 @@ public sealed partial class MainWindow
                     content.SetReady();
                     return;
                 }
-                content.SetLoading(route == DrawingExportRoute.Pdf ? "Generating PDF..." : "Preparing preview...");
+                content.SetLoading(AppText.Get(route == DrawingExportRoute.Pdf ? "GeneratingPdf" : "PreparingPreview"));
                 // Retain the last preview, but disable export actions as soon as its options become stale.
                 if (route == DrawingExportRoute.Image && debounceImage)
                     await Task.Delay(TimeSpan.FromMilliseconds(300), token);
@@ -140,7 +145,7 @@ public sealed partial class MainWindow
                         {
                             token.ThrowIfCancellationRequested();
                             System.Diagnostics.Debug.WriteLine($"PDF preview failed after generation: {exception}");
-                            content.ShowPdfPreviewFailure("The PDF is ready to save, but its preview could not be displayed.");
+                            content.ShowPdfPreviewFailure(AppText.Get("PdfPreviewUnavailable"));
                         }
                     }
                     else
@@ -155,7 +160,7 @@ public sealed partial class MainWindow
                         preparedBytes = bytes;
                         content.SetReady(image);
                         if (result.TryGetProperty("scaleClamped", out var clamped) && clamped.ValueKind == JsonValueKind.True)
-                            content.ShowMessage("The image scale was reduced to fit the maximum supported image size.", InfoBarSeverity.Warning);
+                            content.ShowMessage(AppText.Get("TheImageScaleWasReduced_70f7f82"), InfoBarSeverity.Warning);
                     }
                 }
                 finally { renderGate.Release(); }
@@ -202,19 +207,19 @@ public sealed partial class MainWindow
             bool reporting = true;
             try
             {
-                FolderPicker picker = new() { SuggestedStartLocation = PickerLocationId.DocumentsLibrary, CommitButtonText = "Export archive" };
+                FolderPicker picker = new() { SuggestedStartLocation = PickerLocationId.DocumentsLibrary, CommitButtonText = AppText.Get("ExportArchive_a7232fd") };
                 picker.FileTypeFilter.Add("*");
                 WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
                 StorageFolder? folder = await picker.PickSingleFolderAsync();
                 if (folder is null) return;
-                if (!await FlushCurrentDocumentAsync("archive") || !await FlushPresentationSettingsAsync()) return;
+                if (!await FlushCurrentDocumentAsync() || !await FlushPresentationSettingsAsync()) return;
                 int lockedCount = 0;
                 foreach (string file in Directory.EnumerateFiles(libraryRootPath, "*.excalidraw", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = System.IO.FileAttributes.ReparsePoint }))
                     if (LockedContentEnvelope.IsLocked(await File.ReadAllBytesAsync(file, cancellation.Token))) lockedCount++;
                 ArchiveExportOptions? options = lockedCount == 0 ? new() : await content.RequestArchiveAccessAsync(lockedCount, async () =>
                 {
-                    if (SavedRecoveryKey() is not { } key) throw new IOException("Enter your recovery key to include locked drawings.");
-                    return await Windows.Security.Credentials.UI.UserConsentVerifierInterop.RequestVerificationForWindowAsync(WinRT.Interop.WindowNative.GetWindowHandle(this), "Unlock drawings for archive export") == Windows.Security.Credentials.UI.UserConsentVerificationResult.Verified ? key : null;
+                    if (SavedRecoveryKey() is not { } key) throw new IOException(AppText.Get("EnterYourRecoveryKeyTo_30e7272"));
+                    return await Windows.Security.Credentials.UI.UserConsentVerifierInterop.RequestVerificationForWindowAsync(WinRT.Interop.WindowNative.GetWindowHandle(this), AppText.Get("UnlockDrawingsForArchiveExport_b6a2ab6")) == Windows.Security.Credentials.UI.UserConsentVerificationResult.Verified ? key : null;
                 }, cancellation.Token);
                 if (options is null) return;
                 options = options with { DisplayName = path => libraryCatalog.Find(path)?.Name ?? (Directory.Exists(path) ? GetGroupDisplayName(path) : Path.GetFileNameWithoutExtension(path)) };
@@ -224,10 +229,10 @@ public sealed partial class MainWindow
                 });
                 ArchiveExportResult result = await LibraryArchiveExporter.ExportAsync(libraryRootPath, folder.Path, options, progress, cancellation.Token);
                 content.SetReady();
-                content.ShowMessage(result.FailedFiles.Count == 0 ? $"Exported {result.Exported} drawings." + (result.SkippedLocked > 0 ? $" Skipped {result.SkippedLocked} locked drawings." : "")
-                    : $"Exported {result.Exported} drawings; {result.FailedFiles.Count} files could not be exported.",
+                content.ShowMessage(result.FailedFiles.Count == 0 ? AppText.Format("ExportedDrawings_7d3e956", result.Exported) + (result.SkippedLocked > 0 ? AppText.Format("SkippedLockedDrawings_ba77ea3", result.SkippedLocked) : "")
+                    : AppText.Format("ExportedDrawingsFilesCouldNot_a5d9404", result.Exported, result.FailedFiles.Count),
                     result.FailedFiles.Count == 0 ? InfoBarSeverity.Success : InfoBarSeverity.Warning);
-                ViewModel.StatusText = $"Archive saved to {result.FolderPath}";
+                ViewModel.StatusText = AppText.Format("ArchiveSavedTo_58fdc06", result.FolderPath);
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
             catch (Exception exception) { if (!cancellation.IsCancellationRequested) content.ShowMessage(exception.Message, InfoBarSeverity.Error); }
@@ -264,10 +269,10 @@ public sealed partial class MainWindow
                     StorageFile? destination = await picker.PickSaveFileAsync();
                     if (destination is null) return;
                     if (currentDocumentPath is { } activePath && string.Equals(activePath, destination.Path, StringComparison.OrdinalIgnoreCase))
-                        throw new IOException("Choose a different file name to keep the original drawing unchanged.");
+                        throw new IOException(AppText.Get("ChooseADifferentFileName_7507188"));
                     await documentStore.WriteAsync(destination.Path, preparedBytes, cancellation.Token);
-                    content.ShowMessage("Saved.");
-                    ViewModel.StatusText = $"Exported {name}";
+                    content.ShowMessage(AppText.Get("Saved"));
+                    ViewModel.StatusText = AppText.Format("Exported_09eeed2", name);
                 }
                 else
                 {
@@ -283,12 +288,12 @@ public sealed partial class MainWindow
                         SetExportShareData(data, file, png, text);
                         Clipboard.SetContent(data);
                         Clipboard.Flush();
-                        content.ShowMessage("Copied.");
+                        content.ShowMessage(AppText.Get("Copied"));
                     }
                     else if (action == DrawingExportAction.Open)
                     {
                         if (!await Windows.System.Launcher.LaunchFileAsync(file))
-                            throw new IOException("Windows could not open the PDF. Save it and choose a PDF app to open it.");
+                            throw new IOException(AppText.Get("WindowsCouldNotOpenThe_769f42f"));
                     }
                     else ShowExportShare(file, png, text);
                 }
@@ -306,7 +311,7 @@ public sealed partial class MainWindow
         {
             if (currentCollaborationRoom is not { } room) return;
             DataPackage data = new(); data.SetText(new ExcalidrawZ.Domain.Collaboration.CollaborationRoomLink(room.RoomId, room.Name).AppInvitationUrl); Clipboard.SetContent(data);
-            content.ShowMessage("Invitation link copied.");
+            content.ShowMessage(AppText.Get("InvitationLinkCopied_332973e"));
         };
         content.ActionRequested += (_, action) => tasks.Add(PerformActionAsync(action));
         dialog.Opened += (_, _) => tasks.Add(CaptureAsync());
@@ -314,7 +319,7 @@ public sealed partial class MainWindow
         dialog.Closed += (_, _) => cancellation.Cancel();
         xamlRoot.Changed += RootChanged;
         try { await dialog.ShowAsync(); }
-        catch (Exception exception) { if (!isDisposed) ViewModel.StatusText = $"Export failed: {exception.Message}"; }
+        catch (Exception exception) { if (!isDisposed) ViewModel.StatusText = AppText.Format("ExportFailed_1385b5e", exception.Message); }
         finally
         {
             xamlRoot.Changed -= RootChanged;

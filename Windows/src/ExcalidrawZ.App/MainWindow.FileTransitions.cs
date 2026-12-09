@@ -152,7 +152,7 @@ public sealed partial class MainWindow
         }
 
         if (!string.Equals(documentSyncSession.LoadedPath, transition.FileId, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("The target drawing has not finished loading.");
+            throw new InvalidOperationException(AppText.Get("TheTargetDrawingHasNot_40c661a"));
 
         // The target has acknowledged its painted scene. Remove the preview in one step.
         CanvasWebView.Opacity = 1;

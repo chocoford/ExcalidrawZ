@@ -251,6 +251,8 @@ public static class BridgeJsonCodec
                 ValidateObjectProperty(message.Payload, "preferences"),
             BridgeEvents.SetDrawingSettings =>
                 ValidateObjectProperty(message.Payload, "settings"),
+            BridgeEvents.SetFreehandAutoClose =>
+                ValidateBooleanProperty(message.Payload, "enabled"),
             BridgeEvents.Search =>
                 ValidateStringProperty(message.Payload, "query") ??
                 ValidateBooleanProperty(message.Payload, "caseSensitive"),

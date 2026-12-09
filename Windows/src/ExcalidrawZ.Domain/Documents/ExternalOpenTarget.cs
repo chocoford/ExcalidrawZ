@@ -7,6 +7,10 @@ public enum ExternalOpenKind { Drawing, Library, Image, Collaboration }
 /// <summary>File and invitation activation only; authentication callbacks have a separate owner.</summary>
 public sealed record ExternalOpenTarget(ExternalOpenKind Kind, string Value)
 {
+    public bool HasSameDestination(ExternalOpenTarget other) => Kind == other.Kind &&
+        string.Equals(Value, other.Value, Kind == ExternalOpenKind.Collaboration
+            ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
+
     public static ExternalOpenTarget? Parse(string value)
     {
         if (string.IsNullOrWhiteSpace(value) || value.Length > 32768) return null;

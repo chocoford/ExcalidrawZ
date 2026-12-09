@@ -55,7 +55,7 @@ public sealed partial class MainWindow
             Process.Start(new ProcessStartInfo(Environment.ProcessPath!) { Arguments = "--canvas-viewer", UseShellExecute = false, WindowStyle = ProcessWindowStyle.Hidden });
             for (int attempt = 0; attempt < 40 && viewerConnection is null; attempt++) { await Task.Delay(250, viewerLifetime.Token); await ConnectViewerAsync(); }
         }
-        if (viewerConnection is null) throw new IOException("The Viewer could not start. Try opening it again.");
+        if (viewerConnection is null) throw new IOException(AppText.Get("TheViewerCouldNotStart_29db9e7"));
         viewerConnection.Send(ViewerMessage.Create("focus", new { focusedAt = DateTime.UtcNow.Ticks }));
         viewerConnection.Send(ViewerMessage.Create("activate", new { }));
     }

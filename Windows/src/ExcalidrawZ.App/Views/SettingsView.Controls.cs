@@ -94,29 +94,29 @@ public sealed partial class SettingsView
     private static RadioButtons AppearanceChoice(string selected, Action<string> changed)
     {
         string[] ids = ["light", "dark", "system"];
-        RadioButtons choice = new() { ItemsSource = new[] { "Light", "Dark", "Automatic" }, MaxColumns = 3, SelectedIndex = Array.IndexOf(ids, selected) };
+        RadioButtons choice = new() { ItemsSource = new[] { AppText.Get("Light"), AppText.Get("Dark"), AppText.Get("Automatic_d461a49") }, MaxColumns = 3, SelectedIndex = Array.IndexOf(ids, selected) };
         choice.SelectionChanged += (_, _) => { if (choice.SelectedIndex >= 0) changed(ids[choice.SelectedIndex]); };
         return choice;
     }
 
     private void BuildGeneral()
     {
-        var appearance = Section("Appearance");
-        Row(appearance, "App appearance", "", AppearanceChoice(Preferences.AppTheme, value =>
+        var appearance = Section(AppText.Get("Appearance"));
+        Row(appearance, AppText.Get("AppAppearance_46821f0"), "", AppearanceChoice(Preferences.AppTheme, value =>
         {
             Preferences.AppTheme = value;
             SavePreferences();
         }));
-        Row(appearance, "Excalidraw appearance", "", AppearanceChoice(Preferences.CanvasTheme, value =>
+        Row(appearance, AppText.Get("ExcalidrawAppearance_7970450"), "", AppearanceChoice(Preferences.CanvasTheme, value =>
         {
             Preferences.CanvasTheme = value;
             SavePreferences();
         }));
 
-        var shortcuts = Section("Keyboard shortcuts");
+        var shortcuts = Section(AppText.Get("KeyboardShortcuts_e9bef0b"));
         string ShortcutLabel()
         {
-            if (!Preferences.AnnotationShortcutEnabled) return "Record shortcut";
+            if (!Preferences.AnnotationShortcutEnabled) return AppText.Get("RecordShortcut_8cb3da9");
             List<string> parts = []; uint flags = Preferences.AnnotationShortcutModifiers;
             if ((flags & 2) != 0) parts.Add("Ctrl"); if ((flags & 1) != 0) parts.Add("Alt"); if ((flags & 4) != 0) parts.Add("Shift"); if ((flags & 8) != 0) parts.Add("Win");
             parts.Add(((Windows.System.VirtualKey)Preferences.AnnotationShortcutKey).ToString()); return string.Join(" + ", parts);
@@ -124,24 +124,24 @@ public sealed partial class SettingsView
         StackPanel shortcut = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
         Button recordShortcut = new() { Content = ShortcutLabel() };
         recordShortcut.Click += async (_, _) => { if (RecordAnnotationShortcut is { } record) { await record(); recordShortcut.Content = ShortcutLabel(); } };
-        shortcut.Children.Add(recordShortcut); shortcut.Children.Add(IconCommand("Disable screen annotation shortcut", "\uE711", () => { Preferences.AnnotationShortcutEnabled = false; SavePreferences(); recordShortcut.Content = ShortcutLabel(); }));
-        Row(shortcuts, "Screen annotation", "", shortcut);
+        shortcut.Children.Add(recordShortcut); shortcut.Children.Add(IconCommand(AppText.Get("DisableScreenAnnotationShortcut_748d100"), "\uE711", () => { Preferences.AnnotationShortcutEnabled = false; SavePreferences(); recordShortcut.Content = ShortcutLabel(); }));
+        Row(shortcuts, AppText.Get("ScreenAnnotation_9582e24"), "", shortcut);
         var folders = Section("");
-        Row(folders, "Folder structure", "", Choice([("disclosure", "Disclosure groups"), ("tree", "Tree structure")], Preferences.FolderStructure, value => { Preferences.FolderStructure = value; SavePreferences(); }));
+        Row(folders, AppText.Get("FolderStructure_4dee0b3"), "", Choice([("disclosure", AppText.Get("DisclosureGroups_3ee330d")), ("tree", AppText.Get("TreeStructure_4a7fa41"))], Preferences.FolderStructure, value => { Preferences.FolderStructure = value; SavePreferences(); }));
         folders.Children.Add(new FolderStructurePreview());
-        var help = Section("Help");
+        var help = Section(AppText.Get("MenuHelp"));
         ToggleSwitch tips = new() { IsOn = Preferences.FeatureTipsEnabled };
         tips.Toggled += (_, _) => { Preferences.FeatureTipsEnabled = tips.IsOn; SavePreferences(); };
         StackPanel tipActions = new() { Orientation = Orientation.Horizontal, Spacing = 8 }; tipActions.Children.Add(tips);
-        tipActions.Children.Add(Command("Reset tips", () => { Preferences.DismissedFeatureTips = []; SavePreferences(); }, "\uE777"));
-        Row(help, "Feature tips", "Show contextual tips while working on a drawing.", tipActions);
-        var updates = Section("Updates");
-        Row(updates, "Automatically check for updates", "Automatic updates are not available in this Windows build.",
+        tipActions.Children.Add(Command(AppText.Get("ResetTips_00c83b5"), () => { Preferences.DismissedFeatureTips = []; SavePreferences(); }, "\uE777"));
+        Row(help, AppText.Get("FeatureTips_fad197a"), AppText.Get("ShowContextualTipsWhileWorking_537c821"), tipActions);
+        var updates = Section(AppText.Get("Updates_22e2bad"));
+        Row(updates, AppText.Get("AutomaticallyCheckForUpdates_409e6a1"), AppText.Get("AutomaticUpdatesAreNotAvailable_7b7504a"),
             DisabledToggle());
-        Row(updates, "Check for updates", "", Command("Check for updates", null, "\uE72C"));
-        var library = Section("My Files");
+        Row(updates, AppText.Get("CheckForUpdates_f26f327"), "", Command(AppText.Get("CheckForUpdates_f26f327"), null, "\uE72C"));
+        var library = Section(AppText.Get("MyFiles_a1acced"));
         StackPanel syncControls = new() { Orientation = Orientation.Horizontal, Spacing = 8 }; syncControls.Children.Add(DisabledToggle());
-        syncControls.Children.Add(Command("Choose provider", () => CloudSyncRequested?.Invoke(this, EventArgs.Empty), "\uE753"));
-        Row(library, "Cloud sync", "Coming soon. Your files are stored on this device.", syncControls);
+        syncControls.Children.Add(Command(AppText.Get("ChooseProvider_c95521b"), () => CloudSyncRequested?.Invoke(this, EventArgs.Empty), "\uE753"));
+        Row(library, AppText.Get("CloudSync_b656469"), AppText.Get("ComingSoonYourFilesAre_b8a1a74"), syncControls);
     }
 }

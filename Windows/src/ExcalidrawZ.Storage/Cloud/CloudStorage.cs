@@ -18,11 +18,22 @@ public sealed record CloudConnection(string Id, string Provider, string DisplayN
         return folderName == "root" || string.IsNullOrWhiteSpace(folderName) ? providerName : folderName;
     }
 }
-public sealed record CloudTokens(string AccessToken, string? RefreshToken, DateTimeOffset ExpiresAt);
+public sealed record CloudTokens(string AccessToken, string? RefreshToken, DateTimeOffset ExpiresAt,
+    string? ProviderAccountId = null)
+{
+    public CloudTokens? AcceptReconnect(CloudTokens candidate) =>
+        !string.IsNullOrWhiteSpace(ProviderAccountId) &&
+        string.Equals(ProviderAccountId, candidate.ProviderAccountId, StringComparison.Ordinal)
+            ? candidate with { RefreshToken = candidate.RefreshToken ?? RefreshToken }
+            : null;
+}
 public sealed class CloudConflictException() : IOException("The cloud drawing changed. Refresh before saving to keep both versions.");
 
 public interface ICloudStorageProvider
 {
+    bool HasStableItemIds => true;
+    string RelocateDescendantId(string itemId, string originalFolderId, string renamedFolderId) => itemId;
+
     Task<IReadOnlyList<CloudItem>> ListAsync(string folderId, CancellationToken token = default);
     Task<byte[]> DownloadAsync(CloudItem item, CancellationToken token = default);
     Task<CloudItem> UploadAsync(string folderId, string name, byte[] bytes, CloudItem? existing = null, CancellationToken token = default);
@@ -52,6 +63,25 @@ public sealed class CloudConnectionStore(string path, IAtomicDocumentStore write
 
 internal static class CloudResponse
 {
+    internal static string ReadAccountId(JsonElement response, string propertyName) =>
+        response.TryGetProperty(propertyName, out JsonElement value) &&
+        value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString())
+            ? value.GetString()!
+            : throw new InvalidDataException("The cloud service did not return an account identifier.");
+
+    internal static async Task<byte[]> DownloadAsync(TimeSpan timeout,
+        Func<CancellationToken, Task<byte[]>> transfer, CancellationToken token)
+    {
+        if (timeout == Timeout.InfiniteTimeSpan) timeout = TimeSpan.FromSeconds(60);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(timeout);
+        try { return await transfer(deadline.Token).ConfigureAwait(false); }
+        catch (OperationCanceledException exception) when (!token.IsCancellationRequested && deadline.IsCancellationRequested)
+        {
+            throw new TimeoutException("The cloud drawing download timed out. Try again.", exception);
+        }
+    }
+
     public static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken token)
     {
         if (response.StatusCode is HttpStatusCode.PreconditionFailed or HttpStatusCode.Conflict) throw new CloudConflictException();

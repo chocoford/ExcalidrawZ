@@ -6,6 +6,12 @@ namespace ExcalidrawZ.Storage.Cloud;
 
 public sealed class DropboxProvider(HttpClient client, Func<CancellationToken, Task<string>> accessToken) : ICloudStorageProvider
 {
+    public async Task<string> GetAccountIdAsync(CancellationToken token = default)
+    {
+        using var response = await JsonAsync("users/get_current_account", null, token);
+        return CloudResponse.ReadAccountId(response.RootElement, "account_id");
+    }
+
     public async Task<IReadOnlyList<CloudItem>> ListAsync(string folderId, CancellationToken token = default)
     {
         List<CloudItem> items = []; string path = "files/list_folder";
@@ -20,7 +26,14 @@ public sealed class DropboxProvider(HttpClient client, Func<CancellationToken, T
         }
     }
 
-    public async Task<byte[]> DownloadAsync(CloudItem item, CancellationToken token = default)
+    public Task<byte[]> DownloadAsync(CloudItem item, CancellationToken token = default)
+    {
+        TimeSpan maximum = TimeSpan.FromSeconds(25);
+        TimeSpan timeout = client.Timeout == Timeout.InfiniteTimeSpan || client.Timeout > maximum ? maximum : client.Timeout;
+        return CloudResponse.DownloadAsync(timeout, deadline => DownloadCoreAsync(item, deadline), token);
+    }
+
+    private async Task<byte[]> DownloadCoreAsync(CloudItem item, CancellationToken token)
     {
         using var request = await RequestAsync("https://content.dropboxapi.com/2/files/download", token);
         request.Headers.Add("Dropbox-API-Arg", JsonSerializer.Serialize(new { path = item.Id }));
@@ -70,7 +83,7 @@ public sealed class DropboxProvider(HttpClient client, Func<CancellationToken, T
         var request = new HttpMethod("POST"); var message = new HttpRequestMessage(request, url);
         message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await accessToken(token)); return message;
     }
-    private async Task<JsonDocument> JsonAsync(string path, object argument, CancellationToken token)
+    private async Task<JsonDocument> JsonAsync(string path, object? argument, CancellationToken token)
     {
         using var request = await RequestAsync("https://api.dropboxapi.com/2/" + path, token); request.Content = JsonContent.Create(argument);
         using var response = await client.SendAsync(request, token); await CloudResponse.EnsureSuccessAsync(response, token);

@@ -21,6 +21,12 @@ public sealed record BridgeMessage
     [JsonPropertyName("payload")]
     public required JsonElement Payload { get; init; }
 
+    public bool HasCapability(string capability) =>
+        Payload.ValueKind == JsonValueKind.Object &&
+        Payload.TryGetProperty("capabilities", out JsonElement capabilities) &&
+        capabilities.ValueKind == JsonValueKind.Array &&
+        capabilities.EnumerateArray().Any(value => value.ValueKind == JsonValueKind.String && value.ValueEquals(capability));
+
     public static BridgeMessage Create(
         string eventName,
         object payload,

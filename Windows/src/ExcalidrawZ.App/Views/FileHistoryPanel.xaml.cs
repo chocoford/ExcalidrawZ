@@ -46,7 +46,7 @@ public sealed partial class FileHistoryPanel : UserControl
         ErrorBar.IsOpen = false;
         LoadingRing.IsActive = false;
         LoadingRing.Visibility = Visibility.Collapsed;
-        EmptyText.Text = hasFile ? "No checkpoints yet" : "Open a drawing to view its history";
+        EmptyText.Text = hasFile ? AppText.Get("NoCheckpointsYet_9777947") : AppText.Get("OpenADrawingToView_a0b20b1");
         EmptyState.Visibility = checkpoints.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         HistoryList.Visibility = checkpoints.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }

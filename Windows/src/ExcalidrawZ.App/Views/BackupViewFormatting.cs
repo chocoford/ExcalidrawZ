@@ -8,7 +8,7 @@ namespace ExcalidrawZ.App.Views;
 internal static class BackupViewFormatting
 {
     internal static FontIcon Icon(Symbol symbol, double size) => new() { Glyph = char.ConvertFromUtf32((int)symbol), FontSize = size };
-    internal static string Files(int count) => count == 1 ? "1 file" : $"{count:N0} files";
+    internal static string Files(int count) => AppText.Format("BackupFileCount", count);
     internal static string Size(long bytes) => bytes switch
     {
         < 1024 => $"{bytes:N0} B", < 1024 * 1024 => $"{bytes / 1024d:0.#} KB",
@@ -16,7 +16,7 @@ internal static class BackupViewFormatting
     };
     internal static string Date(DateTimeOffset date) => date.ToLocalTime().ToString("D", CultureInfo.CurrentCulture);
     internal static string Time(DateTimeOffset date) => date.ToLocalTime().ToString("t", CultureInfo.CurrentCulture);
-    internal static string Day(DateTimeOffset date) => date.LocalDateTime.Date == DateTime.Today ? "Today" : date.LocalDateTime.Date == DateTime.Today.AddDays(-1) ? "Yesterday" : date.ToLocalTime().ToString("d", CultureInfo.CurrentCulture);
+    internal static string Day(DateTimeOffset date) => date.LocalDateTime.Date == DateTime.Today ? AppText.Get("Today_2b065c7") : date.LocalDateTime.Date == DateTime.Today.AddDays(-1) ? AppText.Get("Yesterday_5661812") : date.ToLocalTime().ToString("d", CultureInfo.CurrentCulture);
     internal static TextBlock Title(string text, double size = 20) => new() { Text = text, FontSize = size, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
     internal static StackPanel Label(string title, string subtitle)
     {

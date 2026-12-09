@@ -12,7 +12,7 @@ internal static class ExternalImageDocument
 {
     internal static async Task<ExcalidrawDocument> ReadAsync(string path, CancellationToken token = default)
     {
-        if (new FileInfo(path).Length > 32 * 1024 * 1024) throw new IOException("Choose an image no larger than 32 MB.");
+        if (new FileInfo(path).Length > 32 * 1024 * 1024) throw new IOException(AppText.Get("ChooseAnImageNoLarger_8bb24a4"));
         byte[] bytes = await File.ReadAllBytesAsync(path, token);
         string extension = Path.GetExtension(path).ToLowerInvariant();
         if (DrawingSceneImporter.ReadEmbeddedImage(bytes, extension) is { } embedded) return embedded;

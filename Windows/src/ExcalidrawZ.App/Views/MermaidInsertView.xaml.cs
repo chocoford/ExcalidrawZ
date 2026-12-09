@@ -76,7 +76,7 @@ public sealed partial class MermaidInsertView : UserControl, IAsyncDisposable
         PreviewRing.IsActive = render;
         PreviewRing.Visibility = render ? Visibility.Visible : Visibility.Collapsed;
         PreviewStatus.Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 102, 102, 102));
-        PreviewStatus.Text = render ? "Preparing preview..." : "Enter a Mermaid definition to see a preview.";
+        PreviewStatus.Text = render ? AppText.Get("PreparingPreview") : AppText.Get("EnterAMermaidDefinitionTo_660c65e");
         UpdateButtons();
         if (render) debounce.Start();
     }
@@ -155,7 +155,7 @@ public sealed partial class MermaidInsertView : UserControl, IAsyncDisposable
         {
             canRetry = exception is not TimeoutException;
             ShowMessage(canRetry ? exception.Message
-                : "The canvas has not confirmed the insertion. Close this sheet and check the canvas before trying again.", InfoBarSeverity.Error);
+                : AppText.Get("TheCanvasHasNotConfirmed_c6ba6b5"), InfoBarSeverity.Error);
         }
         finally
         {
@@ -172,13 +172,13 @@ public sealed partial class MermaidInsertView : UserControl, IAsyncDisposable
             var clipboard = Clipboard.GetContent();
             if (!clipboard.Contains(StandardDataFormats.Text))
             {
-                ShowMessage("The clipboard has no text.", InfoBarSeverity.Informational);
+                ShowMessage(AppText.Get("TheClipboardHasNoText_f935043"), InfoBarSeverity.Informational);
                 return;
             }
             string text = await clipboard.GetTextAsync();
             if (closed || IsInserting || lifetime.IsCancellationRequested) return;
             if (text.Length > SourceBox.MaxLength)
-                throw new InvalidOperationException("Use a Mermaid definition of at most 100,000 characters.");
+                throw new InvalidOperationException(AppText.Get("UseAMermaidDefinitionOf_2dfdc47"));
             SourceBox.Text = text;
             SourceBox.SelectionStart = text.Length;
             SourceBox.Focus(FocusState.Keyboard);
