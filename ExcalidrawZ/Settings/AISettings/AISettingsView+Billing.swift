@@ -120,9 +120,6 @@ extension AISettingsView {
             .disabled(inferenceBilling.isBusy)
         }
         .frame(maxWidth: .infinity)
-        .sheet(item: $byokConnectionSheet) { sheet in
-            AIInferenceConnectionEditor(billing: inferenceBilling, profileID: sheet.profileID)
-        }
     }
 
     private func byokConnectionRow(_ profile: AIInferenceConnectionProfile) -> some View {
