@@ -35,6 +35,7 @@ struct GeneralSettingsView: View {
     @Environment(AppPreference.self) var appPreference
     
     @AppStorage("DisableCloudSync") var isICloudDisabled: Bool = false
+    @AppStorage(AppPreference.showMyFilesInSidebarKey) private var showMyFilesInSidebar = true
     
     @AppStorage("FolderStructureStyle") var folderStructStyle: FolderStructureStyle = .disclosureGroup
     
@@ -96,13 +97,26 @@ struct GeneralSettingsView: View {
         }
 #endif
         
+        Section {
+            Toggle(
+                .localizable(.settingsGeneralShowMyFiles),
+                isOn: Binding {
+                    showMyFilesInSidebar
+                } set: {
+                    AppPreference.setShowsMyFiles($0)
+                }
+            )
+        } footer: {
+            Text(localizable: .settingsGeneralShowMyFilesHint)
+        }
+
         // Folder structure UI
         Section {
             folderStructureStyleSettingCell()
         } footer: {
             folderStructurePreviewFooter()
         }
-        
+
 #if DEBUG
         Section {
             let containerShape = RoundedRectangle(cornerRadius: 8)
@@ -202,7 +216,7 @@ struct GeneralSettingsView: View {
         } header: {
             Text(localizable: .settingsICloudTitle)
         }
-        
+
         Section {} footer: {
             AsyncButton {
                 try await PersistenceController.shared.refreshIndices()

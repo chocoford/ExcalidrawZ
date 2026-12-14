@@ -22,6 +22,7 @@ struct GroupListView: View {
     @Environment(\.searchExcalidrawAction) private var searchExcalidraw
 
     @Environment(FileState.self) var fileState
+    @AppStorage(AppPreference.showMyFilesInSidebarKey) private var showMyFilesInSidebar = true
     
     init(sortField: ExcalidrawFileSortField) {
         self.sortField = sortField
@@ -114,14 +115,16 @@ struct GroupListView: View {
                                     Divider()
                                 }
                             
-                                // App-managed files, optionally synchronized through iCloud.
-                                DatabaseGroupsListView(sortField: sortField, fileState: fileState)
-                                    .modifier(
-                                        ContentHeaderCreateButtonModifier(
-                                            groupType: .group,
-                                            title: .localizable(.sidebarGroupListSectionHeaderMyFiles)
+                                if showMyFilesInSidebar {
+                                    // App-managed files, optionally synchronized through iCloud.
+                                    DatabaseGroupsListView(sortField: sortField, fileState: fileState)
+                                        .modifier(
+                                            ContentHeaderCreateButtonModifier(
+                                                groupType: .group,
+                                                title: .localizable(.sidebarGroupListSectionHeaderMyFiles)
+                                            )
                                         )
-                                    )
+                                }
 
                                 LinkedStorageSidebarSection()
                             }
@@ -378,7 +381,11 @@ fileprivate struct ContentHeaderCreateButtonModifier: ViewModifier {
     
     func body(content: Content) -> some View {
         VStack(spacing: 0) {
-            header()
+            if groupType == .group {
+                header().modifier(MyFilesHideMenuModifier())
+            } else {
+                header()
+            }
             content
         }
         .contentShape(Rectangle())
@@ -441,6 +448,28 @@ fileprivate struct ContentHeaderCreateButtonModifier: ViewModifier {
 
     }
     
+}
+
+struct MyFilesHideMenuModifier: ViewModifier {
+    @State private var confirmsHidingMyFiles = false
+
+    func body(content: Content) -> some View {
+        content
+            .contentShape(Rectangle())
+            .contextMenu {
+                Button(.localizable(.myFilesHideAction), systemImage: "eye.slash") {
+                    confirmsHidingMyFiles = true
+                }
+            }
+            .alert(String(localizable: .myFilesHideTitle), isPresented: $confirmsHidingMyFiles) {
+                Button(.localizable(.generalButtonCancel), role: .cancel) {}
+                Button(.localizable(.myFilesHideAction)) {
+                    AppPreference.setShowsMyFiles(false)
+                }
+            } message: {
+                Text(localizable: .myFilesHideMessage)
+            }
+    }
 }
 
 struct ImportLocalFolderModifier: ViewModifier {

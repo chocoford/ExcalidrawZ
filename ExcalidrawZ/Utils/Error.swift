@@ -70,11 +70,14 @@ enum AppError: LocalizedError, Equatable {
 
 enum StateError: LocalizedError, Equatable {
     case currentGroupNil
+    case myFilesHidden
     
     var errorDescription: String? {
         switch self {
             case .currentGroupNil:
                 return "Current group is nil."
+            case .myFilesHidden:
+                return String(localizable: .myFilesHiddenError)
         }
     }
 }

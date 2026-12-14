@@ -30,6 +30,7 @@ struct ArchiveRoomModifier: ViewModifier {
 struct ArchiveRoomSheetView: View {
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(AppPreference.showMyFilesInSidebarKey) private var showsMyFiles = true
     @Environment(\.alertToast) private var alertToast
     
     @Environment(FileState.self) private var fileState
@@ -70,7 +71,7 @@ struct ArchiveRoomSheetView: View {
                         .frame(width: 60)
                 }
                 .modernButtonStyle(style: .glassProminent)
-                .disabled(fileState.currentActiveGroup == nil)
+                .disabled(fileState.currentActiveGroup == nil || (!showsMyFiles && fileState.linkedDrawingDestination == nil))
             }
             .modernButtonStyle(shape: .capsule)
         }
@@ -86,6 +87,7 @@ struct ArchiveRoomSheetView: View {
 
                 switch activeGroup {
                     case .group(let group):
+                        guard AppPreference.showsMyFiles else { return }
                         let groupID = group.objectID
                         result = try await PersistenceController.shared.collaborationFileRepository.archiveToGroup(
                             collaborationFileObjectID: fileID,

@@ -79,6 +79,7 @@ struct SearchableModifier: ViewModifier {
 struct SearchResultsProvider: View {
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.alertToast) private var alertToast
+    @AppStorage(AppPreference.showMyFilesInSidebarKey) private var showsMyFiles = true
     
     var searchText: String
     var content: ([FileState.ActiveFile]) -> AnyView
@@ -98,7 +99,8 @@ struct SearchResultsProvider: View {
     @State private var isSearching = false
     
     var body: some View {
-        content(searchResults)
+        content(searchResults.filter { showsMyFiles || !$0.isInMyFiles })
+            .onChange(of: showsMyFiles) { _, _ in fetchFiles() }
             .onReceive(NotificationCenter.default.publisher(for: .linkedFolderContentsDidChange)) { _ in fetchFiles() }
             .onChange(of: searchText, initial: true, throttle: 0.5, latest: true) { newValue in
                 fetchFiles()
@@ -117,7 +119,7 @@ struct SearchResultsProvider: View {
                     if !searchText.isEmpty {
                         fileFetchRequest.predicate = NSPredicate(format: "name contains %@", searchText)
                     }
-                    let searchFiles = try viewContext.fetch(fileFetchRequest)
+                    let searchFiles = try showsMyFiles ? viewContext.fetch(fileFetchRequest) : []
                     
                     let collaborationFilesFetchRequest = NSFetchRequest<CollaborationFile>(entityName: "CollaborationFile")
                     if !searchText.isEmpty {
@@ -148,6 +150,7 @@ struct SearchResultsProvider: View {
 struct SerachContent: View {
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.alertToast) private var alertToast
+    @AppStorage(AppPreference.showMyFilesInSidebarKey) private var showsMyFiles = true
     
     @Environment(Store.self) private var store
     @Environment(FileState.self) private var fileState
@@ -173,7 +176,8 @@ struct SerachContent: View {
     
     @State private var searchText = ""
     
-    @State private var searchFiles: [File] = []
+    @State private var matchedMyFiles: [File] = []
+    private var searchFiles: [File] { showsMyFiles ? matchedMyFiles : [] }
     @State private var searchFilesPath: [String] = []
     @State private var searchCollaborationFiles: [CollaborationFile] = []
     @State private var searchLocalFiles: [URL] = []
@@ -255,7 +259,11 @@ struct SerachContent: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .linkedFolderContentsDidChange)) { _ in fetchFiles() }
-        .onChange(of: searchText, initial: true, throttle: 0.5, latest: true) { newValue in
+        .onChange(of: searchText, initial: true, throttle: 0.5, latest: true) { _ in
+            fetchFiles()
+        }
+        .onChange(of: showsMyFiles) { _, _ in
+            selectionIndex = nil
             fetchFiles()
         }
 #if canImport(AppKit)
@@ -441,7 +449,7 @@ struct SerachContent: View {
                     if !searchText.isEmpty {
                         fileFetchRequest.predicate = NSPredicate(format: "name contains %@", searchText)
                     }
-                    let searchFiles = try viewContext.fetch(fileFetchRequest)
+                    let searchFiles = try showsMyFiles ? viewContext.fetch(fileFetchRequest) : []
                     
                     let collaborationFilesFetchRequest = NSFetchRequest<CollaborationFile>(entityName: "CollaborationFile")
                     if !searchText.isEmpty {
@@ -449,7 +457,7 @@ struct SerachContent: View {
                     }
                     let searchCollaborationFiles = try viewContext.fetch(collaborationFilesFetchRequest)
                     
-                    self.searchFiles = searchFiles
+                    self.matchedMyFiles = searchFiles
                     self.searchLocalFiles = searchLocalFiles
                     self.searchCollaborationFiles = searchCollaborationFiles
                     

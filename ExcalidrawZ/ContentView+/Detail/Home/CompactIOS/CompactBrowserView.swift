@@ -109,7 +109,7 @@ struct CompactBrowserContentView<HomeGroup: ExcalidrawGroup>: View {
         .navigationBarBackButtonHidden(fileState.currentActiveFile != nil)
         .onAppear {
             if let group = group as? Group {
-                fileState.currentActiveGroup = .group(group)
+                fileState.setActiveGroupIfNeeded(.group(group))
             } else if let folder = group as? LocalFolder {
                 fileState.currentActiveGroup = .localFolder(folder)
             }

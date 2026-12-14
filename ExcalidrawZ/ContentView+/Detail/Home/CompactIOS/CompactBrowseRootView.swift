@@ -48,6 +48,7 @@ struct CompactBrowseRootView: View {
         }
     }
     
+    @AppStorage(AppPreference.showMyFilesInSidebarKey) private var showsMyFiles = true
     @State private var isICloudSectionExpanded = true
     @State private var isLocalSectionExpanded = true
 
@@ -67,42 +68,44 @@ struct CompactBrowseRootView: View {
                 }
             }
 
-            // iCloud Section
-            expandableSection(isExpanded: $isICloudSectionExpanded) {
-                ForEach(displayedGroups) { group in
-                    NavigationLink(value: group.objectID) {
-                        Label {
-                            Text(group.name ?? String(localizable: .generalUntitled))
-                        } icon: {
-                            if group.groupType == .trash {
-                                Image(systemSymbol: .trash)
-                                    .foregroundStyle(.red)
-                            } else {
-                                Image(systemSymbol: .folderFill)
-                                    .foregroundStyle(.blue)
-                            }
+            if showsMyFiles {
+                expandableSection(isExpanded: $isICloudSectionExpanded) {
+                    ForEach(displayedGroups) { group in
+                        NavigationLink(value: group.objectID) {
+                            Label {
+                                Text(group.name ?? String(localizable: .generalUntitled))
+                            } icon: {
+                                if group.groupType == .trash {
+                                    Image(systemSymbol: .trash)
+                                        .foregroundStyle(.red)
+                                } else {
+                                    Image(systemSymbol: .folderFill)
+                                        .foregroundStyle(.blue)
+                                }
 
-                        }
-                    }
-                    .modifier(
-                        GroupContextMenuViewModifier(
-                            group: group,
-                            canExpand: false,
-                            showsSwipeActions: true,
-                            onRequestDelete: {
-                                groupPendingDeletionID = group.objectID
                             }
+                        }
+                        .modifier(
+                            GroupContextMenuViewModifier(
+                                group: group,
+                                canExpand: false,
+                                showsSwipeActions: true,
+                                onRequestDelete: {
+                                    groupPendingDeletionID = group.objectID
+                                }
+                            )
                         )
-                    )
-                    .modifier(
-                        GroupDeletionConfirmationModifier(
-                            group: group,
-                            selectedGroupObjectID: $groupPendingDeletionID
+                        .modifier(
+                            GroupDeletionConfirmationModifier(
+                                group: group,
+                                selectedGroupObjectID: $groupPendingDeletionID
+                            )
                         )
-                    )
+                    }
+                } header: {
+                    Text(localizable: .sidebarGroupListSectionHeaderMyFiles)
+                        .modifier(MyFilesHideMenuModifier())
                 }
-            } header: {
-                Text("iCloud")
             }
 
             // Linked Storage Section
@@ -245,12 +248,14 @@ struct CompactBrowseRootView: View {
         
         ToolbarItemGroup(placement: .automatic) {
             LinkedStorageAddMenu {
-                Button {
-                    isCreateGroupDialogPresented.toggle()
-                } label: {
-                    Label(.localizable(.fileHomeButtonCreateNewGroup), systemSymbol: .plusCircleFill)
+                if showsMyFiles {
+                    Button {
+                        isCreateGroupDialogPresented.toggle()
+                    } label: {
+                        Label(.localizable(.fileHomeButtonCreateNewGroup), systemSymbol: .plusCircleFill)
+                    }
+                    .labelStyle(.titleAndIcon)
                 }
-                .labelStyle(.titleAndIcon)
             } label: { isLoading in
                 if isLoading {
                     ProgressView()
@@ -331,6 +336,7 @@ private struct TemporaryFileBrowseRow: View {
 }
 
 struct CompactBrowserDestinationView: View {
+    @AppStorage(AppPreference.showMyFilesInSidebarKey) private var showsMyFiles = true
     @Environment(\.dismiss) private var dismiss
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.editMode) private var editMode
@@ -348,7 +354,9 @@ struct CompactBrowserDestinationView: View {
     @State private var isCreateGroupDialogPresented = false
     
     var body: some View {
-        if #available(iOS 18.0, *) {
+        if !showsMyFiles, objectID.entity.name == "Group" {
+            Color.clear.task { dismiss() }
+        } else if #available(iOS 18.0, *) {
             content()
         } else {
             content()
