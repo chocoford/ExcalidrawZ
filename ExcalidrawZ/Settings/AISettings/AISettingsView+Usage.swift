@@ -180,10 +180,12 @@ extension AISettingsView {
                         .font(.title2.weight(.semibold))
                         .foregroundStyle(.primary)
 
-                    Text(localizable: .settingsAISubtitle)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if displayedServiceSettings != .mcp {
+                        Text(localizable: .settingsAISubtitle)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
         }

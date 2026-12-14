@@ -254,6 +254,7 @@ struct AIChatView: View {
             return
         }
         withAnimation(.easeInOut(duration: 0.25)) {
+            ExcalidrawZMCPServerController.shared.setEnabled(false)
             prefs.isAIEnabled = true
             hasDismissedWelcome = true
             isShowingWelcomeManually = false

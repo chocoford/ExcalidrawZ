@@ -1598,7 +1598,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "None"
+            "value": "Off"
           }
         },
         "zh-Hans": {
@@ -76350,6 +76350,167 @@
         }
       }
     },
+    "mcpConsentAgreement": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I understand what connected MCP clients can access."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我了解已连接的 MCP 客户端可以访问哪些内容。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我了解已連線的 MCP 用戶端可以存取哪些內容。"
+          }
+        }
+      }
+    },
+    "mcpConsentClientData": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A connected client may send the content it receives to its AI provider. Check the client’s privacy policy for how it handles that content."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已连接的客户端可能会把收到的内容发送给它使用的 AI 服务商。请查看该客户端的隐私政策，了解它如何处理这些内容。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已連線的用戶端可能會將收到的內容傳送給它使用的 AI 服務供應商。請查看該用戶端的隱私權政策，了解它如何處理這些內容。"
+          }
+        }
+      }
+    },
+    "mcpConsentEnableOptimized": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable Optimized MCP"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启用优化 MCP"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "啟用優化 MCP"
+          }
+        }
+      }
+    },
+    "mcpConsentEnableServer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable MCP Server"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启用 MCP 服务器"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "啟用 MCP 伺服器"
+          }
+        }
+      }
+    },
+    "mcpConsentLocalConnection": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ExcalidrawZ runs the MCP server on your Mac. Clients that connect to it can create drawings and use its canvas tools."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ExcalidrawZ 在你的 Mac 上运行 MCP 服务器。连接后的客户端可以创建绘图并使用画布工具。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ExcalidrawZ 在你的 Mac 上執行 MCP 伺服器。連線後的用戶端可以建立繪圖並使用畫布工具。"
+          }
+        }
+      }
+    },
+    "mcpConsentOptimizedAccess": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optimized MCP lets connected clients list available files. Where drawing access is allowed, clients can also read and edit drawings, use file history, and export drawings."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "优化 MCP 允许已连接的客户端列出可用文件。对于允许访问的绘图，客户端还可以读取、编辑、查看历史记录和导出。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "優化 MCP 允許已連線的用戶端列出可用檔案。對於允許存取的繪圖，用戶端還可以讀取、編輯、查看版本記錄和匯出。"
+          }
+        }
+      }
+    },
+    "mcpConsentSwitchMode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switching to MCP turns off the built-in AI chat."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换到 MCP 会关闭内置 AI 聊天。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切換至 MCP 會關閉內建 AI 聊天。"
+          }
+        }
+      }
+    },
     "mcpGeneratedFileName": {
       "extractionState": "manual",
       "localizations": {
@@ -95114,6 +95275,119 @@
         }
       }
     },
+    "settingsAIInformationBYOKDirectDataMessage": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تُرسَل رسائلك ومرفقاتك ومحتوى لوحة الرسم ذي الصلة مباشرةً إلى مزوّد الذكاء الاصطناعي الذي أعددته."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Nachrichten, Anhänge und relevanten Zeichenflächeninhalte werden direkt an deinen konfigurierten KI-Anbieter gesendet."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your messages, attachments, and relevant canvas content are sent directly to the AI provider you configured."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus mensajes, archivos adjuntos y el contenido relevante del lienzo se envían directamente al proveedor de IA que configuraste."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vos messages, vos pièces jointes et le contenu pertinent du canevas sont envoyés directement au fournisseur d’IA que vous avez configuré."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आपके संदेश, अटैचमेंट और कैनवास की प्रासंगिक सामग्री सीधे आपके कॉन्फ़िगर किए गए AI प्रदाता को भेजी जाती है।"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I tuoi messaggi, gli allegati e i contenuti pertinenti della lavagna vengono inviati direttamente al fornitore di IA che hai configurato."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メッセージ、添付ファイル、関連するキャンバスの内容は、設定した AI プロバイダーに直接送信されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메시지, 첨부 파일, 관련 캔버스 콘텐츠는 설정한 AI 제공업체로 직접 전송됩니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je berichten, bijlagen en relevante canvasinhoud worden rechtstreeks naar de ingestelde AI-aanbieder verzonden."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoje wiadomości, załączniki i powiązana zawartość obszaru roboczego są wysyłane bezpośrednio do skonfigurowanego dostawcy AI."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As suas mensagens, anexos e conteúdo relevante da tela são enviados diretamente ao fornecedor de IA que configurou."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ваши сообщения, вложения и относящееся к запросу содержимое холста отправляются напрямую настроенному вами поставщику ИИ."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ข้อความ ไฟล์แนบ และเนื้อหาบนแคนวาสที่เกี่ยวข้องจะถูกส่งโดยตรงไปยังผู้ให้บริการ AI ที่คุณตั้งค่าไว้"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mesajlarınız, ekleriniz ve ilgili tuval içeriği doğrudan yapılandırdığınız yapay zekâ sağlayıcısına gönderilir."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tin nhắn, tệp đính kèm và nội dung bảng vẽ liên quan được gửi trực tiếp đến nhà cung cấp AI mà bạn đã thiết lập."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的消息、附件和相关画布内容会直接发送给你配置的 AI 服务商。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的訊息、附件和相關畫布內容會直接傳送給你設定的 AI 服務供應商。"
+          }
+        }
+      }
+    },
     "settingsAIInformationCloudMessage": {
       "extractionState": "manual",
       "localizations": {
@@ -96240,6 +96514,119 @@
           "stringUnit": {
             "state": "translated",
             "value": "本地 AI 模型"
+          }
+        }
+      }
+    },
+    "settingsAIInformationMCPFileAccessMessage": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحدّد إعدادات MCP إجراءات لوحة الرسم والملفات المتاحة للعملاء المتصلين. وقد يتمكّنون من قراءة الرسومات التي يمكنهم الوصول إليها وتعديلها وتصديرها."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine MCP-Einstellungen bestimmen, welche Aktionen auf Zeichenflächen und Dateien verbundenen Clients zur Verfügung stehen. Clients können gegebenenfalls zugängliche Zeichnungen lesen, bearbeiten und exportieren."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your MCP settings determine which canvas and file actions are available to connected clients. Clients may be able to read, edit, and export accessible drawings."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La configuración de MCP determina qué acciones sobre el lienzo y los archivos pueden realizar los clientes conectados. Es posible que puedan leer, editar y exportar los dibujos a los que tengan acceso."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vos réglages MCP déterminent les actions que les clients connectés peuvent effectuer sur le canevas et les fichiers. Ces clients peuvent, selon les réglages, lire, modifier et exporter les dessins auxquels ils ont accès."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आपकी MCP सेटिंग तय करती हैं कि जुड़े हुए क्लाइंट कैनवास और फ़ाइलों पर कौन-से काम कर सकते हैं। क्लाइंट उन ड्रॉइंग को पढ़, संपादित और एक्सपोर्ट कर सकते हैं जिन तक उनकी पहुँच है।"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le impostazioni MCP determinano quali azioni sulla lavagna e sui file sono disponibili per i client connessi. I client potrebbero accedere ai disegni consentiti per leggerli, modificarli ed esportarli."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続したクライアントがキャンバスやファイルに対して行える操作は、MCP の設定によって決まります。クライアントは、アクセスを許可された図面を読み取り、編集、書き出しできる場合があります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "연결된 클라이언트가 캔버스와 파일에서 수행할 수 있는 작업은 MCP 설정에 따라 달라집니다. 클라이언트는 접근이 허용된 그림을 읽거나 편집하거나 내보낼 수 있습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je MCP-instellingen bepalen welke acties verbonden clients op het canvas en met bestanden kunnen uitvoeren. Afhankelijk van die instellingen kunnen clients toegankelijke tekeningen lezen, bewerken en exporteren."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ustawienia MCP określają, jakie operacje na obszarze roboczym i plikach mogą wykonywać połączeni klienci. Mogą oni odczytywać, edytować i eksportować rysunki, do których mają dostęp."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As definições do MCP determinam que ações os clientes ligados podem executar na tela e nos ficheiros. Consoante as definições, os clientes podem ler, editar e exportar os desenhos a que têm acesso."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Настройки MCP определяют, какие действия с холстом и файлами доступны подключённым клиентам. В зависимости от настроек клиенты могут читать, редактировать и экспортировать доступные им рисунки."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "การตั้งค่า MCP กำหนดว่าไคลเอนต์ที่เชื่อมต่อจะทำอะไรกับแคนวาสและไฟล์ได้บ้าง ไคลเอนต์อาจอ่าน แก้ไข และส่งออกภาพวาดที่ได้รับอนุญาตให้เข้าถึงได้"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP ayarlarınız, bağlı istemcilerin tuval ve dosyalar üzerinde hangi işlemleri yapabileceğini belirler. İstemciler, erişebildikleri çizimleri okuyabilir, düzenleyebilir ve dışa aktarabilir."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cài đặt MCP xác định các thao tác trên bảng vẽ và tệp mà ứng dụng khách đã kết nối có thể thực hiện. Tùy theo cài đặt, ứng dụng khách có thể đọc, chỉnh sửa và xuất các bản vẽ được phép truy cập."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP 设置决定已连接的客户端能对画布和文件执行哪些操作。客户端可能可以读取、编辑和导出获准访问的绘图。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP 設定決定已連線的用戶端能對畫布和檔案執行哪些操作。視設定而定，用戶端可以讀取、編輯和匯出獲准存取的繪圖。"
           }
         }
       }
@@ -99630,6 +100017,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "MCP 伺服器"
+          }
+        }
+      }
+    },
+    "settingsAIMCPPortInUse": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Port %lld is already in use. Stop the app using it, then retry."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "端口 %lld 已被占用。关闭占用它的应用后重试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "連接埠 %lld 已被占用。關閉占用它的 App，再試一次。"
           }
         }
       }

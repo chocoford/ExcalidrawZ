@@ -5,9 +5,16 @@
 //  Created by Codex on 6/15/26.
 //
 
-import Observation
+import FlyingSocks
 import Foundation
-import Combine
+import Logging
+import Observation
+
+enum MCPConsent {
+    static let version = 1
+    static let serverKey = "MCP.serverConsentVersion"
+    static let optimizedKey = "MCP.optimizedConsentVersion"
+}
 
 enum ExcalidrawMCPServiceMode: String, CaseIterable, Identifiable {
     case basic
@@ -44,7 +51,9 @@ final class ExcalidrawZMCPServerController {
     private(set) var serviceMode: ExcalidrawMCPServiceMode
 
     let port: UInt16
+    var endpoint: String { "http://127.0.0.1:\(port)/mcp" }
 
+    private let logger = Logger(label: "ExcalidrawZMCPServer")
     private var server: ExcalidrawZMCPServer?
     private var router: ExcalidrawMCPToolRouter?
     @ObservationIgnored private var serverTask: Task<Void, Never>?
@@ -67,6 +76,9 @@ final class ExcalidrawZMCPServerController {
         }
 
         if isEnabled {
+            if AIChatPreferences.shared.isAIEnabled {
+                AIChatPreferences.shared.isAIEnabled = false
+            }
             startServerIfNeeded()
         }
     }
@@ -118,13 +130,14 @@ final class ExcalidrawZMCPServerController {
             return
         }
 
-        guard serverTask == nil else { return }
+        guard isEnabled, serverTask == nil else { return }
 
         let router = ExcalidrawMCPToolRouter(serviceMode: serviceMode)
         let server = ExcalidrawZMCPServer(port: port, router: router)
         self.server = server
         self.router = router
         state = .starting
+        logger.info("Starting MCP server at \(endpoint)")
 
         serverTask = Task { [weak self, server, router] in
             do {
@@ -139,28 +152,20 @@ final class ExcalidrawZMCPServerController {
                     try await ExcalidrawMCPAppBridge.shared.apply(session)
                 }
 
-                await MainActor.run {
-                    self?.state = .running
+                try Task.checkCancellation()
+                try await server.start { [weak self] in
+                    guard let self, state == .starting else { return }
+                    state = .running
+                    logger.info("MCP server listening at \(endpoint)")
                 }
 
-                try await server.start()
-
-                await MainActor.run {
-                    guard let self else { return }
-                    self.finishServerTask(
-                        unexpectedErrorMessage: "The MCP server stopped unexpectedly."
-                    )
-                }
+                self?.finishServerTask(
+                    unexpectedErrorMessage: "The MCP server stopped unexpectedly."
+                )
             } catch is CancellationError {
-                await MainActor.run {
-                    guard let self else { return }
-                    self.finishServerTask()
-                }
+                self?.finishServerTask()
             } catch {
-                await MainActor.run {
-                    guard let self else { return }
-                    self.finishServerTask(unexpectedErrorMessage: error.localizedDescription)
-                }
+                self?.finishServerTask(error: error)
             }
         }
     }
@@ -171,13 +176,16 @@ final class ExcalidrawZMCPServerController {
             return
         }
 
+        if state == .starting {
+            serverTask?.cancel()
+        }
         state = .stopping
         Task { [server] in
             await server.stop()
         }
     }
 
-    private func finishServerTask(unexpectedErrorMessage: String? = nil) {
+    private func finishServerTask(error: Error? = nil, unexpectedErrorMessage: String? = nil) {
         let wasStopping = state == .stopping
         let shouldRestart = isEnabled && wasStopping
         serverTask = nil
@@ -188,8 +196,13 @@ final class ExcalidrawZMCPServerController {
             startServerIfNeeded()
         } else if !isEnabled || wasStopping {
             state = .off
-        } else if let unexpectedErrorMessage {
-            state = .failed(unexpectedErrorMessage)
+        } else if let message = error?.localizedDescription ?? unexpectedErrorMessage {
+            logger.error("MCP server at \(endpoint) failed: \(message)")
+            if case let .failed(_, code, _)? = error as? SocketError, code == EADDRINUSE {
+                state = .failed(String(localizable: .settingsAIMCPPortInUse(Int(port))))
+            } else {
+                state = .failed(message)
+            }
         } else {
             state = .off
         }
@@ -208,10 +221,11 @@ final class ExcalidrawZMCPServerController {
     }
 
     private static func authorizedServiceMode(_ mode: ExcalidrawMCPServiceMode) -> ExcalidrawMCPServiceMode {
-        guard mode == .optimized,
-              !Store.shared.canUseOptimizedMCPServices else {
-            return mode
-        }
-        return .basic
+        guard mode == .optimized else { return mode }
+        let consentVersion = UserDefaults.standard.integer(forKey: MCPConsent.optimizedKey)
+        guard consentVersion == MCPConsent.version else { return .basic }
+        let store = Store.shared
+        // The router serves Basic tools until subscription access is confirmed.
+        return !store.hasResolvedSubscriptionEntitlements || store.canUseOptimizedMCPServices ? .optimized : .basic
     }
 }

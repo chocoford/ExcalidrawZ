@@ -1,11 +1,12 @@
 //
-//  AISettingsView+MCP.swift
+//  MCPSettingsSection.swift
 //  ExcalidrawZ
 //
 //  Created by Codex on 6/15/26.
 //
 
 import SwiftUI
+import ChocofordUI
 import SFSafeSymbols
 
 #if os(macOS)
@@ -22,9 +23,44 @@ enum MCPConnectionGuideTab: Hashable, Identifiable {
     var id: Self { self }
 }
 
-extension AISettingsView {
-    @ViewBuilder
-    var mcpSettingsSection: some View {
+struct MCPSettingsSection: View {
+    private enum Sheet: Hashable, Identifiable {
+        case connectionGuide
+        case serviceModeHelp
+        case basicReadMe
+        case enableOptimized
+
+        var id: Self { self }
+    }
+
+    @Environment(Store.self) private var store
+    @Bindable private var mcpServerController = ExcalidrawZMCPServerController.shared
+    @AppStorage(MCPConsent.optimizedKey) private var optimizedConsentVersion = 0
+    @State private var presentedSheet: Sheet?
+    @State private var selectedMCPConnectionGuideTab: MCPConnectionGuideTab = .claude
+    @State private var mcpServiceModePickerID = UUID()
+
+    var body: some View {
+        mcpSettingsSection
+        .sheet(item: $presentedSheet) { sheet in
+            switch sheet {
+                case .connectionGuide:
+                    mcpConnectionGuideSheet
+                case .serviceModeHelp:
+                    mcpServiceModeHelpSheet
+                case .basicReadMe:
+                    mcpBasicReadMeEditorSheet
+                case .enableOptimized:
+                    MCPEnableConsentSheet(isEnablingServer: false, includesOptimizedAccess: true) {
+                        guard store.canUseOptimizedMCPServices else { return }
+                        optimizedConsentVersion = MCPConsent.version
+                        mcpServerController.setServiceMode(.optimized)
+                    }
+            }
+        }
+    }
+
+    private var mcpSettingsSection: some View {
         Section {
             mcpRows
         } header: {
@@ -48,7 +84,7 @@ extension AISettingsView {
 
             Spacer(minLength: 8)
 
-            if canRunMCPServer {
+            if ExcalidrawZMCPServerController.isAvailable {
                 mcpConnectionGuideButton
             }
         }
@@ -57,28 +93,14 @@ extension AISettingsView {
 
     @ViewBuilder
     var mcpRows: some View {
-        if canRunMCPServer {
-            Toggle(isOn: mcpServerEnabledBinding) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(localizable: .settingsAIMCPServerToggleTitle)
-
-                    Text(localizable: .settingsAIMCPServerToggleHelp)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-
+        if ExcalidrawZMCPServerController.isAvailable {
             mcpServiceModeRow
 
             if displayedMCPServiceMode == .basic {
                 mcpBasicReadMeRow
             }
 
-            if usesCompactSettingsLayout {
-                compactMCPStatusRow
-            } else {
-                regularMCPStatusRow
-            }
+            mcpStatusRow
         } else {
             mcpMacOnlyRow
         }
@@ -126,7 +148,7 @@ extension AISettingsView {
             Text(localizable: .settingsAIMCPServiceModeTitle)
 
             Button {
-                presentMCPServiceModeHelp()
+                presentedSheet = .serviceModeHelp
             } label: {
                 Image(systemSymbol: .questionmarkCircle)
                     .font(.caption.weight(.semibold))
@@ -169,7 +191,7 @@ extension AISettingsView {
             Spacer(minLength: 16)
 
             Button {
-                isPresentingMCPBasicReadMeEditor = true
+                presentedSheet = .basicReadMe
             } label: {
                 Label(.localizable(.toolbarEdit), systemSymbol: .pencil)
             }
@@ -181,32 +203,38 @@ extension AISettingsView {
     }
 
     @ViewBuilder
-    var regularMCPStatusRow: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(localizable: .settingsAIMCPStatusLabel)
+    var mcpStatusRow: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(localizable: .settingsAIMCPStatusLabel)
 
-            Spacer(minLength: 16)
+                Spacer(minLength: 16)
 
-            Text(mcpStatusText)
-                .foregroundStyle(mcpStatusColor)
+                Text(mcpStatusText)
+                    .foregroundStyle(mcpStatusColor)
+
+                if case .failed = mcpServerController.state {
+                    Button(.localizable(.generalButtonRetry)) {
+                        mcpServerController.startServerIfNeeded()
+                    }
+                    .buttonStyle(.borderless)
+                }
+            }
+
+            if case .failed(let message) = mcpServerController.state {
+                Text(message)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
-    }
-
-    @ViewBuilder
-    var compactMCPStatusRow: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(localizable: .settingsAIMCPStatusLabel)
-
-            Text(mcpStatusText)
-                .foregroundStyle(mcpStatusColor)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
     var mcpConnectionGuideButton: some View {
         Button {
-            isPresentingMCPConnectionGuide = true
+            presentedSheet = .connectionGuide
         } label: {
             ViewThatFits(in: .horizontal) {
                 Label(.localizable(.settingsAIMCPHowToConnectButton), systemSymbol: .link)
@@ -256,7 +284,7 @@ extension AISettingsView {
     @ViewBuilder
     var mcpServiceModeHelpSheet: some View {
         MCPServiceModeHelpSheet {
-            isPresentingMCPServiceModeHelp = false
+            presentedSheet = nil
         }
         .mcpConnectionGuideSheetFrame()
     }
@@ -282,7 +310,7 @@ extension AISettingsView {
     @ViewBuilder
     var mcpConnectionGuideCloseButton: some View {
         mcpSheetCloseButton {
-            isPresentingMCPConnectionGuide = false
+            presentedSheet = nil
         }
     }
 
@@ -457,7 +485,7 @@ extension AISettingsView {
     }
 
     var mcpEndpoint: String {
-        "http://127.0.0.1:\(mcpServerController.port)/mcp"
+        mcpServerController.endpoint
     }
 
     var mcpCodexServerName: String {
@@ -522,13 +550,6 @@ extension AISettingsView {
         }
     }
 
-    var mcpServerEnabledBinding: Binding<Bool> {
-        Binding(
-            get: { mcpServerController.isEnabled },
-            set: { mcpServerController.setEnabled($0) }
-        )
-    }
-
     var displayedMCPServiceMode: ExcalidrawMCPServiceMode {
         if mcpServerController.serviceMode == .optimized,
            !store.canUseOptimizedMCPServices {
@@ -556,7 +577,13 @@ extension AISettingsView {
            !store.canUseOptimizedMCPServices {
             mcpServerController.setServiceMode(.basic)
             mcpServiceModePickerID = UUID()
-            presentPaywall(reason: .optimizedMCPServices)
+            store.togglePaywall(reason: .optimizedMCPServices)
+            return
+        }
+
+        if mode == .optimized, optimizedConsentVersion != MCPConsent.version {
+            mcpServiceModePickerID = UUID()
+            presentedSheet = .enableOptimized
             return
         }
 
@@ -570,10 +597,6 @@ extension AISettingsView {
             case .optimized:
                 String(localizable: .settingsAIMCPServiceModeOptimizedTitle)
         }
-    }
-
-    func presentMCPServiceModeHelp() {
-        isPresentingMCPServiceModeHelp = true
     }
 
 }
