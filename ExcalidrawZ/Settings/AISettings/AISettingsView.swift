@@ -125,6 +125,11 @@ struct AISettingsView: View {
                 applyAIServiceMode(mode)
             }
         }
+        // Present from the settings root, not from a row inside the lazy Form:
+        // a rebuilt row recreates the sheet and resets the editor's @State draft.
+        .sheet(item: $byokConnectionSheet) { sheet in
+            AIInferenceConnectionEditor(billing: inferenceBilling, profileID: sheet.profileID)
+        }
         .sheet(isPresented: $isPresentingMCPConnectionGuide) {
             mcpConnectionGuideSheet
         }

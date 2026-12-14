@@ -45,7 +45,7 @@ struct CloudStorageServerConnectionSheet: View {
                     TextField(String(localizable: .cloudStorageServerURL), text: $serverURL)
 #if os(iOS)
                         .textInputAutocapitalization(.never)
-                        .keyboardType(.URL)
+                        // No .keyboardType(.URL): see AIInferenceConnectionEditor (iPadOS 27.2 keyplane crash).
 #endif
                         .autocorrectionDisabled()
 
