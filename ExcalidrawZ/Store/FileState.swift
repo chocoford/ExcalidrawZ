@@ -65,8 +65,30 @@ final class FileState {
         }
     }
 
+    var linkedDrawingDestination: ActiveGroup? {
+        switch currentActiveGroup {
+            case .localFolder, .cloudStorageFolder:
+                currentActiveGroup
+            default:
+                nil
+        }
+    }
+
+    @MainActor
+    func updateMyFilesVisibility(_ visible: Bool) {
+        guard !visible else { return }
+        selectedFiles = []
+        selectedStartFile = nil
+        selectedGroups = selectedGroups.filter { $0.entity.name != "Group" }
+        // An open editor stays available to finish and save the current drawing.
+        if currentActiveFile == nil, case .group = currentActiveGroup {
+            setActiveGroupIfNeeded(nil)
+        }
+    }
+
     @MainActor
     func setActiveGroupIfNeeded(_ group: ActiveGroup?) {
+        if case .group = group, !AppPreference.showsMyFiles { return }
         guard currentActiveGroup != group else { return }
         currentActiveGroup = group
     }
@@ -261,6 +283,11 @@ final class FileState {
     }
     
     enum ActiveFile: Identifiable, Hashable {
+        var isInMyFiles: Bool {
+            if case .file = self { return true }
+            return false
+        }
+
         case file(File)
         case localFile(URL)
         case temporaryFile(URL)
@@ -733,6 +760,8 @@ final class FileState {
         _ file: ActiveFile?,
         generation: Int
     ) async -> Bool {
+        if file?.isInMyFiles == true, !AppPreference.showsMyFiles { return false }
+
         let file = if case .cloudStorageFile(let reference) = file {
             ActiveFile.cloudStorageFile(
                 CloudStorageDocumentStore.shared.resolvingCurrentIdentity(for: reference)
@@ -801,7 +830,8 @@ final class FileState {
             }
         }
 
-        guard generation == activeFileChangeGeneration else {
+        guard generation == activeFileChangeGeneration,
+              file?.isInMyFiles != true || AppPreference.showsMyFiles else {
             return false
         }
 
@@ -982,8 +1012,10 @@ final class FileState {
         _ url: URL,
         groupObjectID: NSManagedObjectID
     ) async throws -> NSManagedObjectID? {
+        guard AppPreference.showsMyFiles else { throw StateError.myFilesHidden }
         guard await flushActiveTemporaryFileBeforeTransfer([url]) else { return nil }
         let content = try await readTemporaryFileContent(at: url)
+        guard AppPreference.showsMyFiles else { throw StateError.myFilesHidden }
         return try await PersistenceController.shared.fileRepository.createFileFromURL(
             url,
             groupObjectID: groupObjectID,
@@ -1407,6 +1439,8 @@ final class FileState {
         in groupID: NSManagedObjectID? = nil,
         context: NSManagedObjectContext
     ) async throws -> NSManagedObjectID {
+        guard AppPreference.showsMyFiles else { throw StateError.myFilesHidden }
+
         guard let targetGroupID = groupID ?? {
             if case .group(let currentGroup) = self.currentActiveGroup {
                 return currentGroup.objectID
@@ -1890,23 +1924,7 @@ final class FileState {
     @discardableResult
     func createNewLocalFile(active: Bool = true, folderURL scopedURL: URL) async throws -> URL? {
         guard let data = ExcalidrawFile().content else { return nil }
-        var newFileName = "Untitled"
-        
-        while FileManager.default.fileExists(
-            at: scopedURL.appendingPathComponent(newFileName, conformingTo: .excalidrawFile)
-        ) {
-            let components = newFileName.components(separatedBy: "-")
-            if components.count == 2, let numComponent = components.last, let index = Int(numComponent) {
-                newFileName = "\(components[0])-\(index+1)"
-            } else {
-                newFileName = "\(newFileName)-1"
-            }
-        }
-        
-        let fileURL = scopedURL.appendingPathComponent(newFileName, conformingTo: .excalidrawFile)
-
-        // Use FileCoordinator for safe atomic write
-        try await FileCoordinator.shared.coordinatedWrite(url: fileURL, data: data)
+        let fileURL = try await writeNewLocalDrawing(data, named: "Untitled", in: scopedURL)
         
         if active {
             await requestActiveFileChange(.localFile(fileURL))
@@ -1915,6 +1933,103 @@ final class FileState {
         return fileURL
     }
     
+    private func writeNewLocalDrawing(_ data: Data, named name: String, in folder: URL) async throws -> URL {
+        var index = 0
+        while true {
+            let candidate = index == 0 ? name : "\(name)-\(index)"
+            let url = folder.appendingPathComponent(candidate, conformingTo: .excalidrawFile)
+            do {
+                try await FileCoordinator.shared.coordinatedWrite(url: url, data: data, allowsReplacing: false)
+                return url
+            } catch FileCoordinatorError.writeFailed(let error)
+                where (error as NSError).domain == NSCocoaErrorDomain
+                    && (error as NSError).code == NSFileWriteFileExistsError {
+                index += 1
+            }
+        }
+    }
+
+    @MainActor
+    func importDrawings(_ urls: [URL], into destination: ActiveGroup) async throws {
+        var importedFile: ActiveFile?
+        for url in urls {
+            let drawing = try await Task.detached {
+                guard url.startAccessingSecurityScopedResource() else {
+                    throw AppError.urlError(.startAccessingSecurityScopedResourceFailed)
+                }
+                defer { url.stopAccessingSecurityScopedResource() }
+                if url.pathExtension.lowercased() == "png",
+                   !url.lastPathComponent.hasSuffix(".excalidraw.png"),
+                   var drawing = ExcalidrawPNGDecoder().decode(from: try Data(contentsOf: url, options: .uncached)) {
+                    drawing.name = url.deletingPathExtension().lastPathComponent
+                    return drawing
+                }
+                if url.pathExtension.lowercased() == "svg",
+                   !url.lastPathComponent.hasSuffix(".excalidraw.svg"),
+                   var drawing = ExcalidrawSVGDecoder().decode(from: try Data(contentsOf: url, options: .uncached)) {
+                    drawing.name = url.deletingPathExtension().lastPathComponent
+                    return drawing
+                }
+                return try ExcalidrawFile(contentsOf: url)
+            }.value
+            importedFile = try await writeImportedDrawing(drawing, into: destination)
+        }
+        if let importedFile, currentActiveGroup == destination {
+            await requestActiveFileChange(importedFile)
+        }
+    }
+
+    @MainActor
+    func importDroppedDrawing(_ droppedDrawing: DroppedDrawing) async throws {
+        guard !AppPreference.showsMyFiles else {
+            try await importFile(droppedDrawing.file)
+            return
+        }
+        guard let destination = linkedDrawingDestination else { throw StateError.myFilesHidden }
+        var drawing = droppedDrawing.file
+        drawing.name = (droppedDrawing.fileName as NSString).deletingPathExtension
+        let importedFile = try await writeImportedDrawing(drawing, into: destination)
+        if currentActiveGroup == destination {
+            await requestActiveFileChange(importedFile)
+        }
+    }
+
+    @MainActor
+    private func writeImportedDrawing(
+        _ drawing: ExcalidrawFile,
+        into destination: ActiveGroup
+    ) async throws -> ActiveFile {
+        var drawing = drawing
+        try drawing.updateContentFilesFromFiles()
+        guard let content = drawing.content else { throw FileError.createError }
+
+        let fallbackName = String(localizable: .generalUntitled)
+        let name = drawing.name.flatMap { name in
+            let component = (name as NSString).lastPathComponent
+            return component.isEmpty || component == "." || component == ".." || component == "/"
+                ? nil
+                : component
+        } ?? fallbackName
+
+        switch destination {
+            case .localFolder(let folder):
+                let url = try await folder.withSecurityScopedURL { scopedURL in
+                    try await self.writeNewLocalDrawing(content, named: name, in: scopedURL)
+                }
+                await LinkedFolderIndex.shared.invalidate([url])
+                return .localFile(url)
+            case .cloudStorageFolder(let folder):
+                let reference = try await CloudStorageDocumentStore.shared.createDocument(
+                    in: folder,
+                    content: content,
+                    name: name
+                )
+                return .cloudStorageFile(reference)
+            default:
+                throw StateError.myFilesHidden
+        }
+    }
+
     /// Remember to call `startAccessingSecurityScopedResource` before calling this function.
     func updateLocalFile(to url: URL, with excalidrawFile: ExcalidrawFile, context: NSManagedObjectContext) async throws {
         guard shouldAcceptCanvasUpdate(fileID: url.absoluteString, label: url.lastPathComponent) else { return }
@@ -2036,6 +2151,8 @@ final class FileState {
     }
 
     func importFile(_ excalidrawFile: ExcalidrawFile, to targetGroupType: ImportGroupType = .current) async throws {
+        guard AppPreference.showsMyFiles else { throw StateError.myFilesHidden }
+
         let context = PersistenceController.shared.newTaskContext()
         let currentGroup: Group? = {
             if case .group(let currentGroup) = self.currentActiveGroup {
@@ -2106,6 +2223,8 @@ final class FileState {
     /// * multiple folders: Create groups by folders
     /// * folders & files: Create groups by folders & Group remains files to `Ungrouped`
     func importFiles(_ urls: [URL]) async throws {
+        guard AppPreference.showsMyFiles else { throw StateError.myFilesHidden }
+
         let context = PersistenceController.shared.newTaskContext()
         
         let currentGroup: Group? = if case .group(let currentGroup) = self.currentActiveGroup {
@@ -2299,6 +2418,8 @@ final class FileState {
     
     @discardableResult
     func duplicateFile(_ file: File, context: NSManagedObjectContext) async throws -> NSManagedObjectID {
+        guard AppPreference.showsMyFiles else { throw StateError.myFilesHidden }
+
         let fileID = file.objectID
         let fileName = file.name
         let groupID = file.group?.objectID
@@ -2546,8 +2667,8 @@ final class FileState {
             return (nil, nil)
         }
         
-        if let group {
-            self.currentActiveGroup = .group(group)
+        if let group, AppPreference.showsMyFiles {
+            self.setActiveGroupIfNeeded(.group(group))
             self.expandToGroup(group.objectID)
             //            if let file {
             //                self.setActiveFile(.file(file))

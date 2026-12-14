@@ -28,6 +28,8 @@ struct CompactRecentlyView: View {
     }
     
 
+    @AppStorage(AppPreference.showMyFilesInSidebarKey) private var showsMyFiles = true
+
     var body: some View {
         if #available(iOS 18.0, *) {
             content()
@@ -64,7 +66,9 @@ struct CompactRecentlyView: View {
                     }
                 }
                 ToolbarItemGroup(placement: .automatic) {
-                    NewFileButton(usesFileHomeOpenTransition: true)
+                    if showsMyFiles {
+                        NewFileButton(usesFileHomeOpenTransition: true)
+                    }
                     CompactContentMoreMenu()
                 }
             }

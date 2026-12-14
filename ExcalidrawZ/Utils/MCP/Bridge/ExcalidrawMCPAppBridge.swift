@@ -765,6 +765,9 @@ final class ExcalidrawMCPAppBridge {
     }
 
     func optimizedListGroups() async throws -> MCPJSONValue {
+        guard AppPreference.showsMyFiles else {
+            return .object(["groups": .array([]), "returned": .number(0)])
+        }
         guard let fileState else {
             throw BridgeError.appContextUnavailable
         }
@@ -818,8 +821,8 @@ final class ExcalidrawMCPAppBridge {
         }
 
         return .object([
-            "groups": .array(groups),
-            "returned": .number(Double(groups.count)),
+            "groups": .array(AppPreference.showsMyFiles ? groups : []),
+            "returned": .number(AppPreference.showsMyFiles ? Double(groups.count) : 0),
             "id_policy": .string("Pass a non-trash group id to create_file.group_id. Local folders are not included in this tool.")
         ])
     }
@@ -1058,15 +1061,19 @@ final class ExcalidrawMCPAppBridge {
             throw BridgeError.fileNotFound(rawFileID)
         }
 
+        guard AppPreference.showsMyFiles else {
+            throw BridgeError.fileNotFound(rawFileID)
+        }
         let fileObjectID = try await libraryFileObjectID(fileID: fileID, includeTrash: false)
         guard try await LockedContentAIGuard.canToolAccess(fileObjectID: fileObjectID) else {
             throw BridgeError.currentFileAccessDenied
         }
-        guard let file = context.object(with: fileObjectID) as? File else {
+        guard AppPreference.showsMyFiles,
+              let file = context.object(with: fileObjectID) as? File else {
             throw BridgeError.fileNotFound(rawFileID)
         }
         if let group = file.group {
-            fileState.currentActiveGroup = .group(group)
+            fileState.setActiveGroupIfNeeded(.group(group))
         }
 
         let activeFile = FileState.ActiveFile.file(file)
@@ -1160,6 +1167,9 @@ final class ExcalidrawMCPAppBridge {
         context: NSManagedObjectContext,
         requestedGroupID: String? = nil
     ) throws -> NSManagedObjectID {
+        guard AppPreference.showsMyFiles else {
+            throw BridgeError.unsupportedTargetGroup(StateError.myFilesHidden.localizedDescription)
+        }
         let trimmedGroupID = requestedGroupID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if !trimmedGroupID.isEmpty {
             guard let groupID = UUID(uuidString: trimmedGroupID) else {

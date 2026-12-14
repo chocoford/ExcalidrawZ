@@ -1493,6 +1493,8 @@ final class CloudStorageDocumentStore {
 
     func createDocument(
         in folder: CloudStorageFolderReference,
+        content importedContent: Data? = nil,
+        name importedName: String? = nil,
         connections: CloudStorageConnectionStore? = nil
     ) async throws -> CloudStorageDocumentReference {
         let connections = connections ?? .shared
@@ -1502,14 +1504,18 @@ final class CloudStorageDocumentStore {
             in: capabilities(for: folder),
             operation: .createFile
         )
-        guard let content = ExcalidrawFile().content else {
+        guard let content = importedContent ?? ExcalidrawFile().content else {
             throw CloudStorageError.invalidProviderResponse(
                 "Unable to create an empty Excalidraw document."
             )
         }
 
+        let itemID = CloudStorageItemID.pendingLocalID()
+        let cacheURL = cachedDocumentURL(locationID: folder.location.id, itemID: itemID)
+        try await cacheIO.write(content, to: cacheURL)
+
         let name = uniqueName(
-            baseName: String(localizable: .generalUntitled),
+            baseName: importedName ?? String(localizable: .generalUntitled),
             pathExtension: "excalidraw",
             in: folder.itemID,
             locationID: folder.location.id
@@ -1517,16 +1523,10 @@ final class CloudStorageDocumentStore {
         let item = Self.pendingItem(
             name: name,
             kind: .file,
-            parentID: folder.itemID
+            parentID: folder.itemID,
+            id: itemID
         )
-        let reference = CloudStorageDocumentReference(
-            locationID: folder.location.id,
-            providerID: folder.location.providerID,
-            accountID: folder.location.accountID,
-            itemID: item.id,
-            lastKnownName: item.name,
-            lastKnownModifiedAt: item.modifiedAt
-        )
+        let reference = Self.documentReference(for: item, in: folder.location)
 
         var state = persistedStates[folder.location.id] ?? Self.emptyState
         state.items.append(item)
@@ -1538,10 +1538,13 @@ final class CloudStorageDocumentStore {
                 name: name
             )
         )
-        let cacheURL = cachedDocumentURL(for: reference)
-        try await cacheIO.write(content, to: cacheURL)
+        do {
+            try persist(state, for: folder.location.id)
+        } catch {
+            try? await cacheIO.removeIfExists(at: cacheURL)
+            throw error
+        }
         apply(state, to: folder.location.id)
-        try persist(state, for: folder.location.id)
         setSyncState(.local, for: reference)
         CloudStorageSyncService.shared.enqueueMetadataSynchronization(
             for: folder.location,
@@ -2880,11 +2883,12 @@ final class CloudStorageDocumentStore {
     private static func pendingItem(
         name: String,
         kind: CloudStorageItem.Kind,
-        parentID: CloudStorageItemID
+        parentID: CloudStorageItemID,
+        id: CloudStorageItemID = .pendingLocalID()
     ) -> CloudStorageItem {
         let now = Date()
         return CloudStorageItem(
-            id: .pendingLocalID(),
+            id: id,
             parentID: parentID,
             name: name,
             kind: kind,

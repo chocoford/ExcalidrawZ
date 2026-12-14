@@ -18,6 +18,20 @@ private let appPreferenceLogger = Logger(label: "AppPreference")
 
 @Observable
 final class AppPreference {
+    static let showMyFilesInSidebarKey = "ShowMyFilesInSidebar"
+
+    static var showsMyFiles: Bool {
+        UserDefaults.standard.object(forKey: showMyFilesInSidebarKey) as? Bool ?? true
+    }
+
+    static func setShowsMyFiles(_ visible: Bool) {
+        guard showsMyFiles != visible else { return }
+        UserDefaults.standard.set(visible, forKey: showMyFilesInSidebarKey)
+        Task {
+            await PersistenceController.shared.spotlightIndexingService.scheduleRebuild(delayNanoseconds: 0)
+        }
+    }
+
     enum SidebarMode: Hashable, Sendable {
         case all
         case filesOnly

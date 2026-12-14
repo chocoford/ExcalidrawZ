@@ -4,6 +4,7 @@ import ChocofordUI
 struct NativeFileDropSheet: View {
     @Environment(FileState.self) private var fileState
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(AppPreference.showMyFilesInSidebarKey) private var showsMyFiles = true
 
     let session: NativeFileDropSession
     let coordinator: ExcalidrawCore
@@ -36,8 +37,9 @@ struct NativeFileDropSheet: View {
                     },
                     onImport: {
                         try requireCurrentDrop()
-                        try await fileState.importFile(drawing.file)
+                        try await fileState.importDroppedDrawing(drawing)
                     },
+                    canImport: showsMyFiles || fileState.linkedDrawingDestination != nil,
                     onCancel: cancelDrop
                 )
             case .pdf(let pdf):

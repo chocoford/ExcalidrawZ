@@ -10,6 +10,7 @@ struct DroppedDrawingImportSheet: View {
     let replacementTargetName: String?
     let onReplace: @MainActor () async throws -> Void
     let onImport: @MainActor () async throws -> Void
+    var canImport = true
     var onCancel: (() -> Void)? = nil
 
     @State private var isWorking = false
@@ -139,7 +140,10 @@ struct DroppedDrawingImportSheet: View {
     }
 
     private var description: String {
-        if let replacementTargetName {
+        if !canImport {
+            return String(localizable: .myFilesHiddenError)
+        }
+        return if let replacementTargetName {
             String(localizable: .drawingDropDescription(replacementTargetName))
         } else {
             String(localizable: .drawingDropImportOnlyDescription)
@@ -173,6 +177,7 @@ struct DroppedDrawingImportSheet: View {
         }
         .buttonStyle(.borderedProminent)
         .keyboardShortcut(.defaultAction)
+        .disabled(!canImport)
     }
 
     private func perform(_ action: @escaping @MainActor () async throws -> Void) {

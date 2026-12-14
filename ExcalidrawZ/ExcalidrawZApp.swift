@@ -69,6 +69,13 @@ extension LLMClient {
 @main
 @MainActor
 struct ExcalidrawZApp: App {
+#if os(macOS)
+    @FocusedValue(\.canCreateDrawings) private var canCreateDrawings
+    @AppStorage(AppPreference.showMyFilesInSidebarKey) private var showsMyFiles = true
+
+    private var drawingCommandsEnabled: Bool { canCreateDrawings ?? showsMyFiles }
+#endif
+
     @Environment(\.managedObjectContext) private var viewContext
 #if os(macOS)
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
@@ -119,7 +126,10 @@ struct ExcalidrawZApp: App {
         }
         
         // refresh spotlight index if expired, or after changing the indexer implementation
-        var shouldRefreshSpotlightIndex = false
+        let lastIndexedMyFiles = UserDefaults.standard.object(
+            forKey: SpotlightIndexingService.indexedMyFilesDefaultsKey
+        ) as? Bool ?? true
+        var shouldRefreshSpotlightIndex = lastIndexedMyFiles != AppPreference.showsMyFiles
         let storedSpotlightIndexImplementationVersion = UserDefaults.standard.integer(
             forKey: SpotlightIndexingService.implementationVersionDefaultsKey
         )
@@ -321,6 +331,7 @@ struct ExcalidrawZApp: App {
                     Text(.localizable(.generalButtonCreateNewFile))
                 }
                 .keyboardShortcut("N", modifiers: .command)
+                .disabled(!drawingCommandsEnabled)
                 
                 Button {
                     NotificationCenter.default.post(
@@ -331,6 +342,7 @@ struct ExcalidrawZApp: App {
                     Text(.localizable(.whatsNewNewDrawFromClipboardTitle))
                 }
                 .keyboardShortcut("N", modifiers: [.command, .option, .shift])
+                .disabled(!drawingCommandsEnabled)
                 
 //                Divider()
                 
@@ -352,12 +364,16 @@ struct ExcalidrawZApp: App {
             CommandGroup(after: .importExport) {
                 Button {
                     let panel = ExcalidrawOpenPanel.importPanel
+                    if !showsMyFiles {
+                        panel.canChooseDirectories = false
+                    }
                     if panel.runModal() == .OK {
                         NotificationCenter.default.post(name: .shouldHandleImport, object: panel.urls)
                     }
                 } label: {
                     Label(.localizable(.menubarButtonImport), systemSymbol: .squareAndArrowDown)
                 }
+                .disabled(!drawingCommandsEnabled)
                 Button {
                     // MUST USE THIS INSTEAD OF VIEWCONTEXT
 //                    Task {
