@@ -1958,6 +1958,18 @@ final class FileState {
                     throw AppError.urlError(.startAccessingSecurityScopedResourceFailed)
                 }
                 defer { url.stopAccessingSecurityScopedResource() }
+                if url.pathExtension.lowercased() == "png",
+                   !url.lastPathComponent.hasSuffix(".excalidraw.png"),
+                   var drawing = ExcalidrawPNGDecoder().decode(from: try Data(contentsOf: url, options: .uncached)) {
+                    drawing.name = url.deletingPathExtension().lastPathComponent
+                    return drawing
+                }
+                if url.pathExtension.lowercased() == "svg",
+                   !url.lastPathComponent.hasSuffix(".excalidraw.svg"),
+                   var drawing = ExcalidrawSVGDecoder().decode(from: try Data(contentsOf: url, options: .uncached)) {
+                    drawing.name = url.deletingPathExtension().lastPathComponent
+                    return drawing
+                }
                 return try ExcalidrawFile(contentsOf: url)
             }.value
             importedFile = try await writeImportedDrawing(drawing, into: destination)
