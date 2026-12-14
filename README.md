@@ -3,7 +3,7 @@
     <img src="./ExcalidrawZ/Assets.xcassets/AppIcon-macOS.imageset/ExcalidrawZ Icon 26-iOS-Default-83.5x83.5@3x.png?raw=true" alt="ExcalidrawZ logo" />
   </a>
   <h1>ExcalidrawZ</h1>
-  <p>An unofficial native Excalidraw client for macOS, iPadOS, and iOS.</p>
+  <p>An <strong>unofficial</strong> native Excalidraw client for macOS, iPadOS, and iOS.</p>
   <p><a href="#support">Get support</a></p>
 </div>
 
