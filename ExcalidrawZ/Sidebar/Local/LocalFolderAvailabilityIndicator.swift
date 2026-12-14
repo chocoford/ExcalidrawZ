@@ -39,10 +39,21 @@ final class LocalFolderDownloadState {
         }
     }
 
-    func notePending(_ status: ICloudFileStatus, for folderID: NSManagedObjectID) {
-        guard monitors[folderID] == nil, !requests.contains(folderID) else { return }
+    func notePending(_ status: ICloudFileStatus, for folderID: NSManagedObjectID) async {
+        guard !Task.isCancelled, monitors[folderID] == nil, !requests.contains(folderID) else { return }
         setStatus(status, for: folderID)
-        if status.isInProgress { monitor(folderID, justRequested: false) }
+        if status == .notDownloaded {
+            do {
+                try await download(folderID)
+            } catch is CancellationError {
+                return
+            } catch {
+                guard !Task.isCancelled, monitors[folderID] == nil, !requests.contains(folderID) else { return }
+                setStatus(.error(error.localizedDescription), for: folderID)
+            }
+        } else if status.isInProgress {
+            monitor(folderID, justRequested: false)
+        }
     }
 
     func download(_ folderID: NSManagedObjectID) async throws {
