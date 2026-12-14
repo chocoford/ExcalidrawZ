@@ -6,18 +6,9 @@
 //
 
 import Foundation
-import Compression
-
-import Zlib
+import zlib
 
 class ExcalidrawPNGDecoder: ExcalidrawImageDecoder {
-    struct PNGChunk {
-        let length: UInt32
-        let type: String
-        let data: Data
-        let crc: UInt32
-    }
-    
     struct TextChunk {
         var keyword: String
         var text: String
@@ -69,47 +60,46 @@ class ExcalidrawPNGDecoder: ExcalidrawImageDecoder {
 }
 
 extension ExcalidrawPNGDecoder {
-    private func parsePNGChunks(from data: Data) -> [PNGChunk] {
-        var chunks: [PNGChunk] = []
-        var offset = 8 // 跳过 PNG 文件的前 8 个字节（文件头部）
-
-        while offset < data.count {
-            // 读取 chunk 长度（4 字节）
-            let length = data.subdata(in: offset..<(offset + 4)).withUnsafeBytes {
-                $0.load(as: UInt32.self).bigEndian
-            }
-            offset += 4
-            
-            // 读取 chunk 类型（4 字节）
-            let typeData = data.subdata(in: offset..<(offset + 4))
-            guard let type = String(data: typeData, encoding: .ascii) else { break }
-            offset += 4
-            
-            // 读取 chunk 数据
-            let chunkData = data.subdata(in: offset..<(offset + Int(length)))
-            offset += Int(length)
-            
-            // 读取 CRC 校验码（4 字节）
-            let crc = data.subdata(in: offset..<(offset + 4)).withUnsafeBytes {
-                $0.load(as: UInt32.self).bigEndian
-            }
-            offset += 4
-            
-            // 添加解析后的 chunk
-            chunks.append(PNGChunk(length: length, type: type, data: chunkData, crc: crc))
-        }
-        
-        return chunks
-    }
-
     private func findTextChunk(from imageData: Data) -> (keyword: String, text: String)? {
-        let chunks = parsePNGChunks(from: imageData)
-        if let metadataChunk = chunks.first(where: {$0.type == "tEXt"}) {
-            return decodeTextChunk(from: metadataChunk.data)
+        let signature: [UInt8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]
+        guard imageData.starts(with: signature) else { return nil }
+
+        return imageData.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
+            guard let baseAddress = bytes.bindMemory(to: UInt8.self).baseAddress else { return nil }
+
+            // Each chunk has a four-byte length, type, and CRC around the payload.
+            let chunkOverhead = 12
+            var offset = signature.count
+            var textRange: Range<Int>?
+
+            while bytes.count - offset >= chunkOverhead {
+                let length = Int(UInt32(bigEndian: bytes.loadUnaligned(fromByteOffset: offset, as: UInt32.self)))
+                guard length <= Int(Int32.max),
+                      length <= bytes.count - offset - chunkOverhead else { return nil }
+
+                let typeOffset = offset + 4
+                let payloadOffset = typeOffset + 4
+                let crcOffset = payloadOffset + length
+                let expectedCRC = UInt32(bigEndian: bytes.loadUnaligned(fromByteOffset: crcOffset, as: UInt32.self))
+                let checksum = crc32(0, baseAddress.advanced(by: typeOffset), UInt32(length + 4))
+                guard checksum == UInt(expectedCRC) else { return nil }
+
+                let type = String(decoding: bytes[typeOffset..<payloadOffset], as: UTF8.self)
+                if type == "IEND" {
+                    guard length == 0, let textRange else { return nil }
+                    return decodeTextChunk(from: Data(bytes[textRange]))
+                }
+                if type == "tEXt", textRange == nil {
+                    textRange = payloadOffset..<crcOffset
+                }
+
+                offset = crcOffset + 4
+            }
+
+            return nil
         }
-        return nil
     }
-    
+
     /// https://github.com/hughsk/png-chunk-text/blob/master/decode.js
     private func decodeTextChunk(from data: Data) -> (keyword: String, text: String)? {
         var naming = true
