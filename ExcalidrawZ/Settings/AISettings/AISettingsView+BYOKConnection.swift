@@ -146,8 +146,7 @@ struct AIInferenceConnectionEditor: View {
                         get: { baseURL }, set: { updateBaseURL($0) }
                     ), prompt: Text(preset?.baseURL.absoluteString ?? "https://api.example.com/v1/"))
 #if os(iOS)
-                        // No .keyboardType(.URL): on iPadOS 27.2 the URL keyplane crashes
-                        // UIKit's keyboard (predictive on) or resets this sheet (predictive off).
+                        .keyboardType(.URL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
 #endif

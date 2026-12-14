@@ -128,7 +128,20 @@ struct AISettingsView: View {
         // Present from the settings root, not from a row inside the lazy Form:
         // a rebuilt row recreates the sheet and resets the editor's @State draft.
         .sheet(item: $byokConnectionSheet) { sheet in
-            AIInferenceConnectionEditor(billing: inferenceBilling, profileID: sheet.profileID)
+            let editor = AIInferenceConnectionEditor(billing: inferenceBilling, profileID: sheet.profileID)
+#if os(iOS)
+            if #available(iOS 18.0, *), UIDevice.current.userInterfaceIdiom == .pad {
+                editor.presentationSizing(
+                    .form
+                        .fitted(horizontal: false, vertical: true)
+                        .sticky(horizontal: false, vertical: false)
+                )
+            } else {
+                editor
+            }
+#else
+            editor
+#endif
         }
         .sheet(isPresented: $isPresentingMCPConnectionGuide) {
             mcpConnectionGuideSheet
