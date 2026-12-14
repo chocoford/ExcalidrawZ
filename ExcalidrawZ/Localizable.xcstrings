@@ -4353,6 +4353,90 @@
             "state": "translated",
             "value": "請開啟「已連結儲存空間」中的資料夾，再新增或匯入繪圖。"
           }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre una carpeta en Almacenamiento Vinculado para crear o importar un dibujo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrez un dossier dans le stockage lié pour créer ou importer un dessin."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リンクストレージ内のフォルダーを開いて、図面を作成またはインポートします。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linked Storage에서 폴더를 열어 도면을 만들거나 가져오세요."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apri una cartella in Archiviazione Collegata per creare o importare un disegno."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Откройте папку в Связанном Хранилище, чтобы создать или импортировать рисунок."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "افتح مجلدًا في التخزين المرتبط لإنشاء أو استيراد رسم."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "कृपया ड्राइंग बनाने या आयात करने के लिए Linked Storage में एक फ़ोल्डर खोलें।"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çizim oluşturmak veya içe aktarmak için Bağlı Depolama'da bir klasör açın."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mở một thư mục trong Lưu trữ Liên kết để tạo hoặc nhập một bản vẽ."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เปิดโฟลเดอร์ใน Linked Storage เพื่อสร้างหรือ นำเข้ารูปวาด"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open een map in Linked Storage om een tekening te maken of te importeren."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otwórz folder w Linked Storage, aby utworzyć lub importować rysunek."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abra uma pasta no Armazenamento Vinculado para criar ou importar um desenho."
+          }
         }
       }
     },
@@ -4382,6 +4466,90 @@
             "state": "translated",
             "value": "隱藏「我的檔案」"
           }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocultar Mis Archivos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masquer Mes Fichiers"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "マイファイルを非表示にする"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내 파일 숨기기"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nascondi I Miei File"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрыть Мои Файлы"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إخفاء ملفاتي"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "मेरे फ़ाइलें छुपाएँ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dosyalarımı Gizle"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ẩn Tệp Của Tôi"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ซ่อนไฟล์ของฉัน"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mijn Bestanden Verbergen"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ukryj Moje Pliki"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocultar Meus Arquivos"
+          }
         }
       }
     },
@@ -4391,25 +4559,109 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zeichnungen kannst du in einem Ordner unter „Verknüpfter Speicher“ erstellen und importieren. Aktiviere unter Einstellungen → Allgemein die Option „Meine Dateien anzeigen“, um wieder Zeichnungen auf der Startseite zu erstellen."
+            "value": "Zeichnungen kannst du in einem Ordner unter „Verknüpfter Speicher“ erstellen und importieren. Aktiviere „Meine Dateien“ unter Einstellungen → Allgemein → Meine Dateien, um wieder Zeichnungen auf der Startseite zu erstellen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You’ll create and import drawings from a Linked Storage folder. To create drawings from Home again, turn on Show My Files in Settings → General."
+            "value": "You’ll create and import drawings from a Linked Storage folder. To show My Files and create drawings from Home again, go to Settings → General → My Files."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "隐藏后，请在「已关联存储」的文件夹中新建或导入绘图。要从首页新建绘图，请在「设置 → 通用」中打开「显示“我的文件”」。"
+            "value": "隐藏后，请在「已关联存储」的文件夹中新建或导入绘图。你可以在「设置 → 通用 → 我的文件」重新显示它，并从首页新建绘图。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "隱藏後，請在「已連結儲存空間」的資料夾中新增或匯入繪圖。要從首頁新增繪圖，請在「設定 → 一般」中開啟「顯示『我的檔案』」。"
+            "value": "隱藏後，請在「已連結儲存空間」的資料夾中新增或匯入繪圖。你可以在「設定 → 一般 → 我的檔案」重新顯示它，並從首頁新增繪圖。"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crearás e importarás dibujos desde una carpeta de Almacenamiento Vinculado. Para mostrar Mis Archivos y crear dibujos desde Inicio nuevamente, ve a Configuración → General → Mis Archivos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous créerez et importerez des dessins depuis un dossier de stockage lié. Pour afficher Mes Fichiers et créer des dessins depuis l'accueil à nouveau, allez dans Paramètres → Général → Mes Fichiers."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リンクストレージフォルダーから図面を作成およびインポートします。マイファイルを表示してホームから図面を再作成するには、設定 → 一般 → マイファイルに移動します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linked Storage 폴더에서 도면을 만들고 가져옵니다. 내 파일을 다시 표시하고 홈에서 도면을 만들려면 설정 → 일반 → 내 파일로 이동하세요."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creerai e importerai disegni da una cartella di Archiviazione Collegata. Per mostrare I Miei File e creare disegni da Home di nuovo, vai su Impostazioni → Generale → I Miei File."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы будете создавать и импортировать рисунки из папки Связанного Хранилища. Чтобы показать Мои Файлы и снова создавать рисунки с Главной, перейдите в Настройки → Основные → Мои Файлы."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ستقوم بإنشاء واستيراد الرسوم من مجلد التخزين المرتبط. لإظهار ملفاتي وإنشاء الرسوم من الصفحة الرئيسية مرة أخرى، اذهب إلى الإعدادات → عام → ملفاتي."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आप Linked Storage फ़ोल्डर से ड्राइंग तैयार और आयात करेंगे। मेरे फ़ाइलों को दिखाने और होम से ड्राइंग बनाने के लिए, सेटिंग्स → सामान्य → मेरे फ़ाइलें पर जाएँ।"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çizimleri Bağlı Depolama klasöründen oluşturacak ve içe aktaracaksınız. Dosyalarımı göstermek ve Ana Sayfa'dan çizim oluşturmak için Ayarlar → Genel → Dosyalarım'a gidin."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bạn sẽ tạo và nhập các bản vẽ từ một thư mục Lưu trữ Liên kết. Để hiển thị Tệp Của Tôi và tạo bản vẽ từ Trang Chủ một lần nữa, hãy vào Cài đặt → Chung → Tệp Của Tôi."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "คุณจะสร้างและนำเข้ารูปวาดจากโฟลเดอร์ Linked Storage เพื่อแสดงไฟล์ของฉันและสร้างรูปวาดจากหน้าแรกอีกครั้ง ให้ไปที่ การตั้งค่า → ทั่วไป → ไฟล์ของฉัน"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je maakt en importeert tekeningen vanuit een Linked Storage-map. Om Mijn Bestanden weer te tonen en tekeningen vanuit Start opnieuw te maken, ga naar Instellingen → Algemeen → Mijn Bestanden."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Będziesz tworzyć i importować rysunki z folderu Linked Storage. Aby pokazać Moje Pliki i ponownie tworzyć rysunki z ekranu domowego, przejdź do Ustawienia → Ogólne → Moje Pliki."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você criará e importará desenhos de uma pasta do Armazenamento Vinculado. Para mostrar Meus Arquivos e criar desenhos a partir da Página Inicial novamente, vá para Configurações → Geral → Meus Arquivos."
           }
         }
       }
@@ -4439,6 +4691,90 @@
           "stringUnit": {
             "state": "translated",
             "value": "隱藏「我的檔案」？"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Ocultar Mis Archivos?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masquer Mes Fichiers ?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "マイファイルを非表示にしますか？"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내 파일을 숨기시겠습니까?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nascondere I Miei File?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрыть Мои Файлы?"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هل تريد إخفاء ملفاتي؟"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "क्या मेरे फ़ाइलें छुपाएँ?"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dosyalarımı Gizle?"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ẩn Tệp Của Tôi?"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ซ่อนไฟล์ของฉันหรือไม่?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mijn Bestanden Verbergen?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ukryć Moje Pliki?"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocultar Meus Arquivos?"
           }
         }
       }
@@ -5951,6 +6287,90 @@
             "state": "translated",
             "value": "顯示「我的檔案」"
           }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar Mis Archivos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher Mes Fichiers"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "マイファイルを表示する"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내 파일 표시"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra I Miei File"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать Мои Файлы"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إظهار ملفاتي"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "मेरे फ़ाइलें दिखाएँ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dosyalarımı Göster"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hiển thị Tệp Của Tôi"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "แสดงไฟล์ของฉัน"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mijn Bestanden Tonen"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pokaż Moje Pliki"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar Meus Arquivos"
+          }
         }
       }
     },
@@ -5979,6 +6399,90 @@
           "stringUnit": {
             "state": "translated",
             "value": "在側邊欄、最近瀏覽及搜尋中顯示「我的檔案」。關閉後，請在「已連結儲存空間」的資料夾中新增或匯入繪圖。"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar Mis Archivos en la barra lateral, dibujos visitados recientemente y búsqueda. Con esto desactivado, crea o importa dibujos en una carpeta de Almacenamiento Vinculado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher Mes Fichiers dans la barre latérale, les dessins récemment visités et la recherche. Avec cela désactivé, créez ou importez des dessins dans un dossier de stockage lié."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サイドバー、最近訪れた図面、および検索でマイファイルを表示します。これをオフにすると、リンクストレージフォルダー内で図面を作成またはインポートします。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사이드바, 최근 방문한 도면 및 검색에서 내 파일을 표시합니다. 이 옵션을 끄면 Linked Storage 폴더에서 도면을 만들거나 가져올 수 있습니다."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra I Miei File nella barra laterale, disegni visitati di recente e ricerca. Disattivando questa opzione, puoi creare o importare disegni in una cartella di Archiviazione Collegata."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать Мои Файлы в боковой панели, недавно посещенные рисунки и поиск. Если это отключить, создавайте или импортируйте рисунки в папке Связанного Хранилища."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إظهار ملفاتي في الشريط الجانبي، الرسوم التي تمت زيارتها مؤخرًا، والبحث. مع إيقاف هذا، يمكنك إنشاء أو استيراد الرسوم في مجلد التخزين المرتبط."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "साइडबार में मेरे फ़ाइलें, हाल ही में देखी गई ड्राइंग, और खोज में दिखाएँ। जब यह बंद हो, ड्राइंग बनाने या आयात करने के लिए Linked Storage फ़ोल्डर में जाएँ।"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yan menüde Dosyalarımı, son ziyaret edilen çizimleri ve aramaları gösterin. Bu kapalı olduğunda, Bağlı Depolama klasöründe çizim oluşturun veya içe aktarın."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hiển thị Tệp Của Tôi trong thanh bên, các bản vẽ đã truy cập gần đây và tìm kiếm. Khi tắt tính năng này, bạn sẽ chỉ có thể tạo hoặc nhập các bản vẽ trong một thư mục Lưu trữ Liên kết."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "แสดงไฟล์ของฉันในแถบด้านข้าง รูปวาดที่เข้าชมล่าสุด และการค้นหา เมื่อปิดฟังก์ชันนี้ จะสร้างหรือนำเข้ารูปวาดในโฟลเดอร์ Linked Storage"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon Mijn Bestanden in de zijbalk, recent bezochte tekeningen en zoeken. Met deze optie uit, maak of importeer tekeningen in een Linked Storage-map."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pokaż Moje Pliki w pasku bocznym, ostatnio odwiedzane rysunki i wyszukiwanie. Z tym wyłączonym, stwórz lub importuj rysunki w folderze Linked Storage."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar Meus Arquivos na barra lateral, desenhos visitados recentemente e busca. Com isso desativado, crie ou importe desenhos em uma pasta do Armazenamento Vinculado."
           }
         }
       }
