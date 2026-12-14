@@ -8,6 +8,17 @@
 import SwiftUI
 import SwiftyAlert
 
+private struct CanCreateDrawingsKey: FocusedValueKey {
+    typealias Value = Bool
+}
+
+extension FocusedValues {
+    var canCreateDrawings: Bool? {
+        get { self[CanCreateDrawingsKey.self] }
+        set { self[CanCreateDrawingsKey.self] = newValue }
+    }
+}
+
 struct MenuBarImportHandlerModifier: ViewModifier {
     @Environment(\.alert) private var alert
     
@@ -27,15 +38,24 @@ struct MenuBarImportHandlerModifier: ViewModifier {
             }
     }
     
+    @MainActor
     private func handleImport(_ notification: Notification) {
         guard let urls = notification.object as? [URL] else { return }
         guard window?.isKeyWindow == true else { return }
         
-        Task.detached {
-            do {
-                try await fileState.importFiles(urls)
-            } catch {
-                await MainActor.run {
+        if AppPreference.showsMyFiles {
+            Task.detached {
+                do {
+                    try await fileState.importFiles(urls)
+                } catch {
+                    await MainActor.run { alert(error: error) }
+                }
+            }
+        } else if let destination = fileState.linkedDrawingDestination {
+            Task {
+                do {
+                    try await fileState.importDrawings(urls, into: destination)
+                } catch {
                     alert(error: error)
                 }
             }

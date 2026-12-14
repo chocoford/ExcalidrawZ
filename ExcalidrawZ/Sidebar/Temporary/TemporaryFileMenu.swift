@@ -76,6 +76,7 @@ struct TemporaryFileMenuItems: View {
     
     @Environment(FileState.self) private var fileState
     @Environment(LocalFolderState.self) private var localFolderState
+    @AppStorage(AppPreference.showMyFilesInSidebarKey) private var showsMyFiles = true
     
     var file: URL?
     
@@ -126,36 +127,38 @@ struct TemporaryFileMenuItems: View {
         }
         .disabled(!isSingleFile)
         
-        Menu {
-            let groups: [Group] = topLevelGroups
-                .filter{ $0.groupType != .trash }
-                .sorted { a, b in
-                    a.groupType == .default && b.groupType != .default ||
-                    a.groupType == b.groupType && b.groupType == .normal && a.createdAt ?? .distantPast < b.createdAt ?? .distantPast
+        if showsMyFiles {
+            Menu {
+                let groups: [Group] = topLevelGroups
+                    .filter{ $0.groupType != .trash }
+                    .sorted { a, b in
+                        a.groupType == .default && b.groupType != .default ||
+                        a.groupType == b.groupType && b.groupType == .normal && a.createdAt ?? .distantPast < b.createdAt ?? .distantPast
+                    }
+                ForEach(groups) { group in
+                    MoveToGroupMenu(
+                        destination: group,
+                        sourceGroup: nil,
+                        childrenSortKey: \Group.name,
+                        allowSubgroups: true
+                    ) { targetGroupID in
+                        moveFile(to: targetGroupID)
+                    }
                 }
-            ForEach(groups) { group in
-                MoveToGroupMenu(
-                    destination: group,
-                    sourceGroup: nil,
-                    childrenSortKey: \Group.name,
-                    allowSubgroups: true
-                ) { targetGroupID in
-                    moveFile(to: targetGroupID)
-                }
-            }
-        } label: {
-            Label {
-                if files.count > 1 {
-                    Text(
-                        localizable: .sidebarTemporaryGroupRowContextMenuSaveFilesTo(
-                            files.count
+            } label: {
+                Label {
+                    if files.count > 1 {
+                        Text(
+                            localizable: .sidebarTemporaryGroupRowContextMenuSaveFilesTo(
+                                files.count
+                            )
                         )
-                    )
-                } else {
-                    Text(localizable: .sidebarTemporaryGroupRowContextMenuSaveTo)
+                    } else {
+                        Text(localizable: .sidebarTemporaryGroupRowContextMenuSaveTo)
+                    }
+                } icon: {
+                    Image(systemSymbol: .trayAndArrowDown)
                 }
-            } icon: {
-                Image(systemSymbol: .trayAndArrowDown)
             }
         }
         

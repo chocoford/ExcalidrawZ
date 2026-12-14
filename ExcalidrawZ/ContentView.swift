@@ -43,6 +43,7 @@ struct ContentView: View {
     @State private var hideContent: Bool = false
     
     @State private var fileState = FileState()
+    @AppStorage(AppPreference.showMyFilesInSidebarKey) private var showsMyFiles = true
     @State private var exportState = ExportState()
     @State private var layoutState = LayoutState()
     @State private var shareFileState = ShareFileState()
@@ -84,6 +85,15 @@ struct ContentView: View {
             .modifier(CoreDataMigrationModifier())
             .modifier(ActiveFileSwitchBlockedToastModifier(fileState: fileState))
             .environment(fileState)
+            .focusedSceneValue(\.canCreateDrawings, showsMyFiles || fileState.linkedDrawingDestination != nil)
+            .onChange(of: showsMyFiles, initial: true) { _, visible in
+                fileState.updateMyFilesVisibility(visible)
+            }
+            .onChange(of: fileState.currentActiveFile == nil) { _, isClosed in
+                if isClosed, !showsMyFiles {
+                    fileState.updateMyFilesVisibility(false)
+                }
+            }
             .environment(exportState)
             .environment(layoutState)
             .environment(shareFileState)

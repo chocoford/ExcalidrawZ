@@ -26,6 +26,9 @@ struct NewFileButton: View {
     @Environment(CollaborationState.self) private var collaborationState
     @Environment(LocalFolderState.self) private var localFolderState
     @Bindable private var cloudStorageDocumentStore = CloudStorageDocumentStore.shared
+    @AppStorage(AppPreference.showMyFilesInSidebarKey) private var showsMyFiles = true
+    @State private var isImportPresented = false
+    @State private var importDestination: FileState.ActiveGroup?
     
     
     var usesFileHomeOpenTransition: Bool
@@ -49,7 +52,7 @@ struct NewFileButton: View {
     var body: some View {
         if fileState.isInCollaborationSpace {
             collaborationNewButton()
-        } else {
+        } else if showsMyFiles || fileState.linkedDrawingDestination != nil {
             localNewButton()
         }
     }
@@ -71,6 +74,15 @@ struct NewFileButton: View {
                 Label(.localizable(.whatsNewNewDrawFromClipboardTitle), systemSymbol: .squareAndPencil)
             }
             .keyboardShortcut("n", modifiers: [.command, .option, .shift])
+
+            if let destination = fileState.linkedDrawingDestination {
+                Button {
+                    importDestination = destination
+                    isImportPresented = true
+                } label: {
+                    Label(.localizable(.menubarButtonImport), systemSymbol: .squareAndArrowDown)
+                }
+            }
         } label: {
             ZStack {
                 Label(.localizable(.generalButtonCreateNewFile), systemSymbol: .squareAndPencil)
@@ -86,6 +98,12 @@ struct NewFileButton: View {
             createNewFile()
         }
         .fixedSize()
+        .modifier(
+            ImportFilesModifier(
+                isPresented: $isImportPresented,
+                linkedDestination: importDestination
+            )
+        )
         .bindWindow($window)
         .help(.localizable(.generalButtonCreateNewFile))
         .disabled({
@@ -150,7 +168,8 @@ struct NewFileButton: View {
     }
     
     private func createNewFile() {
-        guard !isCreatingFile else { return }
+        guard !isCreatingFile,
+              AppPreference.showsMyFiles || fileState.linkedDrawingDestination != nil else { return }
         
         isCreatingFile = true
         
@@ -256,6 +275,7 @@ struct NewFileButton: View {
     }
     
     private func createNewFileFromClipboard() {
+        guard AppPreference.showsMyFiles || fileState.linkedDrawingDestination != nil else { return }
         Task {
             do {
 #if canImport(AppKit)

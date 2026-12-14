@@ -97,13 +97,26 @@ struct GeneralSettingsView: View {
         }
 #endif
         
+        Section {
+            Toggle(
+                .localizable(.settingsGeneralShowMyFiles),
+                isOn: Binding {
+                    showMyFilesInSidebar
+                } set: {
+                    AppPreference.setShowsMyFiles($0)
+                }
+            )
+        } footer: {
+            Text(localizable: .settingsGeneralShowMyFilesHint)
+        }
+
         // Folder structure UI
         Section {
             folderStructureStyleSettingCell()
         } footer: {
             folderStructurePreviewFooter()
         }
-        
+
 #if DEBUG
         Section {
             let containerShape = RoundedRectangle(cornerRadius: 8)
@@ -200,13 +213,10 @@ struct GeneralSettingsView: View {
                 }
             )
             .modifier(ToggleICloudSyncingModifier())
-            Toggle(.localizable(.settingsICloudShowMyFilesInSidebar), isOn: $showMyFilesInSidebar)
         } header: {
             Text(localizable: .settingsICloudTitle)
-        } footer: {
-            Text(localizable: .settingsICloudShowMyFilesInSidebarHint)
         }
-        
+
         Section {} footer: {
             AsyncButton {
                 try await PersistenceController.shared.refreshIndices()

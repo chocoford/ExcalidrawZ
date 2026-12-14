@@ -6,26 +6,24 @@
 import SwiftUI
 
 struct ImportFilesModifier: ViewModifier {
+    @Environment(FileState.self) private var fileState
     @Binding var isPresented: Bool
+    var linkedDestination: FileState.ActiveGroup?
 
     func body(content: Content) -> some View {
         content
             .fileImporterWithAlert(
                 isPresented: $isPresented,
                 allowedContentTypes: [
-                    .init(filenameExtension: "excalidraw") ?? .excalidrawFile,
-                    .excalidrawPNG,
-                    .excalidrawSVG,
-                    .png,
-                    .svg,
-                    .folder
-                ],
+                    .excalidrawFile, .excalidrawPNG, .excalidrawSVG, .png, .svg
+                ] + (linkedDestination == nil ? [.folder] : []),
                 allowsMultipleSelection: true
             ) { urls in
-                NotificationCenter.default.post(
-                    name: .shouldHandleImport,
-                    object: urls
-                )
+                if let linkedDestination {
+                    try await fileState.importDrawings(urls, into: linkedDestination)
+                } else if AppPreference.showsMyFiles {
+                    NotificationCenter.default.post(name: .shouldHandleImport, object: urls)
+                }
             }
     }
 }

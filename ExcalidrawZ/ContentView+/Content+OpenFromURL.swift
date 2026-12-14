@@ -391,9 +391,9 @@ struct OpenFromURLModifier: ViewModifier {
                 fileState.setActiveFile(.file(file))
             } else if let file = object as? CollaborationFile {
                 fileState.setActiveFile(.collaborationFile(file))
-            } else if let group = object as? Group {
+            } else if let group = object as? Group, AppPreference.showsMyFiles {
                 fileState.expandToGroup(group.objectID)
-                fileState.currentActiveGroup = .group(group)
+                fileState.setActiveGroupIfNeeded(.group(group))
             } else if let folder = object as? LocalFolder {
                 fileState.expandToGroup(folder.objectID)
                 fileState.currentActiveGroup = .localFolder(folder)

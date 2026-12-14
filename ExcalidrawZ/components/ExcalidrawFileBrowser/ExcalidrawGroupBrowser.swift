@@ -10,6 +10,7 @@ import CoreData
 
 struct ExcalidrawGroupBrowser: View {
     @Environment(FileState.self) private var fileState
+    @AppStorage(AppPreference.showMyFilesInSidebarKey) private var showsMyFiles = true
 
     @FetchRequest(
         sortDescriptors: [
@@ -25,13 +26,14 @@ struct ExcalidrawGroupBrowser: View {
             LazyVStack(spacing: 8) {
                 let spacing: CGFloat = 4
 
-                // Database Groups
-                VStack(alignment: .leading, spacing: spacing) {
-                    Text(.localizable(.sidebarGroupListSectionHeaderMyFiles))
-                        .font(.headline)
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(groups) { group in
-                            GroupsView(group: group, sortField: .updatedAt, showFiles: false, fileState: fileState)
+                if showsMyFiles {
+                    VStack(alignment: .leading, spacing: spacing) {
+                        Text(.localizable(.sidebarGroupListSectionHeaderMyFiles))
+                            .font(.headline)
+                        LazyVStack(alignment: .leading, spacing: 0) {
+                            ForEach(groups) { group in
+                                GroupsView(group: group, sortField: .updatedAt, showFiles: false, fileState: fileState)
+                            }
                         }
                     }
                 }

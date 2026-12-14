@@ -4327,6 +4327,122 @@
         }
       }
     },
+    "myFilesHiddenError": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffne einen Ordner unter „Verknüpfter Speicher“, um eine Zeichnung zu erstellen oder zu importieren."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open a folder in Linked Storage to create or import a drawing."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请打开「已关联存储」中的文件夹，再新建或导入绘图。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請開啟「已連結儲存空間」中的資料夾，再新增或匯入繪圖。"
+          }
+        }
+      }
+    },
+    "myFilesHideAction": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meine Dateien ausblenden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide My Files"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐藏“我的文件”"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隱藏「我的檔案」"
+          }
+        }
+      }
+    },
+    "myFilesHideMessage": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeichnungen kannst du in einem Ordner unter „Verknüpfter Speicher“ erstellen und importieren. Aktiviere unter Einstellungen → Allgemein die Option „Meine Dateien anzeigen“, um wieder Zeichnungen auf der Startseite zu erstellen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’ll create and import drawings from a Linked Storage folder. To create drawings from Home again, turn on Show My Files in Settings → General."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐藏后，请在「已关联存储」的文件夹中新建或导入绘图。要从首页新建绘图，请在「设置 → 通用」中打开「显示“我的文件”」。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隱藏後，請在「已連結儲存空間」的資料夾中新增或匯入繪圖。要從首頁新增繪圖，請在「設定 → 一般」中開啟「顯示『我的檔案』」。"
+          }
+        }
+      }
+    },
+    "myFilesHideTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meine Dateien ausblenden?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide My Files?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐藏“我的文件”？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隱藏「我的檔案」？"
+          }
+        }
+      }
+    },
     "paywallFeatureOptimizedBYOKMessage": {
       "comment": "Compact BYOK benefit in the paywall, comparing Basic direct and Optimized server connections.",
       "extractionState": "manual",
@@ -5805,6 +5921,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "A solicitação do serviço de IA não pôde ser concluída. Verifique sua conexão, chave e conta, e tente novamente."
+          }
+        }
+      }
+    },
+    "settingsGeneralShowMyFiles": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meine Dateien anzeigen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show My Files"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示“我的文件”"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顯示「我的檔案」"
+          }
+        }
+      }
+    },
+    "settingsGeneralShowMyFilesHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeigt „Meine Dateien“ in der Seitenleiste, in den zuletzt geöffneten Zeichnungen und in der Suche an. Wenn die Option ausgeschaltet ist, kannst du Zeichnungen in einem Ordner unter „Verknüpfter Speicher“ erstellen oder importieren."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show My Files in the sidebar, recently visited drawings, and search. With this off, create or import drawings in a Linked Storage folder."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在边栏、最近访问和搜索中显示“我的文件”。关闭后，请在「已关联存储」的文件夹中新建或导入绘图。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在側邊欄、最近瀏覽及搜尋中顯示「我的檔案」。關閉後，請在「已連結儲存空間」的資料夾中新增或匯入繪圖。"
           }
         }
       }
@@ -118730,64 +118904,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "您應該重新打開應用以應用更改。"
-          }
-        }
-      }
-    },
-    "settingsICloudShowMyFilesInSidebar": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Meine Dateien in der Seitenleiste anzeigen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show My Files in Sidebar"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在边栏中显示“我的文件”"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在側邊欄中顯示「我的檔案」"
-          }
-        }
-      }
-    },
-    "settingsICloudShowMyFilesInSidebarHint": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Das Ausblenden von „Meine Dateien“ ändert nur die Seitenleiste. Ihre Zeichnungen und die iCloud-Synchronisierung bleiben unverändert."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hiding My Files only changes the sidebar. Your drawings and iCloud synchronization remain unchanged."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "隐藏“我的文件”只会更改边栏。您的绘图和 iCloud 同步不受影响。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "隱藏「我的檔案」只會變更側邊欄。您的繪圖和 iCloud 同步不受影響。"
           }
         }
       }

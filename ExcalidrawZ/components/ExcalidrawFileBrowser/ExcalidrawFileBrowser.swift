@@ -13,6 +13,7 @@ import ChocofordUI
 struct ExcalidrawFileBrowser: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(AppPreference.showMyFilesInSidebarKey) private var showsMyFiles = true
     
     @State private var fileState = FileState()
     
@@ -65,7 +66,7 @@ struct ExcalidrawFileBrowser: View {
         VStack(spacing: 0) {
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 100, maximum: 100))], spacing: 0) {
-                    if case .group(let group) = fileState.currentActiveGroup {
+                    if showsMyFiles, case .group(let group) = fileState.currentActiveGroup {
                         ExcalidrawFileBrowserContentView(group: group) {
                             if case .file(let file) = fileState.currentActiveFile {
                                 await self.action(.file(file))
@@ -104,7 +105,7 @@ struct ExcalidrawFileBrowser: View {
                 .modernButtonStyle(style: .glass, shape: .modern)
                 
                 AsyncButton { @MainActor in
-                    if case .file(let file) = fileState.currentActiveFile {
+                    if showsMyFiles, case .file(let file) = fileState.currentActiveFile {
                         await action(.file(file))
                     } else if case .localFile(let localFile) = fileState.currentActiveFile {
                         await action(.localFile(localFile))
@@ -115,7 +116,7 @@ struct ExcalidrawFileBrowser: View {
                         .padding(.horizontal)
                 }
                 .modernButtonStyle(style: .glassProminent, shape: .modern)
-                .disabled(fileState.currentActiveFile == nil)
+                .disabled(fileState.currentActiveFile == nil || (!showsMyFiles && fileState.currentActiveFile?.isInMyFiles == true))
             }
             .padding()
         }

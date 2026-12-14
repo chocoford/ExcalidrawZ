@@ -163,6 +163,7 @@ struct HomeView: View {
 }
 
 struct RecentlyFilesProvider: View {
+    @AppStorage(AppPreference.showMyFilesInSidebarKey) private var showsMyFiles = true
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
     @Environment(LocalFolderState.self) private var localFolderState
@@ -259,7 +260,8 @@ struct RecentlyFilesProvider: View {
     }
     
     var body: some View {
-        content(recentlyFiles)
+        content(recentlyFiles.filter { showsMyFiles || !$0.isInMyFiles })
+            .onChange(of: showsMyFiles) { _, _ in getRecentlyFiles() }
             .watch(value: linkedFolderIndex.recentFiles) { _ in
                 getRecentlyFiles()
             }
@@ -314,9 +316,10 @@ struct RecentlyFilesProvider: View {
         
         var allDatedFiles: [FileState.ActiveFile : Date] = [:]
         
-        // files
-        files.forEach { file in
-            allDatedFiles[.file(file)] = file.visitedAt ?? file.updatedAt ?? file.createdAt ?? .distantPast
+        if showsMyFiles {
+            files.forEach { file in
+                allDatedFiles[.file(file)] = file.visitedAt ?? file.updatedAt ?? file.createdAt ?? .distantPast
+            }
         }
         
         // Linked-folder disk work is owned by the background index, independent of Home.

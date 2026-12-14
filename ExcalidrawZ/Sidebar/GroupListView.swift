@@ -381,7 +381,11 @@ fileprivate struct ContentHeaderCreateButtonModifier: ViewModifier {
     
     func body(content: Content) -> some View {
         VStack(spacing: 0) {
-            header()
+            if groupType == .group {
+                header().modifier(MyFilesHideMenuModifier())
+            } else {
+                header()
+            }
             content
         }
         .contentShape(Rectangle())
@@ -444,6 +448,28 @@ fileprivate struct ContentHeaderCreateButtonModifier: ViewModifier {
 
     }
     
+}
+
+struct MyFilesHideMenuModifier: ViewModifier {
+    @State private var confirmsHidingMyFiles = false
+
+    func body(content: Content) -> some View {
+        content
+            .contentShape(Rectangle())
+            .contextMenu {
+                Button(.localizable(.myFilesHideAction), systemImage: "eye.slash") {
+                    confirmsHidingMyFiles = true
+                }
+            }
+            .alert(String(localizable: .myFilesHideTitle), isPresented: $confirmsHidingMyFiles) {
+                Button(.localizable(.generalButtonCancel), role: .cancel) {}
+                Button(.localizable(.myFilesHideAction)) {
+                    AppPreference.setShowsMyFiles(false)
+                }
+            } message: {
+                Text(localizable: .myFilesHideMessage)
+            }
+    }
 }
 
 struct ImportLocalFolderModifier: ViewModifier {
