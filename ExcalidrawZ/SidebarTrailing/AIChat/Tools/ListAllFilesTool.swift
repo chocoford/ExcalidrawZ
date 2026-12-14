@@ -56,6 +56,7 @@ struct ListAllFilesTool: Tool {
 
         let params = parseInput(input)
         let limit = min(max(params.limit, 1), 200)
+        guard AppPreference.showsMyFiles else { return try result(limit: limit) }
 
         let context = PersistenceController.shared.newTaskContext()
         let candidates: [FileEntryCandidate] = try await context.perform {
@@ -102,9 +103,18 @@ struct ListAllFilesTool: Tool {
             }
         }
 
+        guard AppPreference.showsMyFiles else { return try result(limit: limit) }
+        return try result(limit: limit, files: entries, omittedUnreadableFiles: omittedUnreadableFiles)
+    }
+
+    private func result(
+        limit: Int,
+        files: [FileEntry] = [],
+        omittedUnreadableFiles: Int = 0
+    ) throws -> ToolResult {
         let payload = Output(
-            files: entries,
-            returned: entries.count,
+            files: files,
+            returned: files.count,
             limit: limit,
             omittedUnreadableFiles: omittedUnreadableFiles,
             unreadableFilesPolicy: AIFileAccessStatusMessage.unreadableFilesOmitted
