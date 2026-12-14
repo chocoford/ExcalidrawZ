@@ -6,6 +6,13 @@
 import Foundation
 
 struct DropboxConfiguration: Sendable {
+    static let metadataSession: URLSession = {
+        let configuration = URLSessionConfiguration.default
+        configuration.timeoutIntervalForRequest = 15
+        configuration.timeoutIntervalForResource = 25
+        return URLSession(configuration: configuration)
+    }()
+
     let appKey: String
     let redirectURI: URL
     let callbackURLScheme: String

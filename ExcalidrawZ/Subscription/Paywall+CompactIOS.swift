@@ -116,7 +116,7 @@ extension Paywall {
         if route == .plans {
             ToolbarItem(placement: .cancellationAction) {
                 Button {
-                    dismiss()
+                    dismissPaywall()
                 } label: {
                     Label(.localizable(.generalButtonClose), systemSymbol: .xmark)
                 }
@@ -125,7 +125,7 @@ extension Paywall {
             }
 
             ToolbarItem(placement: .bottomBar) {
-                purchaseButton()
+                purchaseButton(compact: true)
                     .frame(maxWidth: .infinity)
             }
 

@@ -12,12 +12,14 @@ import LLMCore
 
 struct AISettingsView: View {
     @Environment(\.containerHorizontalSizeClass) var containerHorizontalSizeClass
-    @Environment(\.dismiss) var dismiss
     @EnvironmentObject var llmState: LLMStateObject
-    @EnvironmentObject var store: Store
-    @ObservedObject var prefs = AIChatPreferences.shared
-    @ObservedObject var router = SettingsRouter.shared
-    @ObservedObject var mcpServerController = ExcalidrawZMCPServerController.shared
+    @Environment(Store.self) var store
+    @Bindable var prefs = AIChatPreferences.shared
+    @Bindable var inferenceBilling = AIInferenceBillingState.shared
+    @Bindable var aiServiceConsent = AIServiceConsentState.shared
+    @Bindable var router = SettingsRouter.shared
+    @Bindable var mcpServerController = ExcalidrawZMCPServerController.shared
+    var onUpgrade: (@MainActor (Store.ReachPaywallReason) -> Void)?
     
     @State var selectedTab: SettingsTab = .usage
     @State var activityGrouping: ActivityGrouping = .recent
@@ -37,16 +39,19 @@ struct AISettingsView: View {
     @State var isPresentingMCPConnectionGuide: Bool = false
     @State var isPresentingMCPServiceModeHelp: Bool = false
     @State var isPresentingMCPBasicReadMeEditor: Bool = false
-    @State var mcpBasicReadMeDraft: String = ""
     @State var selectedMCPConnectionGuideTab: MCPConnectionGuideTab = .claude
     @State var mcpServiceModePickerID = UUID()
-    @State var isPresentingAIEnableConsent: Bool = false
+    @State var pendingAIServiceMode: AIServiceMode?
     @State var preferredSettingsSection: SettingsSection = .general
-    
-    /// Model profile list for the Default Model picker, sourced from the
-    /// agent's server-defined `modelProfiles`.
-    @State var availableModelOptions: [ExcalidrawModelProfileOption] = []
-    
+    @State var byokStatusMessage: String?
+    @State var byokStatusIsError = false
+    @State var byokConnectionSheet: AIInferenceConnectionSheet?
+    @State var byokIntegrationHelpMode: AIInferenceIntegrationMode?
+    @State var byokIntegrationPickerID = UUID()
+
+    @Bindable var schemeCatalog = AIChatSchemeCatalog.shared
+    @Bindable var routing = AIChatRoutingState.shared
+
     let pageSize: Int = 20
     let aggregatePageSize: Int = 100
     let agentID = "excalidraw-canvas"
@@ -73,17 +78,11 @@ struct AISettingsView: View {
 
     @MainActor
     func presentPaywall(reason: Store.ReachPaywallReason) {
-#if os(iOS)
-        if usesCompactSettingsLayout {
-            dismiss()
-            Task { @MainActor in
-                try? await Task.sleep(nanoseconds: 350_000_000)
-                store.togglePaywall(reason: reason)
-            }
-            return
+        if let onUpgrade {
+            onUpgrade(reason)
+        } else {
+            store.togglePaywall(reason: reason)
         }
-#endif
-        store.togglePaywall(reason: reason)
     }
     
     var body: some View {
@@ -119,10 +118,17 @@ struct AISettingsView: View {
             }
         }
 #endif
-        .sheet(isPresented: $isPresentingAIEnableConsent) {
-            AIEnableConsentSheet {
-                prefs.isAIEnabled = true
+        .sheet(item: $pendingAIServiceMode) { mode in
+            AIEnableConsentSheet(mode: mode.billingMode ?? .platform) {
+                guard let billingMode = mode.billingMode else { return }
+                aiServiceConsent.accept(billingMode)
+                applyAIServiceMode(mode)
             }
+        }
+        // Present from the settings root, not from a row inside the lazy Form:
+        // a rebuilt row recreates the sheet and resets the editor's @State draft.
+        .sheet(item: $byokConnectionSheet) { sheet in
+            AIInferenceConnectionEditor(billing: inferenceBilling, profileID: sheet.profileID)
         }
         .sheet(isPresented: $isPresentingMCPConnectionGuide) {
             mcpConnectionGuideSheet
@@ -141,6 +147,12 @@ struct AISettingsView: View {
             Task {
                 await loadAISettingsDataIfEnabled()
             }
+        }
+        .watch(value: inferenceBilling.mode) {
+            Task { await loadAISettingsDataIfEnabled() }
+        }
+        .watch(value: inferenceBilling.integrationMode) {
+            Task { await loadAISettingsDataIfEnabled() }
         }
         .task {
             consumePendingAISettingsRoute()
@@ -165,28 +177,13 @@ struct AISettingsView: View {
     
     @MainActor
     private func loadAISettingsDataIfEnabled() async {
-        guard AIChatAvailability.canUseAI else { return }
+        guard AIChatAvailability.canUseAI, !AIChatAvailability.usesDirectInference else { return }
         await LLMServiceActivationCoordinator.shared.restoreIfAIEnabled(reason: .aiSettingsAppear)
+        await loadAvailableModelsIfNeeded()
         await loadInitialTransactions()
         await loadAllTransactionsIfNeeded()
-        await loadAvailableModelsIfNeeded()
         await LLMCreditsRefreshCoordinator.shared.refreshCredits(reason: .aiSettingsAppear)
         await loadAIAccountInfoIfNeeded()
     }
     
-    @MainActor
-    var aiEnabledBinding: Binding<Bool> {
-        Binding(
-            get: { prefs.isAIEnabled },
-            set: { isEnabled in
-                if isEnabled {
-                    if !prefs.isAIEnabled {
-                        isPresentingAIEnableConsent = true
-                    }
-                } else {
-                    prefs.isAIEnabled = false
-                }
-            }
-        )
-    }
 }

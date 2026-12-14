@@ -39,6 +39,24 @@ struct DropboxCloudStorageProvider: CloudStorageProvider {
         try await authenticator.authorize()
     }
 
+    func selectLocation(for account: CloudStorageAccount?) async throws -> CloudStorageLocationSelection {
+        if let account {
+            guard account.providerID == descriptor.id else {
+                throw CloudStorageError.accountUnavailable(account.id)
+            }
+            do {
+                _ = try await authenticator.accessToken(for: account.id)
+                return .browse(account: account)
+            } catch CloudStorageError.authenticationRequired {
+                // The saved grant can no longer be refreshed.
+            } catch CloudStorageError.accountUnavailable {
+                // The account list can still reference a removed credential.
+            }
+        }
+        try Task.checkCancellation()
+        return .browse(account: try await authorize())
+    }
+
     func makeSession(for account: CloudStorageAccount) async throws -> any CloudStorageSession {
         guard account.providerID == descriptor.id else {
             throw CloudStorageError.accountUnavailable(account.id)

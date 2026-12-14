@@ -32,13 +32,14 @@ struct LocalFolderRowDragDropModifier: ViewModifier {
 }
 
 struct LocalFolderDragModifier: ViewModifier {
-    @EnvironmentObject private var sidebarDragState: ItemDragState
+    @Environment(ItemDragState.self) private var sidebarDragState
 
     var folder: LocalFolder
 
     func body(content: Content) -> some View {
         content
             .opacity(sidebarDragState.currentDragItem == .localFolder(folder.objectID) ? 0.3 : 1)
+            .contentShape(Rectangle())
             .onDrag {
                 let url = folder.objectID.uriRepresentation()
                 sidebarDragState.currentDragItem = .localFolder(folder.objectID)
@@ -55,11 +56,12 @@ struct LocalFolderDropModifier: ViewModifier {
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.alertToast) private var alertToast
     
-    @EnvironmentObject private var fileState: FileState
-    @EnvironmentObject private var sidebarDragState: ItemDragState
-    @EnvironmentObject private var localFolderState: LocalFolderState
+    @Environment(FileState.self) private var fileState
+    @Environment(ItemDragState.self) private var sidebarDragState
+    @Environment(LocalFolderState.self) private var localFolderState
     
     var folder: LocalFolder
+    var allowsLocalFolder: (NSManagedObjectID) -> Bool = { _ in true }
     var dropTarget: (ItemDragState.DragItem) -> ItemDragState.GroupDropTarget
     
     @State private var groupIDWillBeDropped: NSManagedObjectID?
@@ -81,21 +83,22 @@ struct LocalFolderDropModifier: ViewModifier {
     }
     
     func body(content: Content) -> some View {
-         content
+        let acceptsLocalFolder: Bool = if case .localFolder(let folderID) = sidebarDragState.currentDragItem {
+            allowsLocalFolder(folderID)
+        } else {
+            true
+        }
+        return content
             .modifier(
                 SidebarRowDropModifier(
-                    allow: [
-                        .excalidrawFileRow,
-                        .excalidrawGroupRow,
-                        .excalidrawLocalFolderRow,
-                        .fileURL
-                    ],
+                    allow: [.excalidrawFileRow, .excalidrawGroupRow, .fileURL]
+                        + (acceptsLocalFolder ? [.excalidrawLocalFolderRow] : []),
                     onTargeted: { val in
                         sidebarDragState.currentDropGroupTarget = val
                         ? dropTarget(.localFolder(folder.objectID))
                         : nil
                     },
-                    onDrop: { item in
+                    onDrop: { item, _ in
                         Task {
                             let success: Bool = await {
                                 switch item {
@@ -104,6 +107,7 @@ struct LocalFolderDropModifier: ViewModifier {
                                     case .file(let fileID):
                                         return await handleDropFile(id: fileID)
                                     case .localFolder(let folderID):
+                                        guard allowsLocalFolder(folderID) else { return false }
                                         return await handleDropLocalFolder(id: folderID, context: viewContext)
                                     case .localFile(let url):
                                         return await handleDropLocalFile(url: url, context: viewContext)
@@ -111,12 +115,19 @@ struct LocalFolderDropModifier: ViewModifier {
                                         return await handleDropCollaborationFile(id: roomID)
                                     case .temporaryFile(let url):
                                         return await handleDropTemporaryFile(url: url)
+                                    case .cloudStorageLocation:
+                                        return false
                                 }
                             }()
                             
                             if success {
                                 fileState.expandToGroup(folder.objectID)
                             }
+                        }
+                    },
+                    fileBatch: FileHomeBatchDrop(type: .excalidrawLinkedFileBatch) { urls in
+                        if await handleDropLocalFiles(urls: urls, context: viewContext) {
+                            fileState.expandToGroup(folder.objectID)
                         }
                     }
                 )
@@ -345,31 +356,40 @@ struct LocalFolderDropModifier: ViewModifier {
     }
     
     private func handleDropLocalFile(url: URL, context: NSManagedObjectContext) async -> Bool {
-        if folder.url == url.deletingLastPathComponent() { return false }
-        // move file to this folder
-        do {
-            let mapping = try await LocalFileUtils.moveLocalFiles(
-                [url],
-                to: folder.objectID,
-                context: context
-            )
-            if fileState.currentActiveFile == .localFile(url), let newURL = mapping[url] {
-                await MainActor.run {
-                    if let folder = viewContext.object(with: folder.objectID) as? LocalFolder {
-                        fileState.currentActiveGroup = .localFolder(folder)
-                    }
-                    fileState.setActiveFile(.localFile(newURL))
-                }
-            }
-            localFolderState.publishMovedItems(mapping)
-            return true
-        } catch {
-            await MainActor.run {
-                alertToast(error)
+        await handleDropLocalFiles(urls: [url], context: context)
+    }
+
+    @MainActor
+    private func handleDropLocalFiles(urls: [URL], context: NSManagedObjectContext) async -> Bool {
+        let folderID = folder.objectID
+        let targetURL = folder.url?.standardizedFileURL
+        var processed: Set<URL> = []
+        var mapping: [URL: URL] = [:]
+        var firstError: Error?
+        // Each completed move must be published even if another file fails.
+        for url in urls where url.isFileURL && url.deletingLastPathComponent().standardizedFileURL != targetURL {
+            guard processed.insert(url.standardizedFileURL).inserted else { continue }
+            do {
+                let moved = try await LocalFileUtils.moveLocalFiles([url], to: folderID, context: context)
+                mapping.merge(moved, uniquingKeysWith: { _, latest in latest })
+            } catch {
+                if firstError == nil { firstError = error }
             }
         }
-
-        return false
+        if case .localFile(let url) = fileState.currentActiveFile, let newURL = mapping[url] {
+            fileState.currentActiveGroup = .localFolder(folder)
+            fileState.setActiveFile(.localFile(newURL))
+        }
+        if !mapping.isEmpty {
+            let movedURLs = Set(mapping.keys.map(\.standardizedFileURL))
+            fileState.selectedLocalFiles = fileState.selectedLocalFiles.filter { !movedURLs.contains($0.standardizedFileURL) }
+            if let start = fileState.selectedStartLocalFile, movedURLs.contains(start.standardizedFileURL) {
+                fileState.selectedStartLocalFile = fileState.selectedLocalFiles.first
+            }
+            localFolderState.publishMovedItems(mapping)
+        }
+        if let firstError { alertToast(firstError) }
+        return !mapping.isEmpty
     }
     
     private func handleDropCollaborationFile(id roomID: NSManagedObjectID) async -> Bool {
@@ -414,16 +434,19 @@ struct LocalFolderDropModifier: ViewModifier {
         let folderID = folder.objectID
         let context = PersistenceController.shared.container.newBackgroundContext()
         do {
+            guard await fileState.flushActiveTemporaryFileBeforeTransfer([url]) else {
+                return false
+            }
             let mapping = try await LocalFileUtils.moveLocalFiles(
                 [url],
                 to: folderID,
                 context: context
             )
+            guard let newURL = mapping[url] else { return false }
             localFolderState.publishMovedItems(mapping)
 
             await MainActor.run {
-                if let newURL = mapping[url],
-                   fileState.currentActiveFile == .temporaryFile(url) ||
+                if fileState.currentActiveFile == .temporaryFile(url) ||
                     fileState.currentActiveGroup == .temporary && fileState.temporaryFiles == [url] {
                     fileState.setActiveFile(.localFile(newURL))
                 } else {

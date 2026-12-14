@@ -10,6 +10,8 @@ import SwiftUI
 import ChocofordUI
 
 struct FileRowButton: View {
+    @Environment(\.usesTouchSidebarLayout) private var usesTouchSidebarLayout
+
     var isSelected: Bool
     var isMultiSelected: Bool
     var label: AnyView
@@ -49,18 +51,27 @@ struct FileRowButton: View {
     }
     
     var body: some View {
-        label
-            .modifier(
-                ExcalidrawZSidebarRowModifier(
-                    isSelected: isSelected,
-                    isMultiSelected: isMultiSelected
-                )
-            )
+        if usesTouchSidebarLayout {
+            Button(action: onTap) {
+                label
+            }
+            .buttonStyle(.excalidrawSidebarRow(isSelected: isSelected, isMultiSelected: isMultiSelected))
+            .accessibilityAddTraits(isSelected || isMultiSelected ? [.isSelected] : [])
             .animation(.easeOut(duration: 0.1), value: isMultiSelected)
-            .simultaneousGesture(
-                TapGesture().onEnded {
-                    onTap()
-                }
-            )
+        } else {
+            label
+                .modifier(
+                    ExcalidrawZSidebarRowModifier(
+                        isSelected: isSelected,
+                        isMultiSelected: isMultiSelected
+                    )
+                )
+                .animation(.easeOut(duration: 0.1), value: isMultiSelected)
+                .simultaneousGesture(
+                    TapGesture().onEnded {
+                        onTap()
+                    }
+                )
+        }
     }
 }

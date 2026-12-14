@@ -13,7 +13,7 @@ import UniformTypeIdentifiers
 private let toolbarToolOrderApplyDebounceNanoseconds: UInt64 = 700_000_000
 
 struct ExcalidrawSettingsView: View {
-    @EnvironmentObject private var appPreference: AppPreference
+    @Environment(AppPreference.self) private var appPreference
     @State private var editingSettings: UserDrawingSettings = UserDrawingSettings()
     @State private var editingToolbarToolOrder = ExcalidrawToolbarToolOrder()
     @State private var draggingToolbarTool: ExcalidrawTool?
@@ -58,6 +58,15 @@ struct ExcalidrawSettingsView: View {
     
     @ViewBuilder
     private func content() -> some View {
+        @Bindable var appPreference = appPreference
+        Section {
+            Toggle(isOn: $appPreference.freehandAutoCloseEnabled) {
+                Text(.localizable(.settingsExcalidrawFreehandAutoCloseTitle))
+            }
+        } footer: {
+            Text(.localizable(.settingsExcalidrawFreehandAutoCloseFooter))
+        }
+
         toolbarOrderSection()
         customDrawingSettingsSection()
     }
@@ -230,7 +239,7 @@ struct ExcalidrawSettingsView: View {
 
 #Preview {
     ExcalidrawSettingsView()
-        .environmentObject(AppPreference())
+        .environment(AppPreference())
 }
 
 private struct ToolbarToolOrderRow: View {

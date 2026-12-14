@@ -393,7 +393,8 @@ final class ScreenAnnotationSavePersistence {
                         kind: .localFile(
                             url: url,
                             newCheckpoint: true,
-                            suppressCheckpoint: false
+                            suppressCheckpoint: false,
+                            openInPlaceAccessStore: nil
                         )
                     )
                 )

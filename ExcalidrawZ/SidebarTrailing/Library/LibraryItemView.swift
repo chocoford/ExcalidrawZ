@@ -32,24 +32,27 @@ private enum LibraryItemInsertionError: LocalizedError {
 struct LibraryItemView: View {
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.alertToast) var alertToast
+#if os(iOS)
+    @Environment(\.containerHorizontalSizeClass) private var containerHorizontalSizeClass
+#endif
     
-    @EnvironmentObject var fileState: FileState
-    @EnvironmentObject var libraryViewModel: LibraryViewModel
+    @Environment(FileState.self) var fileState
+    @Environment(LibraryViewModel.self) var libraryViewModel
     
     var item: LibraryItem
     var size: CGFloat = 80
-    var inSelectionMode: Bool
+    var selections: Binding<Set<LibraryItem>>?
     var libraries: FetchedResults<Library>
     
     init(
         item: LibraryItem,
         size: CGFloat = 80,
-        inSelectionMode: Bool,
+        selections: Binding<Set<LibraryItem>>?,
         libraries: FetchedResults<Library>
     ) {
         self.item = item
         self.size = size
-        self.inSelectionMode = inSelectionMode
+        self.selections = selections
         self.libraries = libraries
     }
     
@@ -57,7 +60,59 @@ struct LibraryItemView: View {
     @State private var isEditPresented = false
     @State private var editedName: String = ""
 
+#if os(iOS)
+    @State private var insertionSuccessFeedback = false
+    @State private var insertionErrorFeedback = false
+#endif
+
     var body: some View {
+        let _ = libraryViewModel.metadataRevision
+        if let selections {
+            selectionButton(selections)
+        } else {
+            itemWithCanvasActions
+        }
+    }
+
+    private func selectionButton(_ selections: Binding<Set<LibraryItem>>) -> some View {
+        let isSelected = selections.wrappedValue.contains(item)
+        return Button {
+            selections.wrappedValue.insertOrRemove(item)
+        } label: {
+            content()
+#if os(macOS)
+                .modifier(LibraryItemContentBackgroundModifier())
+#endif
+                .overlay(alignment: .bottomTrailing) {
+                    ZStack {
+                        if isSelected {
+                            Circle().fill(.green)
+                            Circle().stroke(.green)
+                        } else {
+                            Circle().stroke(.primary)
+                        }
+
+                        Image(systemSymbol: .checkmark)
+                            .resizable()
+                            .scaledToFit()
+                            .font(.body.bold())
+                            .padding(3)
+                            .foregroundStyle(isSelected ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                    }
+                    .padding(2)
+                    .frame(width: 18, height: 18)
+                    .padding(4)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(item.name ?? String(localizable: .generalUntitled)))
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+    }
+
+    private var itemWithCanvasActions: some View {
 #if os(macOS)
         content()
             .onDrag {
@@ -94,6 +149,8 @@ struct LibraryItemView: View {
             addToCanvas(showsSuccessToast: true)
         }
         .buttonStyle(.borderless)
+        .sensoryFeedback(.success, trigger: insertionSuccessFeedback)
+        .sensoryFeedback(.error, trigger: insertionErrorFeedback)
         .sheet(isPresented: $isEditPresented) {
             EditLibraryItemSheet(name: $editedName) {
                 Task { await saveEditedMetadata() }
@@ -139,42 +196,40 @@ struct LibraryItemView: View {
     
     @ViewBuilder
     private func contextMenu() -> some View {
-        if !inSelectionMode {
-            Button {
-                editedName = item.name ?? ""
-                isEditPresented = true
-            } label: {
-                Label("Edit", systemSymbol: .pencil)
-            }
+        Button {
+            editedName = item.name ?? ""
+            isEditPresented = true
+        } label: {
+            Label("Edit", systemSymbol: .pencil)
+        }
 
-            if fileState.currentActiveFile != nil {
-                Button {
-                    addToCanvas(showsSuccessToast: true)
-                } label: {
-                    Label(.localizable(.librariesButtonItemAddToCanvas), systemSymbol: .plusSquare)
-                }
-            }
-            if libraries.count > 1 {
-                Menu {
-                    ForEach(libraries.filter({$0.name != nil && $0 != self.item.library})) { library in
-                        Button {
-                            moveToLibrary(library)
-                        } label: {
-                            Text(library.name ?? String(localizable: .generalUntitled))
-                        }
-                    }
-                } label: {
-                    Label(.localizable(.generalMoveTo), systemSymbol: .trayAndArrowUp)
-                }
-            }
-            
-            Divider()
-            Button(role: .destructive) {
-                isDeleteConfirmPresented.toggle()
+        if fileState.currentActiveFile != nil {
+            Button {
+                addToCanvas(showsSuccessToast: true)
             } label: {
-                Label(.localizable(.librariesItemRemove), systemSymbol: .trash)
-                    .foregroundStyle(.red)
+                Label(.localizable(.librariesButtonItemAddToCanvas), systemSymbol: .plusSquare)
             }
+        }
+        if libraries.count > 1 {
+            Menu {
+                ForEach(libraries.filter({$0.name != nil && $0 != self.item.library})) { library in
+                    Button {
+                        moveToLibrary(library)
+                    } label: {
+                        Text(library.name ?? String(localizable: .generalUntitled))
+                    }
+                }
+            } label: {
+                Label(.localizable(.generalMoveTo), systemSymbol: .trayAndArrowUp)
+            }
+        }
+
+        Divider()
+        Button(role: .destructive) {
+            isDeleteConfirmPresented.toggle()
+        } label: {
+            Label(.localizable(.librariesItemRemove), systemSymbol: .trash)
+                .foregroundStyle(.red)
         }
     }
     
@@ -193,7 +248,7 @@ struct LibraryItemView: View {
         guard fileState.currentActiveFile != nil else {
             return
         }
-        Task {
+        Task { @MainActor in
             do {
                 guard let coordinator = activeCanvasCoordinator else {
                     throw LibraryItemInsertionError.canvasNotReady
@@ -207,7 +262,15 @@ struct LibraryItemView: View {
                 guard !elements.isEmpty else {
                     throw LibraryItemInsertionError.noItemsInserted
                 }
+                guard !coordinator.webView.isLoading else {
+                    throw LibraryItemInsertionError.canvasNotReady
+                }
                 try await coordinator.addElements(elements)
+#if os(iOS)
+                if containerHorizontalSizeClass == .compact {
+                    insertionSuccessFeedback.toggle()
+                }
+#endif
                 if showsSuccessToast {
                     alertToast(.init(
                         displayMode: .hud,
@@ -218,6 +281,11 @@ struct LibraryItemView: View {
             } catch {
                 libraryItemLogger.error("Failed to add library item to canvas: \(error.localizedDescription)")
                 alertToast(error)
+#if os(iOS)
+                if containerHorizontalSizeClass == .compact {
+                    insertionErrorFeedback.toggle()
+                }
+#endif
             }
         }
     }
@@ -240,7 +308,7 @@ struct LibraryItemView: View {
                     }
                     try context.save()
                     DispatchQueue.main.async {
-                        libraryViewModel.objectWillChange.send()
+                        libraryViewModel.refreshLibraryMetadata()
                     }
                 }
             } catch {
@@ -273,7 +341,7 @@ struct LibraryItemView: View {
                 try context.save()
             }
             await MainActor.run {
-                libraryViewModel.objectWillChange.send()
+                libraryViewModel.refreshLibraryMetadata()
             }
         } catch {
             await MainActor.run { alertToast(error) }
@@ -327,9 +395,9 @@ private struct EditLibraryItemSheet: View {
 }
 struct LibraryItemContentView: View {
     @Environment(\.colorScheme) var colorScheme
-    @EnvironmentObject var appPreference: AppPreference
+    @Environment(AppPreference.self) var appPreference
 
-    @EnvironmentObject var exportState: ExportState
+    @Environment(ExportState.self) var exportState
     
     private let previewSource: LibraryItemPreviewSource
     var size: CGFloat = 80
@@ -380,10 +448,11 @@ struct LibraryItemContentView: View {
             .onReceive(
                 NotificationCenter.default.publisher(for: .libraryItemPreviewDidUpdate)
             ) { notification in
-                guard let itemID = notification.object as? String,
-                      itemID == previewSource.id else { return }
+                guard let preview = notification.object as? LibraryItemPreviewUpdate,
+                      preview.sourceID == previewSource.id,
+                      preview.colorScheme == displayColorScheme else { return }
 
-                updatePreview(requestIfMissing: false)
+                image = preview.image
             }
     }
     
@@ -421,7 +490,7 @@ struct LibraryItemContentView: View {
 //        }
     }
 
-    private func updatePreview(requestIfMissing: Bool = true) {
+    private func updatePreview() {
         let colorScheme = displayColorScheme
         let cacheKey = LibraryItemPreviewCache.cacheKey(
             forID: previewSource.id,
@@ -434,10 +503,6 @@ struct LibraryItemContentView: View {
         }
 
         image = nil
-        guard requestIfMissing else {
-            return
-        }
-
         LibraryItemPreviewCoordinator.shared.request(
             source: previewSource,
             colorScheme: colorScheme,
@@ -449,7 +514,7 @@ struct LibraryItemContentView: View {
 
 struct LibraryItemContentBackgroundModifier: ViewModifier {
     @Environment(\.colorScheme) var colorScheme
-    @EnvironmentObject var appPreference: AppPreference
+    @Environment(AppPreference.self) var appPreference
     var displayColorScheme: ColorScheme {
         appPreference.excalidrawAppearance == .dark || (appPreference.excalidrawAppearance == .auto && colorScheme == .dark) ? .dark : .light
     }

@@ -18,16 +18,16 @@ struct BackupContentView: View {
 
     var backup: URL
     @Binding var selectedFile: URL?
-    @Binding private var selectedBackupSize: Int
+    private let selectedBackupSize: Binding<Int>?
     
     init(
         backup: URL,
         selectedFile: Binding<URL?>,
-        selectedBackupSize: Binding<Int>
+        selectedBackupSize: Binding<Int>? = nil
     ) {
         self.backup = backup
         self._selectedFile = selectedFile
-        self._selectedBackupSize = selectedBackupSize
+        self.selectedBackupSize = selectedBackupSize
     }
     
     @State private var backupRootFolders: [URL] = []
@@ -61,21 +61,23 @@ struct BackupContentView: View {
     private func loadSelectedBackup() async {
         do {
             let backupURL = backup
+            let includesSize = selectedBackupSize != nil
             let summary = try await Task.detached(priority: .utility) {
-                try Self.loadBackupSummary(from: backupURL)
+                try Self.loadBackupSummary(from: backupURL, includesSize: includesSize)
             }.value
             guard !Task.isCancelled else {
                 return
             }
             self.backupRootFolders = summary.rootFolders
-            self.selectedBackupSize = summary.totalSize
+            selectedBackupSize?.wrappedValue = summary.totalSize
         } catch {
             alertToast(error)
         }
     }
 
     private nonisolated static func loadBackupSummary(
-        from backup: URL
+        from backup: URL,
+        includesSize: Bool
     ) throws -> BackupSummary {
         let groups = try FileManager.default.contentsOfDirectory(
             at: backup,
@@ -87,7 +89,7 @@ struct BackupContentView: View {
         }
 
         var totalSize = 0
-        guard let enumerator = FileManager.default.enumerator(
+        guard includesSize, let enumerator = FileManager.default.enumerator(
             at: backup,
             includingPropertiesForKeys: [.nameKey, .isDirectoryKey, .fileSizeKey],
             options: [.skipsHiddenFiles]

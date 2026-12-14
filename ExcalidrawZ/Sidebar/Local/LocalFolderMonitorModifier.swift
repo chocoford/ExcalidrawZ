@@ -17,9 +17,9 @@ struct LocalFolderMonitorModifier: ViewModifier {
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.alertToast) private var alertToast
     @Environment(\.scenePhase) private var scenePhase
-    @EnvironmentObject private var fileState: FileState
+    @Environment(FileState.self) private var fileState
     
-    @StateObject private var localFolderState = LocalFolderState()
+    @State private var localFolderState = LocalFolderState()
     
     private let logger = Logger(label: "LocalFolderMonitor")
     
@@ -37,15 +37,31 @@ struct LocalFolderMonitorModifier: ViewModifier {
     @State private var registeringFolders: Set<NSManagedObjectID> = []
     @State private var folderURLs: [NSManagedObjectID: URL] = [:]
 
+    private var indexRoots: [LinkedFolderIndex.Root] {
+        folders.compactMap { folder in
+            folder.url.map {
+                LinkedFolderIndex.Root(id: folder.objectID.uriRepresentation().absoluteString,
+                                       url: $0, bookmark: folder.bookmarkData)
+            }
+        }
+    }
+
     func body(content: Content) -> some View {
         content
-            .environmentObject(localFolderState)
+            .environment(localFolderState)
+            .task(id: indexRoots) {
+                await LinkedFolderIndexState.configureFromPersistence()
+            }
             .watch(value: folders) { newValue in
                 handleFoldersObservation(folders: newValue)
             }
             .watch(value: scenePhase) { newValue in
                 guard newValue == .active else { return }
                 handleFoldersObservation(folders: folders)
+                Task {
+                    await LinkedFolderIndexState.configureFromPersistence()
+                    await LinkedFolderIndex.shared.reconcile()
+                }
             }
             .onReceive(
                 NotificationCenter.default.publisher(for: .localFolderResolvedLocationDidChange)
@@ -179,8 +195,16 @@ struct LocalFolderMonitorModifier: ViewModifier {
             case .statusChanged(let url, _): url.filePath
         }
         
-        // Only handle .excalidraw files
-        guard path.hasSuffix(".excalidraw") else { return }
+        guard LinkedFolderScanner.isDrawing(URL(fileURLWithPath: path)) else { return }
+        // Download state changes update the status box, not the folder listing.
+        let changedURLs: [URL] = switch event {
+            case .created(let url), .modified(let url), .deleted(let url): [url]
+            case .renamed(let oldURL, let newURL): [oldURL, newURL]
+            case .statusChanged: []
+        }
+        if !changedURLs.isEmpty {
+            Task { await LinkedFolderIndex.shared.invalidate(changedURLs) }
+        }
         
         switch event {
             case .created(let url):
@@ -227,7 +251,6 @@ struct LocalFolderMonitorModifier: ViewModifier {
                         name: .iCloudFileDidFinishDownloading,
                         object: url
                     )
-                    localFolderState.refreshFilesPublisher.send()
                 }
         }
     }
@@ -245,20 +268,7 @@ struct LocalFolderMonitorModifier: ViewModifier {
     @MainActor
     private func refreshParentFolderIfNeeded(for url: URL) {
         let parentURL = url.deletingLastPathComponent()
-        
-        // Find the LocalFolder that contains this file
-        for folder in folders {
-            guard let folderURL = folder.url else { continue }
-            
-            if parentURL.filePath.hasPrefix(folderURL.filePath) {
-                do {
-                    try folder.refreshChildren(context: viewContext)
-                } catch {
-                    logger.error("Failed to refresh folder children: \(error)")
-                    alertToast(error)
-                }
-                break
-            }
-        }
+        // Browsers refresh only materialized, affected branches. No root traversal.
+        NotificationCenter.default.post(name: .linkedFolderContentsDidChange, object: [parentURL])
     }
 }

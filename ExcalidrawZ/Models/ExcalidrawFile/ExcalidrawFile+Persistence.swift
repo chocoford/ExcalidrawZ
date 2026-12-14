@@ -110,9 +110,12 @@ extension ExcalidrawFile {
     }
     
     mutating func syncFiles(context: NSManagedObjectContext) async throws {
-        let mediasFetchRequest = NSFetchRequest<MediaItem>(entityName: "MediaItem")
-        mediasFetchRequest.predicate = NSPredicate(format: "file.id == %@", self.id as CVarArg)
-        let medias: [MediaItem] = try context.fetch(mediasFetchRequest)
+        let fileID = id
+        let medias = try await context.perform {
+            let request = NSFetchRequest<MediaItem>(entityName: "MediaItem")
+            request.predicate = NSPredicate(format: "file.id == %@", fileID as CVarArg)
+            return try context.fetch(request)
+        }
 
         // Load all ResourceFiles concurrently
         let resourceFiles = try await withThrowingTaskGroup(of: ExcalidrawFile.ResourceFile?.self) { group in
@@ -158,8 +161,15 @@ extension ExcalidrawFile.ResourceFile {
 
     /// Initialize from MediaItem - async version with iCloud Drive support
     init(mediaItem: MediaItem) async throws {
-        guard let id = mediaItem.id else {
-            struct MissingIDError: Error {}
+        struct MissingIDError: Error {}
+        guard let context = mediaItem.managedObjectContext else { throw MissingIDError() }
+        let objectID = mediaItem.objectID
+        let metadata = try await context.perform {
+            guard let item = try context.existingObject(with: objectID) as? MediaItem else { throw MissingIDError() }
+            return (id: item.id, createdAt: item.createdAt,
+                    lastRetrievedAt: item.lastRetrievedAt, mimeType: item.mimeType)
+        }
+        guard let id = metadata.id else {
             throw MissingIDError()
         }
 
@@ -167,8 +177,8 @@ extension ExcalidrawFile.ResourceFile {
 
         self.id = id
         self.dataURL = dataURL
-        self.createdAt = mediaItem.createdAt ?? Date.distantPast
-        self.lastRetrievedAt = mediaItem.lastRetrievedAt ?? Date.distantPast
-        self.mimeType = mediaItem.mimeType ?? "image/png"
+        self.createdAt = metadata.createdAt ?? Date.distantPast
+        self.lastRetrievedAt = metadata.lastRetrievedAt ?? Date.distantPast
+        self.mimeType = metadata.mimeType ?? "image/png"
     }
 }

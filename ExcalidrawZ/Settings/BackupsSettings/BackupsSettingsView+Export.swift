@@ -9,16 +9,6 @@ import CoreData
 import Foundation
 
 #if os(macOS)
-func isAppEncryptedBackupFile(_ url: URL) -> Bool {
-    guard let data = try? Data(contentsOf: url) else { return false }
-    return EncryptedBackupService.isEncryptedEnvelope(data)
-}
-
-func isRecoveryKeyEncryptedBackupFile(_ url: URL) -> Bool {
-    guard let data = try? Data(contentsOf: url) else { return false }
-    return EncryptedContentService.isEncryptedEnvelope(data)
-}
-
 func backupContainsEncryptedExcalidrawFiles(_ backup: URL) throws -> Bool {
     try backupDirectoryContainsEncryptedExcalidrawFiles(backup)
 }
@@ -53,25 +43,33 @@ func exportBackupRecord(
     }
     try fileManager.copyItem(at: stagingURL, to: targetURL)
 }
+#endif
 
-private func writeExportedBackupRecord(
+func writeExportedBackupRecord(
     from backup: URL,
     to targetURL: URL,
     context: NSManagedObjectContext,
-    recoveryKey: RecoveryKey?
+    recoveryKey: RecoveryKey?,
+    preservesLockedFiles: Bool = false
 ) async throws {
     let fileManager = FileManager.default
     try fileManager.createDirectory(at: targetURL, withIntermediateDirectories: false)
 
+    var enumerationError: Error?
     guard let enumerator = fileManager.enumerator(
         at: backup,
         includingPropertiesForKeys: [.isDirectoryKey],
-        options: [.skipsHiddenFiles]
+        options: [.skipsHiddenFiles],
+        errorHandler: { _, error in
+            enumerationError = error
+            return false
+        }
     ) else {
-        return
+        throw CocoaError(.fileReadUnknown)
     }
 
     while let sourceURL = enumerator.nextObject() as? URL {
+        try Task.checkCancellation()
         let destinationURL = exportedBackupDestinationURL(
             sourceURL: sourceURL,
             backupRoot: backup,
@@ -90,7 +88,7 @@ private func writeExportedBackupRecord(
         )
 
         let data: Data
-        if sourceURL.pathExtension == "excalidraw" {
+        if sourceURL.pathExtension == "excalidraw", !preservesLockedFiles {
             data = try await exportedBackupExcalidrawFileData(
                 from: sourceURL,
                 context: context,
@@ -101,6 +99,7 @@ private func writeExportedBackupRecord(
         }
         try data.write(to: destinationURL, options: .atomic)
     }
+    if let enumerationError { throw enumerationError }
 }
 
 private func exportedBackupDestinationURL(
@@ -182,4 +181,3 @@ func backupExcalidrawFile(
     try await excalidrawFile.syncFiles(context: context)
     return excalidrawFile
 }
-#endif

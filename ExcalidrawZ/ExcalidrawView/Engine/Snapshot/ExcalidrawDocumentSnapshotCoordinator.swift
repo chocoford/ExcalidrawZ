@@ -139,7 +139,7 @@ final class ExcalidrawDocumentSnapshotCoordinator: @unchecked Sendable {
         let capturedContent = delegate?.snapshotCoordinatorCore?.parent?.file?.content
         Task(priority: .userInitiated) { [weak self] in
             guard let self else { return }
-            await self.flushPendingDirtySnapshotToCapturedTarget(
+            _ = await self.flushPendingDirtySnapshotToCapturedTarget(
                 reason: reason,
                 expectedFileID: expectedFileID,
                 target: target,
@@ -154,11 +154,11 @@ final class ExcalidrawDocumentSnapshotCoordinator: @unchecked Sendable {
         expectedFileID: String,
         target: FileState.CapturedCanvasSaveTarget,
         forceCurrentAppState: Bool = false
-    ) async {
+    ) async -> Bool {
         let capturedContent = await MainActor.run {
             delegate?.snapshotCoordinatorCore?.parent?.file?.content
         }
-        await flushPendingDirtySnapshotToCapturedTarget(
+        return await flushPendingDirtySnapshotToCapturedTarget(
             reason: reason,
             expectedFileID: expectedFileID,
             target: target,
@@ -261,17 +261,31 @@ final class ExcalidrawDocumentSnapshotCoordinator: @unchecked Sendable {
         target: FileState.CapturedCanvasSaveTarget,
         capturedContent: Data?,
         forceCurrentAppState: Bool = false
-    ) async {
+    ) async -> Bool {
         await contentScheduler.waitForCommitToFinish()
-        if let flushState = contentScheduler.takeFlushState() {
-            await commitDirtySnapshotToCapturedTarget(
+        var capturedContent = capturedContent
+        var retryOpenInPlaceSave = false
+        if case .localFile(let url, _, _, let accessStore?) = target.kind,
+           let core = delegate?.snapshotCoordinatorCore {
+            await core.parent?.fileState.waitForPendingCanvasWrites(for: expectedFileID)
+            let currentContent = await MainActor.run { () -> Data? in
+                guard let file = core.parent?.file, file.id == expectedFileID else { return nil }
+                return file.content
+            }
+            capturedContent = currentContent ?? capturedContent
+            retryOpenInPlaceSave = await accessStore.needsSaveRetry(for: url)
+        }
+        let flushState = contentScheduler.takeFlushState()
+        if flushState != nil || retryOpenInPlaceSave {
+            return await commitDirtySnapshotToCapturedTarget(
                 reason: reason,
                 expectedFileID: expectedFileID,
-                expectedRevision: flushState.expectedRevision,
+                expectedRevision: flushState?.expectedRevision,
                 target: target,
                 capturedContent: capturedContent
             )
-        } else if forceCurrentAppState {
+        }
+        if forceCurrentAppState {
             let didCommitCurrentAppState = await appStateSaver.flushCurrentAppStateToCapturedTarget(
                 reason: reason,
                 expectedFileID: expectedFileID,
@@ -294,6 +308,10 @@ final class ExcalidrawDocumentSnapshotCoordinator: @unchecked Sendable {
                 capturedContent: capturedContent
             )
         }
+        if case .localFile(let url, _, _, let accessStore?) = target.kind {
+            return await !accessStore.needsSaveRetry(for: url)
+        }
+        return true
     }
 
     private func commitDirtySnapshotToCapturedTarget(
@@ -302,16 +320,16 @@ final class ExcalidrawDocumentSnapshotCoordinator: @unchecked Sendable {
         expectedRevision: Int?,
         target: FileState.CapturedCanvasSaveTarget,
         capturedContent: Data?
-    ) async {
+    ) async -> Bool {
         guard let delegate,
-              let core = delegate.snapshotCoordinatorCore else { return }
+              let core = delegate.snapshotCoordinatorCore else { return false }
         do {
             let loadedID = core.documentSyncController.currentLoadedFileID
             guard loadedID == expectedFileID else {
                 core.logger.debug(
                     "Skipped background dirty canvas snapshot \(reason): loaded file mismatch expected=\(expectedFileID) loaded=\(loadedID ?? "nil")"
                 )
-                return
+                return false
             }
 
             let snapshot = try await core.getCurrentFileSnapshot()
@@ -321,7 +339,7 @@ final class ExcalidrawDocumentSnapshotCoordinator: @unchecked Sendable {
                 core.logger.debug(
                     "Skipped background dirty canvas snapshot \(reason): stale snapshot revision=\(snapshotRevision) expected=\(expectedRevision)"
                 )
-                return
+                return false
             }
             let fileData = try await capturedCanvasFileDataForPersistence(
                 delegate.snapshotCoordinatorMakeFileData(from: snapshot),
@@ -332,17 +350,19 @@ final class ExcalidrawDocumentSnapshotCoordinator: @unchecked Sendable {
             file.id = expectedFileID
             file.content = capturedContent ?? file.content
             try file.update(data: fileData)
-            await FileState.saveCapturedCanvasUpdate(target, with: file)
+            try await FileState.persistCapturedCanvasUpdate(target, with: file)
             contentScheduler.markCommitted(
                 snapshotRevision: snapshot.revision,
                 fallbackRevision: expectedRevision
             )
             core.logger.debug("Committed background dirty canvas snapshot: \(reason) id=\(expectedFileID)")
+            return true
         } catch is CancellationError {
-            return
+            return false
         } catch {
             core.logger.error("Failed to commit background dirty canvas snapshot \(reason): \(error)")
             core.publishError(error)
+            return false
         }
     }
 

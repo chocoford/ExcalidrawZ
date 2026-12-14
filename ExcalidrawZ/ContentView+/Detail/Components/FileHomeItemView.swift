@@ -225,7 +225,7 @@ struct FileHomeItemView: View {
                     style: config.style
                 )
             )
-            .modifier(FileHomeItemDragModifier(file: file))
+            .modifier(FileHomeItemDragModifier(file: file, selectionSiblings: selectionSiblings))
             .modifier(FileHomeItemTransitionVisibilityModifier(fileID: fileID))
         }
     }
@@ -347,7 +347,7 @@ private struct FileHomeItemOpenModifier: ViewModifier {
 #if os(iOS)
     @Environment(\.editMode) private var editMode
 #endif
-    @EnvironmentObject private var fileState: FileState
+    @Environment(FileState.self) private var fileState
 
     var file: FileState.ActiveFile
     var onRecover: () -> Void
@@ -386,7 +386,7 @@ private struct FileHomeItemOpenModifier: ViewModifier {
 }
 
 private struct FileHomeItemTransitionVisibilityModifier: ViewModifier {
-    @EnvironmentObject private var transitionState: FileHomeItemTransitionItemState
+    @Environment(FileHomeItemTransitionItemState.self) private var transitionState
 
     var fileID: String
 
@@ -397,7 +397,7 @@ private struct FileHomeItemTransitionVisibilityModifier: ViewModifier {
 
 private struct FileHomeItemTransitionSource: View {
     @Environment(\.fileHomeItemTransitionSourceEnabled) private var isEnabled
-    @EnvironmentObject private var transitionState: FileHomeItemTransitionItemState
+    @Environment(FileHomeItemTransitionItemState.self) private var transitionState
 #if os(macOS)
     @Environment(\.fileHomeNativeTransitionBridge) private var nativeBridge
     @Environment(\.fileHomeUsesNativeTransitionSource) private var usesNativeSource
@@ -437,7 +437,7 @@ private struct FileHomeItemContentView: View {
     @Environment(\.editMode) var editMode
 #endif
 
-    @EnvironmentObject private var layoutState: LayoutState
+    @Environment(LayoutState.self) private var layoutState
 
     var style: FileHomeItemStyle
     var file: FileState.ActiveFile
@@ -568,7 +568,7 @@ private struct FileHomeItemContentView: View {
                         // the same per-file state, without starting another refresh task.
                         FilePreviewLockStateReader(file: file, requestsMetadataIfUnknown: false) { lockState in
                             HStack {
-                                Text(filename)
+                                fileTitle
                                     .lineLimit(1)
                                 if fileType == .excalidrawPNG || fileType == .excalidrawSVG {
                                     Image(systemSymbol: .photo)
@@ -642,10 +642,8 @@ private struct FileHomeItemContentView: View {
                                     EmptyView()
                                     // ExcalidrawIconView().frame(height: 8)
                                 case .localFile:
-                                    FileICloudStatusIndicator(file: file) {
-                                        Image(systemSymbol: .externaldrive)
-                                    }
-                                    .controlSize(.mini)
+                                    FileICloudStatusIndicator(file: file)
+                                        .controlSize(.mini)
                                 case .temporaryFile:
                                     Image(systemSymbol: .clock)
                                 case .collaborationFile:
@@ -666,6 +664,15 @@ private struct FileHomeItemContentView: View {
 //                Rectangle().fill(.ultraThinMaterial)
 //            }
 //        }
+    }
+
+    @ViewBuilder
+    private var fileTitle: some View {
+        switch file {
+            case .file(let file): FileHomeManagedFileTitle(file: file)
+            case .collaborationFile(let file): FileHomeManagedFileTitle(file: file)
+            default: Text(filename)
+        }
     }
 
     private func refreshLocalModificationDate() async {
@@ -715,6 +722,14 @@ private struct FileHomeItemContentView: View {
             content
                 .clipShape(RoundedRectangle(cornerRadius: FileHomeItemView.roundedCornerRadius))
         }
+    }
+}
+
+private struct FileHomeManagedFileTitle<ManagedFile: ExcalidrawFileRepresentable>: View {
+    @ObservedObject var file: ManagedFile
+
+    var body: some View {
+        Text(file.name ?? String(localizable: .generalUntitled))
     }
 }
 
@@ -837,9 +852,44 @@ private struct FileHomeItemContextMenuModifier: ViewModifier {
 }
 
 private struct FileHomeItemDragModifier: ViewModifier {
+#if os(macOS)
+    @Environment(FileState.self) private var fileState
+    @Environment(ItemDragState.self) private var dragState
+#endif
     var file: FileState.ActiveFile
-    
+    var selectionSiblings: [FileState.ActiveFile]?
+
+    @ViewBuilder
     func body(content: Content) -> some View {
+#if os(macOS)
+        if let source = batchCapableSource {
+            content
+                .opacity(dragState.isDraggingFileHomeItem(source.item, at: source.url) ? 0.3 : 1)
+                .onDrag {
+                    let urls = selectedURLs()
+                    dragState.beginFileHomeDrag(source.item, batchURLs: urls)
+                    if urls.count > 1 {
+                        return FileHomeBatchDrop.itemProvider(urls: urls, type: source.batchType)
+                    }
+                    return NSItemProvider(item: source.url.dataRepresentation as NSData, typeIdentifier: source.singleType.identifier)
+                } preview: {
+                    let count = selectedURLs().count
+                    if count > 1 {
+                        FileHomeBatchDragPreview(file: file, count: count)
+                    } else {
+                        content
+                    }
+                }
+        } else {
+            singleFileDraggable(content)
+        }
+#else
+        singleFileDraggable(content)
+#endif
+    }
+
+    @ViewBuilder
+    private func singleFileDraggable(_ content: Content) -> some View {
         switch file {
             case .file(let file):
                 content
@@ -858,6 +908,38 @@ private struct FileHomeItemDragModifier: ViewModifier {
                 
         }
     }
+
+#if os(macOS)
+    private var batchCapableSource: (item: ItemDragState.DragItem, url: URL, singleType: UTType, batchType: UTType)? {
+        guard selectionSiblings != nil else { return nil }
+        switch file {
+            case .file(let file) where !file.inTrash:
+                return (.file(file.objectID), file.objectID.uriRepresentation(), .excalidrawFileRow, .excalidrawLibraryFileBatch)
+            case .localFile(let url):
+                return (.localFile(url), url, .fileURL, .excalidrawLinkedFileBatch)
+            default:
+                return nil
+        }
+    }
+
+    private func selectedURLs() -> [URL] {
+        guard let selectionSiblings else { return [] }
+        switch file {
+            case .file(let primary) where fileState.selectedFiles.contains(primary):
+                return selectionSiblings.compactMap {
+                    guard case .file(let file) = $0, !file.inTrash, fileState.selectedFiles.contains(file) else { return nil }
+                    return file.objectID.uriRepresentation()
+                }
+            case .localFile(let primary) where fileState.selectedLocalFiles.contains(primary):
+                return selectionSiblings.compactMap {
+                    guard case .localFile(let url) = $0, fileState.selectedLocalFiles.contains(url) else { return nil }
+                    return url
+                }
+            default:
+                return []
+        }
+    }
+#endif
 }
 
 private struct MissingFileHomeItemViewModifier: ViewModifier {

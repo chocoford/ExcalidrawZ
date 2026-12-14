@@ -14,18 +14,20 @@ actor DropboxAPIClient {
     private let tokenProvider: any DropboxAccessTokenProviding
     private let configuration: DropboxConfiguration
     private let urlSession: URLSession
+    private let metadataSession: URLSession
     private let decoder = JSONDecoder.dropboxDecoder()
 
     init(
         accountID: CloudStorageAccountID,
         tokenProvider: any DropboxAccessTokenProviding,
         configuration: DropboxConfiguration,
-        urlSession: URLSession = .shared
+        urlSession: URLSession? = nil
     ) {
         self.accountID = accountID
         self.tokenProvider = tokenProvider
         self.configuration = configuration
-        self.urlSession = urlSession
+        self.urlSession = urlSession ?? .shared
+        metadataSession = urlSession ?? DropboxConfiguration.metadataSession
     }
 
     func metadata(for itemID: CloudStorageItemID) async throws -> DropboxMetadata {
@@ -278,7 +280,8 @@ actor DropboxAPIClient {
         )
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        let (data, response) = try await urlSession.data(for: request)
+        let session = operation == .browse ? metadataSession : urlSession
+        let (data, response) = try await session.data(for: request)
         try validate(response, data: data, itemID: itemID, operation: operation)
         return try decode(Value.self, from: data)
     }

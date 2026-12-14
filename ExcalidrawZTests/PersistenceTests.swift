@@ -7,6 +7,7 @@
 
 import XCTest
 import CoreData
+import struct LLMCore.LLMInferenceUsage
 @testable import ExcalidrawZ
 
 /// Tests for Core Data persistence functionality
@@ -63,6 +64,26 @@ final class PersistenceTests: XCTestCase {
         // Clean up test data
         testContainer = nil
         try super.tearDownWithError()
+    }
+
+    func testRestoredChatKeepsTheTitlePromptAheadOfItsReply() throws {
+        func message(_ id: String, role: String, time: TimeInterval, isSummary: Bool = false) -> AIConversationMessageSnapshot {
+            AIConversationMessageSnapshot(messageID: id, messageType: "content", role: role,
+                timeStamp: Date(timeIntervalSince1970: time), usageConsumed: 0, usageRemains: 0,
+                isCompactedOut: false, isCompactSummary: isSummary)
+        }
+
+        let system = message("system", role: "system", time: 1)
+        let reply = message("reply", role: "assistant", time: 3)
+        var prompt = message("prompt", role: "user", time: 4)
+        prompt.inferenceUsageData = try AIInferenceUsageStorage.encode([LLMInferenceUsage(purpose: "title")])
+        let laterPrompt = message("later-prompt", role: "user", time: 5)
+        let summary = message("summary", role: "system", time: 6, isSummary: true)
+
+        XCTAssertEqual(
+            AIConversationMessageSnapshot.inConversationOrder([reply, summary, system, laterPrompt, prompt]).map(\.messageID),
+            ["system", "prompt", "reply", "later-prompt", "summary"]
+        )
     }
 
     // MARK: - Basic CRUD Tests

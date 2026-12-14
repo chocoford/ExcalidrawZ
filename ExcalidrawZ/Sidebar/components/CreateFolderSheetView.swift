@@ -15,8 +15,8 @@ struct CreateFolderModifier: ViewModifier {
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.containerHorizontalSizeClass) private var containerHorizontalSizeClass
     @Environment(\.alertToast) private var alertToast
-    @EnvironmentObject var fileState: FileState
-    @EnvironmentObject private var localFolderState: LocalFolderState
+    @Environment(FileState.self) var fileState
+    @Environment(LocalFolderState.self) private var localFolderState
     
 
     @Binding var isPresented: Bool
@@ -29,6 +29,9 @@ struct CreateFolderModifier: ViewModifier {
     }
     
     @State private var initialNewGroupName = ""
+#if os(iOS)
+    @ScaledMetric(relativeTo: .body) private var regularSheetHeight: CGFloat = 200
+#endif
     
     func body(content: Content) -> some View {
         content
@@ -41,10 +44,12 @@ struct CreateFolderModifier: ViewModifier {
 #endif
                 } else if #available(iOS 18.0, macOS 13.0, *) {
                     createFolderSheetView()
+#if os(iOS)
+                        .frame(idealWidth: 400, maxWidth: 400, idealHeight: regularSheetHeight)
+                        .presentationSizing(.fitted)
+#else
                         .scrollDisabled(true)
                         .frame(width: 400, height: 140)
-#if os(iOS)
-                        .presentationSizing(.fitted)
 #endif
                 } else {
                     createFolderSheetView()
@@ -63,7 +68,6 @@ struct CreateFolderModifier: ViewModifier {
             createType: .localFolder
         ) { name in
             do {
-                let context = viewContext
                 guard let parentFolder,
                       let url = parentFolder.url else {
                     struct URLNotFoundError: Error {}
@@ -86,9 +90,13 @@ struct CreateFolderModifier: ViewModifier {
                     )
                 }
                 
-                try parentFolder.refreshChildren(context: context)
-                localFolderState.objectWillChange.send()
-                localFolderState.refreshFilesPublisher.send()
+                let folderID = parentFolder.objectID
+                Task {
+                    do {
+                        try await LocalFolder.refreshImmediateChildren(of: folderID)
+                        localFolderState.refreshFilesPublisher.send()
+                    } catch { alertToast(error) }
+                }
             } catch {
                 alertToast(error)
             }

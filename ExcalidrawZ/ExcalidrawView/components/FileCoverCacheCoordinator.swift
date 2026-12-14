@@ -5,6 +5,7 @@
 //  Created by Codex on 2026/6/23.
 //
 
+import Observation
 import CoreData
 import Foundation
 import Logging
@@ -20,7 +21,8 @@ extension Notification.Name {
 }
 
 @MainActor
-final class FileCoverCacheCoordinator: ObservableObject {
+@Observable
+final class FileCoverCacheCoordinator {
     static let shared = FileCoverCacheCoordinator()
 
     enum Priority: Int {
@@ -96,11 +98,11 @@ final class FileCoverCacheCoordinator: ObservableObject {
     private var requestedKeys: Set<String> = []
     private var cacheGenerations: [String: UInt64] = [:]
     private var nextSequence = 0
-    private var processingTask: Task<Void, Never>?
-    private var diskLookupTasks: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var processingTask: Task<Void, Never>?
+    @ObservationIgnored private var diskLookupTasks: [String: Task<Void, Never>] = [:]
     private var diskLookupPriorities: [String: Priority] = [:]
-    private var diskMutationTask: Task<Void, Never>?
-    private var prewarmTask: Task<Void, Never>?
+    @ObservationIgnored private var diskMutationTask: Task<Void, Never>?
+    @ObservationIgnored private var prewarmTask: Task<Void, Never>?
     private var currentColorScheme: ColorScheme = .light
     private var lastRecentlyVisiblePrewarmKey: CoverPrewarmKey?
 
@@ -108,9 +110,9 @@ final class FileCoverCacheCoordinator: ObservableObject {
     private let diskCache = FileCoverDiskCache.shared
     private let logger = Logger(label: "FileCoverCacheCoordinator")
     private let maximumRetryCount = 8
-    private var cloudStorageContentObserver: NSObjectProtocol?
-    private var cloudStorageIdentityObserver: NSObjectProtocol?
-    private var cloudStorageDeletionObserver: NSObjectProtocol?
+    @ObservationIgnored private var cloudStorageContentObserver: NSObjectProtocol?
+    @ObservationIgnored private var cloudStorageIdentityObserver: NSObjectProtocol?
+    @ObservationIgnored private var cloudStorageDeletionObserver: NSObjectProtocol?
 
     private struct CoverPrewarmKey: Equatable {
         let colorScheme: ColorScheme
@@ -494,7 +496,7 @@ final class FileCoverCacheCoordinator: ObservableObject {
         )
     }
 
-    private func refreshCoverIfTracked(
+    func refreshCoverIfTracked(
         for activeFile: FileState.ActiveFile,
         priority: Priority
     ) {
@@ -503,6 +505,8 @@ final class FileCoverCacheCoordinator: ObservableObject {
             colorScheme: currentColorScheme
         ) as String
         guard requestedKeys.contains(cacheKey) else { return }
+        // The in-flight local cover can use the file as soon as its download finishes.
+        if case .localFile = activeFile, inFlightKeys.contains(cacheKey) { return }
         refreshCover(for: activeFile, priority: priority)
     }
 
@@ -915,15 +919,15 @@ final class FileCoverCacheCoordinator: ObservableObject {
                     if let checkpoint = object as? FileCheckpoint {
                         mediaHydrationFileObjectID = checkpoint.file?.objectID
                         let content = try await checkpoint.loadContent()
-                        excalidrawFile = try ExcalidrawFile(
-                            data: content,
+                        excalidrawFile = try await FileCheckpointContentDecoder.shared.decode(
+                            content,
                             id: checkpointSource.cacheID
                         )
                     } else if let checkpoint = object as? LocalFileCheckpoint,
                               let content = checkpoint.content {
                         mediaHydrationFileObjectID = nil
-                        excalidrawFile = try ExcalidrawFile(
-                            data: content,
+                        excalidrawFile = try await FileCheckpointContentDecoder.shared.decode(
+                            content,
                             id: checkpointSource.cacheID
                         )
                     } else {
@@ -1074,11 +1078,14 @@ final class FileCoverCacheCoordinator: ObservableObject {
         colorScheme: ColorScheme,
         coordinator: ExcalidrawCanvasView.Coordinator
     ) async throws -> Data {
-        var exportFile = excalidrawFile
-        if exportFile.content != nil {
-            try exportFile.updateContentFilesFromFiles()
-        }
-        let sceneData = try exportFile.content ?? JSONEncoder().encode(exportFile)
+        let sceneData = try await Task.detached(priority: Task.currentPriority) {
+            var exportFile = excalidrawFile
+            if exportFile.content != nil {
+                try exportFile.updateContentFilesFromFiles()
+            }
+            return try exportFile.content ?? JSONEncoder().encode(exportFile)
+        }.value
+        try Task.checkCancellation()
         return try await coordinator.exportViewportPreviewPNGData(
             sceneData: sceneData,
             colorScheme: colorScheme
@@ -1108,7 +1115,7 @@ final class FileCoverCacheCoordinator: ObservableObject {
 
     private func loadLocalFileForPreview(at url: URL) async throws -> ExcalidrawFile {
         try await LocalFolder.withSecurityScopedAccessToContainingFolder(for: url) {
-            try await FileCoordinator.shared.downloadFile(url: url)
+            try await FileSyncCoordinator.shared.downloadFileWithActiveSecurityScope(url)
             return try ExcalidrawFile(contentsOf: url)
         }
     }

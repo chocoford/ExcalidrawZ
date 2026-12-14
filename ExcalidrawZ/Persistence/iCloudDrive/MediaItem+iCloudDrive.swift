@@ -84,7 +84,7 @@ extension MediaItem {
     /// Load media data URL from storage (local/iCloud)
     /// Automatically checks iCloud for newer versions before returning
     /// Falls back to CoreData dataURL if storage is unavailable
-    func loadDataURL() async throws -> String {
+    func loadDataURL(refreshesFromICloud: Bool = true) async throws -> String {
         guard let context = self.managedObjectContext else {
             struct NoContextError: LocalizedError {
                 var errorDescription: String? { "MediaItem object has no managed object context" }
@@ -96,9 +96,9 @@ extension MediaItem {
         let objectID = self.objectID
 
         // Read all Core Data properties in context.perform for thread safety
-        let (filePath, mediaID, dataURL): (String?, String?, String?) = await context.perform {
-            guard let mediaItem = context.object(with: objectID) as? MediaItem else {
-                return (nil, nil, nil)
+        let (filePath, mediaID, dataURL): (String?, String?, String?) = try await context.perform {
+            guard let mediaItem = try context.existingObject(with: objectID) as? MediaItem else {
+                throw MediaItemError.dataURLNotAvailable
             }
             return (mediaItem.filePath, mediaItem.id, mediaItem.dataURL)
         }
@@ -106,9 +106,9 @@ extension MediaItem {
         // Try to load from storage first (local/iCloud with bidirectional sync)
         if let filePath = filePath, let mediaID = mediaID {
             do {
-                // This will automatically check iCloud for updates and download if needed
-                let _ = try await FileStorageManager.shared.loadContent(relativePath: filePath, fileID: mediaID)
-                // Now load and convert to data URL
+                if refreshesFromICloud {
+                    _ = try await FileStorageManager.shared.loadContent(relativePath: filePath, fileID: mediaID)
+                }
                 return try await FileStorageManager.shared.loadMediaItem(relativePath: filePath)
             } catch {
                 Self.logger.warning("\(error.localizedDescription), falling back to CoreData.")
@@ -139,16 +139,23 @@ extension MediaItem {
     }
 
     /// Get ResourceFile representation, loading data from iCloud Drive if needed
-    func toResourceFile() async throws -> ExcalidrawFile.ResourceFile {
-        let dataURL = try await loadDataURL()
+    func toResourceFile(refreshesFromICloud: Bool = true) async throws -> ExcalidrawFile.ResourceFile {
+        guard let context = managedObjectContext else { throw MediaItemError.dataURLNotAvailable }
+        let objectID = self.objectID
+        let dataURL = try await loadDataURL(refreshesFromICloud: refreshesFromICloud)
 
-        return ExcalidrawFile.ResourceFile(
-            mimeType: self.mimeType ?? "application/octet-stream",
-            id: self.id ?? "",
-            createdAt: self.createdAt,
-            dataURL: dataURL,
-            lastRetrievedAt: self.lastRetrievedAt
-        )
+        return try await context.perform {
+            guard let mediaItem = try context.existingObject(with: objectID) as? MediaItem else {
+                throw MediaItemError.dataURLNotAvailable
+            }
+            return ExcalidrawFile.ResourceFile(
+                mimeType: mediaItem.mimeType ?? "application/octet-stream",
+                id: mediaItem.id ?? "",
+                createdAt: mediaItem.createdAt,
+                dataURL: dataURL,
+                lastRetrievedAt: mediaItem.lastRetrievedAt
+            )
+        }
     }
 }
 

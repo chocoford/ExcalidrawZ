@@ -40,15 +40,11 @@ func loadResource<T: Decodable>(_ filename: String) -> T {
 }
 
 
-#if canImport(AppKit)
-
 func getBackupsDir() throws -> URL {
     let filemanager = FileManager.default
     let supportDir = try filemanager.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
     let backupsDir = supportDir.appendingPathComponent("backups", conformingTo: .directory)
-    if !filemanager.fileExists(at: backupsDir) {
-        try filemanager.createDirectory(at: backupsDir, withIntermediateDirectories: true)
-    }
+    try filemanager.createDirectory(at: backupsDir, withIntermediateDirectories: true)
     return backupsDir
 }
 
@@ -78,13 +74,14 @@ enum BackupFilesReason {
 @discardableResult
 func backupFiles(
     context: NSManagedObjectContext,
-    reason: BackupFilesReason = .regular
+    reason: BackupFilesReason = .regular,
+    date: Date = .now
 ) async throws -> Bool {
     let fileManager = FileManager.default
     let backupsDir = try getBackupsDir()
     let replaceExistingToday = reason.replacesExistingToday
 
-    let today = Date()
+    let today = date
     let formatter = DateFormatter()
     formatter.dateFormat = "yyyy-MM-dd"
     let backupFolderName = formatter.string(from: today)
@@ -92,24 +89,41 @@ func backupFiles(
     let existingBackupExists = fileManager.fileExists(at: exportURL)
     if existingBackupExists && !replaceExistingToday { return false }
 
-    let workingExportURL: URL
-    if replaceExistingToday {
-        workingExportURL = backupsDir.appendingPathComponent(
-            ".\(backupFolderName)-staging-\(UUID().uuidString)",
-            conformingTo: .directory
-        )
-    } else {
-        workingExportURL = exportURL
+    let workingExportURL = backupsDir.appendingPathComponent(
+        ".\(backupFolderName)-staging",
+        conformingTo: .directory
+    )
+#if os(iOS)
+    // A terminated process may have left a staging directory on an earlier day.
+    // iOS serializes all backup writes through its app-wide coordinator.
+    let abandonedBackups = try fileManager.contentsOfDirectory(at: backupsDir, includingPropertiesForKeys: nil)
+    for url in abandonedBackups {
+        try Task.checkCancellation()
+        let name = url.lastPathComponent
+        guard name.hasPrefix("."), name.hasSuffix("-staging"),
+              formatter.date(from: String(name.dropFirst().dropLast("-staging".count))) != nil else { continue }
+        do {
+            try fileManager.removeItem(at: url)
+        } catch where name != workingExportURL.lastPathComponent {
+            utilitiesLogger.warning("Failed to remove abandoned backup staging directory: \(error)")
+        }
     }
-    var didInstallWorkingBackup = !replaceExistingToday
+    let destination = workingExportURL
+#else
+    let destination = replaceExistingToday
+        ? workingExportURL.appendingPathExtension(UUID().uuidString)
+        : exportURL
+#endif
+    let usesStaging = destination != exportURL
+    var didInstallWorkingBackup = !usesStaging
     defer {
-        if replaceExistingToday && !didInstallWorkingBackup {
-            try? fileManager.removeItem(at: workingExportURL)
+        if usesStaging && !didInstallWorkingBackup {
+            try? fileManager.removeItem(at: destination)
         }
     }
 
     // Cloud
-    let cloudExportURL = workingExportURL.appendingPathComponent("Cloud", conformingTo: .directory)
+    let cloudExportURL = destination.appendingPathComponent("Cloud", conformingTo: .directory)
     do {
         utilitiesLogger.debug("Starting cloud backup at \(cloudExportURL.path)")
         try fileManager.createDirectory(at: cloudExportURL, withIntermediateDirectories: true)
@@ -118,39 +132,59 @@ func backupFiles(
             context: context,
             includeLockedFiles: reason.includesUnlockedLockedFiles
         )
+    } catch is CancellationError {
+        throw CancellationError()
     } catch let error as EncryptedContentError where error.isContentLocked {
         utilitiesLogger.debug("Skipping backup because locked files are not unlocked")
-        try? fileManager.removeItem(at: workingExportURL)
+        try? fileManager.removeItem(at: destination)
+#if os(iOS)
+        throw error
+#else
         return false
+#endif
     } catch {
+#if os(iOS)
+        throw error
+#else
         utilitiesLogger.warning("Cloud backup completed with error: \(error)")
+#endif
     }
     // Local
-    let localExportURL = workingExportURL.appendingPathComponent("Local", conformingTo: .directory)
+    let localExportURL = destination.appendingPathComponent("Local", conformingTo: .directory)
     do {
         utilitiesLogger.debug("Starting local backup at \(localExportURL.path)")
         try fileManager.createDirectory(at: localExportURL, withIntermediateDirectories: true)
         try await backupLocalFolders(to: localExportURL)
+    } catch is CancellationError {
+        throw CancellationError()
     } catch {
+#if os(iOS)
+        throw error
+#else
         utilitiesLogger.warning("Local backup completed with error: \(error)")
+#endif
     }
 
-    if replaceExistingToday {
+    try Task.checkCancellation()
+    if usesStaging {
+#if os(iOS)
+        try fileManager.setAttributes([.modificationDate: Date()], ofItemAtPath: destination.path)
+#endif
         if existingBackupExists {
             try fileManager.removeItem(at: exportURL)
         }
-        try fileManager.moveItem(at: workingExportURL, to: exportURL)
+        try fileManager.moveItem(at: destination, to: exportURL)
         didInstallWorkingBackup = true
     }
     
     // clean
-    let backupFolders: [URL] = try fileManager.contentsOfDirectory(
+    let backupFolders = (try? fileManager.contentsOfDirectory(
         at: backupsDir,
         includingPropertiesForKeys: [.creationDateKey],
         options: .skipsHiddenFiles
-    ).filter { $0.hasDirectoryPath && formatter.date(from: $0.lastPathComponent) != nil }
+    )) ?? []
     
-    let sortedFolders = backupFolders.compactMap { folder -> (URL, Date)? in
+    let sortedFolders = backupFolders.filter(\.hasDirectoryPath).compactMap { folder -> (URL, Date)? in
         if let date = formatter.date(from: folder.lastPathComponent) {
             return (folder, date)
         }
@@ -193,6 +227,43 @@ func backupFiles(
 
 private func backupLocalFolders(to localExportURL: URL) async throws {
     let context = PersistenceController.shared.container.newBackgroundContext()
+#if os(iOS)
+    let folderIDs = try await context.perform {
+        let fetchRequest = NSFetchRequest<LocalFolder>(entityName: "LocalFolder")
+        fetchRequest.predicate = NSPredicate(format: "parent = nil")
+        return try context.fetch(fetchRequest).map(\.objectID)
+    }
+    for folderID in folderIDs {
+        try Task.checkCancellation()
+        let urls: (target: URL, scope: URL)
+        do {
+            urls = try await context.perform {
+                guard let folder = try context.existingObject(with: folderID) as? LocalFolder else {
+                    throw CocoaError(.fileReadNoSuchFile)
+                }
+                return try folder.resolvedAccessURLs()
+            }
+        } catch {
+            utilitiesLogger.debug("Skipping unavailable linked folder in backup: \(error)")
+            continue
+        }
+        // iOS bookmark resolution starts access implicitly.
+        defer { urls.scope.stopAccessingSecurityScopedResource() }
+        guard LinkedFolderScanner.pendingDownload(at: urls.target) == nil,
+              FileManager.default.fileExists(atPath: urls.target.path) else {
+            continue
+        }
+
+        let name = urls.target.lastPathComponent
+        var destination = localExportURL.appendingPathComponent(name, conformingTo: .directory)
+        var suffix = 1
+        while FileManager.default.fileExists(atPath: destination.path) {
+            destination = localExportURL.appendingPathComponent("\(name) (\(suffix))", conformingTo: .directory)
+            suffix += 1
+        }
+        try copyEncryptedBackupItem(at: urls.target, to: destination)
+    }
+#else
     try await context.perform {
         let fetchRequest = NSFetchRequest<LocalFolder>(entityName: "LocalFolder")
         fetchRequest.predicate = NSPredicate(format: "parent = nil")
@@ -218,11 +289,17 @@ private func backupLocalFolders(to localExportURL: URL) async throws {
             }
         }
     }
+#endif
 }
 
 private func copyEncryptedBackupItem(at sourceURL: URL, to destinationURL: URL) throws {
+#if os(iOS)
+    try Task.checkCancellation()
+    guard LinkedFolderScanner.pendingDownload(at: sourceURL) == nil else { return }
+#endif
     let fileManager = FileManager.default
-    let values = try sourceURL.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey])
+    let values = try sourceURL.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey])
+    guard values.isSymbolicLink != true else { return }
 
     if values.isDirectory == true {
         try fileManager.createDirectory(at: destinationURL, withIntermediateDirectories: true)
@@ -246,10 +323,30 @@ private func copyEncryptedBackupItem(at sourceURL: URL, to destinationURL: URL) 
         at: destinationURL.deletingLastPathComponent(),
         withIntermediateDirectories: true
     )
-    let encryptedData = try EncryptedBackupService.encrypt(Data(contentsOf: sourceURL))
+#if os(iOS)
+    // Coordinate individual file reads so a long backup doesn't hold a read
+    // coordination lock over the entire linked folder.
+    var coordinationError: NSError?
+    var readResult: Result<Data?, Error>?
+    NSFileCoordinator().coordinate(readingItemAt: sourceURL, options: .withoutChanges, error: &coordinationError) { url in
+        readResult = Result {
+            try Task.checkCancellation()
+            guard LinkedFolderScanner.pendingDownload(at: url) == nil else { return nil }
+            return try Data(contentsOf: url)
+        }
+    }
+    if let coordinationError { throw coordinationError }
+    guard let readResult else { throw CocoaError(.fileReadUnknown) }
+    guard let sourceData = try readResult.get() else { return }
+    try Task.checkCancellation()
+#else
+    let sourceData = try Data(contentsOf: sourceURL)
+#endif
+    let encryptedData = try EncryptedBackupService.encrypt(sourceData)
     try encryptedData.write(to: destinationURL, options: .atomic)
 }
 
+#if canImport(AppKit)
 struct BackupRecoveryKeyRewrapResult: Sendable {
     let rewrappedCount: Int
     let failedCount: Int

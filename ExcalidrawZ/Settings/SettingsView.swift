@@ -16,13 +16,24 @@ struct SettingsView: View {
     @Environment(\.containerHorizontalSizeClass) private var containerHorizontalSizeClass
     @Environment(\.containerVerticalSizeClass) private var containerVerticalSizeClass
     @Environment(\.dismiss) private var dismiss
-    @ObservedObject private var aiChatPreferences = AIChatPreferences.shared
+    @Bindable private var aiChatPreferences = AIChatPreferences.shared
 
     /// App-level deep-link bus — see `SettingsRouter` for the rationale on
     /// why this isn't `LayoutState`.
-    @ObservedObject private var router = SettingsRouter.shared
+    @Bindable private var router = SettingsRouter.shared
 
     @State private var selection: Route?
+
+#if os(iOS)
+    private let onUpgrade: @MainActor (Store.ReachPaywallReason) -> Void
+    @State private var columnVisibility: NavigationSplitViewVisibility = .all
+
+    init(usesRegularWidth: Bool, onUpgrade: @escaping @MainActor (Store.ReachPaywallReason) -> Void) {
+        self.onUpgrade = onUpgrade
+        let initialSelection = SettingsRouter.shared.pendingRoute ?? (usesRegularWidth ? .general : nil)
+        _selection = State(initialValue: initialSelection)
+    }
+#endif
 
     var body: some View {
         content()
@@ -31,9 +42,13 @@ struct SettingsView: View {
                 if let route = router.pendingRoute {
                     selection = route
                     router.pendingRoute = nil
-                } else if selection == nil, containerHorizontalSizeClass != .compact {
+                    return
+                }
+#if os(macOS)
+                if selection == nil, containerHorizontalSizeClass != .compact {
                     selection = .general
                 }
+#endif
             }
             // The Settings window is reused across openings on macOS, so a
             // second deep-link request after the window already exists won't
@@ -52,16 +67,18 @@ struct SettingsView: View {
         AIChatAvailability.isAvailable
     }
 
-    private func presentPaywallFromCompactIOSSettings() {
-        dismiss()
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 350_000_000)
-            Store.shared.togglePaywall(reason: .manaully)
-        }
-    }
 #endif
     
     private func content() -> AnyView {
+#if os(iOS)
+        return AnyView(NavigationSplitView(columnVisibility: $columnVisibility) {
+            sidebar
+                .navigationTitle(.localizable(.settingsNavigationTitle))
+        } detail: {
+            detail(for: selection)
+        }
+        .navigationSplitViewStyle(.balanced))
+#else
         if #available(macOS 14.0, iOS 17.0, *) {
             return AnyView(NavigationSplitView {
                 sidebar
@@ -90,29 +107,37 @@ struct SettingsView: View {
 #endif
             )
         }
+#endif
     }
     
     @ViewBuilder
     private var sidebar: some View {
 #if os(macOS)
-        ScrollView {
-            VStack(spacing: 0) {
-                ForEach(Route.allCases) { route in
-                    Button {
-                        selection = route
-                    } label: {
-                        Label(route.text, systemSymbol: route.iconSymbol)
-                            .labelStyle(.titleAndIcon)
-                    }
-                    .buttonStyle(
-                        .excalidrawSidebarRow(
-                            isSelected: selection == route,
-                            isMultiSelected: false
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(Route.allCases) { route in
+                        Button {
+                            selection = route
+                        } label: {
+                            Label(route.text, systemSymbol: route.iconSymbol)
+                                .labelStyle(.titleAndIcon)
+                        }
+                        .buttonStyle(
+                            .excalidrawSidebarRow(
+                                isSelected: selection == route,
+                                isMultiSelected: false
+                            )
                         )
-                    )
+                    }
                 }
+                .padding(10)
             }
-            .padding(10)
+
+            SettingsPlanButton()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
         }
 #elseif os(iOS)
         List(selection: $selection) {
@@ -151,7 +176,7 @@ struct SettingsView: View {
             if showsCompactIOSCreditsButton {
                 ToolbarItem(placement: .topBarTrailing) {
                     AICreditsToolbarButton {
-                        presentPaywallFromCompactIOSSettings()
+                        onUpgrade(.manaully)
                     }
                 }
             }
@@ -191,7 +216,11 @@ struct SettingsView: View {
             case .cloudStorage:
                 CloudStorageSettingsView()
             case .ai:
+#if os(iOS)
+                AISettingsView(onUpgrade: onUpgrade)
+#else
                 AISettingsView()
+#endif
 #if os(macOS)
             case .fonts:
                 FontsSettingsView()
@@ -321,8 +350,8 @@ extension SettingsView {
 //struct SettingsView_Previews: PreviewProvider {
 //    static var previews: some View {
 //        SettingsView()
-//            .environmentObject(AppSettingsStore())
-//            .environmentObject(UpdateChecker())
+//            .environment(AppSettingsStore())
+//            .environment(UpdateChecker())
 //    }
 //}
 #endif
