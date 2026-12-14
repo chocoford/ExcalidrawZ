@@ -41,12 +41,17 @@ struct LocalFolderDragModifier: ViewModifier {
             .opacity(sidebarDragState.currentDragItem == .localFolder(folder.objectID) ? 0.3 : 1)
             .contentShape(Rectangle())
             .onDrag {
-                let url = folder.objectID.uriRepresentation()
+                let data = folder.objectID.uriRepresentation().dataRepresentation
                 sidebarDragState.currentDragItem = .localFolder(folder.objectID)
-                return NSItemProvider(
-                    item: url.dataRepresentation as NSData,
-                    typeIdentifier: UTType.excalidrawLocalFolderRow.identifier
-                )
+                let provider = NSItemProvider()
+                provider.registerDataRepresentation(
+                    forTypeIdentifier: UTType.excalidrawLocalFolderRow.identifier,
+                    visibility: .ownProcess
+                ) { completion in
+                    completion(data, nil)
+                    return nil
+                }
+                return provider
             }
     }
 }
