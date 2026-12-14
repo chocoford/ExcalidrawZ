@@ -38,6 +38,9 @@ struct AIInferenceConnectionEditor: View {
     @State private var saveTask: Task<Void, Never>?
     @State private var isConfirmingRemoval = false
     @State private var didLoad = false
+#if os(iOS)
+    @State private var formHeight: CGFloat?
+#endif
 
     private var isNewConnection: Bool { profileID == nil }
     private var profile: AIInferenceConnectionProfile? {
@@ -64,37 +67,7 @@ struct AIInferenceConnectionEditor: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 16) {
-                Text(.localizable(isNewConnection ? .aiBYOKAddConnection : .aiBYOKEditConnection))
-                    .font(.headline)
-
-                connectionFields
-
-                if provider == .custom { modelDiscoveryFields }
-
-                if provider == .custom || showsCustomURL { webSearchCompatibilityFields }
-
-                if !hasModelDiscovery {
-                    Text(.localizable(.aiBYOKManualConnectionHelp))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                Text(.localizable(billing.integrationMode == .basic ? .aiBYOKBasicDescription : .aiBYOKSettingsFooter))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                if let statusMessage {
-                    Text(statusMessage)
-                        .font(.footnote)
-                        .foregroundStyle(.red)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .disabled(billing.isBusy || isSaving)
-
+            editorForm
             actionBar
         }
         .padding(20)
@@ -118,6 +91,63 @@ struct AIInferenceConnectionEditor: View {
             saveTask?.cancel()
             key = ""
         }
+    }
+
+    @ViewBuilder
+    private var editorForm: some View {
+#if os(iOS)
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            ScrollView {
+                formContent
+                    .onGeometryChange(for: CGFloat.self) { proxy in
+                        proxy.size.height
+                    } action: { height in
+                        formHeight = height
+                    }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.never)
+            // Give the fitted sheet a natural height while letting the keyboard reduce the viewport.
+            .frame(idealHeight: formHeight, maxHeight: formHeight)
+        } else {
+            formContent
+        }
+#else
+        formContent
+#endif
+    }
+
+    private var formContent: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(.localizable(isNewConnection ? .aiBYOKAddConnection : .aiBYOKEditConnection))
+                .font(.headline)
+
+            connectionFields
+
+            if provider == .custom { modelDiscoveryFields }
+
+            if provider == .custom || showsCustomURL { webSearchCompatibilityFields }
+
+            if !hasModelDiscovery {
+                Text(.localizable(.aiBYOKManualConnectionHelp))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Text(.localizable(billing.integrationMode == .basic ? .aiBYOKBasicDescription : .aiBYOKSettingsFooter))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if let statusMessage {
+                Text(statusMessage)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .disabled(billing.isBusy || isSaving)
     }
 
     private var connectionFields: some View {
