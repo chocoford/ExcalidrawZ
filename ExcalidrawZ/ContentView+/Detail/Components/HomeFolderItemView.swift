@@ -35,11 +35,13 @@ struct HomeFolderItemView: View {
             VStack(alignment: .leading) {
                 Text(name)
                     .font(.headline)
-                    .lineLimit(2)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
                     .fixedSize(horizontal: false, vertical: true)
                 if #available(macOS 13.0, iOS 16.0, *) {
                     Text(localizable: .homeGroupItemsFormatter(itemsCount))
                         .font(.footnote)
+                        .lineLimit(1)
                         .foregroundStyle(.secondary)
                 } else {
                    
