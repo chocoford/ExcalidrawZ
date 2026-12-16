@@ -148,10 +148,10 @@ final class AIChatRoutingState {
         case .optimizedBYOK(let schemeID, let connectionID, let modelID):
             guard schemeID == AIChatSchemeCatalog.schemeID else { throw AIChatRoutingError.invalidRoute }
             return AIChatModelSelection(byok: try AIInferenceBillingState.shared.modelForRoute(
-                connectionID: connectionID, modelID: modelID
+                connectionID: connectionID, modelID: modelID, integrationMode: .optimized
             ))
         case .basicBYOK(let connectionID, let modelID):
-            return AIChatModelSelection(byok: try AIInferenceBillingState.shared.modelForRoute(connectionID: connectionID, modelID: modelID))
+            return AIChatModelSelection(byok: try AIInferenceBillingState.shared.modelForRoute(connectionID: connectionID, modelID: modelID, integrationMode: .basic))
         case .legacy:
             if AIInferenceBillingState.shared.usesBYOK {
                 return AIChatModelSelection(byok: try AIInferenceBillingState.shared.modelForChat(conversationID: conversationID))

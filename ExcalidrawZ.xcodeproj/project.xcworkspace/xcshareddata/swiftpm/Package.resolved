@@ -70,7 +70,7 @@
       "location" : "https://github.com/chocoford/LLMCore.git",
       "state" : {
         "branch" : "main",
-        "revision" : "bb000fff9051f3bf3b6405ed5746daea54a41687"
+        "revision" : "91999a6bc1103f3036f2c21c8bd2696d7158018e"
       }
     },
     {
@@ -79,7 +79,7 @@
       "location" : "https://github.com/chocoford/LLMKit.git",
       "state" : {
         "branch" : "dev",
-        "revision" : "b12e9c64f6e282fc972362b8a324d934523a72d4"
+        "revision" : "f52b654f12a79be136b61dc2d861df3dbebb6bf1"
       }
     },
     {
@@ -106,7 +106,7 @@
       "location" : "https://github.com/MacPaw/OpenAI.git",
       "state" : {
         "branch" : "main",
-        "revision" : "80e60109ac16f35fa7277fd1352bfc60cfa9a84a"
+        "revision" : "d51490ba43c8cec566403b033e1986376d2f366b"
       }
     },
     {
@@ -177,8 +177,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-log.git",
       "state" : {
-        "revision" : "c7413d967b97aae67c46452bf7645bdb7b200e8e",
-        "version" : "1.17.2"
+        "revision" : "a8e21d20ba39cdcbd148faf0ea78c7c28206449c",
+        "version" : "1.18.0"
       }
     },
     {

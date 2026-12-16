@@ -370,7 +370,7 @@ struct AIInferenceConnectionEditor: View {
             } else { configuration.webSearch = nil }
         }
         configuration = provider.configurationWithWebSearchSupport(configuration)
-        try configuration.validate()
+        try billing.validateConfiguration(configuration)
         return configuration
     }
 

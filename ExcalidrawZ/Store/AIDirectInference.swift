@@ -37,7 +37,7 @@ extension AIInferenceBillingState {
             throw AIInferenceBillingError.missingConnection
         }
         if let configuration, !saved.hasSameConnection(as: configuration) { throw LLMDirectError.conversationConnectionMismatch }
-        try saved.validate()
+        try saved.validate(allowHTTPOnLoopback: true)
         let key = try Self.validatedKey(keyForEditing(profileID: connectionID))
         return .init(connectionID: connectionID, configuration: saved,
                      modelID: modelID ?? profile.lastModelID, apiKey: key)

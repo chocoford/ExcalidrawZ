@@ -162,6 +162,29 @@ final class AIInferenceBillingTests: XCTestCase {
         XCTAssertNil(try state.resolveSelection().credentials)
     }
 
+    @MainActor
+    func testLoopbackConnectionPersistsAndStaysOnDirectTransport() throws {
+        let (defaults, keys, state) = fixture()
+        try state.setMode(.byok)
+        try state.setIntegrationMode(.basic)
+        let url = try XCTUnwrap(URL(string: "http://localhost:31415/v1"))
+        let configuration = LLMBYOKConfiguration(baseURL: url, modelDiscovery: .init(path: "models"))
+        let profile = try state.addConnection(.custom, configuration: configuration, apiKey: "test-key")
+        let restored = AIInferenceBillingState(defaults: defaults, keyStore: keys, supportsManagedInference: true)
+
+        let provider = try restored.modelDiscoveryProvider()
+        XCTAssertEqual(provider.configuration.baseURL, url)
+        let snapshot = try restored.directSnapshot(connectionID: profile.id, modelID: "local-model")
+        let record = AIDirectConversationRecord(
+            connectionID: profile.id, binding: .init(configuration: snapshot.configuration, chatModel: .other("local-model"))
+        )
+        XCTAssertEqual(try AIChatRouteStorage.decodeDirect(AIChatRouteStorage.encodeDirect(record)), record)
+
+        XCTAssertThrowsError(try restored.setIntegrationMode(.optimized))
+        XCTAssertEqual(restored.integrationMode, .basic)
+        XCTAssertThrowsError(try restored.credentials(connectionID: profile.id, model: .other("local-model")))
+    }
+
     func testProviderListIncludesEverySDKPresetInPreferredOrder() throws {
         let connections = AIInferenceConnection.allCases
         XCTAssertEqual(Array(connections.prefix(4)), [.openAI, .anthropic, .gemini, .openRouter])

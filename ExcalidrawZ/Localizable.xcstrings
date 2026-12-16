@@ -5463,6 +5463,30 @@
         }
       }
     },
+    "aiBYOKLocalEndpointRequiresBasic": {
+      "comment": "Shown when an HTTP loopback connection is used with Optimized BYOK.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch to Basic to use a local HTTP connection."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请切换到 Basic 以使用本机 HTTP 连接。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請切換至 Basic 以使用本機 HTTP 連線。"
+          }
+        }
+      }
+    },
     "aiBYOKKeychainError": {
       "comment": "BYOK settings and request errors, shared by Basic direct and Optimized server modes.",
       "extractionState": "manual",

@@ -73,7 +73,7 @@ final class AIInferenceModelCatalog {
 
         let provider: LLMBYOKProvider
         do {
-            provider = try billing.modelDiscoveryProvider(profileID: profileID)
+            provider = try billing.modelDiscoveryProvider(profileID: profileID, integrationMode: mode)
         } catch {
             snapshot.errorMessage = message(for: error)
             didLoad = true

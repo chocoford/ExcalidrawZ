@@ -95,6 +95,7 @@ extension AISettingsView {
         }
         guard mode != inferenceBilling.integrationMode else { return }
         updateInferenceBilling { try inferenceBilling.setIntegrationMode(mode) }
+        if mode != inferenceBilling.integrationMode { byokIntegrationPickerID = UUID() }
     }
 
     private func resetUnauthorizedBYOKIntegrationMode() {

@@ -14,7 +14,7 @@ struct AIDirectConversationRecord: Codable, Equatable, Sendable {
               binding.chatModel.rawValue.utf8.allSatisfy({ (33...126).contains($0) }) else {
             throw AIChatRoutingError.invalidRoute
         }
-        try binding.configuration.validate()
+        try binding.configuration.validate(allowHTTPOnLoopback: true)
         _ = try binding.configuration.modelMapping.resolve(binding.chatModel.rawValue)
     }
 }
