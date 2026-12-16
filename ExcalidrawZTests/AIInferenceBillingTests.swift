@@ -164,12 +164,25 @@ final class AIInferenceBillingTests: XCTestCase {
 
     @MainActor
     func testLoopbackConnectionPersistsAndStaysOnDirectTransport() throws {
-        let (defaults, keys, state) = fixture()
+        let (defaults, keys, _) = fixture()
+        let state = AIInferenceBillingState(defaults: defaults, keyStore: keys, supportsManagedInference: true)
         try state.setMode(.byok)
-        try state.setIntegrationMode(.basic)
+        try state.setIntegrationMode(.optimized)
         let url = try XCTUnwrap(URL(string: "http://localhost:31415/v1"))
         let configuration = LLMBYOKConfiguration(baseURL: url, modelDiscovery: .init(path: "models"))
+        XCTAssertEqual(state.integrationMode(for: url), .basic)
+        keys.writeFailure = FixtureError.failed
+        XCTAssertThrowsError(try state.addConnection(.custom, configuration: configuration, apiKey: "test-key"))
+        XCTAssertEqual(state.integrationMode, .optimized)
+        XCTAssertFalse(state.selectedConnectionRequiresBasic)
+        keys.writeFailure = nil
+
         let profile = try state.addConnection(.custom, configuration: configuration, apiKey: "test-key")
+        XCTAssertEqual(state.integrationMode, .basic)
+        XCTAssertTrue(state.selectedConnectionRequiresBasic)
+        XCTAssertEqual(defaults.string(forKey: AIInferenceBillingState.integrationModeDefaultsKey), "basic")
+
+        defaults.set("optimized", forKey: AIInferenceBillingState.integrationModeDefaultsKey)
         let restored = AIInferenceBillingState(defaults: defaults, keyStore: keys, supportsManagedInference: true)
 
         let provider = try restored.modelDiscoveryProvider()
@@ -183,6 +196,31 @@ final class AIInferenceBillingTests: XCTestCase {
         XCTAssertThrowsError(try restored.setIntegrationMode(.optimized))
         XCTAssertEqual(restored.integrationMode, .basic)
         XCTAssertThrowsError(try restored.credentials(connectionID: profile.id, model: .other("local-model")))
+    }
+
+    @MainActor
+    func testEditingAnInactiveLoopbackConnectionSwitchesToBasicOnlyWhenSelected() throws {
+        let (defaults, keys, _) = fixture()
+        let state = AIInferenceBillingState(defaults: defaults, keyStore: keys, supportsManagedInference: true)
+        try state.setMode(.byok)
+        try state.setIntegrationMode(.optimized)
+        let custom = try state.addConnection(.custom, configuration: .init(
+            baseURL: XCTUnwrap(URL(string: "https://gateway.example.com/v1"))
+        ), apiKey: "test-key")
+        let remote = try state.addConnection(.openAI, apiKey: "test-key")
+        let loopback = LLMBYOKConfiguration(baseURL: try XCTUnwrap(URL(string: "http://127.0.0.1:31415/v1")))
+        try state.updateConnection(custom.id, name: "Local", configuration: loopback, apiKey: "test-key")
+        XCTAssertEqual(state.selectedProfileID, remote.id)
+        XCTAssertEqual(state.integrationMode, .optimized)
+
+        try state.selectConnection(custom.id)
+        XCTAssertEqual(state.integrationMode, .basic)
+        XCTAssertTrue(state.selectedConnectionRequiresBasic)
+        XCTAssertThrowsError(try state.setIntegrationMode(.optimized))
+
+        try state.selectConnection(remote.id)
+        try state.setIntegrationMode(.optimized)
+        XCTAssertEqual(state.integrationMode, .optimized)
     }
 
     func testProviderListIncludesEverySDKPresetInPreferredOrder() throws {
@@ -255,6 +293,50 @@ final class AIInferenceBillingTests: XCTestCase {
         XCTAssertFalse(catalog.snapshot(for: state).isLoading)
         try state.setModel("accounts/example/models/chat-model")
         XCTAssertEqual(try state.modelForChat().rawValue, "accounts/example/models/chat-model")
+    }
+
+    @MainActor
+    func testUnsupportedDefaultModelDiscoveryFallsBackToManualEntryForCustomConnections() throws {
+        let configuration = LLMBYOKConfiguration(
+            baseURL: try XCTUnwrap(URL(string: "https://gateway.example.com/v1")),
+            modelDiscovery: .init()
+        )
+        var manual = configuration
+        manual.modelDiscovery = nil
+        let directError = LLMBYOKConfigurationError.modelDiscoveryUnsupported
+        let optimizedError = LLMError.server(
+            statusCode: 501, message: "This BYOK connection does not support model discovery. You can still enter a model ID manually."
+        )
+
+        for error in [directError as any Error, optimizedError] {
+            XCTAssertEqual(AIInferenceConnectionEditor.manualModelConfiguration(
+                after: error, configuration: configuration, provider: .custom
+            ), manual)
+        }
+    }
+
+    @MainActor
+    func testManualModelFallbackPreservesConnectionErrorsAndExplicitDiscoveryPaths() throws {
+        var configuration = LLMBYOKConfiguration(
+            baseURL: try XCTUnwrap(URL(string: "https://gateway.example.com/v1")),
+            modelDiscovery: .init()
+        )
+        let failures: [any Error] = [
+            LLMError.unauthorized, LLMDirectError.connectionFailed,
+            LLMError.server(statusCode: 501, message: "Unrelated server error"),
+        ]
+        for error in failures {
+            XCTAssertNil(AIInferenceConnectionEditor.manualModelConfiguration(
+                after: error, configuration: configuration, provider: .custom
+            ))
+        }
+        XCTAssertNil(AIInferenceConnectionEditor.manualModelConfiguration(
+            after: LLMBYOKConfigurationError.modelDiscoveryUnsupported, configuration: configuration, provider: .openAI
+        ))
+        configuration.modelDiscovery = .init(path: "available-models")
+        XCTAssertNil(AIInferenceConnectionEditor.manualModelConfiguration(
+            after: LLMBYOKConfigurationError.modelDiscoveryUnsupported, configuration: configuration, provider: .custom
+        ))
     }
 
     @MainActor
@@ -713,6 +795,34 @@ final class AIInferenceBillingTests: XCTestCase {
     }
 
     @MainActor
+    func testModelListDeadlineReturnsWhileProviderIsStillWaiting() async throws {
+        let (_, _, state) = fixture()
+        try state.setMode(.byok)
+        try state.saveKey("synthetic-key")
+        let provider = try state.modelDiscoveryProvider()
+        let fetcher = ModelCatalogFetchStub(suspended: true)
+        let request = Task {
+            try await AIInferenceModelCatalog.withModelListDeadline(.milliseconds(100)) {
+                try await fetcher.fetch(provider)
+            }
+        }
+        await fetcher.waitForRequests(1)
+        let release = Task {
+            try? await Task.sleep(for: .seconds(2))
+            await fetcher.complete(0, models: [])
+        }
+        defer { release.cancel() }
+
+        do {
+            _ = try await request.value
+            XCTFail("Expected a model list timeout")
+        } catch AIInferenceModelListError.timedOut {
+            let pendingCount = await fetcher.pendingCount
+            XCTAssertEqual(pendingCount, 1)
+        }
+    }
+
+    @MainActor
     func testDisabledDiscoveryAndPlatformModeNeverFetchAList() async throws {
         let (_, _, state) = fixture()
         try state.setMode(.byok)
@@ -955,6 +1065,7 @@ private actor ModelCatalogFetchStub {
 
     init(suspended: Bool = false) { self.suspended = suspended }
     var count: Int { configurations.count }
+    var pendingCount: Int { pending.count }
 
     func fetch(_ provider: LLMBYOKProvider) async throws -> [LLMBYOKModel] {
         let index = configurations.count

@@ -218,6 +218,9 @@ extension AISettingsView {
     var byokConnectionsFooter: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(.localizable(.aiBYOKConnectionsHelp))
+            if let configuration = inferenceBilling.configuration, configuration.modelDiscovery == nil {
+                Text(.localizable(.aiBYOKModelListDisabled))
+            }
             if inferenceBilling.configurationLoadFailed {
                 Text(.localizable(.aiBYOKInvalidConfiguration)).foregroundStyle(.red)
             }

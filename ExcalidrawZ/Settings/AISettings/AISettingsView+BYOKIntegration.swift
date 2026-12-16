@@ -12,15 +12,22 @@ extension AIInferenceIntegrationMode {
 
 extension AISettingsView {
     var byokIntegrationModeRow: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 16) {
-                byokIntegrationModeLabel
-                Spacer(minLength: 16)
-                byokIntegrationModePicker
+        VStack(alignment: .leading, spacing: 8) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 16) {
+                    byokIntegrationModeLabel
+                    Spacer(minLength: 16)
+                    byokIntegrationModePicker
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    byokIntegrationModeLabel
+                    byokIntegrationModePicker
+                }
             }
-            VStack(alignment: .leading, spacing: 8) {
-                byokIntegrationModeLabel
-                byokIntegrationModePicker
+            if inferenceBilling.selectedConnectionRequiresBasic {
+                Text(.localizable(.aiBYOKLocalEndpointRequiresBasic))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -78,11 +85,15 @@ extension AISettingsView {
         .pickerStyle(.segmented)
         .aiIntegrationModePickerShape()
         .fixedSize(horizontal: true, vertical: true)
-        .disabled(inferenceBilling.isBusy)
+        .disabled(inferenceBilling.isBusy || inferenceBilling.selectedConnectionRequiresBasic)
         .id(byokIntegrationPickerID)
     }
 
     private func selectBYOKIntegrationMode(_ mode: AIInferenceIntegrationMode) {
+        if mode == .optimized, inferenceBilling.selectedConnectionRequiresBasic {
+            byokIntegrationPickerID = UUID()
+            return
+        }
         if mode == .optimized, !store.hasResolvedSubscriptionEntitlements {
             byokIntegrationPickerID = UUID()
             return

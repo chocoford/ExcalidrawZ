@@ -24,6 +24,11 @@ struct AIInferenceModelPicker: View {
 
     private var snapshot: AIInferenceModelCatalog.Snapshot { catalog.snapshot(for: billing, profileID: connectionID, integrationMode: integrationMode) }
 
+    private var needsManualEntry: Bool {
+        profile?.configuration?.modelDiscovery == nil
+            || (snapshot.profileID != nil && !snapshot.isLoading && snapshot.models.isEmpty)
+    }
+
     private var models: [LLMBYOKModel] {
         var models = snapshot.models
         let known = Set(models.map(\.id))
@@ -50,8 +55,10 @@ struct AIInferenceModelPicker: View {
             }
 
             modelList
+                .disabled(isSelecting)
 
             manualEntry
+                .disabled(isSelecting)
                 .padding(.horizontal, 20)
                 .padding(.top, 12)
                 .padding(.bottom, 20)
@@ -62,10 +69,9 @@ struct AIInferenceModelPicker: View {
         .task(id: billing.modelCatalogRevision) {
             await catalog.load(for: billing, profileID: connectionID, integrationMode: integrationMode)
         }
-        .allowsHitTesting(!isSelecting)
-        .onAppear {
-            manualID = selectedID
-            isManualEntryExpanded = profile?.configuration?.modelDiscovery == nil
+        .onAppear { manualID = selectedID }
+        .onChange(of: needsManualEntry, initial: true) { _, needsManualEntry in
+            if needsManualEntry { isManualEntryExpanded = true }
         }
     }
 
@@ -121,7 +127,7 @@ struct AIInferenceModelPicker: View {
                     }
                     .modernButtonStyle(style: .glass, size: .large, shape: .circle)
                     .help(.localizable(.aiBYOKRefreshModels))
-                    .disabled(snapshot.isLoading || profile?.configuration?.modelDiscovery == nil)
+                    .disabled(isSelecting || snapshot.isLoading || profile?.configuration?.modelDiscovery == nil)
                 }
             }
             searchField

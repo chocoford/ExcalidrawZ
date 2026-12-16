@@ -802,109 +802,109 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "URL"
+            "value": "Base URL"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "URL"
+            "value": "基础 URL"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "URL"
+            "value": "基礎 URL"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "URL"
+            "value": "URL base"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "URL"
+            "value": "URL de base"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "URL"
+            "value": "Basis-URL"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "URL"
+            "value": "ベースURL"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "URL"
+            "value": "기본 URL"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "URL"
+            "value": "URL di base"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "URL"
+            "value": "Базовый URL"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "الرابط"
+            "value": "عنوان URL الأساسي"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "यूआरएल"
+            "value": "बेस URL"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "URL"
+            "value": "Temel URL"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "URL"
+            "value": "URL cơ sở"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "URL"
+            "value": "URL พื้นฐาน"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "URL"
+            "value": "Basis-URL"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "URL"
+            "value": "Bazowy URL"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "URL"
+            "value": "URL base"
           }
         }
       }
@@ -916,109 +916,109 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use a public HTTPS API root with Bearer-key authentication and the Chat Completions format. Drawing agents also require the server to approve custom hosts."
+            "value": "Use an OpenAI-compatible HTTPS base URL. HTTP localhost connections use Basic."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请使用支持 Bearer 密钥认证和 Chat Completions 格式的公网 HTTPS API 根地址。画布 Agent 还需要服务器批准自定义域名。"
+            "value": "填写兼容 OpenAI 的 HTTPS 基础地址。本机 HTTP 连接使用 Basic。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請使用支援 Bearer 金鑰驗證與 Chat Completions 格式的公開 HTTPS API 根網址。畫布 Agent 亦需要伺服器核准自訂網域。"
+            "value": "輸入相容於 OpenAI 的 HTTPS 基礎網址。本機 HTTP 連線使用 Basic。"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Utiliza una raíz de API pública HTTPS con autenticación Bearer-key y el formato de Chat Completions. Los agentes de dibujo también requieren que el servidor apruebe hosts personalizados."
+            "value": "Usa una URL base HTTPS compatible con OpenAI. Las conexiones HTTP a localhost usan Basic."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Utilisez une racine API HTTPS publique avec authentification par clé Bearer et le format des complétions de chat. Les agents de dessin nécessitent également que le serveur approuve les hôtes personnalisés."
+            "value": "Utilisez une URL de base HTTPS compatible avec OpenAI. Les connexions HTTP à localhost utilisent Basic."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verwenden Sie eine öffentliche HTTPS-API-Wurzel mit Bearer-Key-Authentifizierung und dem Format für Chatabschlüsse. Zeichenagenten benötigen auch die Genehmigung des Servers für benutzerdefinierte Hosts."
+            "value": "Verwende eine OpenAI-kompatible HTTPS-Basis-URL. HTTP-Verbindungen zu localhost nutzen Basic."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bearerキー認証とChat Completions形式を使用する公開HTTPS APIのルートを使用してください。描画エージェントは、カスタムホストを承認するサーバーが必要です。"
+            "value": "OpenAI 互換の HTTPS ベース URL を入力してください。localhost への HTTP 接続は Basic を使用します。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bearer-key 인증이 있는 공개 HTTPS API 루트를 사용하고 Chat Completions 형식을 사용하십시오. 그리기 에이전트는 또한 서버가 사용자 정의 호스트를 승인해야 합니다."
+            "value": "OpenAI와 호환되는 HTTPS 기본 URL을 사용하세요. localhost에 대한 HTTP 연결은 Basic을 사용합니다."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Utilizza una radice API HTTPS pubblica con autenticazione Bearer-key e il formato Chat Completions. Gli agenti di disegno richiedono inoltre che il server approvi host personalizzati."
+            "value": "Usa un URL di base HTTPS compatibile con OpenAI. Le connessioni HTTP a localhost usano Basic."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Используйте публичный корень HTTPS API с аутентификацией Bearer-key и форматом Chat Completions. Агентам рисования также необходимо, чтобы сервер одобрил пользовательские хосты."
+            "value": "Укажите базовый URL HTTPS, совместимый с OpenAI. HTTP-подключения к localhost используют Basic."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "استخدم جذر HTTPS API عام مع مصادقة Bearer-key وصيغة Chat Completions. تتطلب الوكلاء أيضًا الموافقة على مضيفين مخصصين."
+            "value": "استخدم عنوان URL أساسيًا عبر HTTPS متوافقًا مع OpenAI. تستخدم اتصالات HTTP بـ localhost وضع Basic."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "एक सार्वजनिक HTTPS एपीआई रुट का उपयोग करें जिसमें बियरर-की प्रमाणीकरण और चैट पूर्णता प्रारूप हो। ड्राइंग एजेंटों को भी कस्टम होस्ट को अनुमोदित करने के लिए सर्वर की आवश्यकता होती है।"
+            "value": "OpenAI के साथ संगत HTTPS बेस URL का उपयोग करें। localhost के HTTP कनेक्शन Basic का उपयोग करते हैं।"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bearer anahtar kimlik doğrulaması ve Chat Tamamlama formatı ile birlikte bir genel HTTPS API kökü kullanın. Çizim ajanlarının da özel ana bilgisayarları onaylatması gerekir."
+            "value": "OpenAI uyumlu bir HTTPS temel URL’si kullanın. localhost HTTP bağlantıları Basic modunu kullanır."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sử dụng một API gốc HTTPS công khai với xác thực Bearer-key và định dạng Hoàn thành Chat. Các tác nhân vẽ cũng yêu cầu máy chủ phê duyệt các máy chủ tùy chỉnh."
+            "value": "Dùng URL cơ sở HTTPS tương thích với OpenAI. Kết nối HTTP đến localhost dùng Basic."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ใช้ราก API HTTPS สาธารณะพร้อมการรับรองความถูกต้อง Bearer-key และรูปแบบ Chat Completions ตัวแทนการวาดภาพ ยังต้องการให้เซิร์ฟเวอร์อนุมัติโฮสต์ที่กำหนดเอง"
+            "value": "ใช้ URL พื้นฐาน HTTPS ที่เข้ากันได้กับ OpenAI การเชื่อมต่อ HTTP กับ localhost จะใช้ Basic"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gebruik een publieke HTTPS API-root met Bearer-sleutelauthenticatie en het Chat Completions-formaat. Tekenagenten vereisen ook dat de server aangepaste hosts goedkeurt."
+            "value": "Gebruik een HTTPS-basis-URL die compatibel is met OpenAI. HTTP-verbindingen met localhost gebruiken Basic."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Użyj publicznego korzenia API HTTPS z autoryzacją Bearer-key i formatem Chat Completions. Agenci rysunkowi również wymagają zatwierdzenia niestandardowych hostów przez serwer."
+            "value": "Użyj bazowego adresu URL HTTPS zgodnego z OpenAI. Połączenia HTTP z localhost korzystają z trybu Basic."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use uma raiz de API HTTPS pública com autenticação Bearer-key e o formato de Completions de Chat. Agentes de desenho também requerem que o servidor aprove hosts personalizados."
+            "value": "Use uma URL base HTTPS compatível com OpenAI. Conexões HTTP com localhost usam Basic."
           }
         }
       }
@@ -5470,19 +5470,157 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Switch to Basic to use a local HTTP connection."
+            "value": "Local HTTP connections are only available in Basic."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请切换到 Basic 以使用本机 HTTP 连接。"
+            "value": "本机 HTTP 连接仅支持 Basic。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請切換至 Basic 以使用本機 HTTP 連線。"
+            "value": "本機 HTTP 連線僅支援 Basic。"
+          }
+        }
+      }
+    },
+    "aiBYOKAdvancedOptions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Advanced"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高级"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "進階"
+          }
+        }
+      }
+    },
+    "aiBYOKConnectionInvalidBaseURL": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a valid HTTPS or HTTP localhost base URL without credentials, query parameters, or fragments."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入有效的 HTTPS 或本机 HTTP 基础地址，地址中请勿包含凭据、查询参数或片段。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請輸入有效的 HTTPS 或本機 HTTP 基礎網址，網址中請勿包含憑證、查詢參數或片段。"
+          }
+        }
+      }
+    },
+    "aiBYOKConnectionKeyRequired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter an API key to save this connection."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入 API Key 后再保存连接。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請輸入 API Key 後再儲存連線。"
+          }
+        }
+      }
+    },
+    "aiBYOKConnectionModelListCheckFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not save because the model list could not be loaded."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法加载模型列表，连接尚未保存。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法載入模型清單，連線尚未儲存。"
+          }
+        }
+      }
+    },
+    "aiBYOKConnectionModelListFallback": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To use a model ID manually, turn off Fetch Model List in Advanced and save again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "如果要手动输入模型 ID，请在高级设置中关闭获取模型列表，然后重新保存。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "若要手動輸入模型 ID，請在進階設定中關閉取得模型清單，然後重新儲存。"
+          }
+        }
+      }
+    },
+    "aiBYOKSaveWithoutModelListCheck": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save Without Checking Model List"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跳过模型列表检查并保存"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "略過模型清單檢查並儲存"
           }
         }
       }
@@ -168124,6 +168262,29 @@
         }
       }
     },
+    "aiBYOKModelListTimedOut": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The model list request timed out."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "获取模型列表超时。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取得模型清單逾時。"
+          }
+        }
+      }
+    },
     "aiBYOKModelListFailed": {
       "extractionState": "manual",
       "localizations": {
@@ -169265,109 +169426,109 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Name"
+            "value": "Name (Optional)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "名称"
+            "value": "名称（选填）"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "名稱"
+            "value": "名稱（選填）"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nombre"
+            "value": "Nombre (opcional)"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nom"
+            "value": "Nom (facultatif)"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Name"
+            "value": "Name (optional)"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "名前"
+            "value": "名前（任意）"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이름"
+            "value": "이름(선택 사항)"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nome"
+            "value": "Nome (facoltativo)"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Имя"
+            "value": "Имя (необязательно)"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "الاسم"
+            "value": "الاسم (اختياري)"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "नाम"
+            "value": "नाम (वैकल्पिक)"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "İsim"
+            "value": "Ad (isteğe bağlı)"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tên"
+            "value": "Tên (không bắt buộc)"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ชื่อ"
+            "value": "ชื่อ (ไม่บังคับ)"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Naam"
+            "value": "Naam (optioneel)"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nazwa"
+            "value": "Nazwa (opcjonalnie)"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nome"
+            "value": "Nome (opcional)"
           }
         }
       }
