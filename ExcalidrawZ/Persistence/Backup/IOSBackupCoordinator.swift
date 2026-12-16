@@ -14,6 +14,7 @@ final class IOSBackupCoordinator {
     private var scheduledCheck: Task<Void, Never>?
     private var backupTask: Task<Bool, Error>?
     private var completedDay: Date?
+    private var needsUnlockedRefresh = false
 
     private(set) var completedBackupCount = 0
 
@@ -22,7 +23,7 @@ final class IOSBackupCoordinator {
     func scenePhaseChanged(_ phase: ScenePhase) {
         isActive = phase == .active
         if isActive {
-            scheduleCheck(after: .seconds(60))
+            scheduleCheck(after: needsUnlockedRefresh ? .seconds(5) : .seconds(60))
         } else {
             scheduledCheck?.cancel()
             scheduledCheck = nil
@@ -33,7 +34,12 @@ final class IOSBackupCoordinator {
     }
 
     func canvasDidClose() {
+        needsUnlockedRefresh = true
         scheduleCheck(after: .seconds(5))
+    }
+
+    func didWriteBackup() {
+        completedBackupCount += 1
     }
 
     private func scheduleCheck(after delay: Duration) {
@@ -55,8 +61,10 @@ final class IOSBackupCoordinator {
         guard isActive, backupTask == nil else { return }
         // Also check during long sessions that stay in the foreground across midnight.
         var nextCheckDelay = Duration.seconds(30 * 60)
-        defer { scheduleCheck(after: nextCheckDelay) }
-        if let completedDay, Calendar.current.isDateInToday(completedDay) {
+        defer { scheduleCheck(after: needsUnlockedRefresh ? .seconds(5) : nextCheckDelay) }
+        let refreshUnlocked = needsUnlockedRefresh
+        needsUnlockedRefresh = false
+        if !refreshUnlocked, let completedDay, Calendar.current.isDateInToday(completedDay) {
             return
         }
 
@@ -64,17 +72,20 @@ final class IOSBackupCoordinator {
         let task = Task.detached(priority: .background) {
             try Task.checkCancellation()
             let context = PersistenceController.shared.newTaskContext()
-            return try await backupFiles(context: context, date: startDate)
+            return try await BackupCoordinator.backupDay(
+                context: context, date: startDate, refreshUnlocked: refreshUnlocked
+            )
         }
         backupTask = task
         defer { backupTask = nil }
 
         do {
             if try await task.value {
-                completedBackupCount += 1
+                didWriteBackup()
             }
             completedDay = startDate
         } catch is CancellationError {
+            needsUnlockedRefresh = needsUnlockedRefresh || refreshUnlocked
             nextCheckDelay = .seconds(60)
         } catch {
             logger.warning("Daily backup failed: \(error)")

@@ -12,8 +12,6 @@ import ChocofordUI
 import SFSafeSymbols
 
 struct BackupDrawingPreviewView: View {
-    @Environment(\.managedObjectContext) private var viewContext
-
     let url: URL
 
     private enum Phase {
@@ -62,7 +60,7 @@ struct BackupDrawingPreviewView: View {
         .sheet(isPresented: $showsRecoveryKey) {
             RecoveryKeyInputSheet(
                 title: String(localizable: .lockedContentUseRecoveryKeyButton),
-                subtitle: url.deletingPathExtension().lastPathComponent,
+                subtitle: BackupFolderItem.drawingName(for: url),
                 primaryButtonTitle: String(localizable: .lockedContentUnlockButton),
                 headerLayout: .compact,
                 width: 520
@@ -120,7 +118,17 @@ struct BackupDrawingPreviewView: View {
     }
 
     private func showDrawing(recoveryKey: RecoveryKey?) async throws {
-        let file = try await backupExcalidrawFile(from: url, context: viewContext, recoveryKey: recoveryKey)
+        let url = url
+        let preview = Task.detached(priority: .userInitiated) {
+            try await loadBackupDrawingPreview(
+                from: url, context: PersistenceController.shared.newTaskContext(), recoveryKey: recoveryKey
+            )
+        }
+        let file = try await withTaskCancellationHandler {
+            try await preview.value
+        } onCancel: {
+            preview.cancel()
+        }
         try Task.checkCancellation()
         guard isVisible else { return }
         if let recoveryKey {

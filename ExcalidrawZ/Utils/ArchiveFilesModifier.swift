@@ -435,93 +435,64 @@ private func archivedFileData(
     )
 }
 
-private func backupFileData(
-    for fileObjectID: NSManagedObjectID,
-    context: NSManagedObjectContext,
-    includeLockedFiles: Bool = true
-) async throws -> ArchivedFileData? {
-    let snapshot = try await archiveFileSnapshot(for: fileObjectID, context: context)
-    let fallbackName = snapshot.name ?? String(localizable: .newFileNamePlaceholder)
-    guard let content = try await rawContentForBackup(
-        from: snapshot,
-        includeLockedFiles: includeLockedFiles
-    ) else {
-        return nil
-    }
+struct CloudBackupGroup: Sendable {
+    let path: [String]
+    let files: [(objectID: NSManagedObjectID, id: UUID?)]
+}
 
-    let hydratedContent = await backupContentByMergingMediaFiles(
-        content,
-        fileObjectID: fileObjectID
-    )
-    return ArchivedFileData(name: fallbackName, content: hydratedContent)
+func cloudBackupGroups(context: NSManagedObjectContext) async throws -> [CloudBackupGroup] {
+    try await context.perform {
+        try PersistenceController.shared.listAllFiles(context: context).map { group, files in
+            let path = (group.ancestors + [group.group]).map { sanitizedFilename($0.name ?? "Untitled") }
+            return CloudBackupGroup(path: path, files: files.map { ($0.objectID, $0.id) })
+        }
+    }
 }
 
 func backupAllCloudFiles(
-    to url: URL,
+    in snapshot: URL,
     context: NSManagedObjectContext,
-    includeLockedFiles: Bool = true
+    groups: [CloudBackupGroup],
+    progress: BackupProgress?
 ) async throws {
-    let filemanager = FileManager.default
-    let groups = try await context.perform {
-        try PersistenceController.shared.listAllFiles(context: context).map { group, files in
-            let path = (group.ancestors + [group.group]).map { sanitizedFilename($0.name ?? "Untitled") }
-            return (path: path, fileIDs: files.map(\.objectID))
-        }
-    }
-
+    let fileManager = FileManager.default
+    let cloudURL = snapshot.appendingPathComponent("Cloud", conformingTo: .directory)
+    let priorPaths = try BackupSnapshotProgress.load(from: snapshot)?.unlockedFilePaths ?? [:]
     var errorDuringBackup: Error?
 
+    try fileManager.createDirectory(at: cloudURL, withIntermediateDirectories: true)
+    let fallbackName = String(localizable: .newFileNamePlaceholder)
     for group in groups {
         try Task.checkCancellation()
-        let groupURL = group.path.reduce(url) { directory, name in
+        let groupURL = group.path.reduce(cloudURL) { directory, name in
             directory.appendingPathComponent(name, conformingTo: .directory)
         }
-        if !filemanager.fileExists(at: groupURL) {
-            try filemanager.createDirectory(at: groupURL, withIntermediateDirectories: true)
-        }
+        try fileManager.createDirectory(at: groupURL, withIntermediateDirectories: true)
 
-        for fileObjectID in group.fileIDs {
+        for drawing in group.files {
             try Task.checkCancellation()
+            defer { progress?.finishDrawings() }
             do {
-                guard let archiveData = try await backupFileData(
-                    for: fileObjectID,
-                    context: context,
-                    includeLockedFiles: includeLockedFiles
-                ) else {
-                    continue
+                let file = try await archiveFileSnapshot(for: drawing.objectID, context: context)
+                guard let storedContent = try await rawContentForBackup(from: file),
+                      !EncryptedContentService.isEncryptedEnvelope(storedContent) else { continue }
+                let fileURL: URL
+                if let id = file.fileID, let path = priorPaths[id.uuidString] {
+                    fileURL = path.reduce(snapshot) { $0.appendingPathComponent($1) }
+                } else {
+                    fileURL = BackupSnapshotProgress.availableDrawingURL(
+                        named: sanitizedFilename(file.name ?? fallbackName), in: groupURL
+                    )
                 }
-                var index = 1
-                let name = sanitizedFilename(archiveData.name)
-                var fileURL = groupURL.appendingPathComponent(name).appendingPathExtension("excalidraw")
-                while filemanager.fileExists(at: fileURL) {
-                    fileURL = groupURL.appendingPathComponent("\(name) (\(index))").appendingPathExtension("excalidraw")
-                    index += 1
-                }
+                let content = await backupContentByMergingMediaFiles(storedContent, fileObjectID: drawing.objectID)
                 try Task.checkCancellation()
-                let backupContent = try EncryptedBackupService.encrypt(archiveData.content)
+                let backupContent = try EncryptedBackupService.encrypt(content)
+                try Task.checkCancellation()
                 try backupContent.write(to: fileURL, options: .atomic)
             } catch is CancellationError {
                 throw CancellationError()
-            } catch let error as EncryptedContentError {
-                if error.isContentLocked {
-                    let fileContext = await backupFileLogContext(
-                        fileObjectID: fileObjectID,
-                        context: context
-                    )
-                    archiveFilesLogger.debug("Skipping locked file during backup \(fileContext)")
-                    continue
-                }
-                let fileContext = await backupFileLogContext(
-                    fileObjectID: fileObjectID,
-                    context: context
-                )
-                archiveFilesLogger.warning("Failed to backup cloud file \(fileContext): \(error)")
-                errorDuringBackup = error
             } catch {
-                let fileContext = await backupFileLogContext(
-                    fileObjectID: fileObjectID,
-                    context: context
-                )
+                let fileContext = await backupFileLogContext(fileObjectID: drawing.objectID, context: context)
                 archiveFilesLogger.warning("Failed to backup cloud file \(fileContext): \(error)")
                 errorDuringBackup = error
             }
@@ -533,9 +504,109 @@ func backupAllCloudFiles(
     }
 }
 
+struct ProtectedCloudBackupDrawing: Sendable {
+    let objectID: NSManagedObjectID
+    let id: UUID
+    let groupPath: [String]
+}
+
+func protectedCloudBackupDrawings(
+    in groups: [CloudBackupGroup], candidates: Set<UUID>? = nil, excluding: [String: [String]] = [:]
+) -> [ProtectedCloudBackupDrawing] {
+    groups.flatMap { group in
+        group.files.compactMap { drawing in
+            guard let id = drawing.id, candidates?.contains(id) != false,
+                  excluding[id.uuidString] == nil else { return nil }
+            return ProtectedCloudBackupDrawing(objectID: drawing.objectID, id: id, groupPath: group.path)
+        }
+    }
+}
+
+func protectedCloudBackupCandidates(from progress: BackupSnapshotProgress?) async -> Set<UUID> {
+    var candidates = await LockedContentUnlockSession.shared.unlockedFileIDs()
+    if await RecoveryKeyVault.shared.currentRecoveryKey() != nil, let progress {
+        candidates.formUnion(progress.unlockedFilePaths.keys.compactMap { UUID(uuidString: $0) })
+    }
+    return candidates
+}
+
+func refreshProtectedCloudBackups(
+    in snapshot: URL,
+    context: NSManagedObjectContext,
+    drawings: [ProtectedCloudBackupDrawing],
+    progress: BackupProgress?
+) async throws -> Bool {
+    try await backupProtectedCloudFiles(
+        in: snapshot, context: context, drawings: drawings, replacingExisting: true, progress: progress
+    ) { encryptedContent, fileID in
+        if let plaintext = try await LockedContentUnlockSession.shared.decryptIfAlreadyUnlocked(encryptedContent, fileID: fileID) {
+            return plaintext
+        }
+        guard let recoveryKey = await RecoveryKeyVault.shared.currentRecoveryKey() else { return nil }
+        return try decryptProtectedBackupFile(encryptedContent, fileID: fileID, using: recoveryKey)
+    }
+}
+
+func backupProtectedCloudFiles(
+    in snapshot: URL,
+    context: NSManagedObjectContext,
+    drawings: [ProtectedCloudBackupDrawing],
+    replacingExisting: Bool,
+    progress: BackupProgress? = nil,
+    decrypt: (Data, UUID) async throws -> Data?
+) async throws -> Bool {
+    let fallbackName = String(localizable: .newFileNamePlaceholder)
+    var didBackUpAny = false
+    for drawing in drawings {
+        try Task.checkCancellation()
+        defer { progress?.finishDrawings() }
+        do {
+            let file = try await archiveFileSnapshot(for: drawing.objectID, context: context)
+            guard let storedContent = try await rawContentForBackup(from: file, localOnly: true),
+                  EncryptedContentService.isEncryptedEnvelope(storedContent),
+                  let plaintext = try await decrypt(storedContent, drawing.id) else { continue }
+            let didBackUp = try await BackupSnapshotProgress.writeUnlockedDrawing(
+                id: drawing.id, name: sanitizedFilename(file.name ?? fallbackName), groupPath: drawing.groupPath,
+                in: snapshot, replacingExisting: replacingExisting
+            ) {
+                await backupContentByMergingMediaFiles(
+                    plaintext, fileObjectID: drawing.objectID, localOnly: true
+                )
+            }
+            didBackUpAny = didBackUpAny || didBackUp
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            let fileContext = await backupFileLogContext(fileObjectID: drawing.objectID, context: context)
+            archiveFilesLogger.warning("Failed to back up protected drawing \(fileContext): \(error)")
+        }
+    }
+#if os(iOS)
+    if didBackUpAny {
+        // The backup browser reads the snapshot date from the root directory.
+        try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: snapshot.path)
+    }
+#endif
+    return didBackUpAny
+}
+
+func decryptProtectedBackupFile(_ content: Data, fileID: UUID, using recoveryKey: RecoveryKey) throws -> Data? {
+    let unlockedKey: UnlockedContentKey
+    do {
+        unlockedKey = try EncryptedContentService.unlockContentKey(
+            content, recoveryKey: recoveryKey, expectedContentType: "file", expectedContentID: fileID.uuidString
+        )
+    } catch EncryptedContentError.decryptionFailed {
+        // A drawing using a different Recovery Key is outside this unlock.
+        return nil
+    }
+    return try EncryptedContentService.decrypt(
+        content, unlockedKey: unlockedKey, expectedContentType: "file", expectedContentID: fileID.uuidString
+    )
+}
+
 private func rawContentForBackup(
-    from snapshot: ArchiveFileSnapshot,
-    includeLockedFiles: Bool
+    from snapshot: ArchiveFileSnapshot, localOnly: Bool = false
 ) async throws -> Data? {
     let content: Data
     if let filePath = snapshot.filePath, let fileID = snapshot.fileID {
@@ -543,15 +614,19 @@ private func rawContentForBackup(
 #if os(iOS)
             content = try await FileStorageManager.shared.loadContent(relativePath: filePath)
 #else
-            content = try await FileStorageManager.shared.loadContent(
-                relativePath: filePath,
-                fileID: fileID.uuidString
-            )
+            if localOnly {
+                content = try await FileStorageManager.shared.loadContent(relativePath: filePath)
+            } else {
+                content = try await FileStorageManager.shared.loadContent(
+                    relativePath: filePath, fileID: fileID.uuidString
+                )
+            }
 #endif
         } catch {
             if let fallbackContent = snapshot.fallbackContent {
                 content = fallbackContent
             } else {
+                if localOnly, case FileStorageError.fileNotFound = error { return nil }
 #if os(iOS)
                 if case FileStorageError.fileNotFound = error { return nil }
 #endif
@@ -568,27 +643,13 @@ private func rawContentForBackup(
 #endif
     }
 
-    guard EncryptedContentService.isEncryptedEnvelope(content) else {
-        return content
-    }
-
-    guard includeLockedFiles else {
-        return nil
-    }
-    guard let fileID = snapshot.fileID else {
-        throw LockedContentSystemUnlockError.noSavedRecoveryKey
-    }
-
-    return try await LockedContentUnlockSession.shared.decrypt(
-        content,
-        expectedContentType: "file",
-        expectedContentID: fileID.uuidString
-    )
+    return content
 }
 
 private func backupContentByMergingMediaFiles(
     _ content: Data,
-    fileObjectID: NSManagedObjectID
+    fileObjectID: NSManagedObjectID,
+    localOnly: Bool = false
 ) async -> Data {
     do {
         guard var contentObject = try JSONSerialization.jsonObject(with: content) as? [String: Any] else {
@@ -598,7 +659,7 @@ private func backupContentByMergingMediaFiles(
 #if os(iOS)
         let refreshesFromICloud = false
 #else
-        let refreshesFromICloud = true
+        let refreshesFromICloud = !localOnly
 #endif
         let resourceFiles = try await PersistenceController.shared.mediaItemRepository.getResourceFiles(
             forFile: fileObjectID,

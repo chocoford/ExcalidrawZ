@@ -48,46 +48,83 @@ func getBackupsDir() throws -> URL {
     return backupsDir
 }
 
-enum BackupFilesReason {
-    case regular
-    case unlockedContent
-
-    var replacesExistingToday: Bool {
-        switch self {
-            case .regular:
-                false
-            case .unlockedContent:
-                true
-        }
-    }
-
-    var includesUnlockedLockedFiles: Bool {
-        switch self {
-            case .regular:
-                false
-            case .unlockedContent:
-                true
-        }
-    }
+func backupDateFormatter() -> DateFormatter {
+    let formatter = DateFormatter()
+    formatter.dateFormat = "yyyy-MM-dd"
+    return formatter
 }
 
 @discardableResult
 func backupFiles(
     context: NSManagedObjectContext,
-    reason: BackupFilesReason = .regular,
     date: Date = .now
+) async throws -> Bool {
+    try await BackupCoordinator.backupDay(context: context, date: date)
+}
+
+func writeDailyBackup(
+    context: NSManagedObjectContext,
+    date: Date,
+    refreshUnlocked: Bool = false,
+    reportProgress: BackupProgressHandler? = nil
 ) async throws -> Bool {
     let fileManager = FileManager.default
     let backupsDir = try getBackupsDir()
-    let replaceExistingToday = reason.replacesExistingToday
 
     let today = date
-    let formatter = DateFormatter()
-    formatter.dateFormat = "yyyy-MM-dd"
+    let formatter = backupDateFormatter()
     let backupFolderName = formatter.string(from: today)
     let exportURL = backupsDir.appendingPathComponent(backupFolderName, conformingTo: .directory)
-    let existingBackupExists = fileManager.fileExists(at: exportURL)
-    if existingBackupExists && !replaceExistingToday { return false }
+    let existingBackupExists = fileManager.fileExists(atPath: exportURL.path)
+    var snapshotProgress = try BackupSnapshotProgress.load(from: exportURL)
+    if existingBackupExists, snapshotProgress?.dailyBackupCompleted != false {
+        guard refreshUnlocked else { return false }
+        let candidates = await protectedCloudBackupCandidates(from: snapshotProgress)
+        guard !candidates.isEmpty else { return false }
+        let groups = try await cloudBackupGroups(context: context)
+        let drawings = protectedCloudBackupDrawings(in: groups, candidates: candidates)
+        let backupProgress = reportProgress.map { BackupProgress(drawings: drawings.count, report: $0) }
+        let didBackUp = try await refreshProtectedCloudBackups(
+            in: exportURL, context: context, drawings: drawings, progress: backupProgress
+        )
+        backupProgress?.finishBackup()
+        return didBackUp
+    }
+
+    let groups: [CloudBackupGroup]
+    do {
+        groups = try await cloudBackupGroups(context: context)
+    } catch is CancellationError {
+        throw CancellationError()
+    } catch {
+#if os(iOS)
+        throw error
+#else
+        groups = []
+        utilitiesLogger.warning("Failed to prepare cloud backup: \(error)")
+#endif
+    }
+    let linkedContext = PersistenceController.shared.container.newBackgroundContext()
+    let linkedPlans: [LinkedFolderBackupPlan]
+    do {
+        linkedPlans = try await linkedFolderBackupPlans(context: linkedContext)
+    } catch is CancellationError {
+        throw CancellationError()
+    } catch {
+#if os(iOS)
+        throw error
+#else
+        linkedPlans = []
+        utilitiesLogger.warning("Failed to prepare linked folder backup: \(error)")
+#endif
+    }
+
+    let candidates = refreshUnlocked ? await protectedCloudBackupCandidates(from: snapshotProgress) : []
+    let protectedDrawings = protectedCloudBackupDrawings(in: groups, candidates: candidates)
+    let drawingCount = groups.reduce(0) { $0 + $1.files.count }
+        + linkedPlans.reduce(0) { $0 + $1.drawingPaths.count }
+        + protectedDrawings.count
+    let backupProgress = reportProgress.map { BackupProgress(drawings: drawingCount, report: $0) }
 
     let workingExportURL = backupsDir.appendingPathComponent(
         ".\(backupFolderName)-staging",
@@ -99,49 +136,69 @@ func backupFiles(
     let abandonedBackups = try fileManager.contentsOfDirectory(at: backupsDir, includingPropertiesForKeys: nil)
     for url in abandonedBackups {
         try Task.checkCancellation()
-        let name = url.lastPathComponent
+        let name = url.deletingPathExtension().lastPathComponent
+        guard url.pathExtension.isEmpty || UUID(uuidString: url.pathExtension) != nil else { continue }
         guard name.hasPrefix("."), name.hasSuffix("-staging"),
               formatter.date(from: String(name.dropFirst().dropLast("-staging".count))) != nil else { continue }
         do {
             try fileManager.removeItem(at: url)
-        } catch where name != workingExportURL.lastPathComponent {
+        } catch where url.lastPathComponent != workingExportURL.lastPathComponent {
             utilitiesLogger.warning("Failed to remove abandoned backup staging directory: \(error)")
         }
     }
     let destination = workingExportURL
 #else
-    let destination = replaceExistingToday
-        ? workingExportURL.appendingPathExtension(UUID().uuidString)
-        : exportURL
+    let destination = workingExportURL.appendingPathExtension(UUID().uuidString)
+    // An interrupted app session can leave an incomplete staging directory.
+    let staleStagingCutoff = Date.now.addingTimeInterval(-3600)
+    let stagingCandidates = (try? fileManager.contentsOfDirectory(
+        at: backupsDir,
+        includingPropertiesForKeys: [.creationDateKey]
+    )) ?? []
+    for url in stagingCandidates {
+        try Task.checkCancellation()
+        let name = url.deletingPathExtension().lastPathComponent
+        guard UUID(uuidString: url.pathExtension) != nil,
+              name.hasPrefix("."), name.hasSuffix("-staging"),
+              formatter.date(from: String(name.dropFirst().dropLast("-staging".count))) != nil,
+              let created = try? url.resourceValues(forKeys: [.creationDateKey]).creationDate,
+              created < staleStagingCutoff else { continue }
+        try? fileManager.removeItem(at: url)
+    }
 #endif
-    let usesStaging = destination != exportURL
-    var didInstallWorkingBackup = !usesStaging
+    var didInstallWorkingBackup = false
     defer {
-        if usesStaging && !didInstallWorkingBackup {
+        if !didInstallWorkingBackup {
             try? fileManager.removeItem(at: destination)
         }
     }
 
+    if existingBackupExists {
+        // Keep files already backed up on unlock and publish the completed day
+        // only once the rest of the backup has been written.
+        try fileManager.copyItem(at: exportURL, to: destination)
+        snapshotProgress?.discardMissingUnlockedDrawings(in: destination)
+        try snapshotProgress?.save(to: destination)
+    }
+
+    if !protectedDrawings.isEmpty {
+        try fileManager.createDirectory(at: destination, withIntermediateDirectories: true)
+        do {
+            _ = try await refreshProtectedCloudBackups(
+                in: destination, context: context, drawings: protectedDrawings, progress: backupProgress
+            )
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            utilitiesLogger.warning("Protected drawing backup completed with error: \(error)")
+        }
+    }
+
     // Cloud
-    let cloudExportURL = destination.appendingPathComponent("Cloud", conformingTo: .directory)
     do {
-        utilitiesLogger.debug("Starting cloud backup at \(cloudExportURL.path)")
-        try fileManager.createDirectory(at: cloudExportURL, withIntermediateDirectories: true)
-        try await backupAllCloudFiles(
-            to: cloudExportURL,
-            context: context,
-            includeLockedFiles: reason.includesUnlockedLockedFiles
-        )
+        try await backupAllCloudFiles(in: destination, context: context, groups: groups, progress: backupProgress)
     } catch is CancellationError {
         throw CancellationError()
-    } catch let error as EncryptedContentError where error.isContentLocked {
-        utilitiesLogger.debug("Skipping backup because locked files are not unlocked")
-        try? fileManager.removeItem(at: destination)
-#if os(iOS)
-        throw error
-#else
-        return false
-#endif
     } catch {
 #if os(iOS)
         throw error
@@ -154,7 +211,9 @@ func backupFiles(
     do {
         utilitiesLogger.debug("Starting local backup at \(localExportURL.path)")
         try fileManager.createDirectory(at: localExportURL, withIntermediateDirectories: true)
-        try await backupLocalFolders(to: localExportURL)
+        try await backupLocalFolders(
+            to: localExportURL, context: linkedContext, plans: linkedPlans, progress: backupProgress
+        )
     } catch is CancellationError {
         throw CancellationError()
     } catch {
@@ -166,16 +225,21 @@ func backupFiles(
     }
 
     try Task.checkCancellation()
-    if usesStaging {
-#if os(iOS)
-        try fileManager.setAttributes([.modificationDate: Date()], ofItemAtPath: destination.path)
-#endif
-        if existingBackupExists {
-            try fileManager.removeItem(at: exportURL)
-        }
-        try fileManager.moveItem(at: destination, to: exportURL)
-        didInstallWorkingBackup = true
+    if var snapshotProgress = try BackupSnapshotProgress.load(from: destination) {
+        snapshotProgress.dailyBackupCompleted = true
+        try snapshotProgress.save(to: destination)
     }
+#if os(iOS)
+    try fileManager.setAttributes([.modificationDate: Date()], ofItemAtPath: destination.path)
+#endif
+    try Task.checkCancellation()
+    if existingBackupExists {
+        _ = try fileManager.replaceItemAt(exportURL, withItemAt: destination)
+    } else {
+        guard !fileManager.fileExists(atPath: exportURL.path) else { return false }
+        try fileManager.moveItem(at: destination, to: exportURL)
+    }
+    didInstallWorkingBackup = true
     
     // clean
     let backupFolders = (try? fileManager.contentsOfDirectory(
@@ -222,128 +286,171 @@ func backupFiles(
         }
     }
 
+    backupProgress?.finishBackup()
     return true
 }
 
-private func backupLocalFolders(to localExportURL: URL) async throws {
-    let context = PersistenceController.shared.container.newBackgroundContext()
-#if os(iOS)
+private struct LinkedFolderBackupPlan {
+    let folderID: NSManagedObjectID
+    let drawingPaths: [[String]]
+}
+
+private func withLinkedBackupAccess<Value>(
+    to folderID: NSManagedObjectID,
+    context: NSManagedObjectContext,
+    _ operation: (URL) throws -> Value
+) async throws -> Value? {
+    let urls: (target: URL, scope: URL)
+    do {
+        urls = try await context.perform {
+            guard let folder = try context.existingObject(with: folderID) as? LocalFolder else {
+                throw CocoaError(.fileReadNoSuchFile)
+            }
+            return try folder.resolvedAccessURLs()
+        }
+    } catch {
+        utilitiesLogger.debug("Skipping unavailable linked folder in backup: \(error)")
+        return nil
+    }
+#if os(macOS)
+    guard urls.scope.startAccessingSecurityScopedResource() else {
+        utilitiesLogger.warning("Skipping linked folder without backup access: \(urls.target.path)")
+        return nil
+    }
+#endif
+    // The iOS document-picker bookmark starts access during resolution.
+    defer { urls.scope.stopAccessingSecurityScopedResource() }
+    guard LinkedFolderScanner.pendingDownload(at: urls.target) == nil,
+          FileManager.default.fileExists(atPath: urls.target.path) else { return nil }
+    return try operation(urls.target)
+}
+
+private func linkedFolderBackupPlans(context: NSManagedObjectContext) async throws -> [LinkedFolderBackupPlan] {
     let folderIDs = try await context.perform {
         let fetchRequest = NSFetchRequest<LocalFolder>(entityName: "LocalFolder")
         fetchRequest.predicate = NSPredicate(format: "parent = nil")
         return try context.fetch(fetchRequest).map(\.objectID)
     }
+    var plans: [LinkedFolderBackupPlan] = []
     for folderID in folderIDs {
         try Task.checkCancellation()
-        let urls: (target: URL, scope: URL)
         do {
-            urls = try await context.perform {
-                guard let folder = try context.existingObject(with: folderID) as? LocalFolder else {
-                    throw CocoaError(.fileReadNoSuchFile)
+            let drawingPaths = try await withLinkedBackupAccess(to: folderID, context: context) { root in
+                let rootComponents = root.standardizedFileURL.pathComponents
+                let scanned = try LinkedFolderScanner.scan(root)
+                return try scanned.files.compactMap { entry -> [String]? in
+                    try Task.checkCancellation()
+                    let path = entry.url.pathComponents
+                    guard path.starts(with: rootComponents), path.count > rootComponents.count,
+                          LinkedFolderScanner.pendingDownload(at: entry.url) == nil else { return nil }
+                    return Array(path.dropFirst(rootComponents.count))
                 }
-                return try folder.resolvedAccessURLs()
             }
+            if let drawingPaths, !drawingPaths.isEmpty {
+                plans.append(LinkedFolderBackupPlan(folderID: folderID, drawingPaths: drawingPaths))
+            }
+        } catch is CancellationError {
+            throw CancellationError()
         } catch {
-            utilitiesLogger.debug("Skipping unavailable linked folder in backup: \(error)")
-            continue
-        }
-        // iOS bookmark resolution starts access implicitly.
-        defer { urls.scope.stopAccessingSecurityScopedResource() }
-        guard LinkedFolderScanner.pendingDownload(at: urls.target) == nil,
-              FileManager.default.fileExists(atPath: urls.target.path) else {
-            continue
-        }
-
-        let name = urls.target.lastPathComponent
-        var destination = localExportURL.appendingPathComponent(name, conformingTo: .directory)
-        var suffix = 1
-        while FileManager.default.fileExists(atPath: destination.path) {
-            destination = localExportURL.appendingPathComponent("\(name) (\(suffix))", conformingTo: .directory)
-            suffix += 1
-        }
-        try copyEncryptedBackupItem(at: urls.target, to: destination)
-    }
+#if os(iOS)
+            throw error
 #else
-    try await context.perform {
-        let fetchRequest = NSFetchRequest<LocalFolder>(entityName: "LocalFolder")
-        fetchRequest.predicate = NSPredicate(format: "parent = nil")
-        let allFolders = try context.fetch(fetchRequest)
-        for folder in allFolders {
-            // Files in iCloud will not be copied if not downloaded.
-            try folder.withSecurityScopedURL { scopedURL in
-                let fileCoordinator = NSFileCoordinator()
-                var coordinationError: NSError?
-                fileCoordinator.coordinate(readingItemAt: scopedURL, error: &coordinationError) { url in
-                    do {
-                        try copyEncryptedBackupItem(
-                            at: url,
-                            to: localExportURL.appendingPathComponent(url.lastPathComponent, conformingTo: .directory)
-                        )
-                    } catch {
-                        utilitiesLogger.warning("Failed to copy local folder during backup \(url.path): \(error)")
-                    }
-                }
-                if let coordinationError {
-                    throw coordinationError
-                }
-            }
+            utilitiesLogger.warning("Failed to scan linked folder for backup: \(error)")
+#endif
         }
     }
-#endif
+    return plans
 }
 
-private func copyEncryptedBackupItem(at sourceURL: URL, to destinationURL: URL) throws {
-#if os(iOS)
-    try Task.checkCancellation()
-    guard LinkedFolderScanner.pendingDownload(at: sourceURL) == nil else { return }
-#endif
+private func backupLocalFolders(
+    to localExportURL: URL,
+    context: NSManagedObjectContext,
+    plans: [LinkedFolderBackupPlan],
+    progress: BackupProgress?
+) async throws {
     let fileManager = FileManager.default
-    let values = try sourceURL.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey])
-    guard values.isSymbolicLink != true else { return }
+    for plan in plans {
+        try Task.checkCancellation()
+        var processed = 0
+        defer { progress?.finishDrawings(plan.drawingPaths.count - processed) }
+        do {
+            _ = try await withLinkedBackupAccess(to: plan.folderID, context: context) { root in
+                let name = root.lastPathComponent
+                var destination = localExportURL.appendingPathComponent(name, conformingTo: .directory)
+                var suffix = 1
+                while fileManager.fileExists(atPath: destination.path) {
+                    destination = localExportURL.appendingPathComponent("\(name) (\(suffix))", conformingTo: .directory)
+                    suffix += 1
+                }
 
-    if values.isDirectory == true {
-        try fileManager.createDirectory(at: destinationURL, withIntermediateDirectories: true)
-        let children = try fileManager.contentsOfDirectory(
-            at: sourceURL,
-            includingPropertiesForKeys: [.isDirectoryKey, .isRegularFileKey],
-            options: [.skipsHiddenFiles]
-        )
-        for child in children {
-            try copyEncryptedBackupItem(
-                at: child,
-                to: destinationURL.appendingPathComponent(child.lastPathComponent)
-            )
-        }
-        return
-    }
-
-    guard values.isRegularFile == true else { return }
-
-    try fileManager.createDirectory(
-        at: destinationURL.deletingLastPathComponent(),
-        withIntermediateDirectories: true
-    )
+                let resolvedRoot = root.resolvingSymlinksInPath()
+                for path in plan.drawingPaths {
+                    try Task.checkCancellation()
+                    defer {
+                        processed += 1
+                        progress?.finishDrawings()
+                    }
+                    try autoreleasepool {
+                        let sourceURL = path.reduce(root) { $0.appendingPathComponent($1) }
+                        let targetURL = path.reduce(destination) { $0.appendingPathComponent($1) }
+                        let expectedSource = path.reduce(resolvedRoot) { $0.appendingPathComponent($1) }
+                        try copyEncryptedBackupDrawing(
+                            at: sourceURL, resolvedSource: expectedSource, to: targetURL, progress: progress
+                        )
+                    }
+                }
+            }
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
 #if os(iOS)
-    // Coordinate individual file reads so a long backup doesn't hold a read
-    // coordination lock over the entire linked folder.
-    var coordinationError: NSError?
-    var readResult: Result<Data?, Error>?
-    NSFileCoordinator().coordinate(readingItemAt: sourceURL, options: .withoutChanges, error: &coordinationError) { url in
-        readResult = Result {
-            try Task.checkCancellation()
-            guard LinkedFolderScanner.pendingDownload(at: url) == nil else { return nil }
-            return try Data(contentsOf: url)
+            throw error
+#else
+            utilitiesLogger.warning("Failed to back up linked folder: \(error)")
+#endif
         }
     }
-    if let coordinationError { throw coordinationError }
-    guard let readResult else { throw CocoaError(.fileReadUnknown) }
-    guard let sourceData = try readResult.get() else { return }
+}
+
+private func copyEncryptedBackupDrawing(
+    at sourceURL: URL, resolvedSource: URL, to destinationURL: URL, progress: BackupProgress?
+) throws {
     try Task.checkCancellation()
-#else
-    let sourceData = try Data(contentsOf: sourceURL)
-#endif
-    let encryptedData = try EncryptedBackupService.encrypt(sourceData)
-    try encryptedData.write(to: destinationURL, options: .atomic)
+    guard FileManager.default.fileExists(atPath: sourceURL.path),
+          LinkedFolderScanner.pendingDownload(at: sourceURL) == nil else { return }
+
+    // Recheck the planned path under coordination in case the drawing was
+    // replaced, moved, or evicted after scanning.
+    var coordinationError: NSError?
+    var result: Result<Void, Error>?
+    NSFileCoordinator().coordinate(readingItemAt: sourceURL, options: .withoutChanges, error: &coordinationError) { url in
+        result = Result {
+            try Task.checkCancellation()
+            guard url.resolvingSymlinksInPath().path == resolvedSource.path,
+                  LinkedFolderScanner.pendingDownload(at: url) == nil else { return }
+            var url = url
+            url.removeAllCachedResourceValues()
+            let values = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
+            guard values.isRegularFile == true, values.isSymbolicLink != true else { return }
+            try FileManager.default.createDirectory(
+                at: destinationURL.deletingLastPathComponent(), withIntermediateDirectories: true
+            )
+            let reportBytes: ((Int64) -> Void)?
+            if let progress, let size = values.fileSize {
+                reportBytes = { progress.reportBytes(written: $0, totalBytes: Int64(size)) }
+            } else {
+                reportBytes = nil
+            }
+            try EncryptedBackupService.encryptFile(at: url, to: destinationURL, reportBytesWritten: reportBytes)
+        }
+    }
+    do {
+        if let coordinationError { throw coordinationError }
+        guard let result else { throw CocoaError(.fileReadUnknown) }
+        try result.get()
+    } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
+        utilitiesLogger.debug("Linked drawing moved or was removed during backup: \(sourceURL.path)")
+    }
 }
 
 #if canImport(AppKit)
@@ -458,6 +565,7 @@ private func countEncryptedExcalidrawFiles(
         let values = try? url.resourceValues(forKeys: [.isRegularFileKey])
         guard values?.isRegularFile == true else { continue }
 
+        guard try !EncryptedBackupService.isChunkedFile(at: url) else { continue }
         let data = try Data(contentsOf: url)
         if EncryptedContentService.isEncryptedEnvelope(data) {
             count += 1
@@ -496,6 +604,7 @@ private func validateEncryptedExcalidrawFiles(
         let values = try? url.resourceValues(forKeys: [.isRegularFileKey])
         guard values?.isRegularFile == true else { continue }
 
+        guard try !EncryptedBackupService.isChunkedFile(at: url) else { continue }
         let data = try Data(contentsOf: url)
         guard EncryptedContentService.isEncryptedEnvelope(data) else { continue }
 
@@ -541,6 +650,7 @@ private func deleteEncryptedExcalidrawFiles(in directory: URL) throws -> BackupE
         guard values?.isRegularFile == true else { continue }
 
         do {
+            guard try !EncryptedBackupService.isChunkedFile(at: url) else { continue }
             let data = try Data(contentsOf: url)
             guard EncryptedContentService.isEncryptedEnvelope(data) else { continue }
             try fileManager.removeItem(at: url)
@@ -581,6 +691,7 @@ private func canUnlockEncryptedExcalidrawFile(
         let values = try? url.resourceValues(forKeys: [.isRegularFileKey])
         guard values?.isRegularFile == true else { continue }
 
+        guard try !EncryptedBackupService.isChunkedFile(at: url) else { continue }
         let data = try Data(contentsOf: url)
         guard EncryptedContentService.isEncryptedEnvelope(data) else { continue }
 
@@ -629,6 +740,7 @@ func rewrapEncryptedBackupFilesRecoveryKey(
             guard values?.isRegularFile == true else { continue }
 
             do {
+                guard try !EncryptedBackupService.isChunkedFile(at: url) else { continue }
                 let data = try Data(contentsOf: url)
                 guard EncryptedContentService.isEncryptedEnvelope(data) else { continue }
 
