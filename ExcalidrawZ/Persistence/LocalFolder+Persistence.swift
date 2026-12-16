@@ -129,14 +129,7 @@ extension LocalFolder {
         if let change {
             let folderID = objectID
             DispatchQueue.main.async {
-                // Session IDs are UI-owned; filesystem reconciliation now runs
-                // on a background context and must not mutate this map there.
-                let existingMappings = ExcalidrawFile.localFileURLIDMapping
-                for (sourceURL, fileID) in existingMappings {
-                    guard let destinationURL = sourceURL.rebased(from: change.oldURL, to: change.newURL) else { continue }
-                    ExcalidrawFile.localFileURLIDMapping[sourceURL] = nil
-                    ExcalidrawFile.localFileURLIDMapping[destinationURL] = fileID
-                }
+                ExcalidrawFile.rebaseLocalFileIDs(from: change.oldURL, to: change.newURL)
                 NotificationCenter.default.post(
                     name: .localFolderResolvedLocationDidChange,
                     object: folderID,
