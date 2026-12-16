@@ -19,51 +19,13 @@ extension WhatsNewView {
     @ViewBuilder
     func featuresContent() -> some View {
         WhatsNewFeatureRow(
-            title: .localizable(.whatsNewNativeExperienceTitle),
-            description: .localizable(.whatsNewNativeExperienceDescription),
+            title: .localizable(.myFilesHideAction),
+            description: .localizable(.whatsNewHideMyFilesDescription),
         ) {
-            Image(systemSymbol: .gaugeWithDotsNeedle67percent)
+            Image(systemName: "eye.slash")
                 .resizable()
                 .symbolRenderingMode(.hierarchical)
         }
-
-        WhatsNewFeatureRow(
-            title: .localizable(.whatsNewCollapsibleControlsTitle),
-            description: .localizable(.whatsNewCollapsibleControlsDescription),
-        ) {
-            Image(systemName: "chevron.up.chevron.down")
-                .resizable()
-                .symbolRenderingMode(.hierarchical)
-        }
-
-        WhatsNewFeatureRow(
-            title: .localizable(.whatsNewFreehandStrokeControlTitle),
-            description: .localizable(.whatsNewFreehandStrokeControlDescription),
-        ) {
-            Image(systemName: "pencil.tip")
-                .resizable()
-                .symbolRenderingMode(.hierarchical)
-        }
-
-#if os(macOS)
-        WhatsNewFeatureRow(
-            title: .localizable(.whatsNewFileMarqueeSelectionTitle),
-            description: .localizable(.whatsNewFileMarqueeSelectionDescription),
-        ) {
-            Image(systemName: "rectangle.dashed")
-                .resizable()
-                .symbolRenderingMode(.hierarchical)
-        }
-#elseif os(iOS)
-        WhatsNewFeatureRow(
-            title: .localizable(.whatsNewAutomaticBackupsTitle),
-            description: .localizable(.whatsNewAutomaticBackupsDescription),
-        ) {
-            Image(systemSymbol: .clockArrowCirclepath)
-                .resizable()
-                .symbolRenderingMode(.hierarchical)
-        }
-#endif
     }
 
     @ViewBuilder
@@ -71,8 +33,57 @@ extension WhatsNewView {
         VStack(spacing: 0) {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 20) {
-                    WhatsNewVersionSection(version: "v3.0.0–3.0.1") {
+                    WhatsNewVersionSection(version: "v3.1.0") {
                         featuresContent()
+                    }
+                    WhatsNewVersionSection(version: "v3.0.1") {
+                        WhatsNewFeatureRow(
+                            title: .localizable(.whatsNewFreehandStrokeControlTitle),
+                            description: .localizable(.whatsNewFreehandStrokeControlDescription),
+                        ) {
+                            Image(systemName: "pencil.tip")
+                                .resizable()
+                                .symbolRenderingMode(.hierarchical)
+                        }
+
+#if os(macOS)
+                        WhatsNewFeatureRow(
+                            title: .localizable(.whatsNewFileMarqueeSelectionTitle),
+                            description: .localizable(.whatsNewFileMarqueeSelectionDescription),
+                        ) {
+                            Image(systemName: "rectangle.dashed")
+                                .resizable()
+                                .symbolRenderingMode(.hierarchical)
+                        }
+#elseif os(iOS)
+                        WhatsNewFeatureRow(
+                            title: .localizable(.whatsNewAutomaticBackupsTitle),
+                            description: .localizable(.whatsNewAutomaticBackupsDescription),
+                        ) {
+                            Image(systemSymbol: .clockArrowCirclepath)
+                                .resizable()
+                                .symbolRenderingMode(.hierarchical)
+                        }
+#endif
+                    }
+                    WhatsNewVersionSection(version: "v3.0.0") {
+                        WhatsNewFeatureRow(
+                            title: .localizable(.whatsNewNativeExperienceTitle),
+                            description: .localizable(.whatsNewNativeExperienceDescription),
+                        ) {
+                            Image(systemSymbol: .gaugeWithDotsNeedle67percent)
+                                .resizable()
+                                .symbolRenderingMode(.hierarchical)
+                        }
+
+                        WhatsNewFeatureRow(
+                            title: .localizable(.whatsNewCollapsibleControlsTitle),
+                            description: .localizable(.whatsNewCollapsibleControlsDescription),
+                        ) {
+                            Image(systemName: "chevron.up.chevron.down")
+                                .resizable()
+                                .symbolRenderingMode(.hierarchical)
+                        }
                     }
                     WhatsNewVersionSection(version: "v2.5.1") {
                         WhatsNewFeatureRow(

@@ -157707,6 +157707,119 @@
         }
       }
     },
+    "whatsNewHideMyFilesDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أخفِ رسوماتك التي يديرها التطبيق من الشريط الجانبي والرسومات المفتوحة مؤخرًا والبحث. يمكنك إنشاء الرسومات واستيرادها في مجلد ضمن التخزين المرتبط."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blende die in der App verwalteten Zeichnungen in der Seitenleiste, bei den zuletzt geöffneten Dateien und in der Suche aus. Zeichnungen kannst du weiterhin in einem verknüpften Speicherordner erstellen und importieren."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide your app-managed drawings from the sidebar, Recents, and search. Create and import drawings in a Linked Storage folder."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oculta los dibujos gestionados por la app en la barra lateral, Recientes y la búsqueda. Crea e importa dibujos en una carpeta de Almacenamiento Vinculado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masquez les dessins gérés par l’app dans la barre latérale, les éléments récents et la recherche. Créez et importez des dessins dans un dossier du stockage lié."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ऐप में प्रबंधित ड्राइंग को साइडबार, हाल की ड्राइंग और खोज से छिपाएँ। Linked Storage फ़ोल्डर में ड्राइंग बनाएँ या आयात करें।"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nascondi i disegni gestiti dall’app nella barra laterale, nei recenti e nella ricerca. Crea e importa disegni in una cartella di archiviazione collegata."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリで管理する図面をサイドバー、最近使った項目、検索結果から非表示にできます。図面の作成や読み込みはリンクストレージのフォルダで行えます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앱에서 관리하는 도면을 사이드바, 최근 항목, 검색 결과에서 숨길 수 있습니다. Linked Storage 폴더에서 도면을 만들거나 가져오세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verberg tekeningen die de app beheert in de zijbalk, recente items en zoekresultaten. Maak of importeer tekeningen in een gekoppelde opslagmap."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ukryj rysunki zarządzane przez aplikację w pasku bocznym, ostatnich elementach i wynikach wyszukiwania. Twórz i importuj rysunki w folderze Linked Storage."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oculte os desenhos gerenciados pelo app na barra lateral, nos recentes e na busca. Crie e importe desenhos em uma pasta do Armazenamento Vinculado."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрывайте рисунки, которыми управляет приложение, в боковой панели, списке недавних и результатах поиска. Создавайте и импортируйте рисунки в папках связанного хранилища."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ซ่อนรูปวาดที่แอปจัดการจากแถบด้านข้าง รายการล่าสุด และผลการค้นหา คุณสามารถสร้างและนำเข้ารูปวาดในโฟลเดอร์ Linked Storage ได้"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uygulamanın yönettiği çizimleri kenar çubuğunda, son açılanlarda ve arama sonuçlarında gizleyin. Bağlı Depolama klasöründe çizim oluşturun ve içe aktarın."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ẩn các bản vẽ do ứng dụng quản lý khỏi thanh bên, mục gần đây và kết quả tìm kiếm. Tạo và nhập bản vẽ trong thư mục Lưu trữ Liên kết."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从边栏、最近访问和搜索中隐藏 App 管理的绘图。你仍可在「已关联存储」的文件夹中新建和导入绘图。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從側邊欄、最近瀏覽和搜尋中隱藏 App 管理的繪圖。你仍可在「已連結儲存空間」的資料夾中新增和匯入繪圖。"
+          }
+        }
+      }
+    },
     "whatsNewIOSToolbarDescription": {
       "extractionState": "manual",
       "localizations": {
