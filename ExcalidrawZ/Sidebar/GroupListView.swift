@@ -23,6 +23,9 @@ struct GroupListView: View {
 
     @Environment(FileState.self) var fileState
     @AppStorage(AppPreference.showMyFilesInSidebarKey) private var showMyFilesInSidebar = true
+#if os(macOS)
+    @Bindable private var aiChatPreferences = AIChatPreferences.shared
+#endif
     
     init(sortField: ExcalidrawFileSortField) {
         self.sortField = sortField
@@ -193,6 +196,12 @@ struct GroupListView: View {
             } else {
                 SettingsViewButton()
             }
+
+#if os(macOS)
+            if aiChatPreferences.isAIEnabled && AIChatAvailability.isAvailable {
+                AICreditsToolbarButton(showsPlanStatus: true)
+            }
+#endif
 
             Spacer()
             

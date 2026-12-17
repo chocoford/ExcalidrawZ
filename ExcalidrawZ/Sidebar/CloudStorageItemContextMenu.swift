@@ -467,10 +467,12 @@ struct CloudStorageFolderActionsModifier: ViewModifier {
 
     @ViewBuilder
     private var folderActionItems: some View {
-        Button {
-            fileState.setActiveGroupIfNeeded(.cloudStorageFolder(folder))
-        } label: {
-            Label(.localizable(.generalButtonOpen), systemSymbol: .arrowUpRightSquare)
+        if presentation == .contextMenu {
+            Button {
+                fileState.setActiveGroupIfNeeded(.cloudStorageFolder(folder))
+            } label: {
+                Label(.localizable(.generalButtonOpen), systemSymbol: .arrowUpRightSquare)
+            }
         }
 
         GoogleDriveAuthorizationMenuItem(location: folder.location, parentID: folder.itemID)
