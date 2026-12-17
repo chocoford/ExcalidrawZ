@@ -79,8 +79,8 @@ struct ExcalidrawHomeView: View {
                 }
             }
             .overlay(alignment: .top) {
-                ActiveFileCloseSavingIndicator(
-                    isSaving: fileState.isFinalizingActiveFileClose
+                ActiveFileTransitionSavingIndicator(
+                    isPresented: fileState.showsActiveFileSaveProgress
                 )
             }
             .watch(value: fileState.currentActiveFile) { newValue in
@@ -606,11 +606,8 @@ struct ExcalidrawHomeView: View {
     
 }
 
-private struct ActiveFileCloseSavingIndicator: View {
-    let isSaving: Bool
-
-    @State private var isPresented = false
-    @State private var showTask: Task<Void, Never>?
+struct ActiveFileTransitionSavingIndicator: View {
+    let isPresented: Bool
 
     var body: some View {
         ZStack {
@@ -637,32 +634,6 @@ private struct ActiveFileCloseSavingIndicator: View {
             }
         }
         .allowsHitTesting(false)
-        .watch(value: isSaving, initial: true) { saving in
-            handleSavingChanged(saving)
-        }
-        .onDisappear {
-            showTask?.cancel()
-            showTask = nil
-        }
-    }
-
-    private func handleSavingChanged(_ saving: Bool) {
-        guard saving else {
-            showTask?.cancel()
-            showTask = nil
-            withAnimation(.easeOut(duration: 0.15)) {
-                isPresented = false
-            }
-            return
-        }
-
-        showTask?.cancel()
-        showTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 450_000_000)
-            guard !Task.isCancelled, isSaving else { return }
-            withAnimation(.easeOut(duration: 0.2)) {
-                isPresented = true
-            }
-        }
+        .animation(.easeOut(duration: isPresented ? 0.2 : 0.15), value: isPresented)
     }
 }

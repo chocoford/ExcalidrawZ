@@ -194,8 +194,13 @@ final class FileState {
         }
         resetSelections()
 
-        if activeFileWasRemoved {
-            _ = await requestActiveFileChange(nil)
+        if activeFileWasRemoved,
+           let generation = beginActiveFileChange(
+               to: nil,
+               openDurationOverride: nil,
+               supersedesDeparture: true
+           ) {
+            _ = await performActiveFileChange(nil, generation: generation)
         }
     }
 
@@ -507,6 +512,25 @@ final class FileState {
 
     @MainActor
     private var activeFileChangeGeneration = 0
+
+    private enum ActiveFileDeparturePhase {
+        case pending
+        case showingSaveProgress
+    }
+
+    @MainActor
+    private var activeFileDeparturePhase: ActiveFileDeparturePhase?
+
+    @MainActor
+    var isLeavingActiveFile: Bool {
+        activeFileDeparturePhase != nil
+    }
+
+    @MainActor
+    var showsActiveFileSaveProgress: Bool {
+        activeFileDeparturePhase == .showingSaveProgress
+    }
+
     @ObservationIgnored @MainActor
     private var temporaryFileFlushes: [String: Task<Bool, Never>] = [:]
     @MainActor
@@ -584,11 +608,9 @@ final class FileState {
         _ file: ActiveFile?,
         openDurationOverride: TimeInterval? = nil
     ) {
-        if let file, let openDurationOverride {
-            pendingActiveFileOpenDurationOverrides[file.id] = openDurationOverride
+        guard let generation = beginActiveFileChange(to: file, openDurationOverride: openDurationOverride) else {
+            return
         }
-        activeFileChangeGeneration += 1
-        let generation = activeFileChangeGeneration
         Task { @MainActor in
             await performActiveFileChange(file, generation: generation)
         }
@@ -600,12 +622,34 @@ final class FileState {
         _ file: ActiveFile?,
         openDurationOverride: TimeInterval? = nil
     ) async -> Bool {
+        guard let generation = beginActiveFileChange(to: file, openDurationOverride: openDurationOverride) else {
+            return false
+        }
+        return await performActiveFileChange(file, generation: generation)
+    }
+
+    @MainActor
+    private func beginActiveFileChange(
+        to file: ActiveFile?,
+        openDurationOverride: TimeInterval?,
+        supersedesDeparture: Bool = false
+    ) -> Int? {
+        guard supersedesDeparture || !isLeavingActiveFile else { return nil }
         if let file, let openDurationOverride {
             pendingActiveFileOpenDurationOverrides[file.id] = openDurationOverride
         }
         activeFileChangeGeneration += 1
-        let generation = activeFileChangeGeneration
-        return await performActiveFileChange(file, generation: generation)
+        if let currentActiveFile, currentActiveFile != file {
+            activeFileDeparturePhase = .pending
+        }
+        return activeFileChangeGeneration
+    }
+
+    @MainActor
+    private func finishActiveFileChange(generation: Int) {
+        if generation == activeFileChangeGeneration {
+            activeFileDeparturePhase = nil
+        }
     }
 
     /// Closes an active cloud document before its backing item is removed.
@@ -655,8 +699,10 @@ final class FileState {
         activeFileChangeGeneration += 1
         let generation = activeFileChangeGeneration
         let previousFile = currentActiveFile
+        activeFileDeparturePhase = .pending
 
         Task { @MainActor in
+            defer { finishActiveFileChange(generation: generation) }
             await prepareActiveFileCloseTransitionIfNeeded(
                 from: previousFile,
                 to: nil
@@ -765,6 +811,8 @@ final class FileState {
         _ file: ActiveFile?,
         generation: Int
     ) async -> Bool {
+        guard generation == activeFileChangeGeneration else { return false }
+        defer { finishActiveFileChange(generation: generation) }
         if file?.isInMyFiles == true, !AppPreference.showsMyFiles { return false }
 
         let file = if case .cloudStorageFile(let reference) = file {
@@ -802,13 +850,17 @@ final class FileState {
             } else {
                 false
             }
-            if file == nil { isFinalizingActiveFileClose = true }
-            defer {
-                if file == nil { isFinalizingActiveFileClose = false }
-            }
+            activeFileDeparturePhase = .pending
             await FileCoverCacheCoordinator.shared.cacheCurrentViewportPreview(for: previousFile)
             guard generation == activeFileChangeGeneration else { return false }
             if let coordinator {
+                let progressTask = Task { @MainActor [weak self] in
+                    try? await Task.sleep(for: .milliseconds(450))
+                    guard let self, !Task.isCancelled,
+                          generation == self.activeFileChangeGeneration else { return }
+                    self.activeFileDeparturePhase = .showingSaveProgress
+                }
+                defer { progressTask.cancel() }
                 let saved = if waitsForDocumentSave {
                     await flushTemporaryFileBeforeLeaving(saveTarget, coordinator: coordinator)
                 } else {
@@ -1230,7 +1282,6 @@ final class FileState {
     var collaboratingFiles: [CollaborationFile] = []
     var collaboratingFilesState: [CollaborationFile : ExcalidrawCanvasView.LoadingState] = [:]
     var collaborators: [CollaborationFile : [Collaborator]] = [:]
-    var isFinalizingActiveFileClose = false
 
     var activeCollaborationFileIsLoading: Bool {
         guard case .collaborationFile(let file) = currentActiveFile else {

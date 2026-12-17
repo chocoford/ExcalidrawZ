@@ -901,6 +901,7 @@ struct NavigationBackButton: View {
         } label: {
             Label(.localizable(.navigationButtonBack), systemSymbol: .chevronBackward)
         }
+        .disabled(fileState.showsActiveFileSaveProgress)
     }
 }
 

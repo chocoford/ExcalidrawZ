@@ -148,6 +148,7 @@ struct FileRowView: View {
         fileState.setActiveFile(.file(file))
 
         withOpenFileDelay {
+            guard fileState.currentActiveFile == .file(file) else { return }
             if file.inTrash {
                 if let trashGroup = {
                     let fetchRequest = NSFetchRequest<Group>(entityName: "Group")

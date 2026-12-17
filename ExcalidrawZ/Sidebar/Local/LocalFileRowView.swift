@@ -118,6 +118,7 @@ struct LocalFileRowView: View {
         fileState.setActiveFile(.localFile(file))
 
         withOpenFileDelay {
+            guard fileState.currentActiveFile == .localFile(file) else { return }
             // fetch file's folder
             let fetchRequest = NSFetchRequest<LocalFolder>(entityName: "LocalFolder")
             fetchRequest.predicate = NSPredicate(format: "url == %@", file.deletingLastPathComponent() as CVarArg)

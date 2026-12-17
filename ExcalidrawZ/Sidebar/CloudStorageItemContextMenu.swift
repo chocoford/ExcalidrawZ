@@ -209,6 +209,7 @@ struct CloudStorageFileActionsModifier: ViewModifier {
             } label: {
                 Label(.localizable(.generalButtonOpen), systemSymbol: .arrowUpRightSquare)
             }
+            .disabled(fileState.showsActiveFileSaveProgress)
         }
 
         if case .conflict = documentStore.syncState(for: reference) {
@@ -327,9 +328,6 @@ struct CloudStorageFileActionsModifier: ViewModifier {
     }
 
     private func open() {
-        if let parent = documentStore.parentFolder(for: reference) {
-            fileState.setActiveGroupIfNeeded(.cloudStorageFolder(parent))
-        }
         fileState.setActiveFile(.cloudStorageFile(reference))
     }
 

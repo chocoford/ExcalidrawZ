@@ -259,7 +259,7 @@ struct LocalFileRowMenuItems: View {
                         systemSymbol: .arrowUpRightSquare
                     )
                 }
-                .disabled(!isSingleFile)
+                .disabled(!isSingleFile || fileState.showsActiveFileSaveProgress)
             }
             // Download / Remove download
             if let firstFile, isSingleFile {
