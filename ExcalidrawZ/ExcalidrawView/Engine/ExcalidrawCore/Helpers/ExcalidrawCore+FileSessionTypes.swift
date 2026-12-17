@@ -55,23 +55,23 @@ extension ExcalidrawCore {
                 return try fromJavaScriptResult(try JSONSerialization.jsonObject(with: data))
             }
 
-            guard let dictionary = result as? [String: Any] else {
+            guard let dictionary = result as? [String: Any],
+                  let elements = dictionary["elements"] as? [Any],
+                  let appState = dictionary["appState"] as? [String: Any],
+                  let files = dictionary["files"] as? [String: Any] else {
                 throw InvalidJavaScriptResult()
             }
 
-            let elementsObject: Any = dictionary["elements"] ?? [Any]()
-            let appStateObject: Any = dictionary["appState"] ?? [String: Any]()
-            let filesObject: Any = dictionary["files"] ?? [String: Any]()
             let documentPayload: [String: Any] = [
-                "elements": elementsObject,
-                "appState": appStateObject,
-                "files": filesObject
+                "elements": elements,
+                "appState": appState,
+                "files": files
             ]
 
             return .init(
                 revision: intValue(from: dictionary["revision"]),
-                elementCount: (elementsObject as? [Any])?.count ?? 0,
-                fileCount: (filesObject as? [String: Any])?.count ?? 0,
+                elementCount: elements.count,
+                fileCount: files.count,
                 documentData: try JSONSerialization.data(withJSONObject: documentPayload)
             )
         }

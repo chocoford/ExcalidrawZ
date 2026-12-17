@@ -198,9 +198,9 @@ struct LocalFolderMonitorModifier: ViewModifier {
         guard LinkedFolderScanner.isDrawing(URL(fileURLWithPath: path)) else { return }
         // Download state changes update the status box, not the folder listing.
         let changedURLs: [URL] = switch event {
-            case .created(let url), .modified(let url), .deleted(let url): [url]
+            case .created(let url), .deleted(let url): [url]
             case .renamed(let oldURL, let newURL): [oldURL, newURL]
-            case .statusChanged: []
+            case .modified, .statusChanged: []
         }
         if !changedURLs.isEmpty {
             Task { await LinkedFolderIndex.shared.invalidate(changedURLs) }
@@ -216,7 +216,13 @@ struct LocalFolderMonitorModifier: ViewModifier {
                 
             case .modified(let url):
                 logger.debug("File modified: \(url.lastPathComponent)")
-                localFolderState.itemUpdatedPublisher.send(path)
+                Task {
+                    // The index's own FSEvents stream already sees this write.
+                    // Use this event only for roots without that stream.
+                    if !(await LinkedFolderIndex.shared.invalidate([url], preferFileSystemEvents: true)) {
+                        localFolderState.itemUpdatedPublisher.send(path)
+                    }
+                }
                 
             case .deleted(let url):
                 logger.debug("File deleted: \(url.lastPathComponent)")

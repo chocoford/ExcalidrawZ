@@ -8,6 +8,28 @@ import XCTest
 @testable import ExcalidrawZ
 
 final class CloudStorageFileCacheIOTests: XCTestCase {
+    func testAppStateWriteCannotReplaceNewerCachedContent() async throws {
+        let rootURL = FileManager.default.temporaryDirectory
+            .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: rootURL) }
+
+        let cacheIO = CloudStorageFileCacheIO()
+        let documentURL = rootURL.appending(path: "Drawing.excalidraw")
+        let base = Data("base scene".utf8)
+        let newer = Data("scene with new elements".utf8)
+        try await cacheIO.write(newer, to: documentURL)
+
+        let accepted = try await cacheIO.writeIfDifferent(
+            Data("app state merged into base scene".utf8),
+            to: documentURL,
+            expectedContent: base
+        )
+
+        XCTAssertFalse(accepted)
+        let stored = try await cacheIO.read(at: documentURL)
+        XCTAssertEqual(stored, newer)
+    }
+
     func testRemoteCandidateCannotReplaceNewerLocalWrite() async throws {
         let rootURL = FileManager.default.temporaryDirectory
             .appending(path: UUID().uuidString, directoryHint: .isDirectory)

@@ -285,6 +285,10 @@ struct ExcalidrawEditor: View {
 #if os(macOS)
         .overlay(alignment: .bottomTrailing) {
             VStack(alignment: .trailing, spacing: 8) {
+#if DEBUG
+                DebugCanvasSavingIndicator(fileID: activeFile?.id)
+                    .padding(.trailing, 16)
+#endif
                 if activeFile != nil, !isInCollaborationSpace, !isLoadingFile {
                     ViewerEditorControls()
                         .padding(.trailing, 16)
@@ -304,21 +308,12 @@ struct ExcalidrawEditor: View {
             .padding(.bottom, 18)
         }
 #endif
-//#if DEBUG
-//        .overlay(alignment: .bottomTrailing) {
-//#if os(iOS)
-//            if !usesCompactIOSAIChatSurfaces {
-//                IndicatorOverlay()
-//                    .padding(.trailing, 8)
-//                    .ignoresSafeArea(.container, edges: .bottom)
-//            }
-//#else
-//            IndicatorOverlay()
-//                .padding(.trailing, 8)
-//                .padding(.bottom, 18)
-//#endif
-//        }
-//#endif
+#if DEBUG && os(iOS)
+        .overlay(alignment: .bottomTrailing) {
+            DebugCanvasSavingIndicator(fileID: activeFile?.id)
+                .padding(16)
+        }
+#endif
 #if os(iOS)
         .overlay(alignment: .bottom) {
             CompactAIChatEditorOverlays()
@@ -1215,7 +1210,7 @@ struct ExcalidrawEditor: View {
     private func applyExcalidrawFile(_ file: ExcalidrawFile?) {
         guard let file else { return }
 
-        if let currentFile = excalidrawFile {
+        if let currentFile = excalidrawFile, !fileState.needsCanvasContentWriteRetry(for: file.id) {
             let hasChanges = hasPersistentCanvasChanges(in: file, comparedTo: currentFile)
             guard hasChanges else {
                 return
@@ -1268,43 +1263,17 @@ struct ExcalidrawEditor: View {
                 logger.debug("Mirroring library canvas update id=\(activeFile.id?.uuidString ?? file.id) elements=\(file.elements.count)")
                 return .accepted
 
-            case .localFile(let url):
+            case .localFile(let url), .temporaryFile(let url):
+                let isTemporary = if case .temporaryFile = activeFile { true } else { false }
                 logger.debug("Persisting local canvas update id=\(file.id) url=\(url.lastPathComponent) elements=\(file.elements.count)")
-                let enqueued = fileState.enqueueCanvasWrite(for: file.id) {
+                let enqueued = fileState.enqueueCanvasWrite(for: file.id, writesCanvasContent: true) {
                     do {
-                        try await LocalFolder.withSecurityScopedAccessToContainingFolder(for: url) {
-                            let oldFile = try ExcalidrawFile(contentsOf: url)
-                            if !hasPersistentCanvasChanges(in: file, comparedTo: oldFile) {
-                                return
-                            }
-                            try await fileState.updateLocalFile(
-                                to: url,
-                                with: file,
-                                context: viewContext
-                            )
-                        }
+                        try await fileState.updateLocalFile(to: url, with: file, isTemporary: isTemporary)
+                    } catch is CancellationError {
+                        throw CancellationError()
                     } catch {
                         alertToast(error)
-                    }
-                }
-                return enqueued ? .accepted : .rejected
-
-            case .temporaryFile(let url):
-                logger.debug("Persisting temporary canvas update id=\(file.id) url=\(url.lastPathComponent) elements=\(file.elements.count)")
-                let enqueued = fileState.enqueueCanvasWrite(for: file.id) {
-                    do {
-                        let oldContent = try await fileState.readTemporaryFileContent(at: url)
-                        let oldFile = try ExcalidrawFile(data: oldContent, id: file.id)
-                        if !hasPersistentCanvasChanges(in: file, comparedTo: oldFile) {
-                            return
-                        }
-                        try await fileState.updateLocalFile(
-                            to: url,
-                            with: file,
-                            context: viewContext
-                        )
-                    } catch {
-                        alertToast(error)
+                        throw error
                     }
                 }
                 return enqueued ? .accepted : .rejected
@@ -1317,20 +1286,21 @@ struct ExcalidrawEditor: View {
                     return .rejected
                 }
                 if let currentFile = excalidrawFile,
+                   !fileState.needsCanvasContentWriteRetry(for: file.id),
                    !hasPersistentCanvasChanges(in: file, comparedTo: currentFile) {
                     return .ignoredNoChanges
                 }
                 logger.debug(
                     "Persisting cloud storage canvas update id=\(file.id) name=\(cloudStorageDocumentStore.displayName(for: reference)) elements=\(file.elements.count)"
                 )
-                let enqueued = fileState.enqueueCanvasWrite(for: file.id) {
+                let enqueued = fileState.enqueueCanvasWrite(for: file.id, writesCanvasContent: true) {
                     do {
-                        var file = file
-                        try file.updateContentFilesFromFiles()
-                        guard var content = file.content else { return }
-                        content = try await ExcalidrawViewportStateStore.shared
+                        guard let embeddedContent = try await file.contentWithEmbeddedFilesForSave() else {
+                            throw AppError.fileError(.notFound)
+                        }
+                        let content = try await ExcalidrawViewportStateStore.shared
                             .contentDataBySeparatingViewport(
-                                from: content,
+                                from: embeddedContent,
                                 fileID: file.id
                             )
                         try await fileState.updateCloudStorageFile(
@@ -1339,6 +1309,7 @@ struct ExcalidrawEditor: View {
                         )
                     } catch {
                         alertToast(error)
+                        throw error
                     }
                 }
                 return enqueued ? .accepted : .rejected

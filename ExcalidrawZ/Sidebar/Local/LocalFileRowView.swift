@@ -6,7 +6,6 @@
 //
 
 import SwiftUI
-import SwiftyAlert
 import CoreData
 import UniformTypeIdentifiers
 
@@ -19,22 +18,18 @@ extension Notification.Name {
 
 struct LocalFileRowView: View {
     @Environment(\.managedObjectContext) private var viewContext
-    @Environment(\.alertToast) private var alertToast
     
     var file: URL
-    var updateFlag: Date?
+    var modifiedDate: Date
     var files: [URL]
     var fileState: FileState
     
-    init(file: URL, updateFlag: Date?, files: [URL], fileState: FileState) {
+    init(file: URL, modifiedDate: Date, files: [URL], fileState: FileState) {
         self.file = file
-        self.updateFlag = updateFlag
+        self.modifiedDate = modifiedDate
         self.files = files
         self.fileState = fileState
     }
-    
-    @State private var modifiedDate: Date = .distantPast
-    
     
     @State private var isDeleteConfirmationDialogPresented = false
     
@@ -105,12 +100,8 @@ struct LocalFileRowView: View {
         }
         .modifier(LocalFileRowContextMenuModifier(file: file))
         .modifier(LocalFileDragModifier(file: file))
-        .watch(value: file) { newValue in
-            updateModifiedDate()
+        .watch(value: file) { _ in
             isWaitingForOpeningFile = false
-        }
-        .watch(value: updateFlag) { _ in
-            updateModifiedDate()
         }
         .watch(value: file, initial: true) {
             selectionState.bind(file: file, fileState: fileState)
@@ -137,22 +128,4 @@ struct LocalFileRowView: View {
             }
         }
     }
-    
-    private func updateModifiedDate() {
-        let file = self.file
-        Task {
-            do {
-                let modifiedDate = try await LocalFolder.modificationDate(
-                    forLocalFileAt: file
-                )
-                guard self.file == file else { return }
-                self.modifiedDate = modifiedDate ?? .distantPast
-            } catch {
-                guard self.file == file else { return }
-                self.modifiedDate = .distantPast
-                alertToast(error)
-            }
-        }
-    }
-    
 }

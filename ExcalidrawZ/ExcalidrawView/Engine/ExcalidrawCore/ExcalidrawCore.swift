@@ -101,19 +101,65 @@ class ExcalidrawCore: NSObject {
     private static let autosaveInputScript = """
     (() => {
         const canvasPointers = new Set();
-        const idleDelay = 300;
+        const pointerIdleDelay = 300;
+        const editIdleDelay = 1000;
         let lastPointerEnd = -Infinity;
+        let lastCanvasEdit = -Infinity;
+        let composingText = null;
+        let watchedAPI;
+        let stopWatchingScene;
+        let sceneRevision = 0;
+        let savedSceneRevision = 0;
+
+        const noteCanvasEdit = () => {
+            lastCanvasEdit = performance.now();
+        };
+        window.__excalidrawZWatchAutosaveScene = () => {
+            const api = window.excalidrawZHelper?._api;
+            if (api === watchedAPI) return;
+            stopWatchingScene?.();
+            watchedAPI = api;
+            // Watch live mutations before the bridge coalesces dirty metadata.
+            stopWatchingScene = api?._excalidrawZ?.onSceneUpdate?.(() => {
+                noteCanvasEdit();
+                sceneRevision += 1;
+            });
+        };
+        window.__excalidrawZUnsavedCanvasSceneRevision = () =>
+            sceneRevision > savedSceneRevision ? sceneRevision : null;
+        window.__excalidrawZMarkCanvasSceneSaved = (revision) => {
+            savedSceneRevision = Math.max(savedSceneRevision, revision ?? sceneRevision);
+        };
 
         const endPointer = (event) => {
             if (canvasPointers.delete(event.pointerId)) {
                 lastPointerEnd = performance.now();
             }
         };
-        const clearPointers = () => {
+        const isCanvasTextInput = (event) => event.target instanceof Element &&
+            event.target.matches("textarea.excalidraw-wysiwyg");
+        const noteTextInput = (event) => {
+            if (isCanvasTextInput(event)) {
+                noteCanvasEdit();
+            }
+        };
+        const endTextComposition = () => {
+            if (composingText !== null) {
+                composingText = null;
+                noteCanvasEdit();
+            }
+        };
+        const finishTextComposition = (event) => {
+            if (event.target === composingText) {
+                endTextComposition();
+            }
+        };
+        const clearInput = () => {
             if (canvasPointers.size > 0) {
                 canvasPointers.clear();
                 lastPointerEnd = performance.now();
             }
+            endTextComposition();
         };
 
         window.addEventListener("pointerdown", (event) => {
@@ -124,15 +170,28 @@ class ExcalidrawCore: NSObject {
         }, true);
         window.addEventListener("pointerup", endPointer, true);
         window.addEventListener("pointercancel", endPointer, true);
-        window.addEventListener("blur", clearPointers);
+        window.addEventListener("beforeinput", noteTextInput, true);
+        window.addEventListener("input", noteTextInput, true);
+        window.addEventListener("compositionstart", (event) => {
+            if (isCanvasTextInput(event)) {
+                composingText = event.target;
+            }
+        }, true);
+        window.addEventListener("compositionend", finishTextComposition, true);
+        window.addEventListener("focusout", finishTextComposition, true);
+        window.addEventListener("blur", clearInput);
         document.addEventListener("visibilitychange", () => {
             if (document.hidden) {
-                clearPointers();
+                clearInput();
             }
         });
 
-        window.__excalidrawZAutosaveInputIsBusy = () =>
-            canvasPointers.size > 0 || performance.now() - lastPointerEnd < idleDelay;
+        window.__excalidrawZAutosaveInputIsBusy = () => {
+            window.__excalidrawZWatchAutosaveScene();
+            const now = performance.now();
+            return canvasPointers.size > 0 || now - lastPointerEnd < pointerIdleDelay ||
+                composingText?.isConnected === true || now - lastCanvasEdit < editIdleDelay;
+        };
     })();
     """
 

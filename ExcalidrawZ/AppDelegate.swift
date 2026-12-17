@@ -31,8 +31,8 @@ final class ApplicationTerminationCanvasFlushCoordinator {
         self.fileState = fileState
     }
 
-    func flushPendingCanvasSnapshot() async {
-        await fileState?.flushPendingCanvasSnapshotBeforeTermination()
+    func flushPendingCanvasSnapshot() async -> Bool {
+        await fileState?.flushPendingCanvasSnapshotBeforeTermination() ?? true
     }
 }
 
@@ -118,11 +118,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         scheduleTerminationSheetIfNeeded(for: sender)
         terminationTask = Task { @MainActor [weak self, weak sender] in
             guard let self, let sender else { return }
-            await prepareForApplicationTermination()
+            let canTerminate = await prepareForApplicationTermination()
             guard !Task.isCancelled, isHandlingApplicationTermination else {
                 return
             }
-            finishTerminationRequest(sender, shouldTerminate: true)
+            finishTerminationRequest(sender, shouldTerminate: canTerminate)
         }
         return .terminateLater
     }
@@ -186,20 +186,20 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @MainActor
-    private func prepareForApplicationTermination() async {
-        guard !Task.isCancelled else { return }
+    private func prepareForApplicationTermination() async -> Bool {
+        guard !Task.isCancelled else { return false }
         updateTerminationStage(.screenAnnotationSaves)
         await ScreenAnnotationSaveTaskManager.shared.waitUntilIdle()
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled else { return false }
         updateTerminationStage(.backgroundDocumentOperations)
         await OffscreenExcalidrawEditor.waitForPendingOperations()
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled else { return false }
         updateTerminationStage(.currentDrawing)
-        await ApplicationTerminationCanvasFlushCoordinator.shared.flushPendingCanvasSnapshot()
-        guard !Task.isCancelled else { return }
+        guard await ApplicationTerminationCanvasFlushCoordinator.shared.flushPendingCanvasSnapshot(),
+              !Task.isCancelled else { return false }
         updateTerminationStage(.applicationData)
         PersistenceController.shared.save()
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled else { return false }
         updateTerminationStage(.backup)
         do {
             try await backupBeforeTermination()
@@ -207,6 +207,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         } catch {
             logger.warning("Backup before app termination failed: \(error)")
         }
+        return !Task.isCancelled
     }
 
     @MainActor

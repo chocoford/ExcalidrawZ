@@ -8,6 +8,59 @@
 import Foundation
 
 extension ExcalidrawCore {
+#if DEBUG
+    @MainActor
+    func beginDebugCanvasSave(for fileID: String?) -> (@MainActor @Sendable () -> Void)? {
+        guard let fileID, let fileState = parent?.fileState else { return nil }
+        fileState.beginDebugCanvasSave(for: fileID)
+        return { [weak fileState] in
+            fileState?.endDebugCanvasSave(for: fileID)
+        }
+    }
+
+    @MainActor
+    func isAutosaveInputBusy() async -> Bool {
+        guard !webView.isLoading else { return false }
+        let result = try? await webView.callAsyncJavaScript(
+            """
+            \(Self.autosaveInputGuard)
+            return false;
+            """,
+            arguments: ["deferWhileDrawing": true],
+            contentWorld: .page
+        )
+        return Self.wasDeferredForCanvasInput(result)
+    }
+#endif
+
+    @MainActor
+    func unsavedCanvasSceneRevision(fileID: String) async -> Int? {
+        guard !webView.isLoading else { return nil }
+        let result = try? await webView.callAsyncJavaScript(
+            """
+            if (window.excalidrawZHelper?.currentFileId !== fileID) return null;
+            return window.__excalidrawZUnsavedCanvasSceneRevision?.() ?? null;
+            """,
+            arguments: ["fileID": fileID],
+            contentWorld: .page
+        )
+        return result as? Int
+    }
+
+    @MainActor
+    func markCanvasSceneSaved(fileID: String, revision: Int?) async {
+        guard !webView.isLoading else { return }
+        _ = try? await webView.callAsyncJavaScript(
+            """
+            if (window.excalidrawZHelper?.currentFileId === fileID) {
+                window.__excalidrawZMarkCanvasSceneSaved?.(revision);
+            }
+            """,
+            arguments: ["fileID": fileID, "revision": revision.map { $0 as Any } ?? NSNull()],
+            contentWorld: .page
+        )
+    }
+
     /// Waits for resources and the scene's first paint before revealing the file.
     @MainActor
     func waitForSceneReady(fileID: String) async throws -> Bool {

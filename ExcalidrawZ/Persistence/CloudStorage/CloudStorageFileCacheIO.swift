@@ -41,11 +41,10 @@ actor CloudStorageFileCacheIO {
 
     /// Atomically compares and writes inside this actor so a remote install
     /// cannot slip between a local save's comparison and replacement.
-    func writeIfDifferent(_ data: Data, to url: URL) throws -> Bool {
-        if fileManager.fileExists(atPath: url.path),
-           try Data(contentsOf: url) == data {
-            return false
-        }
+    func writeIfDifferent(_ data: Data, to url: URL, expectedContent: Data? = nil) throws -> Bool {
+        let current = try readIfExists(at: url)
+        if let expectedContent, current != expectedContent { return false }
+        guard current != data else { return false }
         try write(data, to: url)
         return true
     }

@@ -38,13 +38,25 @@ extension LocalFileCheckpoint: FileCheckpointRepresentable {
 actor FileCheckpointContentDecoder {
     static let shared = FileCheckpointContentDecoder()
 
+    private struct ElementSummary: Decodable {
+        let isDeleted: Bool
+    }
+
+    private struct CheckpointSummary: Decodable {
+        let elements: [ElementSummary]
+    }
+
     func decode(_ content: Data, id: String? = nil) throws -> ExcalidrawFile {
         try Task.checkCancellation()
         return try ExcalidrawFile(data: content, id: id)
     }
 
     func visibleElementCount(in content: Data) throws -> Int {
-        try decodePreview(content).elementCount
+        try Task.checkCancellation()
+        let summary = try JSONDecoder().decode(CheckpointSummary.self, from: content)
+        return summary.elements.reduce(into: 0) { count, element in
+            if !element.isDeleted { count += 1 }
+        }
     }
 
     func decodePreview(_ content: Data, id: String? = nil) throws -> (file: ExcalidrawFile, elementCount: Int) {

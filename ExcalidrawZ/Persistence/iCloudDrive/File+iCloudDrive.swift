@@ -15,7 +15,7 @@ extension File {
     /// Load file content from storage (local/iCloud)
     /// Automatically checks iCloud for newer versions before returning
     /// Falls back to CoreData content if storage is unavailable
-    func loadContent(applyingLocalViewport: Bool = false) async throws -> Data {
+    func loadContent(applyingLocalViewport: Bool = false, allowsLegacyContentFallback: Bool = true) async throws -> Data {
         guard let context = self.managedObjectContext else {
             struct NoContextError: LocalizedError {
                 var errorDescription: String? { "File object has no managed object context" }
@@ -60,6 +60,7 @@ extension File {
             } catch let error as EncryptedContentError {
                 throw error
             } catch {
+                guard allowsLegacyContentFallback else { throw error }
                 Self.logger.warning("\(error.localizedDescription), falling back to CoreData.")
             }
         }
