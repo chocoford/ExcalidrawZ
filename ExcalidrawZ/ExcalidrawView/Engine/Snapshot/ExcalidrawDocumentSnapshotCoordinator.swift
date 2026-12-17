@@ -36,6 +36,11 @@ protocol ExcalidrawDocumentSnapshotCoordinatorDelegate: AnyObject {
 /// routes that metadata into smaller save components and only asks for a full
 /// snapshot on a bounded cadence or at file/app boundaries.
 final class ExcalidrawDocumentSnapshotCoordinator: @unchecked Sendable {
+    private enum CommitResult {
+        case finished
+        case deferredForCanvasInput
+    }
+
     private weak var delegate: ExcalidrawDocumentSnapshotCoordinatorDelegate?
 
     private lazy var contentScheduler = ExcalidrawDocumentContentSnapshotScheduler { [weak self] in
@@ -171,31 +176,34 @@ final class ExcalidrawDocumentSnapshotCoordinator: @unchecked Sendable {
         guard let commitState = contentScheduler.takeScheduledCommitState() else {
             return
         }
-        defer {
-            contentScheduler.completeScheduledCommit()
-        }
-        await commitDirtySnapshot(
+        let result = await commitDirtySnapshot(
             reason: "stateChangedThrottled",
             expectedFileID: commitState.expectedFileID,
             expectedRevision: commitState.expectedRevision,
             requirePendingDirty: true,
-            validateParentFileID: true
+            validateParentFileID: true,
+            deferWhileDrawing: true
+        )
+        contentScheduler.completeScheduledCommit(
+            deferredForCanvasInput: result == .deferredForCanvasInput
         )
     }
 
     /// Pulls the current full scene and applies it through the same
     /// persistence path as legacy full `onStateChanged`.
+    @discardableResult
     private func commitDirtySnapshot(
         reason: String,
         expectedFileID: String?,
         expectedRevision: Int?,
         requirePendingDirty: Bool = true,
-        validateParentFileID: Bool = true
-    ) async {
+        validateParentFileID: Bool = true,
+        deferWhileDrawing: Bool = false
+    ) async -> CommitResult {
         guard let delegate,
-              let core = delegate.snapshotCoordinatorCore else { return }
+              let core = delegate.snapshotCoordinatorCore else { return .finished }
         if requirePendingDirty {
-            guard contentScheduler.hasPendingDirtySnapshot() else { return }
+            guard contentScheduler.hasPendingDirtySnapshot() else { return .finished }
         }
 
         let onError = core.publishError
@@ -206,7 +214,7 @@ final class ExcalidrawDocumentSnapshotCoordinator: @unchecked Sendable {
             core.logger.debug(
                 "Skipped dirty canvas snapshot \(reason): parent file mismatch expected=\(expectedFileID) actual=\(parentFileID ?? "nil")"
             )
-            return
+            return .finished
         }
         let currentFileID = expectedFileID ?? parentFileID
 
@@ -223,17 +231,17 @@ final class ExcalidrawDocumentSnapshotCoordinator: @unchecked Sendable {
                 core.logger.debug(
                     "Skipped dirty canvas snapshot \(reason): loaded file mismatch expected=\(currentFileID ?? "nil") loaded=\(loadedID ?? "nil")"
                 )
-                return
+                return .finished
             }
 
-            let snapshot = try await core.getCurrentFileSnapshot()
+            let snapshot = try await core.getCurrentFileSnapshot(deferWhileDrawing: deferWhileDrawing)
             if let expectedRevision,
                let snapshotRevision = snapshot.revision,
                snapshotRevision < expectedRevision {
                 core.logger.debug(
                     "Skipped dirty canvas snapshot \(reason): stale snapshot revision=\(snapshotRevision) expected=\(expectedRevision)"
                 )
-                return
+                return .finished
             }
             let fileData = try delegate.snapshotCoordinatorMakeFileData(from: snapshot)
             try await delegate.snapshotCoordinatorApplyCanvasFileData(
@@ -247,12 +255,15 @@ final class ExcalidrawDocumentSnapshotCoordinator: @unchecked Sendable {
                 snapshotRevision: snapshot.revision,
                 fallbackRevision: expectedRevision
             )
+        } catch ExcalidrawCore.CurrentFileSaveStreamError.deferredForCanvasInput {
+            return .deferredForCanvasInput
         } catch is CancellationError {
-            return
+            return .finished
         } catch {
             core.logger.error("Failed to commit dirty canvas snapshot \(reason): \(error)")
             onError(error)
         }
+        return .finished
     }
 
     private func flushPendingDirtySnapshotToCapturedTarget(

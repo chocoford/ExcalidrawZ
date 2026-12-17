@@ -26,6 +26,7 @@ final class ExcalidrawDocumentContentSnapshotScheduler: @unchecked Sendable {
 
     private let initialDelayNanoseconds: UInt64 = 1_000_000_000
     private let throttleIntervalNanoseconds: UInt64 = 5_000_000_000
+    private let canvasInputRetryDelayNanoseconds: UInt64 = 250_000_000
 
     init(onScheduledCommit: @escaping @Sendable () async -> Void) {
         self.onScheduledCommit = onScheduledCommit
@@ -102,6 +103,10 @@ final class ExcalidrawDocumentContentSnapshotScheduler: @unchecked Sendable {
 
     func takeScheduledCommitState() -> CommitState? {
         lock.lock()
+        guard !Task.isCancelled else {
+            lock.unlock()
+            return nil
+        }
         let shouldCommit = pendingRevision != nil || hasPendingWithoutRevision
         guard shouldCommit else {
             commitTask = nil
@@ -120,12 +125,16 @@ final class ExcalidrawDocumentContentSnapshotScheduler: @unchecked Sendable {
         return state
     }
 
-    func completeScheduledCommit() {
+    func completeScheduledCommit(deferredForCanvasInput: Bool) {
         lock.lock()
         isCommitInFlight = false
         let hasPendingChanges = pendingRevision != nil || hasPendingWithoutRevision
         if hasPendingChanges {
-            scheduleCommitIfNeededLocked()
+            // The snapshot has not started yet. Retry without waiting for
+            // another full autosave interval.
+            scheduleCommitIfNeededLocked(
+                delay: deferredForCanvasInput ? canvasInputRetryDelayNanoseconds : nil
+            )
         }
         lock.unlock()
     }
@@ -181,12 +190,12 @@ final class ExcalidrawDocumentContentSnapshotScheduler: @unchecked Sendable {
         lock.unlock()
     }
 
-    private func scheduleCommitIfNeededLocked() {
+    private func scheduleCommitIfNeededLocked(delay: UInt64? = nil) {
         guard !isCommitInFlight,
               commitTask == nil else {
             return
         }
-        commitTask = makeCommitTask(delay: commitDelayLocked())
+        commitTask = makeCommitTask(delay: delay ?? commitDelayLocked())
     }
 
     private func commitDelayLocked() -> UInt64 {
@@ -205,8 +214,8 @@ final class ExcalidrawDocumentContentSnapshotScheduler: @unchecked Sendable {
             do {
                 if delay > 0 {
                     try await Task.sleep(nanoseconds: delay)
-                    try Task.checkCancellation()
                 }
+                try Task.checkCancellation()
                 await onScheduledCommit()
             } catch {
                 return

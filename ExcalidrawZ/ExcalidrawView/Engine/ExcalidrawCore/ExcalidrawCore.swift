@@ -98,6 +98,44 @@ class ExcalidrawCore: NSObject {
         isLoadingStateConfigured = true
     }
     
+    private static let autosaveInputScript = """
+    (() => {
+        const canvasPointers = new Set();
+        const idleDelay = 300;
+        let lastPointerEnd = -Infinity;
+
+        const endPointer = (event) => {
+            if (canvasPointers.delete(event.pointerId)) {
+                lastPointerEnd = performance.now();
+            }
+        };
+        const clearPointers = () => {
+            if (canvasPointers.size > 0) {
+                canvasPointers.clear();
+                lastPointerEnd = performance.now();
+            }
+        };
+
+        window.addEventListener("pointerdown", (event) => {
+            if (event.button === 0 && event.target instanceof Element &&
+                event.target.matches("canvas.excalidraw__canvas.interactive")) {
+                canvasPointers.add(event.pointerId);
+            }
+        }, true);
+        window.addEventListener("pointerup", endPointer, true);
+        window.addEventListener("pointercancel", endPointer, true);
+        window.addEventListener("blur", clearPointers);
+        document.addEventListener("visibilitychange", () => {
+            if (document.hidden) {
+                clearPointers();
+            }
+        });
+
+        window.__excalidrawZAutosaveInputIsBusy = () =>
+            canvasPointers.size > 0 || performance.now() - lastPointerEnd < idleDelay;
+    })();
+    """
+
     func configWebView() {
         logger.info("Configure Web View...")
         let config = WKWebViewConfiguration()
@@ -107,6 +145,11 @@ class ExcalidrawCore: NSObject {
         userContentController.add(self, name: "excalidrawZ")
         userContentController.addUserScript(WKUserScript(
             source: "window.__excalidrawZNativeSceneStorage = true;",
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true
+        ))
+        userContentController.addUserScript(WKUserScript(
+            source: Self.autosaveInputScript,
             injectionTime: .atDocumentStart,
             forMainFrameOnly: true
         ))

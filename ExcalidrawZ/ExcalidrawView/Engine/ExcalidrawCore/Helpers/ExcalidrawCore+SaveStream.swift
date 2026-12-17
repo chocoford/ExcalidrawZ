@@ -8,6 +8,16 @@
 import Foundation
 
 extension ExcalidrawCore {
+    static let autosaveInputGuard = """
+    if (deferWhileDrawing && window.__excalidrawZAutosaveInputIsBusy?.()) {
+        return { deferredForCanvasInput: true };
+    }
+    """
+
+    static func wasDeferredForCanvasInput(_ result: Any?) -> Bool {
+        (result as? [String: Any])?["deferredForCanvasInput"] as? Bool == true
+    }
+
     struct CurrentFileSaveStreamRequest: Sendable {
         var streamID: String
         var includeFiles: Bool
@@ -24,6 +34,7 @@ extension ExcalidrawCore {
 
     enum CurrentFileSaveStreamError: LocalizedError, Sendable {
         case unsupported
+        case deferredForCanvasInput
         case missingStreamID
         case unknownStream(String)
         case duplicateStream(String)
@@ -36,6 +47,8 @@ extension ExcalidrawCore {
             switch self {
                 case .unsupported:
                     return "The Web editor does not support chunked save streams."
+                case .deferredForCanvasInput:
+                    return "Automatic canvas snapshot deferred during drawing."
                 case .missingStreamID:
                     return "Save stream message is missing stream id."
                 case .unknownStream(let streamID):
@@ -75,6 +88,7 @@ extension ExcalidrawCore {
         func request(
             webView: ExcalidrawWebView,
             includeFiles: Bool,
+            deferWhileDrawing: Bool,
             chunkSize: Int = 65_536,
             timeoutNanoseconds: UInt64 = 30_000_000_000
         ) async throws -> CurrentFileSaveStreamResult {
@@ -93,9 +107,12 @@ extension ExcalidrawCore {
             do {
                 let ack = try await webView.callAsyncJavaScript(
                     Self.requestScript(for: request),
-                    arguments: [:],
+                    arguments: ["deferWhileDrawing": deferWhileDrawing],
                     contentWorld: .page
                 )
+                if ExcalidrawCore.wasDeferredForCanvasInput(ack) {
+                    throw CurrentFileSaveStreamError.deferredForCanvasInput
+                }
                 guard Self.acknowledgesSupport(ack) else {
                     await sessionStore.cancel(streamID: streamID)
                     throw CurrentFileSaveStreamError.unsupported
@@ -147,6 +164,7 @@ extension ExcalidrawCore {
                 throw JSONEncodingFailed()
             }
             return """
+            \(ExcalidrawCore.autosaveInputGuard)
             const helper = window.excalidrawZHelper;
             if (!helper || typeof helper.requestCurrentFileSaveStream !== "function") {
               return { supported: false };
@@ -235,30 +253,32 @@ extension ExcalidrawCore {
         }
 
         func receiveChunk(_ payload: CurrentFileSaveStreamChunkData) {
-            guard let streamID = payload.resolvedStreamID else { return }
-
-            let failure: CurrentFileSaveStreamError?
-            if var session = sessions[streamID] {
-                if payload.index != session.nextChunkIndex {
-                    failure = .unexpectedChunkIndex(
-                        expected: session.nextChunkIndex,
+            guard let streamID = payload.resolvedStreamID,
+                  let expectedIndex = sessions[streamID]?.nextChunkIndex else {
+                return
+            }
+            guard payload.index == expectedIndex else {
+                finish(
+                    streamID: streamID,
+                    result: .failure(CurrentFileSaveStreamError.unexpectedChunkIndex(
+                        expected: expectedIndex,
                         actual: payload.index
-                    )
-                } else if let chunk = Data(base64Encoded: payload.base64) {
-                    session.data.append(chunk)
-                    session.nextChunkIndex += 1
-                    sessions[streamID] = session
-                    failure = nil
-                } else {
-                    failure = .invalidBase64Chunk(index: payload.index)
-                }
-            } else {
-                failure = .unknownStream(streamID)
+                    ))
+                )
+                return
+            }
+            guard let chunk = Data(base64Encoded: payload.base64) else {
+                finish(
+                    streamID: streamID,
+                    result: .failure(CurrentFileSaveStreamError.invalidBase64Chunk(index: payload.index))
+                )
+                return
             }
 
-            if let failure {
-                finish(streamID: streamID, result: .failure(failure))
-            }
+            // Mutate the stored buffer directly so appending a chunk does not
+            // copy all the bytes already in the dictionary.
+            sessions[streamID]?.data.append(chunk)
+            sessions[streamID]?.nextChunkIndex += 1
         }
 
         func receiveFinished(_ payload: CurrentFileSaveStreamFinishedData) {

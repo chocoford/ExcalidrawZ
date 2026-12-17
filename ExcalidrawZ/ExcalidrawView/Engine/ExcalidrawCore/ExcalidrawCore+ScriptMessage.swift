@@ -33,6 +33,16 @@ extension ExcalidrawCore: WKScriptMessageHandler {
 
         let eventName = scriptMessageEventName(message.body)
         let eventType = ExcalidrawZEventType(rawValue: eventName)
+        if eventType == .currentFileSaveStreamChunk {
+            guard message.frameInfo.isMainFrame else { return }
+            if let payload = (message.body as? [String: Any])?["data"] as? [String: Any],
+               let chunk = CurrentFileSaveStreamChunkData(webPayload: payload) {
+                // Each chunk already has the bridge types we need. Keep the
+                // base64 string out of the main-actor JSON round trip.
+                currentFileSaveStreamBridge.receiveChunk(chunk)
+                return
+            }
+        }
         let isDirectDropPayload = eventType == .onDropExcalidrawFile || eventType == .onDropPDF
         let isFileDropPayload = isDirectDropPayload || eventType == .onLoadLibrary
         let payload = isFileDropPayload ? (message.body as? [String: Any])?["data"] as? [String: Any] : nil
@@ -908,6 +918,19 @@ extension ExcalidrawCore {
         var base64: String
 
         var resolvedStreamID: String? { streamID }
+
+        init?(webPayload: [String: Any]) {
+            guard let streamID = webPayload["streamId"] as? String,
+                  let number = webPayload["index"] as? NSNumber,
+                  CFGetTypeID(number) != CFBooleanGetTypeID(),
+                  let index = number as? Int,
+                  let base64 = webPayload["base64"] as? String else {
+                return nil
+            }
+            self.streamID = streamID
+            self.index = index
+            self.base64 = base64
+        }
 
         enum CodingKeys: String, CodingKey {
             case streamID
