@@ -353,6 +353,14 @@ private struct FileHomeItemOpenModifier: ViewModifier {
     var onRecover: () -> Void
 
     func body(content: Content) -> some View {
+        let isOpenDisabled = fileState.showsActiveFileSaveProgress
+        openableContent(content)
+            .disabled(isOpenDisabled)
+            .opacity(isOpenDisabled && fileState.currentActiveFile != file ? 0.55 : 1)
+    }
+
+    @ViewBuilder
+    private func openableContent(_ content: Content) -> some View {
 #if os(macOS)
         content.simultaneousGesture(TapGesture(count: 2).onEnded {
             openOrRecoverFile()
@@ -368,6 +376,7 @@ private struct FileHomeItemOpenModifier: ViewModifier {
     }
 
     private func openOrRecoverFile() {
+        guard isEnabled, !fileState.isLeavingActiveFile else { return }
         if FileStatusService.shared.statusBox(for: file).status.contentAvailability == .missing {
             if case .collaborationFile = file {
                 openFile()
@@ -380,7 +389,6 @@ private struct FileHomeItemOpenModifier: ViewModifier {
     }
 
     private func openFile() {
-        guard isEnabled else { return }
         fileState.setActiveFile(file)
     }
 }

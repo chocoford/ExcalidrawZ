@@ -259,7 +259,7 @@ struct LocalFileRowMenuItems: View {
                         systemSymbol: .arrowUpRightSquare
                     )
                 }
-                .disabled(!isSingleFile)
+                .disabled(!isSingleFile || fileState.showsActiveFileSaveProgress)
             }
             // Download / Remove download
             if let firstFile, isSingleFile {
@@ -498,7 +498,9 @@ struct LocalFileRowMenuItems: View {
         Task {
             do {
                 for file in filesToDelete {
-                    await fileState.flushPendingCanvasSnapshotBeforeExternalMutation(fileID: file.absoluteString)
+                    guard await fileState.flushPendingCanvasSnapshotBeforeExternalMutation(fileID: file.absoluteString) else {
+                        throw CocoaError(.fileWriteUnknown)
+                    }
                     await fileState.waitForPendingCanvasWrites(for: file.absoluteString)
                     try await LocalFolder.withSecurityScopedAccessToContainingFolder(for: file) {
                         _ = try await FileCoordinator.shared.coordinatedTrash(url: file)

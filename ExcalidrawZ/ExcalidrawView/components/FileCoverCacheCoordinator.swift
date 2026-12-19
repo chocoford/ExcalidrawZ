@@ -542,6 +542,13 @@ final class FileCoverCacheCoordinator {
         return "checkpoint:\(checkpoint.objectID.uriRepresentation().absoluteString):\(contentVersion)"
     }
 
+    func isLoadingPreview(forID id: String, colorScheme: ColorScheme) -> Bool {
+        let cacheKey = FileItemPreviewCache.cacheKey(forID: id, colorScheme: colorScheme) as String
+        return diskLookupPriorities[cacheKey] != nil
+            || queuedKeys.contains(cacheKey)
+            || inFlightKeys.contains(cacheKey)
+    }
+
     func prioritizeRecentlyVisibleFiles(
         _ files: [FileState.ActiveFile],
         colorScheme: ColorScheme,
@@ -726,11 +733,13 @@ final class FileCoverCacheCoordinator {
 
             inFlightKeys.insert(job.cacheKey)
             let result = await generate(job)
-            inFlightKeys.remove(job.cacheKey)
-
             if result == .retry {
                 try? await Task.sleep(nanoseconds: 750_000_000)
-                guard !Task.isCancelled else { return }
+            }
+            inFlightKeys.remove(job.cacheKey)
+
+            guard !Task.isCancelled else { return }
+            if result == .retry {
                 requeue(job)
             }
         }
@@ -847,7 +856,7 @@ final class FileCoverCacheCoordinator {
         }
 
         do {
-            var excalidrawFile: ExcalidrawFile
+            let excalidrawFile: ExcalidrawFile
             let mediaHydrationFileObjectID: NSManagedObjectID?
 
             switch job.source {
@@ -935,7 +944,7 @@ final class FileCoverCacheCoordinator {
                     }
             }
 
-            excalidrawFile = await hydrateMediaForPreview(
+            let previewFile = await hydrateMediaForPreview(
                 excalidrawFile,
                 fileObjectID: mediaHydrationFileObjectID
             )
@@ -945,10 +954,20 @@ final class FileCoverCacheCoordinator {
             let revision = await diskRevision(for: job.source)
             let png: Data
             do {
-                png = try await exportViewportPreview(
-                    for: excalidrawFile,
-                    colorScheme: job.colorScheme,
-                    coordinator: coordinator
+                let sceneData: Data
+                if job.source.isCheckpointPreview,
+                   previewFile.files.count == excalidrawFile.files.count,
+                   let content = excalidrawFile.content {
+                    // Checkpoints already contain their embedded files. Only
+                    // rewrite them if library media had to be added above.
+                    sceneData = content
+                } else {
+                    sceneData = try await prepareViewportPreviewScene(for: previewFile)
+                }
+                try Task.checkCancellation()
+                png = try await coordinator.exportViewportPreviewPNGData(
+                    sceneData: sceneData,
+                    colorScheme: job.colorScheme
                 )
             } catch {
                 guard !Task.isCancelled else { return .completed }
@@ -1073,23 +1092,16 @@ final class FileCoverCacheCoordinator {
         }
     }
 
-    private func exportViewportPreview(
-        for excalidrawFile: ExcalidrawFile,
-        colorScheme: ColorScheme,
-        coordinator: ExcalidrawCanvasView.Coordinator
+    private func prepareViewportPreviewScene(
+        for excalidrawFile: ExcalidrawFile
     ) async throws -> Data {
-        let sceneData = try await Task.detached(priority: Task.currentPriority) {
+        try await Task.detached(priority: Task.currentPriority) {
             var exportFile = excalidrawFile
             if exportFile.content != nil {
                 try exportFile.updateContentFilesFromFiles()
             }
             return try exportFile.content ?? JSONEncoder().encode(exportFile)
         }.value
-        try Task.checkCancellation()
-        return try await coordinator.exportViewportPreviewPNGData(
-            sceneData: sceneData,
-            colorScheme: colorScheme
-        )
     }
 
     private func waitForPreviewExporter() async -> ExcalidrawCanvasView.Coordinator? {

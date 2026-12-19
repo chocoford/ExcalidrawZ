@@ -181,13 +181,24 @@ actor LinkedFolderIndex {
         }
     }
 
-    func invalidate(_ urls: [URL], recursively: Bool = false) {
+    @discardableResult
+    func invalidate(
+        _ urls: [URL],
+        recursively: Bool = false,
+        preferFileSystemEvents: Bool = false
+    ) -> Bool {
+        var tracked = false
         for (id, session) in sessions {
             for url in urls where LinkedFolderScanner.visible(url, under: session.access.url) {
+                tracked = true
+#if os(macOS)
+                if preferFileSystemEvents, session.monitor != nil { continue }
+#endif
                 session.pending[url.standardizedFileURL] = recursively || session.pending[url.standardizedFileURL] == true
             }
             schedule(id)
         }
+        return tracked
     }
 
     /// Publish a confirmed deletion immediately, including when an earlier scan

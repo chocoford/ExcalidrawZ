@@ -166,51 +166,102 @@ public actor FileCoordinator {
     ///   - url: The file URL to write to
     ///   - data: The data to write
     ///   - requiresExistingFile: Rejects writes to a missing document while holding coordinated access.
+    ///   - ensuresModificationDateChange: Updates the timestamp if the replacement preserved it.
+    ///   - expectedContent: Skips the write if a newer file was saved after the read.
     /// - Throws: Error if unable to write file
     public func coordinatedWrite(
         url: URL,
         data: Data,
         requiresExistingFile: Bool = false,
-        allowsReplacing: Bool = true
+        allowsReplacing: Bool = true,
+        ensuresModificationDateChange: Bool = false,
+        expectedContent: Data? = nil
     ) async throws {
+        _ = try writeUnderCoordination(
+            url: url, data: data, requiresExistingFile: requiresExistingFile,
+            allowsReplacing: allowsReplacing, ensuresModificationDateChange: ensuresModificationDateChange,
+            expectedContent: expectedContent, skipsUnchangedContent: false
+        )
+    }
+
+    func coordinatedWriteIfChanged(url: URL, data: Data) throws -> Bool {
+        try writeUnderCoordination(
+            url: url, data: data, requiresExistingFile: true,
+            allowsReplacing: true, ensuresModificationDateChange: true,
+            expectedContent: nil, skipsUnchangedContent: true
+        )
+    }
+
+    private func writeUnderCoordination(
+        url: URL,
+        data: Data,
+        requiresExistingFile: Bool,
+        allowsReplacing: Bool,
+        ensuresModificationDateChange: Bool,
+        expectedContent: Data?,
+        skipsUnchangedContent: Bool = false
+    ) throws -> Bool {
         logger.debug("Writing file: \(url.lastPathComponent) (\(data.count) bytes)")
 
-        return try await withCheckedThrowingContinuation { continuation in
-            var coordinationError: NSError?
-            let coordinator = NSFileCoordinator()
+        var coordinationError: NSError?
+        var result: Result<Bool, Error>?
+        let coordinator = NSFileCoordinator()
 
-            // Check if file exists to use appropriate coordination option
-            let fileExists = FileManager.default.fileExists(atPath: url.path)
-            let options: NSFileCoordinator.WritingOptions =
-                allowsReplacing && (requiresExistingFile || fileExists) ? .forReplacing : []
+        let fileExists = FileManager.default.fileExists(atPath: url.path)
+        let options: NSFileCoordinator.WritingOptions =
+            allowsReplacing && (requiresExistingFile || fileExists) ? .forReplacing : []
 
-            coordinator.coordinate(
-                writingItemAt: url,
-                options: options,
-                error: &coordinationError
-            ) { coordinatedURL in
-                do {
-                    // Check after acquiring write access so a deletion queued ahead of
-                    // an autosave cannot be undone by the atomic write.
-                    if requiresExistingFile {
-                        _ = try FileManager.default.attributesOfItem(atPath: coordinatedURL.path)
+        coordinator.coordinate(writingItemAt: url, options: options, error: &coordinationError) { coordinatedURL in
+            result = Result {
+                var previousModificationDate: Date?
+                // Check existence under coordination so autosave cannot recreate a deleted drawing.
+                if requiresExistingFile || ensuresModificationDateChange {
+                    do {
+                        let attributes = try FileManager.default.attributesOfItem(atPath: coordinatedURL.path)
+                        previousModificationDate = attributes[.modificationDate] as? Date
+                    } catch {
+                        if requiresExistingFile { throw error }
                     }
-                    if !allowsReplacing, FileManager.default.fileExists(atPath: coordinatedURL.path) {
-                        throw CocoaError(.fileWriteFileExists)
-                    }
-                    try data.write(to: coordinatedURL, options: .atomic)
-                    logger.debug("Successfully wrote file: \(url.lastPathComponent) (fileExists: \(fileExists))")
-                    continuation.resume()
-                } catch {
-                    logger.error("Failed to write file: \(url.lastPathComponent) - \(error)")
-                    continuation.resume(throwing: FileCoordinatorError.writeFailed(error))
                 }
+                let coordinatedFileExists = FileManager.default.fileExists(atPath: coordinatedURL.path)
+                if !allowsReplacing, coordinatedFileExists {
+                    throw CocoaError(.fileWriteFileExists)
+                }
+                if expectedContent != nil || (skipsUnchangedContent && coordinatedFileExists) {
+                    let stored = try Data(contentsOf: coordinatedURL)
+                    if let expectedContent, stored != expectedContent { return false }
+                    if skipsUnchangedContent, stored == data { return false }
+                }
+                try data.write(to: coordinatedURL, options: .atomic)
+                if ensuresModificationDateChange, let previousModificationDate {
+                    refreshModificationDateIfUnchanged(at: coordinatedURL, previousDate: previousModificationDate)
+                }
+                logger.debug("Successfully wrote file: \(url.lastPathComponent) (fileExists: \(coordinatedFileExists))")
+                return true
             }
+        }
 
-            if let coordinationError = coordinationError {
-                logger.error("File coordination error: \(coordinationError)")
-                continuation.resume(throwing: FileCoordinatorError.coordinationFailed(coordinationError))
-            }
+        if let coordinationError {
+            logger.error("File coordination error: \(coordinationError)")
+            throw FileCoordinatorError.coordinationFailed(coordinationError)
+        }
+        do {
+            guard let result else { throw CocoaError(.fileWriteUnknown) }
+            return try result.get()
+        } catch {
+            logger.error("Failed to write file: \(url.lastPathComponent) - \(error)")
+            throw FileCoordinatorError.writeFailed(error)
+        }
+    }
+
+    private func refreshModificationDateIfUnchanged(at url: URL, previousDate: Date) {
+        do {
+            let fileManager = FileManager.default
+            let attributes = try fileManager.attributesOfItem(atPath: url.path)
+            guard attributes[.modificationDate] as? Date == previousDate else { return }
+            try fileManager.setAttributes([.modificationDate: Date()], ofItemAtPath: url.path)
+        } catch {
+            logger.warning("Failed to update modification date for \(url.lastPathComponent): \(error.localizedDescription)")
         }
     }
 

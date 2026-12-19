@@ -141,7 +141,9 @@ struct ExcalidrawToolbar: View {
         .help("\(String(localizable: .toolbarButtonLockToolHelp)) - Q")
     }
     
+#if os(macOS)
     @State private var lastActivatedSecondaryTool: ExcalidrawTool?
+#endif
 
     private var usesSystemGlassToolbar: Bool {
         if #available(macOS 26.0, iOS 26.0, *) { return true }
@@ -194,13 +196,7 @@ struct ExcalidrawToolbar: View {
                 .buttonStyle(.borderless)
                 .padding(size / 3)
                 .background {
-                    let isSelected = toolState.activatedTool != nil && secondaryPickerItems.contains(toolState.activatedTool!)
-                    secondaryPickerBackground(size: size, isSelected: isSelected)
-                }
-                .watch(value: toolState.activatedTool) { newValue in
-                    if let newValue, secondaryPickerItems.contains(newValue) {
-                        lastActivatedSecondaryTool = newValue
-                    }
+                    secondaryPickerBackground(size: size, isSelected: secondaryPickerItems.contains(tool))
                 }
             }
         }
@@ -259,16 +255,23 @@ struct ExcalidrawToolbar: View {
         secondaryPickerItems: [ExcalidrawTool],
         size: CGFloat = 20,
     ) -> some View {
+        let selectedTool = secondaryPickerItems.contains(tool) ? tool : nil
 #if os(iOS)
         Menu {
-            secondaryPickerItemsPicker(secondaryPickerItems)
+            Picker(selection: Bindable(toolState).activatedTool) {
+                ForEach(secondaryPickerItems, id: \.self) { item in
+                    densePickerItems(tool: item)
+                        .tag(item)
+                }
+            } label: { }
+            .pickerStyle(.inline)
         } label: {
             secondaryPickerItemsMenuLabel(
                 secondaryPickerItems: secondaryPickerItems,
                 size: size
             )
             .foregroundStyle(
-                toolState.activatedTool != nil && secondaryPickerItems.contains(toolState.activatedTool!)
+                selectedTool != nil
                 ? AnyShapeStyle(Color.accentColor)
                 : AnyShapeStyle(HierarchicalShapeStyle.primary)
             )
@@ -276,46 +279,58 @@ struct ExcalidrawToolbar: View {
         }
         .menuIndicator(.hidden)
 #else
-        Menu {
-            secondaryPickerItemsPicker(secondaryPickerItems)
-        } label: {
-            SegmentedToolPickerItemView(
-                tool: {
-                    if let lastActivatedSecondaryTool, secondaryPickerItems.contains(lastActivatedSecondaryTool) {
-                        return lastActivatedSecondaryTool
-                    } else {
-                        return (secondaryPickerItems.contains(tool) ? tool : secondaryPickerItems.first!)
+        if let firstTool = secondaryPickerItems.first {
+            let rememberedTool = lastActivatedSecondaryTool.flatMap {
+                secondaryPickerItems.contains($0) ? $0 : nil
+            }
+            let displayedTool = selectedTool ?? rememberedTool ?? firstTool
+            let isSelected = selectedTool != nil
+
+            let menu = Menu {
+                ForEach(secondaryPickerItems, id: \.self) { item in
+                    Toggle(isOn: Binding(
+                        get: { toolState.activatedTool == item },
+                        set: { _ in toolState.setActivedTool(item) }
+                    )) {
+                        densePickerItems(tool: item)
                     }
-                }(),
-                size: size,
-                withFooter: false
-            )
-            .foregroundStyle(
-                toolState.activatedTool != nil && secondaryPickerItems.contains(toolState.activatedTool!)
-                ? AnyShapeStyle(Color.accentColor)
-                : AnyShapeStyle(HierarchicalShapeStyle.primary)
-            )
-        } primaryAction: {
-            if let lastActivatedSecondaryTool,
-               secondaryPickerItems.contains(lastActivatedSecondaryTool) {
-                toolState.setActivedTool(lastActivatedSecondaryTool)
-            } else {
-                toolState.setActivedTool(secondaryPickerItems.first)
+                }
+            } label: {
+                SegmentedToolPickerItemView(tool: displayedTool, size: size, withFooter: false)
+                    .foregroundStyle(
+                        isSelected ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(HierarchicalShapeStyle.primary)
+                    )
+            } primaryAction: {
+                toolState.setActivedTool(displayedTool)
+            }
+            .menuIndicator(.visible)
+            .accessibilityLabel(Text(displayedTool.localization))
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+            // Rebuild the native split menu when its cached items or checkmarks change.
+            .id(secondaryPickerItems)
+            .id(selectedTool)
+
+            SwiftUI.Group {
+                if #available(macOS 26.0, *) {
+                    // The system toolbar can rebuild the Menu label. Draw the
+                    // selection indicator alongside the control itself.
+                    ZStack { menu }
+                        .fixedSize()
+                        .overlay {
+                            Capsule()
+                                .strokeBorder(isSelected ? Color.accentColor : Color.clear, lineWidth: 2)
+                                .allowsHitTesting(false)
+                                .accessibilityHidden(true)
+                        }
+                } else {
+                    menu
+                }
+            }
+            .onChange(of: selectedTool, initial: true) { _, newValue in
+                if let newValue { lastActivatedSecondaryTool = newValue }
             }
         }
-        .menuIndicator(.visible)
 #endif
-    }
-    
-    @ViewBuilder
-    private func secondaryPickerItemsPicker(_ secondaryPickerItems: [ExcalidrawTool]) -> some View {
-        Picker(selection: Bindable(toolState).activatedTool) {
-            ForEach(secondaryPickerItems, id: \.self) { tool in
-                densePickerItems(tool: tool)
-                    .tag(tool)
-            }
-        } label: { }
-            .pickerStyle(.inline)
     }
     
     @ViewBuilder

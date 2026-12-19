@@ -141,10 +141,28 @@ struct LowCreditsBannerView: View {
 struct AICreditsToolbarButton: View {
     @EnvironmentObject private var llmState: LLMStateObject
 
-    private var action: (() -> Void)?
+    private let showsPlanStatus: Bool
+    private let action: (() -> Void)?
 
-    init(action: (() -> Void)? = nil) {
+    init(showsPlanStatus: Bool = false, action: (() -> Void)? = nil) {
+        self.showsPlanStatus = showsPlanStatus
         self.action = action
+    }
+
+    private var planStatusTitle: String {
+        let store = Store.shared
+        guard store.hasResolvedSubscriptionEntitlements else {
+            return String(localizable: .aiServiceExcalidrawZ)
+        }
+        guard let plan = store.activeSubscriptionItem, plan != .free else {
+            return String(localizable: .generalButtonUpgrade)
+        }
+        guard let balance = llmState.creditsInfo?.balance, balance.isFinite else {
+            return String(localizable: .aiChatButtonCreditsCount("—"))
+        }
+        return String(localizable: .aiChatButtonCreditsCount(
+            balance.formatted(.number.precision(.fractionLength(0...2)))
+        ))
     }
 
     var body: some View {
@@ -157,13 +175,34 @@ struct AICreditsToolbarButton: View {
                 }
             }
         } label: {
-            HStack(spacing: 4) {
-                Image(systemSymbol: .sparkles)
-                if let balance = llmState.creditsInfo?.balance, balance > 0 {
-                    Text(balance.formatted(.number.precision(.fractionLength(2))))
+            if showsPlanStatus {
+                HStack(spacing: 6) {
+                    Image(systemSymbol: .sparkles)
+                        .foregroundStyle(AIAppearancePalette.foregroundGradient)
+                        .accessibilityHidden(true)
+                    Text(planStatusTitle)
+                        .foregroundStyle(Color.primary)
                 }
+                .font(.callout.weight(.semibold))
+                .lineLimit(1)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(Color.accentColor.opacity(0.08), in: Capsule())
+                .overlay {
+                    Capsule()
+                        .strokeBorder(Color.accentColor.opacity(0.24), lineWidth: 1)
+                        .allowsHitTesting(false)
+                }
+                .contentShape(Capsule())
+            } else {
+                HStack(spacing: 4) {
+                    Image(systemSymbol: .sparkles)
+                    if let balance = llmState.creditsInfo?.balance, balance > 0 {
+                        Text(balance.formatted(.number.precision(.fractionLength(2))))
+                    }
+                }
+                .foregroundStyle(AIAppearancePalette.foregroundGradient)
             }
-            .foregroundStyle(AIAppearancePalette.foregroundGradient)
         }
     }
 }

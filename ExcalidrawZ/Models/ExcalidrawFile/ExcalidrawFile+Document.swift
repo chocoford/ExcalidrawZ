@@ -37,12 +37,24 @@ extension ExcalidrawFile: FileDocument {
         return FileWrapper(regularFileWithContents: content ?? Data())
     }
     
-    mutating func updateContentFilesFromFiles() throws {
+    mutating func updateContentFilesFromFiles(
+        outputFormatting: JSONSerialization.WritingOptions = []
+    ) throws {
         if let content = self.content,
            var contentObject = try JSONSerialization.jsonObject(with: content) as? [String : Any] {
             contentObject["files"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(self.files))
-            self.content = try JSONSerialization.data(withJSONObject: contentObject)
+            self.content = try JSONSerialization.data(withJSONObject: contentObject, options: outputFormatting)
         }
+    }
+
+    func contentWithEmbeddedFilesForSave(
+        outputFormatting: JSONSerialization.WritingOptions = []
+    ) async throws -> Data? {
+        try await Task.detached(priority: .utility) {
+            var file = self
+            try file.updateContentFilesFromFiles(outputFormatting: outputFormatting)
+            return file.content
+        }.value
     }
 
     mutating func prepareContentForExport(fileName: String?) throws {

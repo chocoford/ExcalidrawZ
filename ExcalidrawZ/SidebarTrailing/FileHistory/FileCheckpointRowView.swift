@@ -17,14 +17,17 @@ struct FileCheckpointRowView<Checkpoint: FileCheckpointRepresentable>: View {
     var presentsDetail = true
     
     @State private var elementCount: Int?
-    @State private var fileSize: Int = 0
+    @State private var fileSize: Int?
     
     var body: some View {
         content()
             .task(id: checkpointMetadataLoadID, priority: .background) {
+                fileSize = nil
+                elementCount = nil
                 do {
                     try Task.checkCancellation()
                     let content = try await loadContent(for: checkpoint)
+                    guard !content.isEmpty else { throw EmptyCheckpointContentError() }
                     let elementCount = try? await FileCheckpointContentDecoder.shared.visibleElementCount(in: content)
                     guard !Task.isCancelled else { return }
                     self.fileSize = content.count
@@ -93,7 +96,7 @@ struct FileCheckpointRowView<Checkpoint: FileCheckpointRepresentable>: View {
                             Text(" · ")
                         }
 
-                        Text("\(fileSize.formatted(.byteCount(style: .file)))")
+                        Text(fileSize?.formatted(.byteCount(style: .file)) ?? "—")
                     }
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -186,6 +189,11 @@ private struct FileCheckpointPreview<Checkpoint: FileCheckpointRepresentable>: V
             } else {
                 RoundedRectangle(cornerRadius: FileCheckpointPreviewMetrics.cornerRadius, style: .continuous)
                     .fill(Color.secondary.opacity(colorScheme == .dark ? 0.10 : 0.07))
+                if FileCoverCacheCoordinator.shared.isLoadingPreview(forID: previewID, colorScheme: colorScheme) {
+                    ProgressView()
+                        .controlSize(.small)
+                        .accessibilityLabel(Text(localizable: .generalLoading))
+                }
             }
         }
         .frame(

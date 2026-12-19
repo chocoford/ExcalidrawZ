@@ -124,7 +124,11 @@ struct CompactExcalidrawHomeView: View {
             .allowsHitTesting(fileHomeItemTransitionState.canShowItemContainerView)
             .modifier(CompactExcalidrawHomeTabBarAccessoryViewModifier())
         }
-
+        .overlay(alignment: .top) {
+            ActiveFileTransitionSavingIndicator(
+                isPresented: fileState.showsActiveFileSaveProgress
+            )
+        }
     }
 
     private func handleRouteRequest(_ route: EditorRoute?) {

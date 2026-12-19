@@ -380,9 +380,6 @@ private struct CloudStorageSidebarFileRow: View {
     }
 
     private func open() {
-        if let parent = CloudStorageDocumentStore.shared.bestKnownParentFolder(for: reference) {
-            fileState.setActiveGroupIfNeeded(.cloudStorageFolder(parent))
-        }
         fileState.setActiveFile(.cloudStorageFile(reference))
     }
 

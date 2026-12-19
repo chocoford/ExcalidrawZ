@@ -56,7 +56,10 @@ final class ExcalidrawMCPAppBridge {
         case appContextUnavailable
         case targetGroupUnavailable
         case createdFileUnavailable
+        case createdFileNotOpened(String)
         case aiGenerationInProgress
+        case fileTransitionInProgress
+        case fileOpenFailed
         case canvasUnavailable
         case fileLoadTimedOut
         case unsupportedActiveFile(String)
@@ -77,8 +80,14 @@ final class ExcalidrawMCPAppBridge {
                     "No library group is available for the MCP drawing."
                 case .createdFileUnavailable:
                     "The new MCP drawing file could not be loaded from persistence."
+                case .createdFileNotOpened(let identifier):
+                    "The drawing was created with identifier \(identifier). Open that drawing to continue."
                 case .aiGenerationInProgress:
                     "ExcalidrawZ is generating another AI response. Stop it before using MCP drawing tools."
+                case .fileTransitionInProgress:
+                    "ExcalidrawZ is switching or closing a drawing. Try again once it finishes."
+                case .fileOpenFailed:
+                    "ExcalidrawZ couldn't open the drawing."
                 case .canvasUnavailable:
                     "The Excalidraw canvas is not ready. Open a drawing window before using MCP drawing tools."
                 case .fileLoadTimedOut:
@@ -967,6 +976,9 @@ final class ExcalidrawMCPAppBridge {
         guard fileState.aiChatSession == nil else {
             throw BridgeError.aiGenerationInProgress
         }
+        guard !fileState.isLeavingActiveFile else {
+            throw BridgeError.fileTransitionInProgress
+        }
         let targetGroupID = try targetGroupID(
             fileState: fileState,
             context: context,
@@ -988,14 +1000,13 @@ final class ExcalidrawMCPAppBridge {
         guard let file = context.object(with: fileObjectID) as? File else {
             throw BridgeError.createdFileUnavailable
         }
-        if let group = file.group {
-            fileState.currentActiveGroup = .group(group)
-        }
-
         let activeFile = FileState.ActiveFile.file(file)
-        guard await fileState.requestActiveFileChange(activeFile) else {
-            throw BridgeError.aiGenerationInProgress
-        }
+        try await openDrawing(
+            activeFile,
+            in: file.group.map(FileState.ActiveGroup.group),
+            fileState: fileState,
+            newlyCreated: true
+        )
         return currentFileInfo(
             activeFile,
             allowsFileAccess: true,
@@ -1018,6 +1029,9 @@ final class ExcalidrawMCPAppBridge {
         guard fileState.aiChatSession == nil else {
             throw BridgeError.aiGenerationInProgress
         }
+        guard !fileState.isLeavingActiveFile else {
+            throw BridgeError.fileTransitionInProgress
+        }
         let folder = try Self.localFolder(from: rawLocalFolderID, context: context)
         guard let content = ExcalidrawFile().content else {
             throw BridgeError.invalidGeneratedFile("Unable to create an empty Excalidraw file.")
@@ -1032,11 +1046,13 @@ final class ExcalidrawMCPAppBridge {
             return url.standardizedFileURL
         }
 
-        fileState.currentActiveGroup = .localFolder(folder)
         let activeFile = FileState.ActiveFile.localFile(fileURL)
-        guard await fileState.requestActiveFileChange(activeFile) else {
-            throw BridgeError.aiGenerationInProgress
-        }
+        try await openDrawing(
+            activeFile,
+            in: .localFolder(folder),
+            fileState: fileState,
+            newlyCreated: true
+        )
         return currentFileInfo(
             activeFile,
             allowsFileAccess: true,
@@ -1072,14 +1088,8 @@ final class ExcalidrawMCPAppBridge {
               let file = context.object(with: fileObjectID) as? File else {
             throw BridgeError.fileNotFound(rawFileID)
         }
-        if let group = file.group {
-            fileState.setActiveGroupIfNeeded(.group(group))
-        }
-
         let activeFile = FileState.ActiveFile.file(file)
-        guard await fileState.requestActiveFileChange(activeFile) else {
-            throw BridgeError.aiGenerationInProgress
-        }
+        try await openDrawing(activeFile, in: file.group.map(FileState.ActiveGroup.group), fileState: fileState)
         return currentFileInfo(
             activeFile,
             allowsFileAccess: true,
@@ -1114,14 +1124,12 @@ final class ExcalidrawMCPAppBridge {
             return try? context.existingObject(with: containingFolderID) as? LocalFolder
         }()
 
-        if let folder = containingFolder {
-            fileState.currentActiveGroup = .localFolder(folder)
-        }
-
         let activeFile = FileState.ActiveFile.localFile(fileURL)
-        guard await fileState.requestActiveFileChange(activeFile) else {
-            throw BridgeError.aiGenerationInProgress
-        }
+        try await openDrawing(
+            activeFile,
+            in: containingFolder.map(FileState.ActiveGroup.localFolder),
+            fileState: fileState
+        )
         return currentFileInfo(
             activeFile,
             allowsFileAccess: true,
@@ -1131,6 +1139,30 @@ final class ExcalidrawMCPAppBridge {
             activeGroup: fileState.currentActiveGroup,
             localFolder: containingFolder
         )
+    }
+
+    private func openDrawing(
+        _ activeFile: FileState.ActiveFile,
+        in group: FileState.ActiveGroup?,
+        fileState: FileState,
+        newlyCreated: Bool = false
+    ) async throws {
+        guard await fileState.requestActiveFileChange(activeFile) else {
+            if newlyCreated {
+                throw BridgeError.createdFileNotOpened(activeFile.id)
+            }
+            if fileState.isLeavingActiveFile {
+                throw BridgeError.fileTransitionInProgress
+            }
+            if fileState.aiChatSession != nil {
+                throw BridgeError.aiGenerationInProgress
+            }
+            throw BridgeError.fileOpenFailed
+        }
+
+        if let group, fileState.currentActiveFile == activeFile {
+            fileState.setActiveGroupIfNeeded(group)
+        }
     }
 
     private func requireActiveFileForMCPUpdate(

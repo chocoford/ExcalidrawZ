@@ -23,7 +23,7 @@ protocol ExcalidrawDocumentSnapshotCoordinatorDelegate: AnyObject {
         type: ExcalidrawCanvasView.ExcalidrawType?,
         savingType: UTType?,
         markProgrammaticCommit: Bool
-    ) async throws
+    ) async throws -> Bool
 
     func snapshotCoordinatorMakeFileData(
         from snapshot: ExcalidrawCore.CurrentFileSnapshot
@@ -36,13 +36,18 @@ protocol ExcalidrawDocumentSnapshotCoordinatorDelegate: AnyObject {
 /// routes that metadata into smaller save components and only asks for a full
 /// snapshot on a bounded cadence or at file/app boundaries.
 final class ExcalidrawDocumentSnapshotCoordinator: @unchecked Sendable {
+    private enum CommitResult {
+        case finished
+        case deferredForCanvasInput
+    }
+
     private weak var delegate: ExcalidrawDocumentSnapshotCoordinatorDelegate?
 
     private lazy var contentScheduler = ExcalidrawDocumentContentSnapshotScheduler { [weak self] in
         await self?.commitScheduledDirtySnapshot()
     }
     private let appStateSaver = ExcalidrawDocumentAppStateSnapshotSaver()
-    private let programmaticCommitter = ExcalidrawDocumentProgrammaticSnapshotCommitter()
+    @MainActor private var capturedFlush: (id: UUID, task: Task<Bool, Never>)?
 
     init(delegate: ExcalidrawDocumentSnapshotCoordinatorDelegate? = nil) {
         if let delegate {
@@ -53,17 +58,11 @@ final class ExcalidrawDocumentSnapshotCoordinator: @unchecked Sendable {
     func attach(delegate: ExcalidrawDocumentSnapshotCoordinatorDelegate) {
         self.delegate = delegate
         appStateSaver.attach(delegate: delegate)
-        programmaticCommitter.attach(delegate: delegate)
     }
 
     func reset() {
         contentScheduler.reset()
-        appStateSaver.reset()
-        programmaticCommitter.reset()
-    }
-
-    func cancelPendingSnapshotCommits() {
-        reset()
+        appStateSaver.clear()
     }
 
     func handleStateChangedMetadata(
@@ -72,14 +71,14 @@ final class ExcalidrawDocumentSnapshotCoordinator: @unchecked Sendable {
         type _: ExcalidrawCanvasView.ExcalidrawType?,
         savingType: UTType?
     ) async {
-        guard metadata.hasAnyDirtyChanges else {
-            contentScheduler.markClean(metadata.revision)
-            appStateSaver.clear()
+        if let reportedFileID = metadata.currentFileId,
+           let currentFileID,
+           reportedFileID != currentFileID {
             return
         }
+        guard metadata.hasAnyDirtyChanges else { return }
 
         contentScheduler.recordLatestRevision(metadata.revision)
-        appStateSaver.recordLatestAppState(metadata)
 
         guard metadata.shouldPullContentSnapshot else {
             appStateSaver.schedule(
@@ -99,7 +98,12 @@ final class ExcalidrawDocumentSnapshotCoordinator: @unchecked Sendable {
 
     @MainActor
     func scheduleProgrammaticMutationCommit(reason: String) {
-        programmaticCommitter.schedule(reason: reason)
+        guard let core = delegate?.snapshotCoordinatorCore,
+              let fileID = core.parent?.file?.id else { return }
+        core.parent?.fileState.noteProgrammaticCanvasMutation(fileID: fileID)
+        appStateSaver.clear()
+        contentScheduler.recordProgrammaticMutation(fileID: fileID)
+        core.logger.debug("Scheduled programmatic canvas mutation: \(reason)")
     }
 
     /// Forces a pending content-dirty notification to materialize into a full
@@ -111,91 +115,84 @@ final class ExcalidrawDocumentSnapshotCoordinator: @unchecked Sendable {
         expectedFileID: String? = nil,
         validateParentFileID: Bool = true
     ) async {
-        await contentScheduler.waitForCommitToFinish()
-        if let flushState = contentScheduler.takeFlushState() {
+        contentScheduler.beginFlush()
+        defer { contentScheduler.endFlush() }
+        guard await finishInFlightAutomaticSnapshot(expectedFileID: expectedFileID) else { return }
+        let liveFileID = expectedFileID ?? delegate?.snapshotCoordinatorCore?.documentSyncController.currentLoadedFileID
+        let hasLiveEdits = await unsavedCanvasSceneRevision(fileID: liveFileID) != nil
+        let flushState = contentScheduler.takeFlushState()
+        if flushState != nil || hasLiveEdits {
             await commitDirtySnapshot(
                 reason: reason,
-                expectedFileID: expectedFileID ?? flushState.expectedFileID,
-                expectedRevision: flushState.expectedRevision,
-                requirePendingDirty: !force,
+                expectedFileID: liveFileID ?? flushState?.expectedFileID,
+                expectedRevision: flushState?.expectedRevision,
+                programmaticMutationID: flushState?.programmaticMutationID,
+                requirePendingDirty: false,
                 validateParentFileID: validateParentFileID
             )
-        } else if force {
-            let didCommitCurrentAppState = await appStateSaver.flushCurrentAppState(reason: reason)
-            if !didCommitCurrentAppState {
-                await appStateSaver.flush(reason: reason)
-            }
         } else {
-            await appStateSaver.flush(reason: reason)
+            await appStateSaver.flush(reason: reason, useLiveState: force)
         }
     }
 
     @MainActor
-    func flushPendingDirtySnapshotInBackground(
-        reason: String,
-        expectedFileID: String,
-        target: FileState.CapturedCanvasSaveTarget
-    ) async {
-        let capturedContent = delegate?.snapshotCoordinatorCore?.parent?.file?.content
-        Task(priority: .userInitiated) { [weak self] in
-            guard let self else { return }
-            _ = await self.flushPendingDirtySnapshotToCapturedTarget(
-                reason: reason,
-                expectedFileID: expectedFileID,
-                target: target,
-                capturedContent: capturedContent
-            )
-        }
-        await Task.yield()
-    }
-
     func flushPendingDirtySnapshotToCapturedTarget(
         reason: String,
         expectedFileID: String,
         target: FileState.CapturedCanvasSaveTarget,
         forceCurrentAppState: Bool = false
     ) async -> Bool {
-        let capturedContent = await MainActor.run {
-            delegate?.snapshotCoordinatorCore?.parent?.file?.content
+        let id = UUID()
+        let previousFlush = capturedFlush?.task
+        let task = Task {
+            _ = await previousFlush?.value
+            return await self.flushCapturedCanvas(
+                reason: reason,
+                expectedFileID: expectedFileID,
+                target: target,
+                forceCurrentAppState: forceCurrentAppState
+            )
         }
-        return await flushPendingDirtySnapshotToCapturedTarget(
-            reason: reason,
-            expectedFileID: expectedFileID,
-            target: target,
-            capturedContent: capturedContent,
-            forceCurrentAppState: forceCurrentAppState
-        )
+        capturedFlush = (id, task)
+        let saved = await task.value
+        if capturedFlush?.id == id { capturedFlush = nil }
+        return saved
     }
 
     private func commitScheduledDirtySnapshot() async {
         guard let commitState = contentScheduler.takeScheduledCommitState() else {
             return
         }
-        defer {
-            contentScheduler.completeScheduledCommit()
-        }
-        await commitDirtySnapshot(
+        let result = await commitDirtySnapshot(
             reason: "stateChangedThrottled",
             expectedFileID: commitState.expectedFileID,
             expectedRevision: commitState.expectedRevision,
+            programmaticMutationID: commitState.programmaticMutationID,
             requirePendingDirty: true,
-            validateParentFileID: true
+            validateParentFileID: true,
+            deferWhileDrawing: true
+        )
+        contentScheduler.completeScheduledCommit(
+            deferredForCanvasInput: result == .deferredForCanvasInput
         )
     }
 
     /// Pulls the current full scene and applies it through the same
     /// persistence path as legacy full `onStateChanged`.
+    @discardableResult
     private func commitDirtySnapshot(
         reason: String,
         expectedFileID: String?,
         expectedRevision: Int?,
+        programmaticMutationID: UUID?,
         requirePendingDirty: Bool = true,
-        validateParentFileID: Bool = true
-    ) async {
+        validateParentFileID: Bool = true,
+        deferWhileDrawing: Bool = false
+    ) async -> CommitResult {
         guard let delegate,
-              let core = delegate.snapshotCoordinatorCore else { return }
+              let core = delegate.snapshotCoordinatorCore else { return .finished }
         if requirePendingDirty {
-            guard contentScheduler.hasPendingDirtySnapshot() else { return }
+            guard contentScheduler.hasPendingDirtySnapshot() else { return .finished }
         }
 
         let onError = core.publishError
@@ -206,7 +203,7 @@ final class ExcalidrawDocumentSnapshotCoordinator: @unchecked Sendable {
             core.logger.debug(
                 "Skipped dirty canvas snapshot \(reason): parent file mismatch expected=\(expectedFileID) actual=\(parentFileID ?? "nil")"
             )
-            return
+            return .finished
         }
         let currentFileID = expectedFileID ?? parentFileID
 
@@ -215,7 +212,9 @@ final class ExcalidrawDocumentSnapshotCoordinator: @unchecked Sendable {
 
         do {
             let loadedID = core.documentSyncController.currentLoadedFileID
-            guard delegate.snapshotCoordinatorCanApplyStateChanged(
+            let generation = core.documentSyncController.currentLoadedDocumentGeneration
+            guard type == .collaboration || generation != nil,
+                  delegate.snapshotCoordinatorCanApplyStateChanged(
                 currentFileID: currentFileID,
                 webLoadedFileID: loadedID,
                 isCollaboration: type == .collaboration
@@ -223,101 +222,137 @@ final class ExcalidrawDocumentSnapshotCoordinator: @unchecked Sendable {
                 core.logger.debug(
                     "Skipped dirty canvas snapshot \(reason): loaded file mismatch expected=\(currentFileID ?? "nil") loaded=\(loadedID ?? "nil")"
                 )
-                return
+                return .finished
             }
 
-            let snapshot = try await core.getCurrentFileSnapshot()
+#if DEBUG
+            if deferWhileDrawing, await core.isAutosaveInputBusy() {
+                return .deferredForCanvasInput
+            }
+            let finishDebugSave = await core.beginDebugCanvasSave(for: currentFileID)
+            defer { Task { @MainActor in finishDebugSave?() } }
+#endif
+            let liveRevision = await unsavedCanvasSceneRevision(fileID: currentFileID)
+            let snapshot = try await captureSnapshot(using: core, deferWhileDrawing: deferWhileDrawing)
+            guard core.documentSyncController.currentLoadedDocumentGeneration == generation else { return .finished }
+            guard await unsavedCanvasSceneRevision(fileID: currentFileID) == liveRevision else {
+                return .deferredForCanvasInput
+            }
             if let expectedRevision,
                let snapshotRevision = snapshot.revision,
                snapshotRevision < expectedRevision {
                 core.logger.debug(
                     "Skipped dirty canvas snapshot \(reason): stale snapshot revision=\(snapshotRevision) expected=\(expectedRevision)"
                 )
-                return
+                return .finished
             }
             let fileData = try delegate.snapshotCoordinatorMakeFileData(from: snapshot)
-            try await delegate.snapshotCoordinatorApplyCanvasFileData(
+            guard try await delegate.snapshotCoordinatorApplyCanvasFileData(
                 fileData,
                 currentFileID: currentFileID,
                 type: type,
                 savingType: savingType,
-                markProgrammaticCommit: false
-            )
+                markProgrammaticCommit: programmaticMutationID != nil
+            ), core.documentSyncController.currentLoadedDocumentGeneration == generation else { return .finished }
             contentScheduler.markCommitted(
                 snapshotRevision: snapshot.revision,
-                fallbackRevision: expectedRevision
+                fallbackRevision: expectedRevision,
+                fileID: currentFileID,
+                programmaticMutationID: programmaticMutationID
             )
+            if let liveRevision, let currentFileID {
+                await core.markCanvasSceneSaved(fileID: currentFileID, revision: liveRevision)
+            }
+        } catch ExcalidrawCore.CurrentFileSaveStreamError.deferredForCanvasInput {
+            return .deferredForCanvasInput
         } catch is CancellationError {
-            return
+            return .finished
         } catch {
             core.logger.error("Failed to commit dirty canvas snapshot \(reason): \(error)")
             onError(error)
         }
+        return .finished
     }
 
-    private func flushPendingDirtySnapshotToCapturedTarget(
+    private func flushCapturedCanvas(
         reason: String,
         expectedFileID: String,
         target: FileState.CapturedCanvasSaveTarget,
-        capturedContent: Data?,
         forceCurrentAppState: Bool = false
     ) async -> Bool {
-        await contentScheduler.waitForCommitToFinish()
-        var capturedContent = capturedContent
-        var retryOpenInPlaceSave = false
-        if case .localFile(let url, _, _, let accessStore?) = target.kind,
-           let core = delegate?.snapshotCoordinatorCore {
+        contentScheduler.beginFlush()
+        defer { contentScheduler.endFlush() }
+        guard await finishInFlightAutomaticSnapshot(expectedFileID: expectedFileID) else { return false }
+        var capturedContent: Data?
+        var needsContentRetry = false
+        if let core = delegate?.snapshotCoordinatorCore {
+            // Drain queued autosave writes before a new snapshot or an
+            // appState-only flush can write to the same destination.
             await core.parent?.fileState.waitForPendingCanvasWrites(for: expectedFileID)
+            needsContentRetry = await core.parent?.fileState.needsCanvasContentWriteRetry(for: expectedFileID) == true
             let currentContent = await MainActor.run { () -> Data? in
                 guard let file = core.parent?.file, file.id == expectedFileID else { return nil }
                 return file.content
             }
-            capturedContent = currentContent ?? capturedContent
-            retryOpenInPlaceSave = await accessStore.needsSaveRetry(for: url)
+            capturedContent = currentContent
         }
+        if case .localFile(let url, _, _, let accessStore?) = target.kind {
+            let needsOpenInPlaceRetry = await accessStore.needsSaveRetry(for: url)
+            needsContentRetry = needsContentRetry || needsOpenInPlaceRetry
+        }
+        let liveRevision = await unsavedCanvasSceneRevision(fileID: expectedFileID)
         let flushState = contentScheduler.takeFlushState()
-        if flushState != nil || retryOpenInPlaceSave {
+        if flushState != nil || needsContentRetry || liveRevision != nil {
             return await commitDirtySnapshotToCapturedTarget(
                 reason: reason,
                 expectedFileID: expectedFileID,
                 expectedRevision: flushState?.expectedRevision,
+                programmaticMutationID: flushState?.programmaticMutationID,
+                liveRevision: liveRevision,
                 target: target,
                 capturedContent: capturedContent
             )
         }
-        if forceCurrentAppState {
-            let didCommitCurrentAppState = await appStateSaver.flushCurrentAppStateToCapturedTarget(
-                reason: reason,
-                expectedFileID: expectedFileID,
-                target: target,
-                capturedContent: capturedContent
-            )
-            if !didCommitCurrentAppState {
-                await appStateSaver.flushToCapturedTarget(
-                    reason: reason,
-                    expectedFileID: expectedFileID,
-                    target: target,
-                    capturedContent: capturedContent
-                )
-            }
-        } else {
-            await appStateSaver.flushToCapturedTarget(
-                reason: reason,
-                expectedFileID: expectedFileID,
-                target: target,
-                capturedContent: capturedContent
-            )
-        }
+        await appStateSaver.flushToCapturedTarget(target, reason: reason, useLiveState: forceCurrentAppState)
+        guard await unsavedCanvasSceneRevision(fileID: expectedFileID) == nil,
+              !contentScheduler.hasPendingDirtySnapshot() else { return false }
         if case .localFile(let url, _, _, let accessStore?) = target.kind {
             return await !accessStore.needsSaveRetry(for: url)
         }
         return true
     }
 
+    private func unsavedCanvasSceneRevision(fileID: String?) async -> Int? {
+        guard let fileID, let core = delegate?.snapshotCoordinatorCore else { return nil }
+        return await core.unsavedCanvasSceneRevision(fileID: fileID)
+    }
+
+    @MainActor
+    private func finishInFlightAutomaticSnapshot(expectedFileID: String?) async -> Bool {
+        if let core = delegate?.snapshotCoordinatorCore,
+           expectedFileID == nil || core.documentSyncController.currentLoadedFileID == expectedFileID {
+            await core.currentFileSaveStreamBridge.cancelAutomaticRequest(webView: core.webView)
+        }
+        return await contentScheduler.waitForCommitToFinish()
+    }
+
+    @MainActor
+    private func captureSnapshot(
+        using core: ExcalidrawCore,
+        deferWhileDrawing: Bool
+    ) async throws -> ExcalidrawCore.CurrentFileSnapshot {
+        if deferWhileDrawing, !contentScheduler.canRequestScheduledSnapshot() {
+            throw CancellationError()
+        }
+        return try await core.getCurrentFileSnapshot(deferWhileDrawing: deferWhileDrawing)
+    }
+
     private func commitDirtySnapshotToCapturedTarget(
         reason: String,
         expectedFileID: String,
         expectedRevision: Int?,
+        programmaticMutationID: UUID?,
+        liveRevision: Int?,
         target: FileState.CapturedCanvasSaveTarget,
         capturedContent: Data?
     ) async -> Bool {
@@ -325,14 +360,23 @@ final class ExcalidrawDocumentSnapshotCoordinator: @unchecked Sendable {
               let core = delegate.snapshotCoordinatorCore else { return false }
         do {
             let loadedID = core.documentSyncController.currentLoadedFileID
-            guard loadedID == expectedFileID else {
+            guard loadedID == expectedFileID,
+                  let generation = core.documentSyncController.currentLoadedDocumentGeneration else {
                 core.logger.debug(
                     "Skipped background dirty canvas snapshot \(reason): loaded file mismatch expected=\(expectedFileID) loaded=\(loadedID ?? "nil")"
                 )
                 return false
             }
 
+#if DEBUG
+            let finishDebugSave = await core.beginDebugCanvasSave(for: expectedFileID)
+            defer { Task { @MainActor in finishDebugSave?() } }
+#endif
             let snapshot = try await core.getCurrentFileSnapshot()
+            guard core.documentSyncController.currentLoadedDocumentGeneration == generation,
+                  await unsavedCanvasSceneRevision(fileID: expectedFileID) == liveRevision else {
+                return false
+            }
             if let expectedRevision,
                let snapshotRevision = snapshot.revision,
                snapshotRevision < expectedRevision {
@@ -350,13 +394,23 @@ final class ExcalidrawDocumentSnapshotCoordinator: @unchecked Sendable {
             file.id = expectedFileID
             file.content = capturedContent ?? file.content
             try file.update(data: fileData)
+            guard core.documentSyncController.currentLoadedDocumentGeneration == generation else { return false }
             try await FileState.persistCapturedCanvasUpdate(target, with: file)
-            contentScheduler.markCommitted(
-                snapshotRevision: snapshot.revision,
-                fallbackRevision: expectedRevision
-            )
+            await core.parent?.fileState.noteCanvasContentWriteSucceeded(for: expectedFileID)
+            if core.documentSyncController.currentLoadedDocumentGeneration == generation {
+                contentScheduler.markCommitted(
+                    snapshotRevision: snapshot.revision,
+                    fallbackRevision: expectedRevision,
+                    fileID: expectedFileID,
+                    programmaticMutationID: programmaticMutationID
+                )
+                if let liveRevision {
+                    await core.markCanvasSceneSaved(fileID: expectedFileID, revision: liveRevision)
+                }
+            }
             core.logger.debug("Committed background dirty canvas snapshot: \(reason) id=\(expectedFileID)")
-            return true
+            guard await unsavedCanvasSceneRevision(fileID: expectedFileID) == nil else { return false }
+            return !contentScheduler.hasPendingDirtySnapshot()
         } catch is CancellationError {
             return false
         } catch {

@@ -11,18 +11,35 @@ import SwiftyAlert
 import ChocofordUI
 import UniformTypeIdentifiers
 
+struct SharedFile: Identifiable {
+    let file: ExcalidrawFile
+    let myFilesMediaID: UUID?
+
+    var id: String { file.id }
+
+    @MainActor
+    func documentForExport(fileName: String, context: NSManagedObjectContext) async throws -> ExcalidrawFile {
+        var document = file
+        if let myFilesMediaID {
+            try await document.syncFiles(for: myFilesMediaID, context: context)
+        }
+        try document.prepareContentForExport(fileName: fileName)
+        return document
+    }
+}
+
 struct ExportFileView: View {
     @Environment(\.managedObjectContext) var viewContext
     @Environment(\.dismiss) var mordenDismiss
     @Environment(\.alertToast) var alertToast
     
-    var file: ExcalidrawFile
+    let sharedFile: SharedFile
     private var _dismissAction: (() -> Void)?
     
-    init(file: ExcalidrawFile, dismissAction: (() -> Void)? = nil) {
-        self.file = file
+    init(sharedFile: SharedFile, dismissAction: (() -> Void)? = nil) {
+        self.sharedFile = sharedFile
         self._fileName = State(
-            initialValue: file.name ?? String(localizable: .newFileNamePlaceholder)
+            initialValue: sharedFile.file.name ?? String(localizable: .newFileNamePlaceholder)
         )
         if let dismissAction {
             self._dismissAction = dismissAction
@@ -97,9 +114,9 @@ struct ExportFileView: View {
         }
         .task {
             do {
-                var fileDocument = file
-                try await fileDocument.syncFiles(context: viewContext)
-                try fileDocument.prepareContentForExport(fileName: fileName)
+                let fileDocument = try await sharedFile.documentForExport(
+                    fileName: fileName, context: viewContext
+                )
                 await MainActor.run {
                     self.fileDocument = fileDocument
                 }
@@ -114,7 +131,7 @@ struct ExportFileView: View {
     @available(macOS 13.0, *)
     private func makeFileDragItemProvider() -> NSItemProvider {
         do {
-            let url = try file.fileURL()
+            let url = try sharedFile.file.fileURL()
             return NSItemProvider(
                 item: url.dataRepresentation as NSData,
                 typeIdentifier: UTType.fileURL.identifier
@@ -140,7 +157,7 @@ struct ExportFileView: View {
 #if canImport(AppKit)
                     NSPasteboard.general.writeObjects([url])
                     NSPasteboard.general.setString(url.relativeString, forType: .fileURL)
-                    NSPasteboard.general.setData(file.content, forType: .fileContents)
+                    NSPasteboard.general.setData(sharedFile.file.content, forType: .fileContents)
 #elseif canImport(UIKit)
                     UIPasteboard.general.setObjects([url])
 #endif

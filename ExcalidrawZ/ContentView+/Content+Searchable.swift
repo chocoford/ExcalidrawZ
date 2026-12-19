@@ -241,6 +241,8 @@ struct SerachContent: View {
                         
                         localFilesSection()
                     }
+                    .disabled(fileState.showsActiveFileSaveProgress)
+                    .opacity(fileState.showsActiveFileSaveProgress ? 0.55 : 1)
                     .padding()
                 }
                 .watch(value: selectionIndex) { newValue in
@@ -313,6 +315,7 @@ struct SerachContent: View {
 #endif
                     }
                     .onTapGesture(count: tapSelectCount) {
+                        guard !fileState.isLeavingActiveFile else { return }
                         dismiss()
                         if let limit = store.collaborationRoomLimits,
                            fileState.collaboratingFiles.count >= limit,
@@ -350,6 +353,7 @@ struct SerachContent: View {
 #endif
                     }
                     .onTapGesture(count: tapSelectCount) {
+                        guard !fileState.isLeavingActiveFile else { return }
                         fileState.setActiveFile(.file(file))
                         dismiss()
                     }
@@ -381,6 +385,7 @@ struct SerachContent: View {
 #endif
                     }
                     .onTapGesture(count: tapSelectCount) {
+                        guard !fileState.isLeavingActiveFile else { return }
                         fileState.setActiveFile(.localFile(file))
                         dismiss()
                     }
@@ -473,6 +478,7 @@ struct SerachContent: View {
     }
     
     private func onSelect(_ index: Int) {
+        guard !fileState.isLeavingActiveFile else { return }
         if index < searchCollaborationFiles.count {
             let file = searchCollaborationFiles[index]
             fileState.setActiveFile(.collaborationFile(file))
@@ -483,6 +489,7 @@ struct SerachContent: View {
             dismiss()
         } else if index < searchCollaborationFiles.count + searchFiles.count + searchLocalFiles.count {
             Task {
+                guard !fileState.isLeavingActiveFile else { return }
                 let file = searchLocalFiles[index - searchCollaborationFiles.count - searchFiles.count]
                 fileState.setActiveFile(.localFile(file))
                 dismiss()

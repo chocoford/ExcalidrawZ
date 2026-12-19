@@ -33,6 +33,16 @@ extension ExcalidrawCore: WKScriptMessageHandler {
 
         let eventName = scriptMessageEventName(message.body)
         let eventType = ExcalidrawZEventType(rawValue: eventName)
+        if eventType == .currentFileSaveStreamChunk {
+            guard message.frameInfo.isMainFrame else { return }
+            if let payload = (message.body as? [String: Any])?["data"] as? [String: Any],
+               let chunk = CurrentFileSaveStreamChunkData(webPayload: payload) {
+                // Each chunk already has the bridge types we need. Keep the
+                // base64 string out of the main-actor JSON round trip.
+                currentFileSaveStreamBridge.receiveChunk(chunk)
+                return
+            }
+        }
         let isDirectDropPayload = eventType == .onDropExcalidrawFile || eventType == .onDropPDF
         let isFileDropPayload = isDirectDropPayload || eventType == .onLoadLibrary
         let payload = isFileDropPayload ? (message.body as? [String: Any])?["data"] as? [String: Any] : nil
@@ -81,10 +91,13 @@ extension ExcalidrawCore: WKScriptMessageHandler {
             
             switch event {
                 case .onload:
-                    DispatchQueue.main.async {
-                        self.isDocumentLoaded = true
-                    }
                     Task { @MainActor in
+                        _ = try? await self.webView.callAsyncJavaScript(
+                            "window.__excalidrawZWatchAutosaveScene?.();",
+                            arguments: [:],
+                            contentWorld: .page
+                        )
+                        self.isDocumentLoaded = true
                         do {
                             try await self.enableNativeFileDropNotifications()
                         } catch {
@@ -909,6 +922,19 @@ extension ExcalidrawCore {
 
         var resolvedStreamID: String? { streamID }
 
+        init?(webPayload: [String: Any]) {
+            guard let streamID = webPayload["streamId"] as? String,
+                  let number = webPayload["index"] as? NSNumber,
+                  CFGetTypeID(number) != CFBooleanGetTypeID(),
+                  let index = number as? Int,
+                  let base64 = webPayload["base64"] as? String else {
+                return nil
+            }
+            self.streamID = streamID
+            self.index = index
+            self.base64 = base64
+        }
+
         enum CodingKeys: String, CodingKey {
             case streamID
             case streamId
@@ -986,6 +1012,7 @@ extension ExcalidrawCore {
         var streamID: String?
         var message: String?
         var error: String?
+        var code: String?
 
         var resolvedStreamID: String? { streamID }
 
@@ -996,6 +1023,7 @@ extension ExcalidrawCore {
             case id
             case message
             case error
+            case code
         }
 
         init(from decoder: any Decoder) throws {
@@ -1006,6 +1034,7 @@ extension ExcalidrawCore {
                 ?? container.decodeIfPresent(String.self, forKey: .id)
             message = try container.decodeIfPresent(String.self, forKey: .message)
             error = try container.decodeIfPresent(String.self, forKey: .error)
+            code = try container.decodeIfPresent(String.self, forKey: .code)
         }
 
         func encode(to encoder: any Encoder) throws {
@@ -1013,6 +1042,7 @@ extension ExcalidrawCore {
             try container.encodeIfPresent(streamID, forKey: .streamID)
             try container.encodeIfPresent(message, forKey: .message)
             try container.encodeIfPresent(error, forKey: .error)
+            try container.encodeIfPresent(code, forKey: .code)
         }
     }
 
@@ -1204,13 +1234,11 @@ extension ExcalidrawCore {
                 }
                 let rawAppState = try container.decodeIfPresent(JSONValue.self, forKey: .appState) ?? .object([:])
                 let rawFiles = try container.decodeIfPresent([String : JSONValue].self, forKey: .files)
-                var payload: [String: Any] = [
+                let payload: [String: Any] = [
                     "elements": rawElements.map(\.foundationObject),
-                    "appState": rawAppState.foundationObject
+                    "appState": rawAppState.foundationObject,
+                    "files": rawFiles?.mapValues(\.foundationObject) ?? [:]
                 ]
-                if let rawFiles {
-                    payload["files"] = rawFiles.mapValues(\.foundationObject)
-                }
                 self.documentData = try JSONSerialization.data(withJSONObject: payload)
             }
             self.elements = try container.decodeIfPresent([ExcalidrawElement].self, forKey: .elements)
@@ -1530,8 +1558,11 @@ extension ExcalidrawFile {
         existingContent: Data,
         data: ExcalidrawCanvasView.Coordinator.ExcalidrawFileData
     ) throws -> PreparedCanvasDataUpdate {
-        var contentObject = try JSONSerialization.jsonObject(with: existingContent) as! [String : Any]
-        guard let fileDataJson = try JSONSerialization.jsonObject(with: data.documentData) as? [String : Any] else {
+        guard var contentObject = try JSONSerialization.jsonObject(with: existingContent) as? [String: Any],
+              let snapshot = try JSONSerialization.jsonObject(with: data.documentData) as? [String: Any],
+              let snapshotElements = snapshot["elements"] as? [Any],
+              var snapshotFiles = snapshot["files"] as? [String: Any],
+              let appState = snapshot["appState"] as? [String: Any] else {
             struct InvalidPayloadError: LocalizedError {
                 var errorDescription: String? {
                     "Invalid update payload."
@@ -1539,23 +1570,24 @@ extension ExcalidrawFile {
             }
             throw InvalidPayloadError()
         }
-        contentObject["elements"] = fileDataJson["elements"]
-        contentObject["files"] = fileDataJson["files"]
-        contentObject["appState"] = fileDataJson["appState"]
+        if let storedFiles = contentObject["files"] as? [String: Any], !storedFiles.isEmpty {
+            for case let element as [String: Any] in snapshotElements {
+                if let fileID = element["fileId"] as? String, snapshotFiles[fileID] == nil {
+                    snapshotFiles[fileID] = storedFiles[fileID]
+                }
+            }
+        }
+        contentObject["elements"] = snapshotElements
+        contentObject["files"] = snapshotFiles
+        contentObject["appState"] = appState
         let content = try JSONSerialization.data(withJSONObject: contentObject)
         let elements: [ExcalidrawElement]
         if let dataElements = data.elements {
             elements = dataElements
         } else {
-            elements = try decodeJSONValue(
-                fileDataJson["elements"] ?? [],
-                as: [ExcalidrawElement].self
-            )
+            elements = try decodeJSONValue(snapshotElements, as: [ExcalidrawElement].self)
         }
-        let files = try decodeJSONValue(
-            fileDataJson["files"] ?? [String: Any](),
-            as: [String: ResourceFile].self
-        )
+        let files = try decodeJSONValue(snapshotFiles, as: [String: ResourceFile].self)
 
         return .init(content: content, elements: elements, files: files)
     }

@@ -14,7 +14,7 @@ enum ExcalidrawFileSortField: String, Hashable {
 /// Defines one ordering policy for every file source. Storage adapters only
 /// map their own metadata into `Values`; they must not redefine sort order.
 enum ExcalidrawFileSortProvider {
-    struct Values {
+    struct Values: Equatable {
         let name: String
         let updatedAt: Date?
         let createdAt: Date?

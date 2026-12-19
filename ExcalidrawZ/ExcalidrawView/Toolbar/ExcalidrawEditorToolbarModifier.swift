@@ -27,7 +27,9 @@ struct ExcalidrawEditorToolbarModifier: ViewModifier {
     @Environment(FileState.self) var fileState
     @Environment(ToolState.self) var toolState
     @Environment(LockedContentStateStore.self) private var lockedContentState
+#if os(iOS)
     @Bindable private var aiChatPreferences = AIChatPreferences.shared
+#endif
 
     @State private var isCollaboratorPopoverPresented = false
     @State private var lockedFileAccessRequest: LockedFileAccessRequest?
@@ -366,6 +368,9 @@ struct ExcalidrawEditorToolbarModifier: ViewModifier {
     private func sharedPrimaryActionToolbarContent() -> some ToolbarContent {
 //        ToolbarItemGroup(placement: .confirmationAction) {
         ToolbarItemGroup(placement: .primaryAction) {
+#if os(macOS)
+            NewFileButton(usesFileHomeOpenTransition: fileState.currentActiveGroup != nil)
+#endif
             if fileState.currentActiveFile != nil {
 #if os(iOS)
                 applePencilToggle()
@@ -420,10 +425,12 @@ struct ExcalidrawEditorToolbarModifier: ViewModifier {
                 }
 #endif
 
+#if os(iOS)
                 if fileState.currentActiveGroup == nil,
                    aiChatPreferences.isAIEnabled && AIChatAvailability.isAvailable {
                     AICreditsToolbarButton()
                 }
+#endif
             }
         }
     }
@@ -894,6 +901,7 @@ struct NavigationBackButton: View {
         } label: {
             Label(.localizable(.navigationButtonBack), systemSymbol: .chevronBackward)
         }
+        .disabled(fileState.showsActiveFileSaveProgress)
     }
 }
 

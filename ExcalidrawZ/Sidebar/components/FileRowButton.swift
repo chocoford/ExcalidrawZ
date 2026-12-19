@@ -11,6 +11,7 @@ import ChocofordUI
 
 struct FileRowButton: View {
     @Environment(\.usesTouchSidebarLayout) private var usesTouchSidebarLayout
+    @Environment(FileState.self) private var fileState
 
     var isSelected: Bool
     var isMultiSelected: Bool
@@ -51,8 +52,16 @@ struct FileRowButton: View {
     }
     
     var body: some View {
+        let isDisabled = fileState.showsActiveFileSaveProgress && !isSelected
+        row
+            .disabled(isDisabled)
+            .opacity(isDisabled ? 0.55 : 1)
+    }
+
+    @ViewBuilder
+    private var row: some View {
         if usesTouchSidebarLayout {
-            Button(action: onTap) {
+            Button(action: handleTap) {
                 label
             }
             .buttonStyle(.excalidrawSidebarRow(isSelected: isSelected, isMultiSelected: isMultiSelected))
@@ -68,10 +77,13 @@ struct FileRowButton: View {
                 )
                 .animation(.easeOut(duration: 0.1), value: isMultiSelected)
                 .simultaneousGesture(
-                    TapGesture().onEnded {
-                        onTap()
-                    }
+                    TapGesture().onEnded { handleTap() }
                 )
         }
+    }
+
+    private func handleTap() {
+        guard !fileState.isLeavingActiveFile else { return }
+        onTap()
     }
 }

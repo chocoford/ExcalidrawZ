@@ -24,12 +24,12 @@ struct LocalFilesProvider<Content: View>: View {
     
     var folder: LocalFolder
     var sortField: ExcalidrawFileSortField
-    var content: (_ files: [URL], _ updateFlag: [URL : Date]) -> Content
+    var content: (_ files: [URL], _ values: [URL: ExcalidrawFileSortProvider.Values]) -> Content
     
     init(
         folder: LocalFolder,
         sortField: ExcalidrawFileSortField,
-        @ViewBuilder content: @escaping (_ files: [URL], _ updateFlag: [URL : Date]) -> Content
+        @ViewBuilder content: @escaping (_ files: [URL], _ values: [URL: ExcalidrawFileSortProvider.Values]) -> Content
     ) {
         self.folder = folder
         self.sortField = sortField
@@ -39,7 +39,7 @@ struct LocalFilesProvider<Content: View>: View {
     static func withSibling(
         file: URL,
         sortField: ExcalidrawFileSortField,
-        @ViewBuilder content: @escaping (_ files: [URL], _ updateFlag: [URL : Date]) -> Content
+        @ViewBuilder content: @escaping (_ files: [URL], _ values: [URL: ExcalidrawFileSortProvider.Values]) -> Content
     ) -> Self? {
         let fetchRequest = NSFetchRequest<LocalFolder>(entityName: "LocalFolder")
         fetchRequest.predicate = NSPredicate(format: "filePath == %@", file.deletingLastPathComponent().filePath)
@@ -58,7 +58,6 @@ struct LocalFilesProvider<Content: View>: View {
     
     
     @State private var files: [URL] = []
-    @State private var updateFlags: [URL : Date] = [:]
     @State private var sortValues: [URL: ExcalidrawFileSortProvider.Values] = [:]
     @State private var didLoadInitialCache = false
     @State private var loadTask: Task<Void, Never>?
@@ -82,7 +81,7 @@ struct LocalFilesProvider<Content: View>: View {
 #endif
     
     var body: some View {
-        content(files, updateFlags)
+        content(files, sortValues)
             .bindWindow($window)
             .onAppear {
                 loadCachedFilesIfNeeded()
@@ -175,13 +174,13 @@ struct LocalFilesProvider<Content: View>: View {
         didLoadInitialCache = true
 
         guard files.isEmpty,
-              let cachedFiles = LocalFilesProviderCache.files(for: folderCacheKey) else {
+              let cached = LocalFilesProviderCache.listing(for: folderCacheKey) else {
             return
         }
 
-        self.files = cachedFiles
+        sortValues = cached.values
+        files = cached.files
         sortFiles(field: sortField)
-        self.updateFlags = cachedFiles.map { [$0: Date()] }.merged()
     }
     
     private func getFolderContents() {
@@ -200,18 +199,18 @@ struct LocalFilesProvider<Content: View>: View {
                 if case .localFile(let activeURL) = fileState.currentActiveFile {
                     listed = listed.map { $0.hasSameFileSystemPath(as: activeURL) ? activeURL : $0 }
                 }
-                sortValues = Dictionary(zip(listed, entries).map { url, entry in
+                let values = Dictionary(zip(listed, entries).map { url, entry in
                     return (url, ExcalidrawFileSortProvider.Values(
                         name: url.deletingPathExtension().lastPathComponent,
                         updatedAt: entry.updatedAt, createdAt: entry.createdAt
                     ))
                 }, uniquingKeysWith: { first, _ in first })
-                withAnimation {
-                    files = listed
-                    sortFiles(field: sortField)
-                    LocalFilesProviderCache.setFiles(files, for: key)
+                if sortValues != values { sortValues = values }
+                let sorted = sortedFiles(listed, by: sortField)
+                if files != sorted {
+                    withAnimation { files = sorted }
                 }
-                updateFlags = Dictionary(listed.map { ($0, Date()) }, uniquingKeysWith: { first, _ in first })
+                LocalFilesProviderCache.store(files: files, values: sortValues, for: key)
             } catch let pending as LinkedFolderScanner.PendingDownload {
                 guard !Task.isCancelled, loadGeneration == generation else { return }
                 await LocalFolderDownloadState.shared.notePending(pending.status, for: folderID)
@@ -223,7 +222,12 @@ struct LocalFilesProvider<Content: View>: View {
     }
     
     private func sortFiles(field: ExcalidrawFileSortField) {
-        files = ExcalidrawFileSortProvider.sorted(files, by: field) { file in
+        let sorted = sortedFiles(files, by: field)
+        if files != sorted { files = sorted }
+    }
+
+    private func sortedFiles(_ files: [URL], by field: ExcalidrawFileSortField) -> [URL] {
+        ExcalidrawFileSortProvider.sorted(files, by: field) { file in
             sortValues[file] ?? ExcalidrawFileSortProvider.Values(
                 name: file.deletingPathExtension().lastPathComponent,
                 updatedAt: nil,
@@ -247,8 +251,7 @@ struct LocalFilesProvider<Content: View>: View {
             )
             files.append(fileURL)
             sortFiles(field: sortField)
-            updateFlags[fileURL] = Date()
-            LocalFilesProviderCache.setFiles(files, for: folderCacheKey)
+            LocalFilesProviderCache.store(files: files, values: sortValues, for: folderCacheKey)
         }
     }
 
@@ -271,8 +274,11 @@ struct LocalFilesProvider<Content: View>: View {
                 fileState.setActiveFile(.localFile(files[0]))
             }
         }
-        files.removeAll(where: { $0.filePath == path })
-        LocalFilesProviderCache.setFiles(files, for: folderCacheKey)
+        if let removed = files.first(where: { $0.filePath == path }) {
+            files.removeAll { $0.filePath == path }
+            sortValues.removeValue(forKey: removed)
+            LocalFilesProviderCache.store(files: files, values: sortValues, for: folderCacheKey)
+        }
         deleteAIConversations(forLocalFileAtPath: path)
     }
 
@@ -296,8 +302,7 @@ struct LocalFilesProvider<Content: View>: View {
     }
     
     private func handleItemUpdated(path: String) {
-        guard let file = self.files.first(where: {$0.filePath == path}) else { return }
-        self.updateFlags[file] = Date()
+        guard files.contains(where: { $0.filePath == path }) else { return }
         getFolderContents()
     }
     
@@ -320,13 +325,18 @@ struct LocalFilesProvider<Content: View>: View {
 
 @MainActor
 private enum LocalFilesProviderCache {
-    private static var filesByFolderPath: [String: [URL]] = [:]
-
-    static func files(for folderPath: String) -> [URL]? {
-        filesByFolderPath[folderPath]
+    struct Listing {
+        let files: [URL]
+        let values: [URL: ExcalidrawFileSortProvider.Values]
     }
 
-    static func setFiles(_ files: [URL], for folderPath: String) {
-        filesByFolderPath[folderPath] = files
+    private static var listings: [String: Listing] = [:]
+
+    static func listing(for folderPath: String) -> Listing? {
+        listings[folderPath]
+    }
+
+    static func store(files: [URL], values: [URL: ExcalidrawFileSortProvider.Values], for folderPath: String) {
+        listings[folderPath] = Listing(files: files, values: values)
     }
 }

@@ -209,6 +209,7 @@ struct CloudStorageFileActionsModifier: ViewModifier {
             } label: {
                 Label(.localizable(.generalButtonOpen), systemSymbol: .arrowUpRightSquare)
             }
+            .disabled(fileState.showsActiveFileSaveProgress)
         }
 
         if case .conflict = documentStore.syncState(for: reference) {
@@ -327,9 +328,6 @@ struct CloudStorageFileActionsModifier: ViewModifier {
     }
 
     private func open() {
-        if let parent = documentStore.parentFolder(for: reference) {
-            fileState.setActiveGroupIfNeeded(.cloudStorageFolder(parent))
-        }
         fileState.setActiveFile(.cloudStorageFile(reference))
     }
 
@@ -467,10 +465,12 @@ struct CloudStorageFolderActionsModifier: ViewModifier {
 
     @ViewBuilder
     private var folderActionItems: some View {
-        Button {
-            fileState.setActiveGroupIfNeeded(.cloudStorageFolder(folder))
-        } label: {
-            Label(.localizable(.generalButtonOpen), systemSymbol: .arrowUpRightSquare)
+        if presentation == .contextMenu {
+            Button {
+                fileState.setActiveGroupIfNeeded(.cloudStorageFolder(folder))
+            } label: {
+                Label(.localizable(.generalButtonOpen), systemSymbol: .arrowUpRightSquare)
+            }
         }
 
         GoogleDriveAuthorizationMenuItem(location: folder.location, parentID: folder.itemID)

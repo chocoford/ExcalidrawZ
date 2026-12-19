@@ -23,7 +23,7 @@ class ShareFileState {
         case image, file
     }
     
-    var currentSharedFile: ExcalidrawFile? {
+    var currentSharedFile: SharedFile? {
         didSet {
             if currentSharedFile == nil {
                 shareTarget = nil
@@ -225,7 +225,8 @@ struct ShareToolbarButton: View {
                 selectedElementIDs: Set(selectedIDs),
                 coordinator: coordinator
             )
-            self.shareFileState.currentSharedFile = sharedFile
+            let myFilesMediaID: UUID? = if case .file(let file) = activeFile { file.id } else { nil }
+            self.shareFileState.currentSharedFile = SharedFile(file: sharedFile, myFilesMediaID: myFilesMediaID)
         } catch {
             alertToast(error)
         }
