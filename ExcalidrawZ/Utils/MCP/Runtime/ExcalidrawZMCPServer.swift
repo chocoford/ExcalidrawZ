@@ -10,7 +10,16 @@ import FlyingFox
 import FlyingSocks
 
 final class ExcalidrawZMCPServer {
+#if DEBUG
+    static let defaultPort: UInt16 = 8491
+#else
     static let defaultPort: UInt16 = 8490
+#endif
+
+    private enum RunEvent {
+        case listening
+        case stopped
+    }
 
     let port: UInt16
     let router: ExcalidrawMCPToolRouter
@@ -31,9 +40,24 @@ final class ExcalidrawZMCPServer {
         )
     }
 
-    func start() async throws {
+    func start(onListening: @escaping @MainActor @Sendable () -> Void) async throws {
         await installRoutesIfNeeded()
-        try await server.run()
+        let server = server
+        try await withThrowingTaskGroup(of: RunEvent.self) { group in
+            group.addTask {
+                try await server.run()
+                return .stopped
+            }
+            group.addTask {
+                try await server.waitUntilListening()
+                return .listening
+            }
+            defer { group.cancelAll() }
+
+            guard case .listening? = try await group.next() else { return }
+            await onListening()
+            _ = try await group.next()
+        }
     }
 
     func stop() async {

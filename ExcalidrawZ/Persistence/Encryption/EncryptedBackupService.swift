@@ -58,6 +58,141 @@ struct EncryptedBackupEnvelope: Codable, Equatable, Sendable {
 
 enum EncryptedBackupService {
     private static let associatedData = Data("ExcalidrawZ internal backup encrypted file v1".utf8)
+    private static let streamMagic = Data("EDZBAK2\n".utf8)
+    private static let streamSaltSize = 16
+    private static let chunkSize = 1024 * 1024
+    private static let sealOverhead = 12 + 16 // AES-GCM nonce and tag
+
+    // Each record authenticates its file header, index and length. An empty final
+    // record lets the reader distinguish a complete file from a truncated stream.
+    static func encryptFile(
+        at source: URL, to destination: URL, reportBytesWritten: ((Int64) -> Void)? = nil
+    ) throws {
+        let input = try FileHandle(forReadingFrom: source)
+        defer { try? input.close() }
+        let key = SymmetricKey(data: try BackupEncryptionKeyStore.loadOrCreateKeyData())
+        let header = streamMagic + (try RecoveryKeyService.randomSalt(byteCount: streamSaltSize))
+        var bytesWritten: Int64 = 0
+        var lastReport = ContinuousClock.now
+        try writeFile(at: destination) { output in
+            try output.write(contentsOf: header)
+            var index: UInt64 = 0
+            while true {
+                try Task.checkCancellation()
+                let count = try autoreleasepool {
+                    let plaintext = try input.read(upToCount: chunkSize) ?? Data()
+                    let length = withUnsafeBytes(of: UInt32(plaintext.count).bigEndian) { Data($0) }
+                    let sealed = try AES.GCM.seal(
+                        plaintext, using: key, authenticating: chunkMetadata(header, index, length)
+                    )
+                    guard let combined = sealed.combined else { throw EncryptedBackupError.encryptionFailed }
+                    try output.write(contentsOf: length)
+                    try output.write(contentsOf: combined)
+                    return plaintext.count
+                }
+                if count == 0 { break }
+                index += 1
+                bytesWritten += Int64(count)
+                if let reportBytesWritten, lastReport.duration(to: .now) >= .milliseconds(100) {
+                    lastReport = .now
+                    reportBytesWritten(bytesWritten)
+                }
+            }
+        }
+        reportBytesWritten?(bytesWritten)
+    }
+
+    static func isChunkedFile(at url: URL) throws -> Bool {
+        let input = try FileHandle(forReadingFrom: url)
+        defer { try? input.close() }
+        return try input.read(upToCount: streamMagic.count) == streamMagic
+    }
+
+    static func decryptFile(at source: URL, to destination: URL) throws {
+        try writeFile(at: destination) { output in
+            try readChunks(at: source) { try output.write(contentsOf: $0) }
+        }
+    }
+
+    static func readFile(at url: URL) throws -> Data {
+        guard try isChunkedFile(at: url) else {
+            return try decryptIfNeeded(Data(contentsOf: url, options: .mappedIfSafe))
+        }
+        var plaintext = Data()
+        try readChunks(at: url) { plaintext.append($0) }
+        return plaintext
+    }
+
+    private static func readChunks(at source: URL, consume: (Data) throws -> Void) throws {
+        let input = try FileHandle(forReadingFrom: source)
+        defer { try? input.close() }
+        let header = try readExactly(streamMagic.count + streamSaltSize, from: input)
+        guard header.starts(with: streamMagic) else { throw EncryptedBackupError.invalidEnvelope }
+        let key = SymmetricKey(data: try BackupEncryptionKeyStore.loadExistingKeyData())
+        var index: UInt64 = 0
+        while true {
+            try Task.checkCancellation()
+            let isFinal = try autoreleasepool {
+                let length = try readExactly(4, from: input)
+                let count = length.reduce(0) { ($0 << 8) | Int($1) }
+                guard count <= chunkSize else { throw EncryptedBackupError.invalidEnvelope }
+                let sealed = try readExactly(count + sealOverhead, from: input)
+                let plaintext: Data
+                do {
+                    plaintext = try AES.GCM.open(
+                        AES.GCM.SealedBox(combined: sealed), using: key,
+                        authenticating: chunkMetadata(header, index, length)
+                    )
+                } catch {
+                    throw EncryptedBackupError.decryptionFailed
+                }
+                if count == 0 {
+                    guard (try input.read(upToCount: 1))?.isEmpty != false else {
+                        throw EncryptedBackupError.invalidEnvelope
+                    }
+                    return true
+                }
+                try consume(plaintext)
+                return false
+            }
+            if isFinal { return }
+            index += 1
+        }
+    }
+
+    private static func chunkMetadata(_ header: Data, _ index: UInt64, _ length: Data) -> Data {
+        header + withUnsafeBytes(of: index.bigEndian) { Data($0) } + length
+    }
+
+    private static func readExactly(_ count: Int, from input: FileHandle) throws -> Data {
+        var data = Data()
+        while data.count < count {
+            guard let bytes = try input.read(upToCount: count - data.count), !bytes.isEmpty else {
+                throw EncryptedBackupError.invalidEnvelope
+            }
+            data.append(bytes)
+        }
+        return data
+    }
+
+    private static func writeFile(at destination: URL, write: (FileHandle) throws -> Void) throws {
+        let manager = FileManager.default
+        let temporary = destination.deletingLastPathComponent().appendingPathComponent(".\(UUID().uuidString)")
+        guard manager.createFile(atPath: temporary.path, contents: nil, attributes: [.posixPermissions: 0o600]) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        defer { try? manager.removeItem(at: temporary) }
+        let output = try FileHandle(forWritingTo: temporary)
+        do {
+            try write(output)
+            try output.close()
+        } catch {
+            try? output.close()
+            throw error
+        }
+        try Task.checkCancellation()
+        try manager.moveItem(at: temporary, to: destination)
+    }
 
     static func encrypt(_ plaintext: Data) throws -> Data {
         do {
@@ -154,8 +289,7 @@ private enum BackupEncryptionKeyStore {
         }
 
         let keyData = try RecoveryKeyService.randomSalt(byteCount: byteCount)
-        try saveKeyData(keyData)
-        return keyData
+        return try saveKeyData(keyData)
     }
 
     static func loadExistingKeyData() throws -> Data {
@@ -192,7 +326,7 @@ private enum BackupEncryptionKeyStore {
         }
     }
 
-    private static func saveKeyData(_ keyData: Data) throws {
+    private static func saveKeyData(_ keyData: Data) throws -> Data {
         guard keyData.count == byteCount else {
             throw EncryptedBackupError.invalidKey
         }
@@ -203,19 +337,13 @@ private enum BackupEncryptionKeyStore {
 
         let status = SecItemAdd(attributes as CFDictionary, nil)
         if status == errSecDuplicateItem {
-            var updatedAttributes: [String: Any] = [:]
-            updatedAttributes[kSecValueData as String] = keyData
-            updatedAttributes[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-            let updateStatus = SecItemUpdate(baseQuery() as CFDictionary, updatedAttributes as CFDictionary)
-            guard updateStatus == errSecSuccess else {
-                throw EncryptedBackupError.keychainError(updateStatus)
-            }
-            return
+            return try loadExistingKeyData()
         }
 
         guard status == errSecSuccess else {
             throw EncryptedBackupError.keychainError(status)
         }
+        return keyData
     }
 
     private static func baseQuery() -> [String: Any] {

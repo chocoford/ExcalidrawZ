@@ -4,45 +4,72 @@ import LLMCore
 import ChocofordUI
 
 extension AISettingsView {
-    enum AIServiceMode: Hashable, Identifiable {
-        case none
+    enum ServiceConsent: Hashable, Identifiable {
+        case inference(AIInferenceBillingMode)
+        case mcp(includesOptimizedAccess: Bool)
+
+        var id: Self { self }
+    }
+
+    enum AIServiceMode: CaseIterable, Hashable, Identifiable {
+        case off
         case excalidrawZ
         case byok
+        case mcp
 
         var id: Self { self }
 
+        var title: LocalizedStringKey {
+            switch self {
+                case .off: .localizable(.aiServiceNone)
+                case .excalidrawZ: .localizable(.aiServiceExcalidrawZ)
+                case .byok: .localizable(.aiServiceBYOK)
+                case .mcp: .localizable(.settingsAIMCPTitle)
+            }
+        }
+
         var billingMode: AIInferenceBillingMode? {
             switch self {
-                case .none: nil
+                case .off, .mcp: nil
                 case .excalidrawZ: .platform
                 case .byok: .byok
             }
         }
     }
 
-    @MainActor
-    @ViewBuilder
+    private var activeInferenceMode: AIServiceMode {
+        guard prefs.isAIEnabled, !inferenceBilling.requiresBillingSelection else { return .off }
+        if inferenceBilling.usesBYOK { return .byok }
+        return AIChatAvailability.supportsManagedInference ? .excalidrawZ : .off
+    }
+
+    private var selectedService: AIServiceMode {
+        mcpServerController.isEnabled ? .mcp : activeInferenceMode
+    }
+
+    var displayedServiceSettings: AIServiceMode {
+        showsMCPSettings ? .mcp : selectedService
+    }
+
     var aiServiceModePicker: some View {
         Picker(.localizable(.aiServiceTitle), selection: Binding(
-            get: {
-                guard prefs.isAIEnabled, !inferenceBilling.requiresBillingSelection else { return AIServiceMode.none }
-                return inferenceBilling.usesBYOK ? .byok : .excalidrawZ
-            },
+            get: { selectedService },
             set: { selectAIServiceMode($0) }
         )) {
-            Text(.localizable(.aiServiceNone))
-                .tag(AIServiceMode.none)
-            if AIChatAvailability.supportsManagedInference {
-                Text(.localizable(.aiServiceExcalidrawZ))
-                    .tag(AIServiceMode.excalidrawZ)
-                    .disabled(inferenceBilling.isBusy && inferenceBilling.usesBYOK)
-            }
-            Text(.localizable(.aiServiceBYOK))
-                .tag(AIServiceMode.byok)
-                .disabled(inferenceBilling.isBusy && !inferenceBilling.usesBYOK)
-        }
-        .help(.localizable(.settingsAIEnableFeatureHelp))
+            Text(AIServiceMode.off.title)
+                .tag(AIServiceMode.off)
 
+            Divider()
+
+            ForEach(AIServiceMode.allCases.filter { $0 != .off }) { service in
+                if service != .excalidrawZ || AIChatAvailability.supportsManagedInference {
+                    Text(service.title)
+                        .tag(service)
+                        .disabled(service.billingMode != nil && inferenceBilling.isBusy && activeInferenceMode != service)
+                }
+            }
+        }
+        .pickerStyle(.menu)
     }
 
     @ViewBuilder
@@ -61,33 +88,65 @@ extension AISettingsView {
     }
 
     @MainActor
-    private func selectAIServiceMode(_ mode: AIServiceMode) {
-        guard mode != .none else {
-            byokStatusMessage = nil
-            prefs.isAIEnabled = false
-            return
+    func selectAIServiceMode(_ mode: AIServiceMode) {
+        switch mode {
+            case .mcp:
+                requestMCPServer()
+            case .off:
+                showsMCPSettings = false
+                byokStatusMessage = nil
+                prefs.isAIEnabled = false
+                mcpServerController.setEnabled(false)
+            case .excalidrawZ, .byok:
+                guard let billingMode = mode.billingMode else { return }
+                guard aiServiceConsent.hasAccepted(billingMode) else {
+                    pendingAIServiceConsent = .inference(billingMode)
+                    return
+                }
+                applyAIServiceMode(billingMode)
         }
-        guard let billingMode = mode.billingMode else { return }
-        guard aiServiceConsent.hasAccepted(billingMode) else {
-            pendingAIServiceMode = mode
-            return
-        }
-        applyAIServiceMode(mode)
     }
 
     @MainActor
-    func applyAIServiceMode(_ mode: AIServiceMode) {
-        guard let billingMode = mode.billingMode, aiServiceConsent.hasAccepted(billingMode) else { return }
+    func applyAIServiceMode(_ mode: AIInferenceBillingMode) {
+        guard aiServiceConsent.hasAccepted(mode) else { return }
+        showsMCPSettings = false
         updateInferenceBilling {
             // Set credentials before enabling account refresh or any model request.
-            try inferenceBilling.setMode(billingMode)
+            try inferenceBilling.setMode(mode)
+            mcpServerController.setEnabled(false)
             if !prefs.isAIEnabled {
                 prefs.isAIEnabled = true
             }
-            if mode == .byok {
-                selectedTab = .settings
-            }
+            selectedTab = .settings
         }
+    }
+
+    @MainActor
+    private func requestMCPServer() {
+        guard ExcalidrawZMCPServerController.isAvailable else {
+            showsMCPSettings = true
+            return
+        }
+        guard !mcpServerController.isEnabled else { return }
+
+        let includesOptimizedAccess = mcpServerController.serviceMode == .optimized
+        let consentVersion = MCPConsent.version
+        if mcpServerConsentVersion != consentVersion ||
+            (includesOptimizedAccess && mcpOptimizedConsentVersion != consentVersion) {
+            pendingAIServiceConsent = .mcp(includesOptimizedAccess: includesOptimizedAccess)
+            return
+        }
+
+        enableMCPServer()
+    }
+
+    @MainActor
+    func enableMCPServer() {
+        showsMCPSettings = false
+        prefs.isAIEnabled = false
+        mcpServerController.setEnabled(true)
+        selectedTab = .settings
     }
 
     @ViewBuilder
@@ -159,6 +218,9 @@ extension AISettingsView {
     var byokConnectionsFooter: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(.localizable(.aiBYOKConnectionsHelp))
+            if let configuration = inferenceBilling.configuration, configuration.modelDiscovery == nil {
+                Text(.localizable(.aiBYOKModelListDisabled))
+            }
             if inferenceBilling.configurationLoadFailed {
                 Text(.localizable(.aiBYOKInvalidConfiguration)).foregroundStyle(.red)
             }

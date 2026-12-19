@@ -12,10 +12,25 @@ import UniformTypeIdentifiers
 protocol SidebarRowDropable: DropDelegate { }
 extension SidebarRowDropable {
     func handleDrop(info: DropInfo, onDrop: @escaping (ItemDragState.DragItem) -> Void) {
+        // Start reading the payload while SwiftUI still grants access in performDrop.
+        let folderType = UTType.excalidrawLocalFolderRow
+        for provider in info.itemProviders(for: [folderType]) {
+            provider.loadDataRepresentation(forTypeIdentifier: folderType.identifier) { data, _ in
+                guard let data,
+                      let url = URL(dataRepresentation: data, relativeTo: nil),
+                      url.scheme == "x-coredata" else { return }
+                DispatchQueue.main.async {
+                    let coordinator = PersistenceController.shared.container.persistentStoreCoordinator
+                    guard let folderID = coordinator.managedObjectID(forURIRepresentation: url),
+                          folderID.entity.name == "LocalFolder" else { return }
+                    onDrop(.localFolder(folderID))
+                }
+            }
+        }
+
         let providers = info.itemProviders(for: [
             .excalidrawFileRow,
             .excalidrawGroupRow,
-            .excalidrawLocalFolderRow,
             .excalidrawlibFile,
             .fileURL
         ])
@@ -45,17 +60,6 @@ extension SidebarRowDropable {
                    let draggedObjectID = PersistenceController.shared.container.persistentStoreCoordinator.managedObjectID(forURIRepresentation: url) {
                     onDrop(.group(draggedObjectID))
                 }
-                
-                // handle drop local folder
-                if let data = try? await provider.loadItem(
-                    forTypeIdentifier: UTType.excalidrawLocalFolderRow.identifier
-                ) as? Data,
-                   let url = URL(dataRepresentation: data, relativeTo: nil),
-                   url.scheme == "x-coredata",
-                   let draggedObjectID = PersistenceController.shared.container.persistentStoreCoordinator.managedObjectID(forURIRepresentation: url) {
-                    onDrop(.localFolder(draggedObjectID))
-                }
-
                 
                 handleDropExcalidrawLibrary(providers: [provider])
                 

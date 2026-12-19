@@ -20,16 +20,14 @@ struct BackupsSettingsView: View {
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.alertToast) var alertToast
     
-    @State private var backups: [URL] = []
-    
-    @State private var selectedBackup: URL?
-    @State private var selectedBackupSize: Int = 0
-
-    @State private var selectedBackupDirs: [String : [URL]] = [:]
+    @State private var backups: [BackupRecord] = []
+    @State private var selectedBackup: BackupRecord?
+    @State private var selectedBackupSize: Int?
     
     @State private var selectedFile: URL?
     
     @State private var backupToBeDeleted: URL?
+    @State private var deletingBackup: URL?
     @State private var isExportingBackup = false
     
     enum Route: Hashable {
@@ -63,10 +61,10 @@ struct BackupsSettingsView: View {
                             
                             if let selectedBackup {
                                 BackupContentView(
-                                    backup: selectedBackup,
-                                    selectedFile: $selectedFile,
-                                    selectedBackupSize: $selectedBackupSize
+                                    backup: selectedBackup.url,
+                                    selectedFile: $selectedFile
                                 )
+                                .id(selectedBackup.url)
                                 .transition(.opacity.combined(with: .offset(x: 50)).animation(.smooth(duration: 0.2)))
                             }
                         }
@@ -102,26 +100,28 @@ struct BackupsSettingsView: View {
                 Text(.localizable(.generalButtonConfirm))
             }
         }
-        .onAppear { loadBackups() }
+        .task { await loadBackups() }
     }
     
     @ViewBuilder
     private func backupsDateList() -> some View {
         ScrollView {
             LazyVStack(spacing: 4) {
-                ForEach(backups, id: \.self) { item in
+                ForEach(backups) { item in
                     Button {
                         route = .folderList
                         selectedBackup = item
+                        selectedBackupSize = nil
                     } label: {
-                        Text(item.lastPathComponent)
+                        Text(item.url.lastPathComponent)
                             .lineLimit(1)
                             .truncationMode(.middle)
                     }
                     .buttonStyle(.listCell(selected: selectedBackup == item))
+                    .disabled(deletingBackup == item.url)
                     .contextMenu {
                         Button(role: .destructive) {
-                            backupToBeDeleted = item
+                            backupToBeDeleted = item.url
                         } label: {
                             Label(.localizable(.generalButtonDelete), systemSymbol: .trash)
                                 .labelStyle(.titleAndIcon)
@@ -147,21 +147,27 @@ struct BackupsSettingsView: View {
     }
 
     @ViewBuilder
-    private func backupHomeView(_ backup: URL) -> some View {
+    private func backupHomeView(_ backup: BackupRecord) -> some View {
         BackupHomeView(
-            backup: backup,
+            date: backup.date,
             selectedBackupSize: selectedBackupSize,
             isExporting: isExportingBackup
         ) { title in
             Task {
-                await exportBackup(backup, title: title)
+                await exportBackup(backup.url, title: title)
             }
         } onRevealInFinder: {
 #if DEBUG
-            NSWorkspace.shared.activateFileViewerSelecting([backup])
+            NSWorkspace.shared.activateFileViewerSelecting([backup.url])
 #endif
         } onDelete: {
-            backupToBeDeleted = backup
+            backupToBeDeleted = backup.url
+        }
+        .task(id: backup.id) {
+            guard selectedBackupSize == nil,
+                  let size = try? await BackupBrowserData.drawingSize(in: backup.url),
+                  !Task.isCancelled, selectedBackup == backup else { return }
+            selectedBackupSize = size
         }
     }
 
@@ -217,40 +223,40 @@ struct BackupsSettingsView: View {
         }
     }
 
-    private func loadBackups() {
+    private func loadBackups() async {
         do {
-            let backupsDir = try getBackupsDir()
-            
-            let backupDirs: [URL] = try FileManager.default.contentsOfDirectory(
-                at: backupsDir,
-                includingPropertiesForKeys: [.nameKey, .isDirectoryKey, .creationDateKey]
-            )
-                .filter({ (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true })
-                .sorted(by: {
-                    ((try? $0.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? .distantPast) > ((try? $1.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? .distantPast)
-                })
-                        
-            self.backups = backupDirs
+            let records = try await BackupBrowserData.records()
+            try Task.checkCancellation()
+            backups = records
+        } catch is CancellationError {
+            return
         } catch {
+            guard !Task.isCancelled else { return }
             alertToast(error)
         }
     }
     
     private func deleteBackup() {
-        guard let item = backupToBeDeleted, let index = backups.firstIndex(of: item) else {
-            return
-        }
-        do {
-            try FileManager.default.removeItem(at: item)
-            backups.remove(at: index)
-            selectedBackup = nil
-            selectedBackupSize = 0
-            selectedBackupDirs = [:]
-            selectedFile = nil
-            backupToBeDeleted = nil
-            route = .dateList
-        } catch {
-            alertToast(error)
+        guard let item = backupToBeDeleted, deletingBackup == nil else { return }
+        backupToBeDeleted = nil
+        deletingBackup = item
+        Task {
+            defer { deletingBackup = nil }
+            do {
+                let deletion = await BackupWriteQueue.shared.enqueue {
+                    try FileManager.default.removeItem(at: item)
+                }
+                try await deletion.value
+                backups.removeAll { $0.url == item }
+                if selectedBackup?.url == item {
+                    selectedBackup = nil
+                    selectedBackupSize = nil
+                    selectedFile = nil
+                    route = .dateList
+                }
+            } catch {
+                alertToast(error)
+            }
         }
     }
 }
@@ -260,12 +266,6 @@ struct BackupsSettingsView: View {
     @Environment(\.alertToast) private var alertToast
     @State private var backups: [BackupRecord] = []
     @State private var isLoading = true
-
-    private struct BackupRecord: Identifiable, Hashable, Sendable {
-        let url: URL
-        let date: Date
-        var id: URL { url }
-    }
 
     var body: some View {
         NavigationStack {
@@ -283,9 +283,9 @@ struct BackupsSettingsView: View {
     private var backupList: some View {
         List {
             Section {
-                if let latest = backups.first {
+                if let date = backups.first?.date {
                     LabeledContent {
-                        Text(latest.date.formatted(date: .abbreviated, time: .shortened))
+                        Text(date.formatted(date: .abbreviated, time: .shortened))
                     } label: {
                         Text(.localizable(.settingsBackupsIOSLastSuccessful))
                     }
@@ -303,7 +303,7 @@ struct BackupsSettingsView: View {
                 Section {
                     ForEach(backups) { backup in
                         NavigationLink(value: backup) {
-                            Text(backup.date.formatted(date: .abbreviated, time: .shortened))
+                            Text(backup.date?.formatted(date: .abbreviated, time: .shortened) ?? backup.url.lastPathComponent)
                         }
                     }
                 } header: {
@@ -316,22 +316,13 @@ struct BackupsSettingsView: View {
     }
 
     private func loadBackups() async {
-        defer { isLoading = false }
+        defer { if !Task.isCancelled { isLoading = false } }
         do {
-            let loaded = try await Task.detached(priority: .utility) {
-                let keys: Set<URLResourceKey> = [.isDirectoryKey, .contentModificationDateKey]
-                return try FileManager.default.contentsOfDirectory(
-                    at: getBackupsDir(),
-                    includingPropertiesForKeys: Array(keys),
-                    options: .skipsHiddenFiles
-                ).compactMap { url -> BackupRecord? in
-                    let values = try url.resourceValues(forKeys: keys)
-                    guard values.isDirectory == true, let date = values.contentModificationDate else { return nil }
-                    return BackupRecord(url: url, date: date)
-                }.sorted { $0.date > $1.date }
-            }.value
+            let loaded = try await BackupBrowserData.records()
             guard !Task.isCancelled else { return }
             backups = loaded
+        } catch is CancellationError {
+            return
         } catch {
             guard !Task.isCancelled else { return }
             alertToast(error)
@@ -343,7 +334,7 @@ private struct IOSBackupContentsView: View {
     @Environment(\.alertToast) private var alertToast
 
     let backupURL: URL
-    let date: Date
+    let date: Date?
 
     @State private var selectedFile: URL?
     @State private var isPreparingExport = false
@@ -358,11 +349,11 @@ private struct IOSBackupContentsView: View {
 
     var body: some View {
         BackupContentView(backup: backupURL, selectedFile: $selectedFile)
-            .navigationTitle(date.formatted(date: .abbreviated, time: .omitted))
+            .navigationTitle(date?.formatted(date: .abbreviated, time: .omitted) ?? backupURL.lastPathComponent)
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(item: $selectedFile) { url in
                 BackupDrawingPreviewView(url: url)
-                    .navigationTitle(url.deletingPathExtension().lastPathComponent)
+                    .navigationTitle(BackupFolderItem.drawingName(for: url))
                     .navigationBarTitleDisplayMode(.inline)
             }
             .toolbar {

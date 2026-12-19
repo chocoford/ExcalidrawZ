@@ -8,6 +8,17 @@
 import SwiftUI
 
 extension AISettingsView {
+    private var visibleTabs: [SettingsTab] {
+        switch displayedServiceSettings {
+            case .excalidrawZ: SettingsTab.allCases
+            case .off, .byok, .mcp: [.settings, .information]
+        }
+    }
+
+    private var displayedTab: SettingsTab {
+        visibleTabs.contains(selectedTab) ? selectedTab : .settings
+    }
+
     @ViewBuilder
     func settingsTabHeader<Leading: View, Accessory: View>(
         @ViewBuilder leading: () -> Leading,
@@ -19,9 +30,9 @@ extension AISettingsView {
 
             Spacer(minLength: 0)
 
-            if prefs.isAIEnabled {
-                VStack(alignment: .trailing, spacing: 12) {
-                    tabPicker
+            VStack(alignment: .trailing, spacing: 12) {
+                tabPicker
+                if prefs.isAIEnabled {
                     accessory()
                 }
             }
@@ -94,14 +105,14 @@ extension AISettingsView {
 #if os(iOS)
     @ViewBuilder
     var bottomTabBar: some View {
-        ForEach(SettingsTab.allCases) { tab in
+        ForEach(visibleTabs) { tab in
             toolbarTabButton(tab)
         }
     }
 
     @ViewBuilder
     var toolbarTabBar: some View {
-        ForEach(SettingsTab.allCases) { tab in
+        ForEach(visibleTabs) { tab in
             toolbarTabButton(tab)
         }
     }
@@ -115,15 +126,15 @@ extension AISettingsView {
             Label(tab.title, systemSymbol: tab.iconSymbol)
         }
         .labelStyle(.iconOnly)
-        .foregroundStyle(selectedTab == tab ? Color.accentColor : Color.primary)
-        .tint(selectedTab == tab ? Color.accentColor : Color.primary)
+        .foregroundStyle(displayedTab == tab ? Color.accentColor : Color.primary)
+        .tint(displayedTab == tab ? Color.accentColor : Color.primary)
         .help(tab.title)
     }
 #endif
 
     @ViewBuilder
     var tabPicker: some View {
-        SwiftUI.Group {
+        if !visibleTabs.isEmpty {
             if #available(macOS 26.0, iOS 26.0, *) {
                 GlassEffectContainer(spacing: 8) {
                     tabButtons
@@ -137,7 +148,7 @@ extension AISettingsView {
     @ViewBuilder
     var tabButtons: some View {
         HStack(spacing: 2) {
-            ForEach(SettingsTab.allCases) { tab in
+            ForEach(visibleTabs) { tab in
                 Button {
                     withAnimation(.easeInOut(duration: 0.18)) {
                         selectedTab = tab
@@ -149,11 +160,11 @@ extension AISettingsView {
                     }
                     .frame(width: 72, height: 26)
                     .foregroundStyle(
-                        selectedTab == tab ? Color.primary : Color.secondary
+                        displayedTab == tab ? Color.primary : Color.secondary
                     )
                     .background {
                         Capsule()
-                            .fill(selectedTab == tab ? Color.accentColor.opacity(0.16) : Color.clear)
+                            .fill(displayedTab == tab ? Color.accentColor.opacity(0.16) : Color.clear)
                     }
                     .contentShape(Capsule())
                 }
@@ -170,21 +181,7 @@ extension AISettingsView {
 
     @ViewBuilder
     var selectedTabContent: some View {
-        if !prefs.isAIEnabled {
-            if selectedTab == .settings,
-               preferredSettingsSection == .mcp {
-                mcpSettingsSection
-            } else {
-                informationSection
-            }
-        } else {
-            selectedEnabledTabContent
-        }
-    }
-
-    @ViewBuilder
-    var selectedEnabledTabContent: some View {
-        switch selectedTab {
+        switch displayedTab {
             case .usage:
                 Section {
                     if AIChatAvailability.usesDirectInference {
@@ -211,32 +208,45 @@ extension AISettingsView {
 
     @ViewBuilder
     var settingsSections: some View {
-        defaultModelSettingsSection
-        mcpSettingsSection
-        aiAccountSettingsSection
-    }
-
-    @ViewBuilder
-    var defaultModelSettingsSection: some View {
         Section {
             aiServiceModePicker
-            if inferenceBilling.usesBYOK {
-                if AIChatAvailability.supportsManagedInference { byokIntegrationModeRow }
-                byokConnectionsRow
-                basicWebSearchRow
-            } else if AIChatAvailability.supportsManagedInference {
-                defaultModelPicker
+
+            switch displayedServiceSettings {
+                case .excalidrawZ:
+                    defaultModelPicker
+                case .byok:
+                    if AIChatAvailability.supportsManagedInference { byokIntegrationModeRow }
+                    byokConnectionsRow
+                    basicWebSearchRow
+                case .off, .mcp:
+                    EmptyView()
             }
         } header: {
             settingsHeader
                 .textCase(nil)
         } footer: {
-            aiServiceSettingsFooter
-            if inferenceBilling.usesBYOK {
-                byokConnectionsFooter
-            } else if AIChatAvailability.supportsManagedInference {
-                platformModelStatusFooter
+            if displayedServiceSettings != .mcp {
+                aiServiceSettingsFooter
             }
+            switch displayedServiceSettings {
+                case .excalidrawZ:
+                    platformModelStatusFooter
+                case .byok:
+                    byokConnectionsFooter
+                case .off, .mcp:
+                    EmptyView()
+            }
+        }
+
+        switch displayedServiceSettings {
+            case .excalidrawZ:
+                aiAccountSettingsSection
+            case .byok where inferenceBilling.integrationMode == .optimized:
+                aiAccountSettingsSection
+            case .mcp:
+                MCPSettingsSection()
+            case .off, .byok:
+                EmptyView()
         }
     }
 
@@ -257,11 +267,6 @@ extension AISettingsView {
         } header: {
             informationHeader
                 .textCase(nil)
-        } footer: {
-            if !prefs.isAIEnabled {
-                Text(localizable: .settingsAIEnableFeatureHelp)
-                aiServiceSettingsFooter
-            }
         }
     }
 }

@@ -48,8 +48,8 @@ struct BackupsPlaceholderView: View {
 }
 
 struct BackupHomeView: View {
-    let backup: URL
-    let selectedBackupSize: Int
+    let date: Date?
+    let selectedBackupSize: Int?
     let isExporting: Bool
     var onExport: (String) -> Void
     var onRevealInFinder: () -> Void
@@ -58,7 +58,7 @@ struct BackupHomeView: View {
     private var title: String {
         String(
             localizable: .backupName(
-                (try? backup.resourceValues(forKeys: [.creationDateKey]).creationDate?.formatted()) ?? String(localizable: .generalUnknown)
+                date?.formatted() ?? String(localizable: .generalUnknown)
             )
         )
     }
@@ -83,7 +83,7 @@ struct BackupHomeView: View {
                 BackupSummaryPill(
                     systemSymbol: .internaldrive,
                     title: backupTotalSizeTitle,
-                    value: selectedBackupSize.formatted(.byteCount(style: .file))
+                    value: selectedBackupSize?.formatted(.byteCount(style: .file)) ?? "—"
                 )
 
                 BackupSummaryPill(

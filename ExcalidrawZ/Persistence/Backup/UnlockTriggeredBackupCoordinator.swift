@@ -1,142 +1,45 @@
-//
-//  UnlockTriggeredBackupCoordinator.swift
-//  ExcalidrawZ
-//
-//  Created by Codex on 2026/05/31.
-//
-
 import Foundation
 import Logging
-import CoreData
+import UniformTypeIdentifiers
 
-#if canImport(AppKit)
 actor UnlockTriggeredBackupCoordinator {
     static let shared = UnlockTriggeredBackupCoordinator()
 
-    private static let logger = Logger(label: "UnlockTriggeredBackupCoordinator")
-    private static let backupDelay: Duration = .seconds(2)
+    private let logger = Logger(label: "UnlockTriggeredBackupCoordinator")
+    private var pendingRecoveryKeys: [RecoveryKey] = []
 
-    func noteLockedContentUnlocked(fileID: String) {
-        let day = Self.dayIdentifier(for: Date())
-        Task(priority: .utility) { [day, fileID] in
+    func schedule(authorizedBy recoveryKey: RecoveryKey) async {
+        guard !pendingRecoveryKeys.contains(recoveryKey) else { return }
+        pendingRecoveryKeys.append(recoveryKey)
+        let day = backupDateFormatter().string(from: .now)
+        let write = await BackupWriteQueue.shared.enqueue {
+            let snapshot = try getBackupsDir().appendingPathComponent(day, conformingTo: .directory)
+            let context = PersistenceController.shared.newTaskContext()
+            let groups = try await cloudBackupGroups(context: context)
+            var progress = try BackupSnapshotProgress.load(from: snapshot)
+            progress?.discardMissingUnlockedDrawings(in: snapshot)
+            let drawings = protectedCloudBackupDrawings(in: groups, excluding: progress?.unlockedFilePaths ?? [:])
+            return try await backupProtectedCloudFiles(
+                in: snapshot,
+                context: context,
+                drawings: drawings,
+                replacingExisting: false
+            ) { encryptedContent, fileID in
+                try decryptProtectedBackupFile(encryptedContent, fileID: fileID, using: recoveryKey)
+            }
+        }
+        Task {
+            defer { pendingRecoveryKeys.removeAll { $0 == recoveryKey } }
             do {
-                try await Task.sleep(for: Self.backupDelay)
-                let context = PersistenceController.shared.container.newBackgroundContext()
-                let alreadyBackedUp = try await Self.backupContainsFile(
-                    fileID: fileID,
-                    day: day,
-                    context: context
-                )
-                guard !alreadyBackedUp else {
-                    return
-                }
-
-                let didBackup = try await backupFiles(context: context, reason: .unlockedContent)
-                if didBackup {
-                    Self.logger.info("Unlock-triggered backup completed for \(day)")
-                }
+#if os(iOS)
+                if try await write.value { await IOSBackupCoordinator.shared.didWriteBackup() }
+#else
+                _ = try await write.value
+#endif
             } catch is CancellationError {
             } catch {
-                Self.logger.error("Unlock-triggered backup failed: \(error.localizedDescription)")
+                logger.warning("Unlock-triggered backup failed: \(error)")
             }
         }
-    }
-
-    private static func backupContainsFile(
-        fileID: String,
-        day: String,
-        context: NSManagedObjectContext
-    ) async throws -> Bool {
-        guard let backupLocation = try await backupLocation(for: fileID, day: day, context: context) else {
-            return false
-        }
-
-        guard let fileURLs = try? FileManager.default.contentsOfDirectory(
-            at: backupLocation.groupURL,
-            includingPropertiesForKeys: nil,
-            options: .skipsHiddenFiles
-        ) else {
-            return false
-        }
-
-        return fileURLs.contains { url in
-            guard url.pathExtension == "excalidraw" else { return false }
-            return backupFilename(
-                url.deletingPathExtension().lastPathComponent,
-                matches: backupLocation.fileName
-            )
-        }
-    }
-
-    private static func backupLocation(
-        for fileID: String,
-        day: String,
-        context: NSManagedObjectContext
-    ) async throws -> (groupURL: URL, fileName: String)? {
-        guard let fileUUID = UUID(uuidString: fileID) else {
-            return nil
-        }
-
-        let fallbackFileName = String(localizable: .newFileNamePlaceholder)
-        let fileInfo: (groupPath: [String], fileName: String)? = try await context.perform {
-            let fetchRequest = NSFetchRequest<File>(entityName: "File")
-            fetchRequest.fetchLimit = 1
-            fetchRequest.predicate = NSPredicate(format: "id == %@", fileUUID as CVarArg)
-
-            guard let file = try context.fetch(fetchRequest).first,
-                  let group = file.group else {
-                return nil
-            }
-
-            var groups: [Group] = []
-            var currentGroup: Group? = group
-            while let group = currentGroup {
-                groups.insert(group, at: 0)
-                currentGroup = group.parent
-            }
-
-            return (
-                groupPath: groups.map { $0.name ?? "Untitled" },
-                fileName: file.name ?? fallbackFileName
-            )
-        }
-
-        guard let fileInfo else {
-            return nil
-        }
-
-        var groupURL = try getBackupsDir()
-            .appendingPathComponent(day, conformingTo: .directory)
-            .appendingPathComponent("Cloud", conformingTo: .directory)
-        for component in fileInfo.groupPath {
-            groupURL = groupURL.appendingPathComponent(component, conformingTo: .directory)
-        }
-        return (groupURL, fileInfo.fileName)
-    }
-
-    private static func backupFilename(_ filename: String, matches fileName: String) -> Bool {
-        if filename == fileName {
-            return true
-        }
-
-        guard filename.hasPrefix("\(fileName) ("),
-              filename.hasSuffix(")") else {
-            return false
-        }
-
-        let suffixStart = filename.index(filename.startIndex, offsetBy: fileName.count + 2)
-        let suffix = filename[suffixStart..<filename.index(before: filename.endIndex)]
-        return Int(suffix) != nil
-    }
-
-    private static func dayIdentifier(for date: Date) -> String {
-        let components = Calendar.current.dateComponents([.year, .month, .day], from: date)
-        return String(
-            format: "%04d-%02d-%02d",
-            components.year ?? 0,
-            components.month ?? 0,
-            components.day ?? 0
-        )
     }
 }
-#endif

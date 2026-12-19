@@ -74,6 +74,26 @@ struct GeneralSettingsView: View {
             }
         }
 
+        Section {
+            Toggle(
+                .localizable(.settingsGeneralShowMyFiles),
+                isOn: Binding {
+                    showMyFilesInSidebar
+                } set: {
+                    AppPreference.setShowsMyFiles($0)
+                }
+            )
+        } footer: {
+            Text(localizable: .settingsGeneralShowMyFilesHint)
+        }
+
+        // Folder structure UI
+        Section {
+            folderStructureStyleSettingCell()
+        } footer: {
+            folderStructurePreviewFooter()
+        }
+
 #if os(macOS)
         Section {
             KeyboardShortcuts.Recorder(for: .toggleScreenAnnotation) {
@@ -96,26 +116,6 @@ struct GeneralSettingsView: View {
             Text(localizable: .settingsKeyboardShortcutsTitle)
         }
 #endif
-        
-        Section {
-            Toggle(
-                .localizable(.settingsGeneralShowMyFiles),
-                isOn: Binding {
-                    showMyFilesInSidebar
-                } set: {
-                    AppPreference.setShowsMyFiles($0)
-                }
-            )
-        } footer: {
-            Text(localizable: .settingsGeneralShowMyFilesHint)
-        }
-
-        // Folder structure UI
-        Section {
-            folderStructureStyleSettingCell()
-        } footer: {
-            folderStructurePreviewFooter()
-        }
 
 #if DEBUG
         Section {
@@ -234,7 +234,6 @@ struct GeneralSettingsView: View {
         if usesCompactLayout {
             VStack(alignment: .leading, spacing: 10) {
                 Text(title)
-                    .fontWeight(.medium)
                 appearancePicker(selection: selection)
             }
             .padding(.vertical, 2)
@@ -268,7 +267,6 @@ struct GeneralSettingsView: View {
         if usesCompactLayout {
             VStack(alignment: .leading, spacing: 10) {
                 Text(.localizable(.settingsFolderStructureStyleTitle))
-                    .fontWeight(.medium)
                 folderStructureStylePicker()
             }
             .padding(.vertical, 2)
@@ -422,7 +420,6 @@ struct GeneralSettingsView: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(title)
-                    .fontWeight(.medium)
                 Spacer()
                 trailing()
             }

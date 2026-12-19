@@ -161,10 +161,10 @@ extension PromptInputView {
             }
         }
         if let conversation, conversation.directConnection != nil {
-            let model = try inferenceBilling.modelForRoute(connectionID: target.connectionID, modelID: id)
+            let model = try inferenceBilling.modelForRoute(connectionID: target.connectionID, modelID: id, integrationMode: target.integrationMode)
             try await AIChatInferenceSessions.shared.updateDirectModel(model, in: conversation, state: llmState)
         } else if let conversation, let binding = conversation.schemeConnection {
-            let model = try inferenceBilling.modelForRoute(connectionID: target.connectionID, modelID: id)
+            let model = try inferenceBilling.modelForRoute(connectionID: target.connectionID, modelID: id, integrationMode: target.integrationMode)
             if target.integrationMode == .basic {
                 try await inferenceSessions.migrateTransport(
                     for: conversation.id, to: .byok(.basic, selectedModel: (target.connectionID, model))

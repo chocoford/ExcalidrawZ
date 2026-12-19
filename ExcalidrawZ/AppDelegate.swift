@@ -43,6 +43,7 @@ final class ApplicationTerminationPresentationCoordinator {
 
     private(set) var targetWindowNumber: Int?
     private(set) var stage: ApplicationTerminationStage = .screenAnnotationSaves
+    private(set) var backupProgress: Double?
 
     private var cancelAction: (() -> Void)?
     private var forceQuitAction: (() -> Void)?
@@ -51,6 +52,11 @@ final class ApplicationTerminationPresentationCoordinator {
 
     func update(stage: ApplicationTerminationStage) {
         self.stage = stage
+        backupProgress = nil
+    }
+
+    func update(backupProgress: Double) {
+        self.backupProgress = backupProgress
     }
 
     func present(
@@ -65,6 +71,7 @@ final class ApplicationTerminationPresentationCoordinator {
 
     func dismiss() {
         targetWindowNumber = nil
+        backupProgress = nil
         cancelAction = nil
         forceQuitAction = nil
     }
@@ -194,7 +201,38 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         PersistenceController.shared.save()
         guard !Task.isCancelled else { return }
         updateTerminationStage(.backup)
-        await backupFilesBeforeTermination()
+        do {
+            try await backupBeforeTermination()
+        } catch is CancellationError {
+        } catch {
+            logger.warning("Backup before app termination failed: \(error)")
+        }
+    }
+
+    @MainActor
+    private func backupBeforeTermination() async throws {
+        let (updates, continuation) = AsyncStream<Double>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        let displayTask = Task { @MainActor in
+            for await progress in updates {
+                guard !Task.isCancelled else { return }
+                ApplicationTerminationPresentationCoordinator.shared.update(backupProgress: progress)
+            }
+        }
+        defer {
+            displayTask.cancel()
+            continuation.finish()
+        }
+        _ = try await withTaskCancellationHandler {
+            try await BackupCoordinator.backupDay(
+                context: PersistenceController.shared.newTaskContext(),
+                date: .now,
+                refreshUnlocked: true,
+                reportProgress: { continuation.yield($0) }
+            )
+        } onCancel: {
+            displayTask.cancel()
+            continuation.finish()
+        }
     }
 
     @MainActor
@@ -203,15 +241,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         ApplicationTerminationPresentationCoordinator.shared.update(stage: stage)
     }
 
-    @MainActor
-    private func backupFilesBeforeTermination() async {
-        do {
-            try await backupFiles(context: PersistenceController.shared.container.viewContext)
-        } catch {
-            logger.error("Backup before app termination failed: \(error)")
-        }
-    }
-    
     func applicationDidFinishLaunching(_ notification: Notification) {
         // disable auto capitalization
         UserDefaults.standard.set(false, forKey: "NSAutomaticCapitalizationEnabled")

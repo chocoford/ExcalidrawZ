@@ -8,100 +8,82 @@
 import SwiftUI
 import SwiftyAlert
 
-private struct BackupSummary: Sendable {
-    let rootFolders: [URL]
-    let totalSize: Int
-}
-
 struct BackupContentView: View {
-    @Environment(\.alertToast) var alertToast
+    @Environment(\.alertToast) private var alertToast
 
-    var backup: URL
+    let backup: URL
     @Binding var selectedFile: URL?
-    private let selectedBackupSize: Binding<Int>?
-    
-    init(
-        backup: URL,
-        selectedFile: Binding<URL?>,
-        selectedBackupSize: Binding<Int>? = nil
-    ) {
-        self.backup = backup
-        self._selectedFile = selectedFile
-        self.selectedBackupSize = selectedBackupSize
-    }
-    
-    @State private var backupRootFolders: [URL] = []
-    // @State private var selectedBackupDirs: [String : [URL]] = [:]
-    
+
+    @State private var tree = BackupFolderTree()
+    @State private var loadedBackup: URL?
+    @State private var isLoading = true
+
     var body: some View {
-        HStack(spacing: 0) {
-            ScrollView {
-                VStack(spacing: 0) {
-                    ForEach(backupRootFolders, id: \.self) { folder in
-                        BackupFoldersView(selection: $selectedFile, folder: folder)
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                if isLoading {
+                    ProgressView().controlSize(.small)
+                        .frame(maxWidth: .infinity)
+                        .padding(12)
+                }
+                ForEach(tree.rows) { row in
+                    let isExpanded = tree.expandedFolders.contains(row.id)
+                    let needsChildren = tree.needsChildren(for: row.id)
+                    BackupFolderRow(
+                        row: row, isExpanded: isExpanded, isLoading: needsChildren,
+                        isSelected: selectedFile == row.id
+                    ) {
+                        if row.item.isDirectory {
+                            tree.setExpanded(!isExpanded, for: row.id)
+                        } else {
+                            selectedFile = row.id
+                        }
+                    }
+                    .task(id: needsChildren) {
+                        if needsChildren { await loadChildren(of: row.id) }
                     }
                 }
-                .padding(.horizontal)
-                .frame(minHeight: 400, alignment: .top)
-                .background {
-                    Color.clear
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            selectedFile = nil
-                        }
-                }
+            }
+            .padding(.horizontal, 8)
+            .frame(minHeight: 400, alignment: .top)
+            .background {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture { selectedFile = nil }
             }
         }
         .task(id: backup) {
-            await loadSelectedBackup()
+            await loadRoot()
         }
     }
-    
-    @MainActor
-    private func loadSelectedBackup() async {
+
+    private func loadRoot() async {
+        guard loadedBackup != backup else { return }
+        tree = BackupFolderTree()
+        isLoading = true
         do {
-            let backupURL = backup
-            let includesSize = selectedBackupSize != nil
-            let summary = try await Task.detached(priority: .utility) {
-                try Self.loadBackupSummary(from: backupURL, includesSize: includesSize)
-            }.value
-            guard !Task.isCancelled else {
-                return
-            }
-            self.backupRootFolders = summary.rootFolders
-            selectedBackupSize?.wrappedValue = summary.totalSize
+            let items = try await BackupBrowserData.contents(of: backup)
+            try Task.checkCancellation()
+            tree = BackupFolderTree(roots: items)
+            loadedBackup = backup
+        } catch is CancellationError {
+            return
         } catch {
+            guard !Task.isCancelled else { return }
+            alertToast(error)
+        }
+        isLoading = false
+    }
+
+    private func loadChildren(of folder: URL) async {
+        do {
+            let items = try await BackupBrowserData.contents(of: folder)
+            guard !Task.isCancelled, tree.needsChildren(for: folder) else { return }
+            tree.load(items, for: folder)
+        } catch {
+            guard !Task.isCancelled, tree.needsChildren(for: folder) else { return }
+            tree.setExpanded(false, for: folder)
             alertToast(error)
         }
     }
-
-    private nonisolated static func loadBackupSummary(
-        from backup: URL,
-        includesSize: Bool
-    ) throws -> BackupSummary {
-        let groups = try FileManager.default.contentsOfDirectory(
-            at: backup,
-            includingPropertiesForKeys: [.nameKey, .isDirectoryKey],
-            options: .skipsHiddenFiles
-        )
-        .filter { url in
-            (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
-        }
-
-        var totalSize = 0
-        guard includesSize, let enumerator = FileManager.default.enumerator(
-            at: backup,
-            includingPropertiesForKeys: [.nameKey, .isDirectoryKey, .fileSizeKey],
-            options: [.skipsHiddenFiles]
-        ) else {
-            return BackupSummary(rootFolders: groups, totalSize: totalSize)
-        }
-
-        for case let url as URL in enumerator where url.pathExtension == "excalidraw" {
-            totalSize += ((try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize) ?? 0
-        }
-
-        return BackupSummary(rootFolders: groups, totalSize: totalSize)
-    }
-
 }

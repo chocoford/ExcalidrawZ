@@ -214,7 +214,7 @@ struct LocalFilesProvider<Content: View>: View {
                 updateFlags = Dictionary(listed.map { ($0, Date()) }, uniquingKeysWith: { first, _ in first })
             } catch let pending as LinkedFolderScanner.PendingDownload {
                 guard !Task.isCancelled, loadGeneration == generation else { return }
-                LocalFolderDownloadState.shared.notePending(pending.status, for: folderID)
+                await LocalFolderDownloadState.shared.notePending(pending.status, for: folderID)
             } catch {
                 guard !Task.isCancelled, loadGeneration == generation else { return }
                 alertToast(error)

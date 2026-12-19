@@ -111,6 +111,7 @@ struct ContentView: View {
             .sheet(isPresented: applicationTerminationSheetBinding) {
                 ApplicationTerminationSheet(
                     stage: applicationTerminationPresentation.stage,
+                    backupProgress: applicationTerminationPresentation.backupProgress,
                     cancelAction: {
                         applicationTerminationPresentation.cancelTermination()
                     },
@@ -307,6 +308,7 @@ struct ContentView: View {
 #if os(macOS)
 private struct ApplicationTerminationSheet: View {
     let stage: ApplicationTerminationStage
+    let backupProgress: Double?
     let cancelAction: () -> Void
     let forceQuitAction: () -> Void
 
@@ -314,9 +316,6 @@ private struct ApplicationTerminationSheet: View {
 
     var body: some View {
         VStack(spacing: 20) {
-            ProgressView()
-                .controlSize(.small)
-
             VStack(spacing: 6) {
                 Text(.localizable(.applicationTerminationTitle))
                     .font(.headline)
@@ -326,6 +325,8 @@ private struct ApplicationTerminationSheet: View {
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }
+
+            progressIndicator
 
             HStack {
                 Spacer()
@@ -362,6 +363,20 @@ private struct ApplicationTerminationSheet: View {
                 guard !Task.isCancelled else { return }
                 forceQuitDelayRemaining -= 1
             }
+        }
+    }
+
+    @ViewBuilder
+    private var progressIndicator: some View {
+        if let backupProgress {
+            ProgressView(value: backupProgress)
+                .progressViewStyle(.linear)
+        } else if case .backup = stage {
+            ProgressView()
+                .progressViewStyle(.linear)
+        } else {
+            ProgressView()
+                .controlSize(.small)
         }
     }
 

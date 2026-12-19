@@ -48,21 +48,18 @@ extension LocalFolder {
     var bookmarkCreationOptions: URL.BookmarkCreationOptions { [] }
 #endif
     
-    var scopedURL: URL? {
-        get throws {
-            try resolvedBookmark()?.url
-        }
-    }
-
-    private func resolvedBookmark() throws -> (url: URL, isStale: Bool)? {
+    private func resolvedBookmark(
+        options: URL.BookmarkResolutionOptions? = nil
+    ) throws -> (url: URL, isStale: Bool)? {
         guard let bookmarkData else { return nil }
         var isStale = false
         let url = try URL(
             resolvingBookmarkData: bookmarkData,
-            options: bookmarkResolutionOptions,
+            options: options ?? bookmarkResolutionOptions,
             bookmarkDataIsStale: &isStale
         )
-        return (url.standardizedFileURL, isStale)
+        // Balance the security scope on the URL returned by bookmark resolution.
+        return (url, isStale)
     }
     
     public convenience init(url: URL, context: NSManagedObjectContext) throws {
@@ -94,50 +91,45 @@ extension LocalFolder {
         defer { resolved.url.stopAccessingSecurityScopedResource() }
 
         let oldURL = (url ?? filePath.map { URL(fileURLWithPath: $0) })?.standardizedFileURL
-        let locationChanged = oldURL != resolved.url
+        let newURL = resolved.url.standardizedFileURL
+        let locationChanged = oldURL != newURL
         guard locationChanged || resolved.isStale else { return nil }
         if LinkedFolderScanner.pendingDownload(at: resolved.url) != nil { return nil }
+        let renewedBookmark = try resolved.url.bookmarkData(
+            options: bookmarkCreationOptions,
+            includingResourceValuesForKeys: [.nameKey],
+            relativeTo: nil
+        )
 
         let change = try context.performAndWait { () throws -> ResolvedLocationChange? in
             let previousURL = (self.url ?? self.filePath.map { URL(fileURLWithPath: $0) })?
                 .standardizedFileURL
 
-            if let previousURL, previousURL != resolved.url {
+            if let previousURL, previousURL != newURL {
                 try self.rebasePersistedURLs(
                     from: previousURL,
-                    to: resolved.url,
+                    to: newURL,
                     context: context
                 )
             } else {
-                self.url = resolved.url
-                self.filePath = resolved.url.filePath
+                self.url = newURL
+                self.filePath = newURL.filePath
             }
 
-            self.bookmarkData = try resolved.url.bookmarkData(
-                options: self.bookmarkCreationOptions,
-                includingResourceValuesForKeys: [.nameKey],
-                relativeTo: nil
-            )
+            self.bookmarkData = renewedBookmark
 
             if context.hasChanges {
                 try context.save()
             }
 
-            guard let previousURL, previousURL != resolved.url else { return nil }
-            return ResolvedLocationChange(oldURL: previousURL, newURL: resolved.url)
+            guard let previousURL, previousURL != newURL else { return nil }
+            return ResolvedLocationChange(oldURL: previousURL, newURL: newURL)
         }
 
         if let change {
             let folderID = objectID
             DispatchQueue.main.async {
-                // Session IDs are UI-owned; filesystem reconciliation now runs
-                // on a background context and must not mutate this map there.
-                let existingMappings = ExcalidrawFile.localFileURLIDMapping
-                for (sourceURL, fileID) in existingMappings {
-                    guard let destinationURL = sourceURL.rebased(from: change.oldURL, to: change.newURL) else { continue }
-                    ExcalidrawFile.localFileURLIDMapping[sourceURL] = nil
-                    ExcalidrawFile.localFileURLIDMapping[destinationURL] = fileID
-                }
+                ExcalidrawFile.rebaseLocalFileIDs(from: change.oldURL, to: change.newURL)
                 NotificationCenter.default.post(
                     name: .localFolderResolvedLocationDidChange,
                     object: folderID,
@@ -255,23 +247,16 @@ extension LocalFolder {
         return folder
     }
 
-    func resolvedAccessURLs() throws -> (target: URL, scope: URL) {
+    func resolvedAccessURLs(
+        options: URL.BookmarkResolutionOptions? = nil
+    ) throws -> (target: URL, scope: URL) {
         let root = securityScopeRoot
-        guard let scopeURL = try root.scopedURL else {
+        let isRoot = objectID == root.objectID
+        let childURL = isRoot ? nil : url ?? filePath.map { URL(fileURLWithPath: $0) }
+        guard isRoot || childURL != nil, let scopeURL = try root.resolvedBookmark(options: options)?.url else {
             throw InvalidScopedURLError()
         }
-
-        let targetURL: URL
-        if objectID == root.objectID {
-            targetURL = scopeURL
-        } else if let url {
-            targetURL = url
-        } else if let filePath {
-            targetURL = URL(fileURLWithPath: filePath)
-        } else {
-            throw InvalidScopedURLError()
-        }
-        return (targetURL, scopeURL)
+        return (childURL ?? scopeURL, scopeURL)
     }
 
     @discardableResult
@@ -422,59 +407,63 @@ extension LocalFolder {
                 if recursively { return }
                 throw pending
             }
+#if os(iOS)
+            if !Self.isFolderReadDenied(error) { throw error }
+#else
             throw error
+#endif
         }
-        try withDirectoryAccess { url in
+        do {
             // Keep only directories rather than retaining a URL for every build output.
-            let contents: [URL]
-            do {
-                contents = try LinkedFolderScanner.immediateDirectories(at: url) {
+            try withDirectoryAccess { url in
+                try LinkedFolderScanner.immediateDirectories(at: url) {
                     cancellation?.isCancelled == true || Task.isCancelled
                 }
-            } catch is LinkedFolderScanner.PendingDownload where recursively {
-                // Keep the cached children of a cloud-only subfolder.
-                return
+            } apply: { contents in
+                if cancellation?.isCancelled == true { throw CancellationError() }
+                try self.updateChildren(contents, context: context, recursively: recursively, cancellation: cancellation)
+            }
+        } catch is LinkedFolderScanner.PendingDownload where recursively {
+            // Keep the cached children of a cloud-only subfolder.
+        }
+    }
+
+    private func updateChildren(
+        _ contents: [URL],
+        context: NSManagedObjectContext,
+        recursively: Bool,
+        cancellation: LinkedFolderScanCancellation?
+    ) throws {
+        try context.performAndWait {
+            let fetchRequest = NSFetchRequest<LocalFolder>(entityName: "LocalFolder")
+            fetchRequest.predicate = NSPredicate(format: "parent = %@", self)
+            let existingChildren = try context.fetch(fetchRequest)
+            let existingURLs = Set(existingChildren.compactMap { $0.url?.standardizedFileURL })
+            let currentURLs = Set(contents.map(\.standardizedFileURL))
+            let missingChildren = existingChildren.filter { child in
+                guard let url = child.url else { return true }
+                return !currentURLs.contains(url.standardizedFileURL)
+            }
+
+            for url in contents where !existingURLs.contains(url.standardizedFileURL) {
+                if cancellation?.isCancelled == true { throw CancellationError() }
+                let child = try Self.localFolder(for: url, parent: self, context: context)
+                self.addToChildren(child)
+            }
+
+            for folder in missingChildren {
+                try deleteLocalFolder(folder, context: context)
             }
             if cancellation?.isCancelled == true { throw CancellationError() }
-            try context.performAndWait {
-                let fetchRequest = NSFetchRequest<LocalFolder>(entityName: "LocalFolder")
-                fetchRequest.predicate = NSPredicate(format: "parent = %@", self)
-                let childeren = try context.fetch(fetchRequest)
-                /// Children folders that should be deleted
-                var missingChidren = childeren
-                let existingByURL = Dictionary(childeren.compactMap { child in
-                    child.url.map { ($0.standardizedFileURL, child) }
-                }, uniquingKeysWith: { first, _ in first })
-                let currentURLs = Set(contents.map(\.standardizedFileURL))
-                missingChidren.removeAll { child in
-                    child.url.map { currentURLs.contains($0.standardizedFileURL) } == true
+
+            if recursively {
+                for case let subfolder as LocalFolder in self.children?.allObjects ?? [] {
+                    try Task.checkCancellation()
+                    try subfolder.refreshChildren(context: context, recursively: true, cancellation: cancellation)
                 }
-                for url in contents {
-                    if cancellation?.isCancelled == true { throw CancellationError() }
-                    if existingByURL[url.standardizedFileURL] != nil {
-                        continue
-                    }
-                    /// Otherwise, create/reuse a LocalFolder instance and add it to children
-                    let child = try Self.localFolder(for: url, parent: self, context: context)
-                    self.addToChildren(child)
-                }
-                
-                /// remove missing children folders
-                for folder in missingChidren {
-                    // also delete all children of this folder
-                    try deleteLocalFolder(folder, context: context)
-                }
-                if cancellation?.isCancelled == true { throw CancellationError() }
-                
-                if recursively {
-                    for case let subfolder as LocalFolder in self.children?.allObjects ?? [] {
-                        try Task.checkCancellation()
-                        try subfolder.refreshChildren(context: context, recursively: true, cancellation: cancellation)
-                    }
-                }
-                
-                if context.hasChanges { try context.save() }
             }
+
+            if context.hasChanges { try context.save() }
         }
     }
     
@@ -525,9 +514,57 @@ extension LocalFolder {
         return LinkedFolderScanner.pendingDownload(at: url)
     }
 
-    func withDirectoryAccess<T>(_ action: (URL) throws -> T) throws -> T {
+    func withDirectoryAccess<T>(_ read: (URL) throws -> T) throws -> T {
+        try withDirectoryAccess(read, apply: { $0 })
+    }
+
+    func withDirectoryAccess<T, R>(
+        options: NSFileCoordinator.ReadingOptions = .withoutChanges,
+        _ read: (URL) throws -> T,
+        apply: (T) throws -> R
+    ) throws -> R {
+#if os(iOS)
+        func recover(from error: Error, currentURL: URL? = nil) throws -> R {
+            try Task.checkCancellation()
+            // Reopen the existing grant explicitly when implicit access failed.
+            if let reopened = try? resolvedAccessURLs(options: [.withoutImplicitStartAccessing]),
+               reopened.scope.startAccessingSecurityScopedResource() {
+                defer { reopened.scope.stopAccessingSecurityScopedResource() }
+                let contents: T
+                do {
+                    contents = try read(reopened.target)
+                } catch where Self.isFolderReadDenied(error) {
+                    contents = try Self.coordinatedDirectoryRead(at: reopened.target, options: options, read: read)
+                }
+                return try apply(contents)
+            }
+            guard let currentURL else { throw error }
+            return try apply(Self.coordinatedDirectoryRead(at: currentURL, options: options, read: read))
+        }
+#endif
+
         do {
-            return try withSecurityScopedURL(actions: action)
+#if os(iOS)
+            let urls: (target: URL, scope: URL)
+            do {
+                urls = try resolvedAccessURLs()
+            } catch where Self.isFolderReadDenied(error) {
+                return try recover(from: error)
+            }
+            defer { urls.scope.stopAccessingSecurityScopedResource() }
+
+            let contents: T
+            do {
+                contents = try read(urls.target)
+            } catch where Self.isFolderReadDenied(error) {
+                return try recover(from: error, currentURL: urls.target)
+            }
+            return try apply(contents)
+#else
+            return try withSecurityScopedURL { url in
+                try apply(read(url))
+            }
+#endif
         } catch is CancellationError {
             throw CancellationError()
         } catch let pending as LinkedFolderScanner.PendingDownload {
@@ -537,6 +574,38 @@ extension LocalFolder {
             throw error
         }
     }
+
+#if os(iOS)
+    private static func isFolderReadDenied(_ error: Error) -> Bool {
+        let failure = error as NSError
+        switch failure.domain {
+            case NSCocoaErrorDomain:
+                return failure.code == CocoaError.fileReadNoPermission.rawValue
+            case NSPOSIXErrorDomain:
+                return failure.code == Int(POSIXErrorCode.EPERM.rawValue) || failure.code == Int(POSIXErrorCode.EACCES.rawValue)
+            default:
+                return false
+        }
+    }
+
+    private static func coordinatedDirectoryRead<T>(
+        at url: URL,
+        options: NSFileCoordinator.ReadingOptions,
+        read: (URL) throws -> T
+    ) throws -> T {
+        if !options.contains(.immediatelyAvailableMetadataOnly) {
+            try LinkedFolderScanner.checkForPendingDownload(at: url)
+        }
+        var coordinationError: NSError?
+        var result: Result<T, Error>?
+        NSFileCoordinator().coordinate(readingItemAt: url, options: options, error: &coordinationError) { coordinatedURL in
+            result = Result { try read(coordinatedURL) }
+        }
+        if let result { return try result.get() }
+        if let coordinationError { throw coordinationError }
+        throw CocoaError(.fileReadUnknown)
+    }
+#endif
 
     /// Check if folder path exists and is accessible
     /// - Returns: Result with success or error with localized description

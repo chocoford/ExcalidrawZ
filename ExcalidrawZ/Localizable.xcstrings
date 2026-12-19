@@ -802,109 +802,109 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "URL"
+            "value": "Base URL"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "URL"
+            "value": "基础 URL"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "URL"
+            "value": "基礎 URL"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "URL"
+            "value": "URL base"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "URL"
+            "value": "URL de base"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "URL"
+            "value": "Basis-URL"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "URL"
+            "value": "ベースURL"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "URL"
+            "value": "기본 URL"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "URL"
+            "value": "URL di base"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "URL"
+            "value": "Базовый URL"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "الرابط"
+            "value": "عنوان URL الأساسي"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "यूआरएल"
+            "value": "बेस URL"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "URL"
+            "value": "Temel URL"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "URL"
+            "value": "URL cơ sở"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "URL"
+            "value": "URL พื้นฐาน"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "URL"
+            "value": "Basis-URL"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "URL"
+            "value": "Bazowy URL"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "URL"
+            "value": "URL base"
           }
         }
       }
@@ -916,109 +916,109 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use a public HTTPS API root with Bearer-key authentication and the Chat Completions format. Drawing agents also require the server to approve custom hosts."
+            "value": "Use an OpenAI-compatible HTTPS base URL. HTTP localhost connections use Basic."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请使用支持 Bearer 密钥认证和 Chat Completions 格式的公网 HTTPS API 根地址。画布 Agent 还需要服务器批准自定义域名。"
+            "value": "填写兼容 OpenAI 的 HTTPS 基础地址。本机 HTTP 连接使用 Basic。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請使用支援 Bearer 金鑰驗證與 Chat Completions 格式的公開 HTTPS API 根網址。畫布 Agent 亦需要伺服器核准自訂網域。"
+            "value": "輸入相容於 OpenAI 的 HTTPS 基礎網址。本機 HTTP 連線使用 Basic。"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Utiliza una raíz de API pública HTTPS con autenticación Bearer-key y el formato de Chat Completions. Los agentes de dibujo también requieren que el servidor apruebe hosts personalizados."
+            "value": "Usa una URL base HTTPS compatible con OpenAI. Las conexiones HTTP a localhost usan Basic."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Utilisez une racine API HTTPS publique avec authentification par clé Bearer et le format des complétions de chat. Les agents de dessin nécessitent également que le serveur approuve les hôtes personnalisés."
+            "value": "Utilisez une URL de base HTTPS compatible avec OpenAI. Les connexions HTTP à localhost utilisent Basic."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verwenden Sie eine öffentliche HTTPS-API-Wurzel mit Bearer-Key-Authentifizierung und dem Format für Chatabschlüsse. Zeichenagenten benötigen auch die Genehmigung des Servers für benutzerdefinierte Hosts."
+            "value": "Verwende eine OpenAI-kompatible HTTPS-Basis-URL. HTTP-Verbindungen zu localhost nutzen Basic."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bearerキー認証とChat Completions形式を使用する公開HTTPS APIのルートを使用してください。描画エージェントは、カスタムホストを承認するサーバーが必要です。"
+            "value": "OpenAI 互換の HTTPS ベース URL を入力してください。localhost への HTTP 接続は Basic を使用します。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bearer-key 인증이 있는 공개 HTTPS API 루트를 사용하고 Chat Completions 형식을 사용하십시오. 그리기 에이전트는 또한 서버가 사용자 정의 호스트를 승인해야 합니다."
+            "value": "OpenAI와 호환되는 HTTPS 기본 URL을 사용하세요. localhost에 대한 HTTP 연결은 Basic을 사용합니다."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Utilizza una radice API HTTPS pubblica con autenticazione Bearer-key e il formato Chat Completions. Gli agenti di disegno richiedono inoltre che il server approvi host personalizzati."
+            "value": "Usa un URL di base HTTPS compatibile con OpenAI. Le connessioni HTTP a localhost usano Basic."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Используйте публичный корень HTTPS API с аутентификацией Bearer-key и форматом Chat Completions. Агентам рисования также необходимо, чтобы сервер одобрил пользовательские хосты."
+            "value": "Укажите базовый URL HTTPS, совместимый с OpenAI. HTTP-подключения к localhost используют Basic."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "استخدم جذر HTTPS API عام مع مصادقة Bearer-key وصيغة Chat Completions. تتطلب الوكلاء أيضًا الموافقة على مضيفين مخصصين."
+            "value": "استخدم عنوان URL أساسيًا عبر HTTPS متوافقًا مع OpenAI. تستخدم اتصالات HTTP بـ localhost وضع Basic."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "एक सार्वजनिक HTTPS एपीआई रुट का उपयोग करें जिसमें बियरर-की प्रमाणीकरण और चैट पूर्णता प्रारूप हो। ड्राइंग एजेंटों को भी कस्टम होस्ट को अनुमोदित करने के लिए सर्वर की आवश्यकता होती है।"
+            "value": "OpenAI के साथ संगत HTTPS बेस URL का उपयोग करें। localhost के HTTP कनेक्शन Basic का उपयोग करते हैं।"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bearer anahtar kimlik doğrulaması ve Chat Tamamlama formatı ile birlikte bir genel HTTPS API kökü kullanın. Çizim ajanlarının da özel ana bilgisayarları onaylatması gerekir."
+            "value": "OpenAI uyumlu bir HTTPS temel URL’si kullanın. localhost HTTP bağlantıları Basic modunu kullanır."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sử dụng một API gốc HTTPS công khai với xác thực Bearer-key và định dạng Hoàn thành Chat. Các tác nhân vẽ cũng yêu cầu máy chủ phê duyệt các máy chủ tùy chỉnh."
+            "value": "Dùng URL cơ sở HTTPS tương thích với OpenAI. Kết nối HTTP đến localhost dùng Basic."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ใช้ราก API HTTPS สาธารณะพร้อมการรับรองความถูกต้อง Bearer-key และรูปแบบ Chat Completions ตัวแทนการวาดภาพ ยังต้องการให้เซิร์ฟเวอร์อนุมัติโฮสต์ที่กำหนดเอง"
+            "value": "ใช้ URL พื้นฐาน HTTPS ที่เข้ากันได้กับ OpenAI การเชื่อมต่อ HTTP กับ localhost จะใช้ Basic"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gebruik een publieke HTTPS API-root met Bearer-sleutelauthenticatie en het Chat Completions-formaat. Tekenagenten vereisen ook dat de server aangepaste hosts goedkeurt."
+            "value": "Gebruik een HTTPS-basis-URL die compatibel is met OpenAI. HTTP-verbindingen met localhost gebruiken Basic."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Użyj publicznego korzenia API HTTPS z autoryzacją Bearer-key i formatem Chat Completions. Agenci rysunkowi również wymagają zatwierdzenia niestandardowych hostów przez serwer."
+            "value": "Użyj bazowego adresu URL HTTPS zgodnego z OpenAI. Połączenia HTTP z localhost korzystają z trybu Basic."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use uma raiz de API HTTPS pública com autenticação Bearer-key e o formato de Completions de Chat. Agentes de desenho também requerem que o servidor aprove hosts personalizados."
+            "value": "Use uma URL base HTTPS compatível com OpenAI. Conexões HTTP com localhost usam Basic."
           }
         }
       }
@@ -1598,7 +1598,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "None"
+            "value": "Off"
           }
         },
         "zh-Hans": {
@@ -5459,6 +5459,798 @@
           "stringUnit": {
             "state": "translated",
             "value": "Insira uma chave de API válida."
+          }
+        }
+      }
+    },
+    "aiBYOKLocalEndpointRequiresBasic": {
+      "comment": "Shown when an HTTP loopback connection is used with Optimized BYOK.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local HTTP connections are only available in Basic."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本机 HTTP 连接仅支持 Basic。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本機 HTTP 連線僅支援 Basic。"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las conexiones HTTP locales solo están disponibles en Básico."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les connexions HTTP locales ne sont disponibles qu'en mode de base."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lokale HTTP-Verbindungen sind nur in Basic verfügbar."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ローカルHTTP接続はBasicでのみ利用可能です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로컬 HTTP 연결은 Basic에서만 사용할 수 있습니다."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le connessioni HTTP locali sono disponibili solo in Basic."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Локальные HTTP-соединения доступны только в режиме Basic."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الاتصالات المحلية عبر بروتوكول HTTP متاحة فقط في الوضع الأساسي."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "स्थानीय HTTP कनेक्शन केवल बुनियादी में उपलब्ध हैं।"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yerel HTTP bağlantıları yalnızca Temel’de mevcuttur."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Các kết nối HTTP cục bộ chỉ có sẵn trong chế độ Cơ bản."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "การเชื่อมต่อ HTTP ภายในท้องถิ่นมีให้เฉพาะในแบบ Basic เท่านั้น"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lokale HTTP-verbindingen zijn alleen beschikbaar in Basis."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lokalne połączenia HTTP są dostępne tylko w wersji Basic."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conexões HTTP locais estão disponíveis somente na versão Básica."
+          }
+        }
+      }
+    },
+    "aiBYOKAdvancedOptions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Advanced"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高级"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "進階"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avanzado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avancé"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erweitert"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高度な"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "고급"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avanzate"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Расширенные"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "خيارات متقدمة"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "उन्नत"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gelişmiş"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nâng cao"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ขั้นสูง"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geavanceerd"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zaawansowane"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avançado"
+          }
+        }
+      }
+    },
+    "aiBYOKConnectionInvalidBaseURL": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a valid HTTPS or HTTP localhost base URL without credentials, query parameters, or fragments."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入有效的 HTTPS 或本机 HTTP 基础地址，地址中请勿包含凭据、查询参数或片段。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請輸入有效的 HTTPS 或本機 HTTP 基礎網址，網址中請勿包含憑證、查詢參數或片段。"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingrese una URL base de localhost HTTPS o HTTP válida sin credenciales, parámetros de consulta ni fragmentos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entrez une URL de base localhost valide en HTTPS ou HTTP sans informations d'identification, paramètres de requête ou fragments."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geben Sie eine gültige HTTPS- oder HTTP-Localhost-Basis-URL ohne Anmeldedaten, Abfrageparameter oder Fragmente ein."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "資格情報、クエリパラメータ、またはフラグメントなしで、有効なHTTPSまたはHTTPローカルホストベースURLを入力してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "자격 증명, 쿼리 매개변수 또는 조각 없이 유효한 HTTPS 또는 HTTP 로컬호스트 기본 URL을 입력하세요."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inserisci un URL base localhost HTTPS o HTTP valido senza credenziali, parametri di query o frammenti."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите действительный HTTPS или HTTP локальный базовый URL без учетных данных, параметров запроса или фрагментов."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أدخل عنوان URL محلي صحيح باستخدام HTTPS أو HTTP بدون بيانات اعتماد أو معلمات استعلام أو مقاطع."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "कृपया बिना क्रेडेंशियल्स, प्रश्न पैरामीटर या खंड के एक मान्य HTTPS या HTTP लोकलहोस्ट बेस URL दर्ज करें।"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kimlik bilgileri, sorgu parametreleri veya fragmentler olmadan geçerli bir HTTPS veya HTTP localhost temel URL'si girin."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nhập một URL cơ sở HTTPS hoặc HTTP localhost hợp lệ mà không có thông tin xác thực, tham số truy vấn hoặc đoạn văn bản."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "โปรดใส่ URL พื้นฐาน HTTP หรือ HTTPS ที่ถูกต้องใน localhost โดยไม่มีชื่อผู้ใช้ รหัสผ่าน พารามิเตอร์การค้นหา หรือส่วนต่างๆ"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voer een geldige HTTPS- of HTTP-localhost basis-URL in zonder referenties, queryparameters of fragmenten."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wprowadź prawidłowy lokalny adres URL HTTPS lub HTTP bez danych uwierzytelniających, parametrów zapytania lub fragmentów."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Digite uma URL base localhost HTTPS ou HTTP válida sem credenciais, parâmetros de consulta ou fragmentos."
+          }
+        }
+      }
+    },
+    "aiBYOKConnectionKeyRequired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter an API key to save this connection."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入 API Key 后再保存连接。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請輸入 API Key 後再儲存連線。"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingrese una clave API para guardar esta conexión."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entrez une clé API pour enregistrer cette connexion."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geben Sie einen API-Schlüssel ein, um diese Verbindung zu speichern."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この接続を保存するにはAPIキーを入力してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 연결을 저장하려면 API 키를 입력하세요."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inserisci una chiave API per salvare questa connessione."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите API-ключ, чтобы сохранить это соединение."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أدخل مفتاح API لحفظ هذا الاتصال."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इस कनेक्शन को सहेजने के लिए एक API कुंजी दर्ज करें।"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu bağlantıyı kaydetmek için bir API anahtarı girin."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nhập một khóa API để lưu kết nối này."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "โปรดใส่ API key เพื่อบันทึกการเชื่อมต่อนี้"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voer een API-sleutel in om deze verbinding op te slaan."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wprowadź klucz API, aby zapisać to połączenie."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Digite uma chave de API para salvar esta conexão."
+          }
+        }
+      }
+    },
+    "aiBYOKConnectionModelListCheckFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not save because the model list could not be loaded."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法加载模型列表，连接尚未保存。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法載入模型清單，連線尚未儲存。"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo guardar porque no se pudo cargar la lista de modelos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible d'enregistrer car la liste des modèles n'a pas pu être chargée."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konnte nicht gespeichert werden, da die Modellliste nicht geladen werden konnte."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルリストを読み込めなかったため、保存できませんでした。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모델 목록을 로드할 수 없으므로 저장할 수 없습니다."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile salvare perché l'elenco dei modelli non è stato caricato."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось сохранить, так как список моделей не удалось загрузить."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يتم الحفظ لأن قائمة النماذج لم تتمكن من التحميل."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "मॉडल सूची नहीं लोड होने के कारण सहेजने में असफल।"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model listesi yüklenemediği için kaydedilemedi."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không thể lưu vì không thể tải danh sách mô hình."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ไม่สามารถบันทึกได้เนื่องจากไม่สามารถโหลดรายการโมเดลได้"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kon niet opslaan omdat de modellenlijst niet kon worden geladen."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie można zapisać, ponieważ lista modeli nie mogła zostać załadowana."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível salvar porque a lista de modelos não pôde ser carregada."
+          }
+        }
+      }
+    },
+    "aiBYOKConnectionModelListFallback": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To use a model ID manually, turn off Fetch Model List in Advanced and save again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "如果要手动输入模型 ID，请在高级设置中关闭获取模型列表，然后重新保存。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "若要手動輸入模型 ID，請在進階設定中關閉取得模型清單，然後重新儲存。"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para usar un ID de modelo manualmente, apague la opción Obtener Lista de Modelos en Avanzado y guarde nuevamente."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour utiliser un ID de modèle manuellement, désactivez Récupérer la liste des modèles dans Avancé et enregistrez à nouveau."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um eine Modell-ID manuell zu verwenden, deaktivieren Sie das Abrufen der Modellliste in Erweitert und speichern Sie erneut."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルIDを手動で使用するには、高度な設定でモデルリストの取得をオフにして再保存してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모델 ID를 수동으로 사용하려면 고급 설정에서 모델 목록 가져오기를 끄고 다시 저장하세요."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per utilizzare un ID modello manualmente, disattiva Recupera elenco modelli in Avanzate e salva di nuovo."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чтобы использовать идентификатор модели вручную, отключите получение списка моделей в расширенных настройках и сохраните снова."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لاستخدام معرف نموذج يدويًا، قم بإيقاف تشغيل جلب قائمة النماذج في الخيارات المتقدمة ثم احفظ مرة أخرى."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "एक मॉडल ID मैन्युअल रूप से उपयोग करने के लिए, उन्नत में मॉडल सूची लाने को बंद करें और फिर से सहेजें।"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bir model kimliğini manuel olarak kullanmak için, Gelişmiş'de Model Listesini Alma seçeneğini kapatın ve tekrar kaydedin."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Để sử dụng ID mô hình thủ công, hãy tắt Lấy danh sách mô hình trong phần Nâng cao và lưu lại."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "หากต้องการใช้ ID โมเดลด้วยตนเอง โปรดปิดการดึงรายการโมเดลในส่วนขั้นสูงแล้วบันทึกอีกครั้ง"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Om een model-ID handmatig te gebruiken, schakelt u Geef modellenlijst weer in Geavanceerd uit en slaat u opnieuw op."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aby ręcznie użyć ID modelu, wyłącz Pobierz listę modeli w opcji Zaawansowane i zapisz ponownie."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para usar um ID de modelo manualmente, desative Buscar Lista de Modelos em Avançado e salve novamente."
+          }
+        }
+      }
+    },
+    "aiBYOKSaveWithoutModelListCheck": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save Without Checking Model List"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跳过模型列表检查并保存"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "略過模型清單檢查並儲存"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar Sin Comprobar Lista de Modelos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrer sans vérifier la liste des modèles"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ohne Überprüfung der Modellliste speichern"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルリストを確認せずに保存する"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모델 목록 확인 없이 저장"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salva senza controllare l'elenco dei modelli"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить без проверки списка моделей"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حفظ دون التحقق من قائمة النماذج"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "मॉडल सूची की जांच किए बिना सहेजें"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model Listesini Kontrol Etmeden Kaydet"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lưu mà không kiểm tra danh sách mô hình"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "บันทึกโดยไม่ตรวจสอบรายการโมเดล"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opslaan zonder de modellenlijst te controleren"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapisz bez sprawdzania listy modeli"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvar Sem Checar Lista de Modelos"
           }
         }
       }
@@ -77028,6 +77820,797 @@
         }
       }
     },
+    "mcpConsentAgreement": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I understand what connected MCP clients can access."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我了解已连接的 MCP 客户端可以访问哪些内容。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我了解已連線的 MCP 用戶端可以存取哪些內容。"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entiendo a qué pueden acceder los clientes de MCP conectados."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je comprends ce à quoi les clients MCP connectés peuvent accéder."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ich verstehe, auf was verbundene MCP-Clients zugreifen können."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続されたMCPクライアントがアクセスできることを理解しています。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "연결된 MCP 클라이언트가 접근할 수 있는 내용을 이해합니다."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capisco cosa possono accedere i client MCP connessi."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Я понимаю, к чему могут получить доступ подключенные клиенты MCP."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أفهم ما يمكن للعملاء المتصلين بمركز التحكم الوصول إليه."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "मैं समझता हूँ कि कनेक्टेड MCP क्लाइंट क्या एक्सेस कर सकते हैं।"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bağlı MCP istemcilerinin erişebileceği bilgileri anlıyorum."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tôi hiểu những gì các khách hàng MCP kết nối có thể truy cập."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ฉันเข้าใจว่าสิ่งที่ผู้ใช้ MCP เชื่อมต่อสามารถเข้าถึงได้"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ik begrijp waar verbonden MCP-cliënten toegang toe hebben."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rozumiem, do czego mają dostęp połączone klienty MCP."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eu entendo o que os clientes MCP conectados podem acessar."
+          }
+        }
+      }
+    },
+    "mcpConsentClientData": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A connected client may send the content it receives to its AI provider. Check the client’s privacy policy for how it handles that content."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已连接的客户端可能会把收到的内容发送给它使用的 AI 服务商。请查看该客户端的隐私政策，了解它如何处理这些内容。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已連線的用戶端可能會將收到的內容傳送給它使用的 AI 服務供應商。請查看該用戶端的隱私權政策，了解它如何處理這些內容。"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un cliente conectado puede enviar el contenido que recibe a su proveedor de IA. Consulte la política de privacidad del cliente para saber cómo maneja ese contenido."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un client connecté peut envoyer le contenu qu'il reçoit à son fournisseur d'IA. Consultez la politique de confidentialité du client pour savoir comment il gère ce contenu."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein verbundener Client kann den Inhalt, den er erhält, an seinen KI-Anbieter senden. Überprüfen Sie die Datenschutzrichtlinien des Clients, wie er mit diesem Inhalt umgeht."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続されたクライアントは、受信したコンテンツをそのAIプロバイダーに送信する場合があります。コンテンツの取り扱いについては、クライアントのプライバシーポリシーを確認してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "연결된 클라이언트는 수신한 내용을 자신의 AI 제공자에게 보낼 수 있습니다. 해당 내용을 처리하는 방법은 클라이언트의 개인 정보 정책을 확인하세요."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un client connesso può inviare il contenuto che riceve al suo fornitore di AI. Controlla la politica sulla privacy del client per come gestisce quel contenuto."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключенный клиент может отправлять полученный контент своему AI-поставщику. Ознакомьтесь с политикой конфиденциальности клиента, чтобы узнать, как он обрабатывает этот контент."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يمكن للعميل المتصل إرسال المحتوى الذي يتلقاه إلى مزود الذكاء الاصطناعي الخاص به. تحقق من سياسة الخصوصية الخاصة بالعميل لمعرفة كيفية التعامل مع هذا المحتوى."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "एक कनेक्टेड क्लाइंट वह सामग्री जिसे उसे प्राप्त होती है, उसे अपने AI प्रदाता को भेज सकता है। उस सामग्री को संभालने के तरीके के लिए क्लाइंट की गोपनीयता नीति की जांच करें।"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bağlı bir istemci, aldığı içeriği AI sağlayıcısına gönderebilir. O istemcinin gizlilik politikasını, o içeriği nasıl yönettiği hakkında bilgi için kontrol edin."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Một khách hàng được kết nối có thể gửi nội dung nó nhận được tới nhà cung cấp AI của nó. Kiểm tra chính sách quyền riêng tư của khách hàng để biết cách xử lý nội dung đó."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ลูกค้าที่เชื่อมต่ออาจส่งเนื้อหาที่ได้รับไปยังผู้ให้บริการ AI ของตน ตรวจสอบนโยบายความเป็นส่วนตัวของลูกค้าเพื่อดูวิธีการจัดการเนื้อหาดังกล่าว"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een verbonden cliënt kan de inhoud die hij ontvangt naar zijn AI-provider sturen. Controleer het privacybeleid van de cliënt voor hoe deze omgaat met die inhoud."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Połączony klient może przesłać treści, które otrzymuje, do swojego dostawcy AI. Sprawdź politykę prywatności klienta, aby dowiedzieć się, jak obsługuje te treści."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um cliente conectado pode enviar o conteúdo que recebe para seu provedor de IA. Confira a política de privacidade do cliente para saber como ele lida com esse conteúdo."
+          }
+        }
+      }
+    },
+    "mcpConsentEnableOptimized": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable Optimized MCP"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启用优化 MCP"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "啟用優化 MCP"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Habilitar MCP Optimizado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activer MCP Optimisé"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optimiertes MCP aktivieren"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最適化されたMCPを有効にする"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "최적화된 MCP 사용"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abilita MCP Ottimizzato"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включить оптимизированный MCP"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تمكين مركز التحكم المحسن"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अधिकृत MCP सक्षम करें"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optimize Edilmiş MCP'yi Etkinleştir"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kích hoạt MCP Tối ưu hóa"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เปิดใช้งาน MCP แบบที่ปรับแต่งได้"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geoptimaliseerde MCP inschakelen"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Włącz zoptymalizowany MCP"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ativar MCP Otimizado"
+          }
+        }
+      }
+    },
+    "mcpConsentEnableServer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable MCP Server"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启用 MCP 服务器"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "啟用 MCP 伺服器"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Habilitar Servidor MCP"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activer le serveur MCP"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP-Server aktivieren"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCPサーバーを有効にする"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP 서버 사용"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abilita Server MCP"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включить сервер MCP"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تمكين خادم مركز التحكم"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP सर्वर सक्षम करें"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP Sunucusunu Etkinleştir"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kích hoạt Máy chủ MCP"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เปิดใช้งานเซิร์ฟเวอร์ MCP"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP-server inschakelen"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Włącz serwer MCP"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ativar Servidor MCP"
+          }
+        }
+      }
+    },
+    "mcpConsentLocalConnection": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ExcalidrawZ runs the MCP server on your Mac. Clients that connect to it can create drawings and use its canvas tools."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ExcalidrawZ 在你的 Mac 上运行 MCP 服务器。连接后的客户端可以创建绘图并使用画布工具。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ExcalidrawZ 在你的 Mac 上執行 MCP 伺服器。連線後的用戶端可以建立繪圖並使用畫布工具。"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ExcalidrawZ ejecuta el servidor MCP en tu Mac. Los clientes que se conectan a él pueden crear dibujos y utilizar sus herramientas de lienzo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ExcalidrawZ exécute le serveur MCP sur votre Mac. Les clients qui s'y connectent peuvent créer des dessins et utiliser ses outils de toile."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ExcalidrawZ führt den MCP-Server auf Ihrem Mac aus. Clients, die sich damit verbinden, können Zeichnungen erstellen und die Werkzeugpalette nutzen."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ExcalidrawZ は、あなたの Mac 上で MCP サーバーを実行します。これに接続するクライアントは、図面を作成し、そのキャンバスツールを使用できます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ExcalidrawZ는 Mac에서 MCP 서버를 실행합니다. 이에 연결된 클라이언트는 그림을 만들고 캔버스 도구를 사용할 수 있습니다."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ExcalidrawZ esegue il server MCP sul tuo Mac. I client che si connettono ad esso possono creare disegni e utilizzare i suoi strumenti per la tela."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ExcalidrawZ запускает сервер MCP на вашем Mac. Клиенты, которые подключаются к нему, могут создавать рисунки и использовать его инструменты для работы с холстом."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يعمل ExcalidrawZ على خادم MCP على جهاز الماك الخاص بك. يمكن للعملاء المتصلين به إنشاء رسومات واستخدام أدوات اللوحة الخاصة به."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ExcalidrawZ आपके Mac पर MCP सर्वर चलाता है। जो क्लाइंट इससे कनेक्ट करते हैं वे चित्र बना सकते हैं और इसके कैनवास टूल्स का उपयोग कर सकते हैं।"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ExcalidrawZ, Mac'inizdeki MCP sunucusunu çalıştırır. Bağlanan istemciler, çizimler oluşturabilir ve tuval araçlarını kullanabilir."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ExcalidrawZ chạy máy chủ MCP trên Mac của bạn. Các máy khách kết nối với nó có thể tạo bản vẽ và sử dụng các công cụ canvas của nó."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ExcalidrawZ รันเซิร์ฟเวอร์ MCP บน Mac ของคุณ ลูกค้าที่เชื่อมต่อสามารถสร้างการวาดและใช้เครื่องมือผ้าใบได้"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ExcalidrawZ draait de MCP-server op je Mac. Clients die verbinding maken, kunnen tekeningen maken en de canvas-tools gebruiken."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ExcalidrawZ uruchamia serwer MCP na twoim Macu. Klienci, którzy się z nim łączą, mogą tworzyć rysunki i korzystać z narzędzi kanwy."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ExcalidrawZ executa o servidor MCP no seu Mac. Os clientes que se conectam a ele podem criar desenhos e usar suas ferramentas de tela."
+          }
+        }
+      }
+    },
+    "mcpConsentOptimizedAccess": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optimized MCP lets connected clients list available files. Where drawing access is allowed, clients can also read and edit drawings, use file history, and export drawings."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "优化 MCP 允许已连接的客户端列出可用文件。对于允许访问的绘图，客户端还可以读取、编辑、查看历史记录和导出。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "優化 MCP 允許已連線的用戶端列出可用檔案。對於允許存取的繪圖，用戶端還可以讀取、編輯、查看版本記錄和匯出。"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El MCP optimizado permite a los clientes conectados listar archivos disponibles. Donde se permite el acceso a dibujos, los clientes también pueden leer y editar dibujos, utilizar el historial de archivos y exportar dibujos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP optimisé permet aux clients connectés de lister les fichiers disponibles. Lorsque l'accès aux dessins est autorisé, les clients peuvent également lire et modifier des dessins, utiliser l'historique des fichiers et exporter des dessins."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optimiertes MCP ermöglicht es verbundenen Clients, verfügbare Dateien aufzulisten. Wo der Zugriff auf Zeichnungen erlaubt ist, können Clients auch Zeichnungen lesen und bearbeiten, den Verlauf der Dateien nutzen und Zeichnungen exportieren."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最適化された MCP は、接続されたクライアントが利用可能なファイルをリストできるようにします。図面へのアクセスが許可されている場合、クライアントは図面の読み取りおよび編集、ファイル履歴の使用、図面のエクスポートも行えます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "최적화된 MCP를 통해 연결된 클라이언트는 사용 가능한 파일 목록을 확인할 수 있습니다. 그림 접근이 허용된 경우, 클라이언트는 그림을 읽고 편집하며, 파일 기록을 사용하고, 그림을 내보낼 수 있습니다."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il MCP ottimizzato consente ai client connessi di elencare i file disponibili. Dove l'accesso ai disegni è consentito, i client possono anche leggere e modificare i disegni, utilizzare la cronologia dei file ed esportare disegni."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оптимизированный MCP позволяет подключённым клиентам перечислять доступные файлы. Если доступ к рисункам разрешён, клиенты также могут читать и редактировать рисунки, использовать историю файлов и экспортировать рисунки."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يسمح MCP المحسن للعملاء المتصلين بعرض الملفات المتاحة. حيث يُسمح بالوصول إلى الرسومات، يمكن للعملاء أيضًا قراءة وتحرير الرسومات، واستخدام تاريخ الملفات، وتصدير الرسومات."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ऑप्टिमाइज्ड MCP जुड़े हुए क्लाइंट्स को उपलब्ध फाइलों की सूची बनाने की अनुमति देता है। जहां चित्रण की पहुंच की अनुमति है, वहां क्लाइंट चित्रों को पढ़ और संपादित भी कर सकते हैं, फ़ाइल इतिहास का उपयोग कर सकते हैं, और चित्रों को निर्यात कर सकते हैं।"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optimizasyonlu MCP, bağlı istemcilerin mevcut dosyaları listelemesine olanak tanır. Çizim erişimine izin verildiğinde, istemciler ayrıca çizimleri okuyabilir ve düzenleyebilir, dosya geçmişini kullanabilir ve çizimleri dışa aktarabilir."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP tối ưu cho phép các máy khách kết nối liệt kê các tệp có sẵn. Khi được phép truy cập bản vẽ, các máy khách cũng có thể đọc và chỉnh sửa các bản vẽ, sử dụng lịch sử tệp và xuất bản vẽ."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP ที่ปรับให้เหมาะสมช่วยให้ลูกค้าที่เชื่อมต่อสามารถแสดงรายการไฟล์ที่มีอยู่ได้ เมื่อลูกค้าได้รับอนุญาตให้เข้าถึงการวาดภาพ ลูกค้ายังสามารถอ่านและแก้ไขการวาด ใช้ประวัติไฟล์ และส่งออกการวาดได้"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geoptimaliseerde MCP laat verbonden clients beschikbare bestanden op lijsten zien. Waar toegang tot tekenen is toegestaan, kunnen clients ook tekeningen lezen en bewerken, bestandsgeschiedenis gebruiken en tekeningen exporteren."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optymalizowany MCP pozwala połączonym klientom na wylistowanie dostępnych plików. Gdzie dostęp do rysunków jest dozwolony, klienci mogą także czytać i edytować rysunki, korzystać z historii plików oraz eksportować rysunki."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O MCP otimizado permite que os clientes conectados listem os arquivos disponíveis. Onde o acesso ao desenho é permitido, os clientes também podem ler e editar desenhos, usar o histórico de arquivos e exportar desenhos."
+          }
+        }
+      }
+    },
+    "mcpConsentSwitchMode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switching to MCP turns off the built-in AI chat."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换到 MCP 会关闭内置 AI 聊天。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切換至 MCP 會關閉內建 AI 聊天。"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar a MCP desactiva el chat AI integrado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passer au MCP désactive le chat AI intégré."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Wechsel zu MCP schaltet den integrierten AI-Chat aus."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP に切り替えると、内蔵の AI チャットがオフになります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP로 전환하면 내장 AI 채팅이 꺼집니다."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passare a MCP disattiva la chat AI integrata."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переход на MCP отключает встроенный чат искусственного интеллекта."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التبديل إلى MCP يوقف الدردشة المدمجة بالذكاء الاصطناعي."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP पर स्विच करने से अंतर्निहित AI चैट बंद हो जाएगा।"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP'ye geçiş yapmak, yerleşik AI sohbetini kapatır."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chuyển đổi sang MCP sẽ tắt trò chuyện AI tích hợp sẵn."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "การเปลี่ยนไปใช้ MCP จะปิดการแชท AI ที่มีอยู่ในตัว"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overschakelen naar MCP schakelt de ingebouwde AI-chat uit."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przełączenie na MCP wyłącza wbudowany czat AI."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alternar para o MCP desativa o chat de IA embutido."
+          }
+        }
+      }
+    },
     "mcpGeneratedFileName": {
       "extractionState": "manual",
       "localizations": {
@@ -95792,6 +97375,119 @@
         }
       }
     },
+    "settingsAIInformationBYOKDirectDataMessage": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تُرسَل رسائلك ومرفقاتك ومحتوى لوحة الرسم ذي الصلة مباشرةً إلى مزوّد الذكاء الاصطناعي الذي أعددته."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Nachrichten, Anhänge und relevanten Zeichenflächeninhalte werden direkt an deinen konfigurierten KI-Anbieter gesendet."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your messages, attachments, and relevant canvas content are sent directly to the AI provider you configured."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus mensajes, archivos adjuntos y el contenido relevante del lienzo se envían directamente al proveedor de IA que configuraste."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vos messages, vos pièces jointes et le contenu pertinent du canevas sont envoyés directement au fournisseur d’IA que vous avez configuré."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आपके संदेश, अटैचमेंट और कैनवास की प्रासंगिक सामग्री सीधे आपके कॉन्फ़िगर किए गए AI प्रदाता को भेजी जाती है।"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I tuoi messaggi, gli allegati e i contenuti pertinenti della lavagna vengono inviati direttamente al fornitore di IA che hai configurato."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メッセージ、添付ファイル、関連するキャンバスの内容は、設定した AI プロバイダーに直接送信されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메시지, 첨부 파일, 관련 캔버스 콘텐츠는 설정한 AI 제공업체로 직접 전송됩니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je berichten, bijlagen en relevante canvasinhoud worden rechtstreeks naar de ingestelde AI-aanbieder verzonden."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoje wiadomości, załączniki i powiązana zawartość obszaru roboczego są wysyłane bezpośrednio do skonfigurowanego dostawcy AI."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As suas mensagens, anexos e conteúdo relevante da tela são enviados diretamente ao fornecedor de IA que configurou."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ваши сообщения, вложения и относящееся к запросу содержимое холста отправляются напрямую настроенному вами поставщику ИИ."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ข้อความ ไฟล์แนบ และเนื้อหาบนแคนวาสที่เกี่ยวข้องจะถูกส่งโดยตรงไปยังผู้ให้บริการ AI ที่คุณตั้งค่าไว้"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mesajlarınız, ekleriniz ve ilgili tuval içeriği doğrudan yapılandırdığınız yapay zekâ sağlayıcısına gönderilir."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tin nhắn, tệp đính kèm và nội dung bảng vẽ liên quan được gửi trực tiếp đến nhà cung cấp AI mà bạn đã thiết lập."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的消息、附件和相关画布内容会直接发送给你配置的 AI 服务商。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的訊息、附件和相關畫布內容會直接傳送給你設定的 AI 服務供應商。"
+          }
+        }
+      }
+    },
     "settingsAIInformationCloudMessage": {
       "extractionState": "manual",
       "localizations": {
@@ -96918,6 +98614,119 @@
           "stringUnit": {
             "state": "translated",
             "value": "本地 AI 模型"
+          }
+        }
+      }
+    },
+    "settingsAIInformationMCPFileAccessMessage": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحدّد إعدادات MCP إجراءات لوحة الرسم والملفات المتاحة للعملاء المتصلين. وقد يتمكّنون من قراءة الرسومات التي يمكنهم الوصول إليها وتعديلها وتصديرها."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine MCP-Einstellungen bestimmen, welche Aktionen auf Zeichenflächen und Dateien verbundenen Clients zur Verfügung stehen. Clients können gegebenenfalls zugängliche Zeichnungen lesen, bearbeiten und exportieren."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your MCP settings determine which canvas and file actions are available to connected clients. Clients may be able to read, edit, and export accessible drawings."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La configuración de MCP determina qué acciones sobre el lienzo y los archivos pueden realizar los clientes conectados. Es posible que puedan leer, editar y exportar los dibujos a los que tengan acceso."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vos réglages MCP déterminent les actions que les clients connectés peuvent effectuer sur le canevas et les fichiers. Ces clients peuvent, selon les réglages, lire, modifier et exporter les dessins auxquels ils ont accès."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आपकी MCP सेटिंग तय करती हैं कि जुड़े हुए क्लाइंट कैनवास और फ़ाइलों पर कौन-से काम कर सकते हैं। क्लाइंट उन ड्रॉइंग को पढ़, संपादित और एक्सपोर्ट कर सकते हैं जिन तक उनकी पहुँच है।"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le impostazioni MCP determinano quali azioni sulla lavagna e sui file sono disponibili per i client connessi. I client potrebbero accedere ai disegni consentiti per leggerli, modificarli ed esportarli."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続したクライアントがキャンバスやファイルに対して行える操作は、MCP の設定によって決まります。クライアントは、アクセスを許可された図面を読み取り、編集、書き出しできる場合があります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "연결된 클라이언트가 캔버스와 파일에서 수행할 수 있는 작업은 MCP 설정에 따라 달라집니다. 클라이언트는 접근이 허용된 그림을 읽거나 편집하거나 내보낼 수 있습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je MCP-instellingen bepalen welke acties verbonden clients op het canvas en met bestanden kunnen uitvoeren. Afhankelijk van die instellingen kunnen clients toegankelijke tekeningen lezen, bewerken en exporteren."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ustawienia MCP określają, jakie operacje na obszarze roboczym i plikach mogą wykonywać połączeni klienci. Mogą oni odczytywać, edytować i eksportować rysunki, do których mają dostęp."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As definições do MCP determinam que ações os clientes ligados podem executar na tela e nos ficheiros. Consoante as definições, os clientes podem ler, editar e exportar os desenhos a que têm acesso."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Настройки MCP определяют, какие действия с холстом и файлами доступны подключённым клиентам. В зависимости от настроек клиенты могут читать, редактировать и экспортировать доступные им рисунки."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "การตั้งค่า MCP กำหนดว่าไคลเอนต์ที่เชื่อมต่อจะทำอะไรกับแคนวาสและไฟล์ได้บ้าง ไคลเอนต์อาจอ่าน แก้ไข และส่งออกภาพวาดที่ได้รับอนุญาตให้เข้าถึงได้"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP ayarlarınız, bağlı istemcilerin tuval ve dosyalar üzerinde hangi işlemleri yapabileceğini belirler. İstemciler, erişebildikleri çizimleri okuyabilir, düzenleyebilir ve dışa aktarabilir."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cài đặt MCP xác định các thao tác trên bảng vẽ và tệp mà ứng dụng khách đã kết nối có thể thực hiện. Tùy theo cài đặt, ứng dụng khách có thể đọc, chỉnh sửa và xuất các bản vẽ được phép truy cập."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP 设置决定已连接的客户端能对画布和文件执行哪些操作。客户端可能可以读取、编辑和导出获准访问的绘图。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP 設定決定已連線的用戶端能對畫布和檔案執行哪些操作。視設定而定，用戶端可以讀取、編輯和匯出獲准存取的繪圖。"
           }
         }
       }
@@ -100308,6 +102117,119 @@
           "stringUnit": {
             "state": "translated",
             "value": "MCP 伺服器"
+          }
+        }
+      }
+    },
+    "settingsAIMCPPortInUse": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Port %lld is already in use. Stop the app using it, then retry."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "端口 %lld 已被占用。关闭占用它的应用后重试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "連接埠 %lld 已被占用。關閉占用它的 App，再試一次。"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El puerto %lld ya está en uso. Detén la aplicación que lo está utilizando y luego inténtalo de nuevo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le port %lld est déjà utilisé. Arrêtez l'application qui l'utilise, puis réessayez."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Port %lld ist bereits in Benutzung. Stoppen Sie die App, die ihn verwendet, und versuchen Sie es erneut."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ポート %lld は既に使用されています。それを使用しているアプリを停止し、再試行してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "포트 %lld는 이미 사용 중입니다. 이를 사용하는 앱을 중지한 후 다시 시도하세요."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La porta %lld è già in uso. Fermare l'app che la utilizza, quindi riprovare."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Порт %lld уже используется. Остановите приложение, использующее его, затем повторите попытку."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المنفذ %lld قيد الاستخدام بالفعل. توقف عن التطبيق الذي يستخدمه، ثم حاول مرة أخرى."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "पोर्ट %lld पहले से ही उपयोग में है। इसे उपयोग करने वाले ऐप को बंद करें, फिर पुनः प्रयास करें।"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Port %lld zaten kullanımda. Kullanımda olan uygulamayı durdurun, ardından tekrar deneyin."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cổng %lld đã được sử dụng. Hãy dừng ứng dụng đang sử dụng nó, sau đó thử lại."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "พอร์ต %lld กำลังถูกใช้งานอยู่ หยุดแอปที่ใช้พอร์ตนี้แล้วลองใหม่อีกครั้ง"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poort %lld is al in gebruik. Stop de app die het gebruikt en probeer het opnieuw."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Port %lld jest już używany. Zatrzymaj aplikację, która go używa, a następnie spróbuj ponownie."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A porta %lld já está em uso. Pare o aplicativo que a está usando e tente novamente."
           }
         }
       }
@@ -157273,6 +159195,119 @@
         }
       }
     },
+    "whatsNewHideMyFilesDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أخفِ رسوماتك التي يديرها التطبيق من الشريط الجانبي والرسومات المفتوحة مؤخرًا والبحث. يمكنك إنشاء الرسومات واستيرادها في مجلد ضمن التخزين المرتبط."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blende die in der App verwalteten Zeichnungen in der Seitenleiste, bei den zuletzt geöffneten Dateien und in der Suche aus. Zeichnungen kannst du weiterhin in einem verknüpften Speicherordner erstellen und importieren."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide your app-managed drawings from the sidebar, Recents, and search. Create and import drawings in a Linked Storage folder."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oculta los dibujos gestionados por la app en la barra lateral, Recientes y la búsqueda. Crea e importa dibujos en una carpeta de Almacenamiento Vinculado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masquez les dessins gérés par l’app dans la barre latérale, les éléments récents et la recherche. Créez et importez des dessins dans un dossier du stockage lié."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ऐप में प्रबंधित ड्राइंग को साइडबार, हाल की ड्राइंग और खोज से छिपाएँ। Linked Storage फ़ोल्डर में ड्राइंग बनाएँ या आयात करें।"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nascondi i disegni gestiti dall’app nella barra laterale, nei recenti e nella ricerca. Crea e importa disegni in una cartella di archiviazione collegata."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリで管理する図面をサイドバー、最近使った項目、検索結果から非表示にできます。図面の作成や読み込みはリンクストレージのフォルダで行えます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앱에서 관리하는 도면을 사이드바, 최근 항목, 검색 결과에서 숨길 수 있습니다. Linked Storage 폴더에서 도면을 만들거나 가져오세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verberg tekeningen die de app beheert in de zijbalk, recente items en zoekresultaten. Maak of importeer tekeningen in een gekoppelde opslagmap."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ukryj rysunki zarządzane przez aplikację w pasku bocznym, ostatnich elementach i wynikach wyszukiwania. Twórz i importuj rysunki w folderze Linked Storage."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oculte os desenhos gerenciados pelo app na barra lateral, nos recentes e na busca. Crie e importe desenhos em uma pasta do Armazenamento Vinculado."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрывайте рисунки, которыми управляет приложение, в боковой панели, списке недавних и результатах поиска. Создавайте и импортируйте рисунки в папках связанного хранилища."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ซ่อนรูปวาดที่แอปจัดการจากแถบด้านข้าง รายการล่าสุด และผลการค้นหา คุณสามารถสร้างและนำเข้ารูปวาดในโฟลเดอร์ Linked Storage ได้"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uygulamanın yönettiği çizimleri kenar çubuğunda, son açılanlarda ve arama sonuçlarında gizleyin. Bağlı Depolama klasöründe çizim oluşturun ve içe aktarın."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ẩn các bản vẽ do ứng dụng quản lý khỏi thanh bên, mục gần đây và kết quả tìm kiếm. Tạo và nhập bản vẽ trong thư mục Lưu trữ Liên kết."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从边栏、最近访问和搜索中隐藏 App 管理的绘图。你仍可在「已关联存储」的文件夹中新建和导入绘图。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從側邊欄、最近瀏覽和搜尋中隱藏 App 管理的繪圖。你仍可在「已連結儲存空間」的資料夾中新增和匯入繪圖。"
+          }
+        }
+      }
+    },
     "whatsNewIOSToolbarDescription": {
       "extractionState": "manual",
       "localizations": {
@@ -167577,6 +169612,119 @@
         }
       }
     },
+    "aiBYOKModelListTimedOut": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The model list request timed out."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "获取模型列表超时。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取得模型清單逾時。"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La solicitud de lista de modelos ha caducado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La demande de liste de modèles a expiré."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Anforderung der Modellliste ist abgelaufen."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルリストのリクエストがタイムアウトしました。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모델 목록 요청이 시간 초과되었습니다."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La richiesta della lista dei modelli è scaduta."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запрос списка моделей превысил время ожидания."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انتهت مهلة طلب قائمة النماذج."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "मॉडल सूची अनुरोध समय समाप्त हो गया।"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model liste isteği zaman aşımına uğradı."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yêu cầu danh sách mô hình đã hết thời gian chờ."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "คำขอรายการโมเดลหมดเวลา"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het verzoek om de modellenlijst is verlopen."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zgłoszenie listy modeli wygasło."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A solicitação da lista de modelos expirou."
+          }
+        }
+      }
+    },
     "aiBYOKModelListFailed": {
       "extractionState": "manual",
       "localizations": {
@@ -168718,109 +170866,109 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Name"
+            "value": "Name (Optional)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "名称"
+            "value": "名称（选填）"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "名稱"
+            "value": "名稱（選填）"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nombre"
+            "value": "Nombre (opcional)"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nom"
+            "value": "Nom (facultatif)"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Name"
+            "value": "Name (optional)"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "名前"
+            "value": "名前（任意）"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이름"
+            "value": "이름(선택 사항)"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nome"
+            "value": "Nome (facoltativo)"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Имя"
+            "value": "Имя (необязательно)"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "الاسم"
+            "value": "الاسم (اختياري)"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "नाम"
+            "value": "नाम (वैकल्पिक)"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "İsim"
+            "value": "Ad (isteğe bağlı)"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tên"
+            "value": "Tên (không bắt buộc)"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ชื่อ"
+            "value": "ชื่อ (ไม่บังคับ)"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Naam"
+            "value": "Naam (optioneel)"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nazwa"
+            "value": "Nazwa (opcjonalnie)"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nome"
+            "value": "Nome (opcional)"
           }
         }
       }

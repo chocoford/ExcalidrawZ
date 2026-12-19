@@ -19,9 +19,12 @@ struct AISettingsView: View {
     @Bindable var aiServiceConsent = AIServiceConsentState.shared
     @Bindable var router = SettingsRouter.shared
     @Bindable var mcpServerController = ExcalidrawZMCPServerController.shared
+    @AppStorage(MCPConsent.serverKey) var mcpServerConsentVersion = 0
+    @AppStorage(MCPConsent.optimizedKey) var mcpOptimizedConsentVersion = 0
     var onUpgrade: (@MainActor (Store.ReachPaywallReason) -> Void)?
     
-    @State var selectedTab: SettingsTab = .usage
+    @State var selectedTab: SettingsTab = .settings
+    @State var showsMCPSettings = false
     @State var activityGrouping: ActivityGrouping = .recent
     @State var transactions: [CreditsTransaction] = []
     @State var totalTransactionCount: Int = 0
@@ -36,13 +39,7 @@ struct AISettingsView: View {
     @State var isLoadingAIUserInfo: Bool = false
     @State var aiUserInfoLoadError: String?
     @State var didCopyAIAccountID: Bool = false
-    @State var isPresentingMCPConnectionGuide: Bool = false
-    @State var isPresentingMCPServiceModeHelp: Bool = false
-    @State var isPresentingMCPBasicReadMeEditor: Bool = false
-    @State var selectedMCPConnectionGuideTab: MCPConnectionGuideTab = .claude
-    @State var mcpServiceModePickerID = UUID()
-    @State var pendingAIServiceMode: AIServiceMode?
-    @State var preferredSettingsSection: SettingsSection = .general
+    @State var pendingAIServiceConsent: ServiceConsent?
     @State var byokStatusMessage: String?
     @State var byokStatusIsError = false
     @State var byokConnectionSheet: AIInferenceConnectionSheet?
@@ -70,10 +67,6 @@ struct AISettingsView: View {
 #else
         false
 #endif
-    }
-
-    var canRunMCPServer: Bool {
-        ExcalidrawZMCPServerController.isAvailable
     }
 
     @MainActor
@@ -105,39 +98,51 @@ struct AISettingsView: View {
         }
 #if os(iOS)
         .toolbar {
-            if prefs.isAIEnabled {
-                if usesCompactSettingsLayout {
-                    ToolbarItemGroup(placement: .bottomBar) {
-                        bottomTabBar
-                    }
-                } else {
-                    ToolbarItemGroup(placement: .automatic) {
-                        toolbarTabBar
-                    }
+            if usesCompactSettingsLayout {
+                ToolbarItemGroup(placement: .bottomBar) {
+                    bottomTabBar
+                }
+            } else {
+                ToolbarItemGroup(placement: .automatic) {
+                    toolbarTabBar
                 }
             }
         }
 #endif
-        .sheet(item: $pendingAIServiceMode) { mode in
-            AIEnableConsentSheet(mode: mode.billingMode ?? .platform) {
-                guard let billingMode = mode.billingMode else { return }
-                aiServiceConsent.accept(billingMode)
-                applyAIServiceMode(mode)
+        .sheet(item: $pendingAIServiceConsent) { consent in
+            switch consent {
+                case .inference(let mode):
+                    AIEnableConsentSheet(mode: mode) {
+                        aiServiceConsent.accept(mode)
+                        applyAIServiceMode(mode)
+                    }
+                case .mcp(let includesOptimizedAccess):
+                    MCPEnableConsentSheet(isEnablingServer: true, includesOptimizedAccess: includesOptimizedAccess) {
+                        mcpServerConsentVersion = MCPConsent.version
+                        if includesOptimizedAccess {
+                            mcpOptimizedConsentVersion = MCPConsent.version
+                        }
+                        enableMCPServer()
+                    }
             }
         }
         // Present from the settings root, not from a row inside the lazy Form:
         // a rebuilt row recreates the sheet and resets the editor's @State draft.
         .sheet(item: $byokConnectionSheet) { sheet in
-            AIInferenceConnectionEditor(billing: inferenceBilling, profileID: sheet.profileID)
-        }
-        .sheet(isPresented: $isPresentingMCPConnectionGuide) {
-            mcpConnectionGuideSheet
-        }
-        .sheet(isPresented: $isPresentingMCPServiceModeHelp) {
-            mcpServiceModeHelpSheet
-        }
-        .sheet(isPresented: $isPresentingMCPBasicReadMeEditor) {
-            mcpBasicReadMeEditorSheet
+            let editor = AIInferenceConnectionEditor(billing: inferenceBilling, profileID: sheet.profileID)
+#if os(iOS)
+            if #available(iOS 18.0, *), UIDevice.current.userInterfaceIdiom == .pad {
+                editor.presentationSizing(
+                    .form
+                        .fitted(horizontal: false, vertical: true)
+                        .sticky(horizontal: false, vertical: false)
+                )
+            } else {
+                editor
+            }
+#else
+            editor
+#endif
         }
         .watch(value: router.pendingAISettingsRoute) {
             consumePendingAISettingsRoute()
@@ -165,12 +170,13 @@ struct AISettingsView: View {
         switch route {
             case .usage:
                 selectedTab = .usage
+                showsMCPSettings = false
             case .settings:
-                preferredSettingsSection = .general
                 selectedTab = .settings
+                showsMCPSettings = false
             case .mcp:
-                preferredSettingsSection = .mcp
                 selectedTab = .settings
+                showsMCPSettings = true
         }
         router.pendingAISettingsRoute = nil
     }

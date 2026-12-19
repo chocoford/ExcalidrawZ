@@ -28,6 +28,7 @@ enum AIInferenceBillingError: LocalizedError {
     case incompatibleModel
     case missingModel
     case managedInferenceUnavailable
+    case localEndpointRequiresBasic
     case keychain(Int32)
 
     var errorDescription: String? {
@@ -52,6 +53,8 @@ enum AIInferenceBillingError: LocalizedError {
                 String(localizable: .aiBYOKMissingModel)
             case .managedInferenceUnavailable:
                 String(localizable: .aiBYOKManagedServiceAppStoreOnly)
+            case .localEndpointRequiresBasic:
+                String(localizable: .aiBYOKLocalEndpointRequiresBasic)
             case .keychain:
                 String(localizable: .aiBYOKKeychainError)
         }
@@ -91,6 +94,9 @@ final class AIInferenceBillingState {
     var usesBYOK: Bool { mode == .byok }
     var isBusy: Bool { activeOperationCount > 0 }
     var selectedProfile: AIInferenceConnectionProfile? { profiles.first { $0.id == selectedProfileID } }
+    var selectedConnectionRequiresBasic: Bool {
+        configuration.map { Self.isLocalHTTPEndpoint($0.baseURL) } ?? false
+    }
     var configuration: LLMBYOKConfiguration? {
         configurationLoadFailed ? nil : selectedProfile?.configuration
     }
@@ -148,6 +154,7 @@ final class AIInferenceBillingState {
             migrateLegacyConnections(storedMode: storedMode)
         }
         upgradeMiniMaxModelDiscovery()
+        enforceSelectedConnectionIntegrationMode()
         refreshKeyStatus()
     }
 
@@ -169,6 +176,10 @@ final class AIInferenceBillingState {
         }
         guard integrationMode != self.integrationMode else { return }
         try requireIdle()
+        if integrationMode == .optimized, let configuration = selectedProfile?.configuration,
+           configuration.baseURL.scheme?.lowercased() == "http" {
+            try validateConfiguration(configuration, for: integrationMode)
+        }
         defaults.set(integrationMode.rawValue, forKey: Self.integrationModeDefaultsKey)
         self.integrationMode = integrationMode
         modelCatalogRevision += 1
@@ -183,7 +194,7 @@ final class AIInferenceBillingState {
             throw AIInferenceBillingError.invalidConfiguration
         }
         let configuration = try supported.withWebSearch(enabled: enabled)
-        try configuration.validate()
+        try validateConfiguration(configuration)
         guard configuration != previous else { return }
         try await withInferenceOperation {
             // A Direct state's client has immutable options. Restore its replacement before
@@ -207,7 +218,7 @@ final class AIInferenceBillingState {
     ) throws -> AIInferenceConnectionProfile {
         try requireIdle()
         let configuration = configuration ?? provider.presetConfiguration
-        try configuration?.validate()
+        if let configuration { try validateConfiguration(configuration, for: integrationMode(for: configuration.baseURL)) }
         let key = try apiKey.map(Self.validatedKey)
         if key != nil, configuration == nil { throw AIInferenceBillingError.invalidConfiguration }
         let names = Set(profiles.map(\.displayName))
@@ -230,6 +241,7 @@ final class AIInferenceBillingState {
         profiles = updated
         selectedProfileID = profile.id
         configurationLoadFailed = false
+        enforceSelectedConnectionIntegrationMode()
         refreshKeyStatus()
         modelCatalogRevision += 1
         return profile
@@ -237,8 +249,12 @@ final class AIInferenceBillingState {
 
     func selectConnection(_ id: String) throws {
         try requireIdle()
-        guard profiles.contains(where: { $0.id == id }) else { throw AIInferenceBillingError.missingConnection }
+        let profile = try profile(for: id)
         guard id != selectedProfileID else { return }
+        if integrationMode == .optimized, let configuration = profile.configuration,
+           configuration.baseURL.scheme?.lowercased() == "http" {
+            try validateConfiguration(configuration, for: integrationMode(for: configuration.baseURL))
+        }
         try persistProfiles(profiles, selectedID: id)
         refreshKeyStatus()
         keyRevision += 1
@@ -252,7 +268,7 @@ final class AIInferenceBillingState {
         apiKey: String
     ) throws {
         try requireIdle()
-        try configuration.validate()
+        try validateConfiguration(configuration, for: integrationMode(for: configuration.baseURL))
         let key = try Self.validatedKey(apiKey)
         var updated = profiles
         guard let index = updated.firstIndex(where: { $0.id == id }) else {
@@ -266,6 +282,7 @@ final class AIInferenceBillingState {
         try keyStore.saveKey(key, for: id)
         defaults.set(data, forKey: Self.profilesDefaultsKey)
         profiles = updated
+        enforceSelectedConnectionIntegrationMode()
         if endpointChanged {
             conversationModels[id] = nil
             defaults.set(conversationModels, forKey: Self.modelOverridesDefaultsKey)
@@ -290,7 +307,7 @@ final class AIInferenceBillingState {
         try requireIdle()
         let profile = try profile(for: profileID)
         guard let configuration = profile.configuration else { throw AIInferenceBillingError.invalidConfiguration }
-        try configuration.validate()
+        try validateConfiguration(configuration, for: integrationMode(for: configuration.baseURL))
         try keyStore.saveKey(Self.validatedKey(value), for: profile.id)
         didChangeKey()
     }
@@ -326,7 +343,7 @@ final class AIInferenceBillingState {
         guard !configurationLoadFailed else { throw AIInferenceBillingError.invalidConfiguration }
         let profile = try profile()
         guard var configuration = profile.configuration else { throw AIInferenceBillingError.invalidConfiguration }
-        try configuration.validate()
+        try validateConfiguration(configuration, for: .optimized)
         guard let storedKey = try keyStore.readKey(for: profile.id) else { throw AIInferenceBillingError.missingKey }
         // Snapshot the most recently chosen chat model for independent child requests.
         configuration.defaultModel = profile.lastModelID
@@ -338,7 +355,7 @@ final class AIInferenceBillingState {
 
     func saveConfiguration(_ configuration: LLMCore.LLMBYOKConfiguration, profileID: String? = nil) throws {
         try requireIdle()
-        try configuration.validate()
+        try validateConfiguration(configuration, for: integrationMode(for: configuration.baseURL))
         let profile = try profile(for: profileID)
         var updated = profiles
         guard let index = updated.firstIndex(where: { $0.id == profile.id }) else { throw AIInferenceBillingError.missingConnection }
@@ -357,14 +374,14 @@ final class AIInferenceBillingState {
         if profile.configuration != configuration { modelCatalogRevision += 1 }
     }
 
-    func modelDiscoveryProvider(profileID: String? = nil) throws -> LLMBYOKProvider {
+    func modelDiscoveryProvider(profileID: String? = nil, integrationMode: AIInferenceIntegrationMode? = nil) throws -> LLMBYOKProvider {
         guard !configurationLoadFailed else { throw AIInferenceBillingError.invalidConfiguration }
         if profileID == nil {
             guard !requiresBillingSelection, usesBYOK else { throw AIInferenceBillingError.invalidConfiguration }
         }
         let profile = try profile(for: profileID)
         guard let configuration = profile.configuration else { throw AIInferenceBillingError.invalidConfiguration }
-        try configuration.validate()
+        try validateConfiguration(configuration, for: integrationMode)
         guard configuration.modelDiscovery != nil else { throw LLMBYOKConfigurationError.modelDiscoveryUnsupported }
         guard let storedKey = try keyStore.readKey(for: profile.id) else { throw AIInferenceBillingError.missingKey }
         let key = try Self.validatedKey(storedKey)
@@ -480,7 +497,7 @@ final class AIInferenceBillingState {
 
     /// Server/Scheme restoration uses the saved connection ID, never the global selection.
     func credentials(connectionID: String, model: SupportedModel) throws -> LLMBYOKCredentials {
-        _ = try modelForRoute(connectionID: connectionID, modelID: model.rawValue)
+        _ = try modelForRoute(connectionID: connectionID, modelID: model.rawValue, integrationMode: .optimized)
         guard var configuration = try profile(for: connectionID).configuration else {
             throw AIInferenceBillingError.invalidConfiguration
         }
@@ -490,17 +507,35 @@ final class AIInferenceBillingState {
         return .init(configuration: configuration, apiKey: try Self.validatedKey(key))
     }
 
-    func modelForRoute(connectionID: String, modelID: String) throws -> SupportedModel {
+    func modelForRoute(connectionID: String, modelID: String, integrationMode: AIInferenceIntegrationMode? = nil) throws -> SupportedModel {
         guard let configuration = try profile(for: connectionID).configuration else {
             throw AIInferenceBillingError.invalidConfiguration
         }
-        try configuration.validate()
+        try validateConfiguration(configuration, for: integrationMode)
         guard !modelID.isEmpty, modelID.utf8.count <= 512,
               modelID.utf8.allSatisfy({ (33...126).contains($0) }) else {
             throw AIInferenceBillingError.incompatibleModel
         }
         _ = try configuration.modelMapping.resolve(modelID)
         return .other(modelID)
+    }
+
+    func integrationMode(for baseURL: URL) -> AIInferenceIntegrationMode {
+        Self.isLocalHTTPEndpoint(baseURL) ? .basic : integrationMode
+    }
+
+    private static func isLocalHTTPEndpoint(_ baseURL: URL) -> Bool {
+        guard baseURL.scheme?.lowercased() == "http" else { return false }
+        return (try? LLMBYOKConfiguration(baseURL: baseURL).validate(allowHTTPOnLoopback: true)) != nil
+    }
+
+    func validateConfiguration(_ configuration: LLMBYOKConfiguration, for mode: AIInferenceIntegrationMode? = nil) throws {
+        let mode = mode ?? integrationMode
+        if mode == .optimized, configuration.baseURL.scheme?.lowercased() == "http" {
+            try configuration.validate(allowHTTPOnLoopback: true)
+            throw AIInferenceBillingError.localEndpointRequiresBasic
+        }
+        try configuration.validate(allowHTTPOnLoopback: mode == .basic)
     }
 
     private func profile(for id: String? = nil) throws -> AIInferenceConnectionProfile {
@@ -515,6 +550,13 @@ final class AIInferenceBillingState {
         defaults.set(data, forKey: Self.profilesDefaultsKey)
         self.profiles = profiles
         self.selectedProfileID = selectedID
+        enforceSelectedConnectionIntegrationMode()
+    }
+
+    private func enforceSelectedConnectionIntegrationMode() {
+        guard integrationMode == .optimized, selectedConnectionRequiresBasic else { return }
+        defaults.set(AIInferenceIntegrationMode.basic.rawValue, forKey: Self.integrationModeDefaultsKey)
+        integrationMode = .basic
     }
 
     private func didChangeKey() {

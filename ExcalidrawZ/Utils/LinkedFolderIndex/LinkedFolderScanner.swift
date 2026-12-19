@@ -28,8 +28,8 @@ enum LinkedFolderScanner {
         let values = try url.resourceValues(forKeys: [
             .isUbiquitousItemKey, .ubiquitousItemIsDownloadingKey, .ubiquitousItemDownloadingStatusKey,
         ])
-        guard values.isUbiquitousItem == true else { return .local }
         if values.ubiquitousItemIsDownloading == true { return .downloading(progress: nil) }
+        guard values.isUbiquitousItem == true || values.ubiquitousItemDownloadingStatus != nil else { return .local }
         switch values.ubiquitousItemDownloadingStatus {
             case .notDownloaded: return .notDownloaded
             case .downloaded: return .outdated
@@ -227,12 +227,12 @@ final class LinkedFolderScanCancellation: @unchecked Sendable {
 /// Holds a picker grant until every cancelled worker has actually exited.
 final class LinkedFolderAccess: @unchecked Sendable {
     let url: URL
-    private let releasesScope: Bool
+    private let scopedURL: URL?
 
     init(url: URL, bookmark: Data?) throws {
         guard let bookmark else {
             self.url = url.standardizedFileURL
-            releasesScope = false
+            scopedURL = nil
             return
         }
         var stale = false
@@ -241,17 +241,17 @@ final class LinkedFolderAccess: @unchecked Sendable {
 #else
         let options: URL.BookmarkResolutionOptions = []
 #endif
-        self.url = try URL(resolvingBookmarkData: bookmark, options: options,
-                           bookmarkDataIsStale: &stale).standardizedFileURL
+        let resolvedURL = try URL(resolvingBookmarkData: bookmark, options: options, bookmarkDataIsStale: &stale)
 #if os(macOS)
-        guard self.url.startAccessingSecurityScopedResource() else {
+        guard resolvedURL.startAccessingSecurityScopedResource() else {
             throw CocoaError(.fileReadNoPermission)
         }
 #endif
-        releasesScope = true
+        scopedURL = resolvedURL
+        self.url = resolvedURL.standardizedFileURL
     }
 
     deinit {
-        if releasesScope { url.stopAccessingSecurityScopedResource() }
+        scopedURL?.stopAccessingSecurityScopedResource()
     }
 }

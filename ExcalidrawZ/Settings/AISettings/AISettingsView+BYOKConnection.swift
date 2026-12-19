@@ -33,11 +33,16 @@ struct AIInferenceConnectionEditor: View {
     @State private var discoveryEnabled = true
     @State private var discoveryPath = ""
     @State private var searchAdapterID = ""
+    @State private var showsAdvanced = false
     @State private var statusMessage: String?
+    @State private var modelListTimedOut = false
     @State private var isSaving = false
     @State private var saveTask: Task<Void, Never>?
     @State private var isConfirmingRemoval = false
     @State private var didLoad = false
+#if os(iOS)
+    @State private var formHeight: CGFloat?
+#endif
 
     private var isNewConnection: Bool { profileID == nil }
     private var profile: AIInferenceConnectionProfile? {
@@ -57,44 +62,13 @@ struct AIInferenceConnectionEditor: View {
     private var hasModelDiscovery: Bool {
         provider == .custom ? discoveryEnabled : (profile?.configuration ?? preset)?.modelDiscovery != nil
     }
-    private var canSave: Bool {
-        !billing.isBusy && !isSaving && (try? makeConfiguration()) != nil
-            && (try? AIInferenceBillingState.validatedKey(key)) != nil
+    private var connectionIntegrationMode: AIInferenceIntegrationMode {
+        URL(string: effectiveURL).map { billing.integrationMode(for: $0) } ?? billing.integrationMode
     }
 
     var body: some View {
         VStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 16) {
-                Text(.localizable(isNewConnection ? .aiBYOKAddConnection : .aiBYOKEditConnection))
-                    .font(.headline)
-
-                connectionFields
-
-                if provider == .custom { modelDiscoveryFields }
-
-                if provider == .custom || showsCustomURL { webSearchCompatibilityFields }
-
-                if !hasModelDiscovery {
-                    Text(.localizable(.aiBYOKManualConnectionHelp))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                Text(.localizable(billing.integrationMode == .basic ? .aiBYOKBasicDescription : .aiBYOKSettingsFooter))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                if let statusMessage {
-                    Text(statusMessage)
-                        .font(.footnote)
-                        .foregroundStyle(.red)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .disabled(billing.isBusy || isSaving)
-
+            editorForm
             actionBar
         }
         .padding(20)
@@ -120,6 +94,87 @@ struct AIInferenceConnectionEditor: View {
         }
     }
 
+    @ViewBuilder
+    private var editorForm: some View {
+#if os(iOS)
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            ScrollView {
+                formContent
+                    .onGeometryChange(for: CGFloat.self) { proxy in
+                        proxy.size.height
+                    } action: { height in
+                        formHeight = height
+                    }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.never)
+            // Give the fitted sheet a natural height while letting the keyboard reduce the viewport.
+            .frame(idealHeight: formHeight, maxHeight: formHeight)
+        } else {
+            ScrollView {
+                formContent
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+#else
+        formContent
+#endif
+    }
+
+    private var formContent: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(.localizable(isNewConnection ? .aiBYOKAddConnection : .aiBYOKEditConnection))
+                .font(.headline)
+
+            connectionFields
+
+            if showsCustomURL {
+                Text(.localizable(.aiBYOKCustomEndpointHelp))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if provider == .custom || showsCustomURL {
+                DisclosureGroup(isExpanded: $showsAdvanced) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        if provider == .custom { modelDiscoveryFields }
+                        webSearchCompatibilityFields
+                    }
+                    .padding(.top, 8)
+                } label: {
+                    Text(.localizable(.aiBYOKAdvancedOptions))
+                }
+            }
+
+            if !hasModelDiscovery {
+                Text(.localizable(.aiBYOKManualConnectionHelp))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Text(.localizable(connectionIntegrationMode == .basic ? .aiBYOKBasicDescription : .aiBYOKSettingsFooter))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if let statusMessage {
+                Text(statusMessage)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+                if modelListTimedOut {
+                    Button(.localizable(.aiBYOKSaveWithoutModelListCheck)) {
+                        saveConnection(skipModelListCheck: true)
+                    }
+                    .buttonStyle(.borderless)
+                }
+            }
+        }
+        .disabled(billing.isBusy || isSaving)
+    }
+
     private var connectionFields: some View {
         VStack(spacing: 0) {
             if isNewConnection {
@@ -132,6 +187,7 @@ struct AIInferenceConnectionEditor: View {
                         }
                     }
                     .pickerStyle(.menu)
+                    .buttonStyle(.borderless)
                     .fixedSize()
                 }
                 rowDivider
@@ -146,8 +202,7 @@ struct AIInferenceConnectionEditor: View {
                         get: { baseURL }, set: { updateBaseURL($0) }
                     ), prompt: Text(preset?.baseURL.absoluteString ?? "https://api.example.com/v1/"))
 #if os(iOS)
-                        // No .keyboardType(.URL): on iPadOS 27.2 the URL keyplane crashes
-                        // UIKit's keyboard (predictive on) or resets this sheet (predictive off).
+                        .keyboardType(.URL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
 #endif
@@ -178,14 +233,24 @@ struct AIInferenceConnectionEditor: View {
                 .foregroundStyle(.secondary)
             VStack(spacing: 0) {
                 fieldRow(.aiBYOKModelDiscoveryEnabled) {
-                    Toggle(.localizable(.aiBYOKModelDiscoveryEnabled), isOn: $discoveryEnabled)
+                    Toggle(.localizable(.aiBYOKModelDiscoveryEnabled), isOn: Binding(
+                        get: { discoveryEnabled }, set: {
+                            discoveryEnabled = $0
+                            statusMessage = nil
+                        }
+                    ))
                         .toggleStyle(.switch)
                         .fixedSize()
                 }
                 if discoveryEnabled { rowDivider }
                 if discoveryEnabled {
                     fieldRow(.aiBYOKModelDiscoveryPath) {
-                        TextField(.localizable(.aiBYOKModelDiscoveryPath), text: $discoveryPath, prompt: Text("models"))
+                        TextField(.localizable(.aiBYOKModelDiscoveryPath), text: Binding(
+                            get: { discoveryPath }, set: {
+                                discoveryPath = $0
+                                statusMessage = nil
+                            }
+                        ), prompt: Text("models"))
 #if os(iOS)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
@@ -194,10 +259,6 @@ struct AIInferenceConnectionEditor: View {
                 }
             }
             .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 12))
-            Text(.localizable(.aiBYOKCustomEndpointHelp))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -212,6 +273,7 @@ struct AIInferenceConnectionEditor: View {
                     Text("Groq").tag(LLMBYOKWebSearch.Adapter.groq.rawValue)
                 }
                 .pickerStyle(.menu)
+                .buttonStyle(.borderless)
                 .fixedSize()
             }
             .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 12))
@@ -272,15 +334,18 @@ struct AIInferenceConnectionEditor: View {
             Spacer(minLength: 12)
             if isSaving { ProgressView().controlSize(.small) }
             Button(.localizable(.generalButtonCancel)) {
-                saveTask?.cancel()
-                dismiss()
+                if isSaving {
+                    saveTask?.cancel()
+                } else {
+                    dismiss()
+                }
             }
             .keyboardShortcut(.cancelAction)
             .modernButtonStyle(style: .glass, size: .regular, shape: .modern)
-            Button(.localizable(.generalButtonSave), action: saveConnection)
+            Button(.localizable(.generalButtonSave)) { saveConnection() }
                 .modernButtonStyle(style: .glassProminent, size: .regular, shape: .modern)
                 .keyboardShortcut(.defaultAction)
-                .disabled(!canSave)
+                .disabled(billing.isBusy || isSaving)
         }
     }
 
@@ -324,7 +389,9 @@ struct AIInferenceConnectionEditor: View {
     }
 
     private func makeConfiguration() throws -> LLMBYOKConfiguration {
-        guard let url = URL(string: effectiveURL) else { throw AIInferenceBillingError.invalidConfiguration }
+        guard let url = URL(string: effectiveURL) else {
+            throw LLMBYOKConfigurationValidationError.invalidEndpoint
+        }
         var configuration = profile?.configuration ?? preset ?? LLMBYOKConfiguration(baseURL: url)
         configuration.baseURL = url
         configuration.defaultModel = nil
@@ -341,30 +408,45 @@ struct AIInferenceConnectionEditor: View {
             } else { configuration.webSearch = nil }
         }
         configuration = provider.configurationWithWebSearchSupport(configuration)
-        try configuration.validate()
+        try billing.validateConfiguration(configuration, for: billing.integrationMode(for: url))
         return configuration
     }
 
-    private func saveConnection() {
-        guard canSave else { return }
+    private func saveConnection(skipModelListCheck: Bool = false) {
+        guard !billing.isBusy, !isSaving else { return }
+        statusMessage = nil
+        modelListTimedOut = false
         do {
             let revision = billing.modelCatalogRevision
-            let integrationMode = billing.integrationMode
             let configuration = try makeConfiguration()
+            let integrationMode = billing.integrationMode(for: configuration.baseURL)
+            guard !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                statusMessage = String(localizable: .aiBYOKConnectionKeyRequired)
+                return
+            }
             let key = try AIInferenceBillingState.validatedKey(key)
             let connectionProvider = LLMBYOKProvider(configuration: configuration, apiKeyProvider: { key })
             let provider = provider
             let name = name
-            statusMessage = nil
             isSaving = true
             saveTask = Task { @MainActor in
                 defer { isSaving = false; saveTask = nil }
                 do {
-                    if configuration.modelDiscovery != nil {
-                        if integrationMode == .basic {
-                            _ = try await LLMClient(directBYOK: connectionProvider).listBYOKModels()
-                        } else {
-                            _ = try await LLMClient.shared.listBYOKModels(provider: connectionProvider)
+                    var configuration = configuration
+                    if !skipModelListCheck, configuration.modelDiscovery != nil {
+                        do {
+                            _ = try await AIInferenceModelCatalog.withModelListDeadline {
+                                try await AIInferenceModelCatalog.fetchModels(connectionProvider, integrationMode)
+                            }
+                        } catch {
+                            try Task.checkCancellation()
+                            guard let manualConfiguration = Self.manualModelConfiguration(
+                                after: error, configuration: configuration, provider: provider
+                            ) else {
+                                showError(error, duringModelDiscovery: true)
+                                return
+                            }
+                            configuration = manualConfiguration
                         }
                     }
                     try Task.checkCancellation()
@@ -383,7 +465,36 @@ struct AIInferenceConnectionEditor: View {
         } catch { showError(error) }
     }
 
-    private func showError(_ error: Error) {
-        statusMessage = (AIInferenceErrorMessage.localizedError(for: error) ?? error).localizedDescription
+    static func manualModelConfiguration(
+        after error: any Error, configuration: LLMBYOKConfiguration, provider: AIInferenceConnection
+    ) -> LLMBYOKConfiguration? {
+        guard provider == .custom,
+              configuration.modelDiscovery == LLMBYOKConfiguration.ModelDiscovery() else { return nil }
+        switch error {
+            case LLMBYOKConfigurationError.modelDiscoveryUnsupported,
+                 LLMError.server(statusCode: 501, message: "This BYOK connection does not support model discovery. You can still enter a model ID manually."):
+                var configuration = configuration
+                configuration.modelDiscovery = nil
+                return configuration
+            default:
+                return nil
+        }
+    }
+
+    private func showError(_ error: Error, duringModelDiscovery: Bool = false) {
+        modelListTimedOut = duringModelDiscovery && error is AIInferenceModelListError
+        let detail: String
+        if case LLMBYOKConfigurationValidationError.invalidEndpoint = error, !duringModelDiscovery {
+            detail = String(localizable: .aiBYOKConnectionInvalidBaseURL)
+        } else {
+            detail = (AIInferenceErrorMessage.localizedError(for: error) ?? error).localizedDescription
+        }
+        if duringModelDiscovery {
+            let prefix = String(localizable: .aiBYOKConnectionModelListCheckFailed)
+            let recovery = provider == .custom && !modelListTimedOut ? String(localizable: .aiBYOKConnectionModelListFallback) : nil
+            statusMessage = [prefix, detail, recovery].compactMap { $0 }.joined(separator: " ")
+        } else {
+            statusMessage = detail
+        }
     }
 }

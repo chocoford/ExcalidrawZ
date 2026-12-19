@@ -6,8 +6,10 @@
 import LLMCore
 
 enum AIChatToolExecutionGate {
+    @TaskLocal static var isOptimizedMCPRequest = false
+
     static func ensureAIEnabled() throws {
-        guard AIChatAvailability.canUseAI else {
+        guard isOptimizedMCPRequest || AIChatAvailability.canUseAI else {
             throw ToolError.executionFailed("AI features are disabled.")
         }
     }

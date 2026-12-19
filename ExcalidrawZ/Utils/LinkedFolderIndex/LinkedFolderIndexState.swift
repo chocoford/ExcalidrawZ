@@ -77,22 +77,23 @@ actor LinkedFolderDirectoryLoader {
             defer { context.reset() }
             guard let folder = try context.existingObject(with: folderID) as? LocalFolder,
                   !folder.isDeleted else { throw AppError.fileError(.notFound) }
-            func status(at url: URL) throws -> (ICloudFileStatus, URL) {
-                let status = try LinkedFolderScanner.downloadStatus(at: url)
-                if requestDownload, status == .notDownloaded || status == .outdated {
-                    try FileManager.default.startDownloadingUbiquitousItem(at: url)
-                    return (.downloading(progress: nil), url)
+            func requestIfNeeded(_ result: (status: ICloudFileStatus, url: URL)) throws -> (ICloudFileStatus, URL) {
+                if requestDownload, result.status == .notDownloaded || result.status == .outdated {
+                    try FileManager.default.startDownloadingUbiquitousItem(at: result.url)
+                    return (.downloading(progress: nil), result.url)
                 }
-                return (status, url)
+                return result
             }
             do {
-                return try folder.withSecurityScopedURL(actions: status)
+                return try folder.withDirectoryAccess(options: [.withoutChanges, .immediatelyAvailableMetadataOnly]) { url in
+                    (try LinkedFolderScanner.downloadStatus(at: url), url)
+                } apply: { try requestIfNeeded($0) }
             } catch {
                 // Some iCloud placeholders expose metadata at the saved URL
                 // before the bookmark can be reopened. The provider still
                 // checks access if the user requests a download.
-                guard let url = folder.url, folder.pendingDownloadAtSavedLocation != nil else { throw error }
-                return try status(at: url)
+                guard let url = folder.url, let pending = folder.pendingDownloadAtSavedLocation else { throw error }
+                return try requestIfNeeded((pending.status, url))
             }
         }
     }
