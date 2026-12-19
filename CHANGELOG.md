@@ -1,3 +1,23 @@
+## 3.1.0
+
+Requires macOS 14+, iOS 17+, or iPadOS 17+.
+
+#### Features
+
+- Hide My Files from the sidebar, Recently Visited, and search. Create or import drawings in a Linked Storage folder, and bring My Files back from Settings → General. ([#201](https://github.com/chocoford/ExcalidrawZ/pull/201))
+
+#### Optimizations
+
+- Simplified BYOK connection setup and added support for local HTTP AI servers in Basic mode. ([#207](https://github.com/chocoford/ExcalidrawZ/issues/207))
+- Linked Folder backups now stream drawing files to reduce memory use on large drawings. Improved browsing and exporting existing backups. ([#208](https://github.com/chocoford/ExcalidrawZ/issues/208))
+- Moved MCP into AI Settings. Authorized MCP tools can run whenever MCP is enabled, including when AI Chat is off.
+
+#### Bug fixed
+
+- Recovered access to linked iCloud Drive folders after their locations change, preserved drawing identities during linked-folder moves, and fixed dragging linked subfolders into other folders.
+- Fixed BYOK connection fields resetting while editing on iPad. ([#206](https://github.com/chocoford/ExcalidrawZ/pull/206))
+- Linked Storage can import PNG and SVG files with embedded drawings. Incomplete or corrupt PNG files show an import error.
+
 ## 3.0.1
 
 Requires macOS 14+, iOS 17+, or iPadOS 17+.
