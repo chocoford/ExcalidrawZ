@@ -1,6 +1,18 @@
-## 3.1.0
+## 3.1.1
 
-Requires macOS 14+, iOS 17+, or iPadOS 17+.
+#### Bug fixed
+
+- Fixed exporting `.excalidraw` files with embedded images from Linked Storage.
+- Fixed the active tool highlight and menu checkmark in the compact macOS toolbar.
+
+#### Optimizations
+
+- Reduced interruptions while drawing and handwriting in large files by deferring autosave during input and avoiding redundant writes.
+- Added saving feedback when a drawing takes time to save before closing or switching files.
+- Improved File History preview loading and added a loading indicator while previews are prepared.
+- Refined the placement of drawing creation and AI actions in the macOS toolbar and sidebar.
+
+## 3.1.0
 
 #### Features
 
