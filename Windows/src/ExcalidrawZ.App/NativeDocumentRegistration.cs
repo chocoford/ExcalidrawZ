@@ -133,7 +133,7 @@ internal static class NativeDocumentRegistration
     internal static string OpenCommand(string executable) => $"\"{executable}\" \"%1\"";
     internal static void NotifyShell() => SHChangeNotify(0x08000000, 0, 0, 0);
 
-    private static bool HasPackageIdentity()
+    internal static bool HasPackageIdentity()
     {
         try { return Windows.ApplicationModel.Package.Current is not null; }
         catch (InvalidOperationException) { return false; }

@@ -500,6 +500,15 @@
   <data name="Delete_e2d0a54" xml:space="preserve"><value>ลบ...</value></data>
   <data name="DescribeTheFormula_3044764" xml:space="preserve"><value>อธิบายสูตรที่คุณต้องการ</value></data>
   <data name="DescribeTheResultYouWant_bd88b8a" xml:space="preserve"><value>อธิบายผลลัพธ์ที่คุณต้องการในภาษาธรรมชาติ เมื่อคำสั่งพิจารณาจากข้อมูลภายนอก โปรดติดภาพหรือภาพหน้าจอไว้ด้วย เพื่อให้ AI สามารถใช้มันร่วมกับภาพพื้นหลังปัจจุบันได้</value></data>
+  <data name="DesktopRestartToUpdate" xml:space="preserve"><value>เริ่มใหม่เพื่ออัปเดต</value></data>
+  <data name="DesktopStoreManagesUpdates" xml:space="preserve"><value>Microsoft Store จัดการอัปเดตสำหรับการติดตั้งนี้</value></data>
+  <data name="DesktopUpdateAvailable" xml:space="preserve"><value>มีอัปเดตพร้อมใช้งาน</value></data>
+  <data name="DesktopUpdateChecking" xml:space="preserve"><value>กำลังตรวจหาอัปเดต…</value></data>
+  <data name="DesktopUpdateCloseOtherWindows" xml:space="preserve"><value>ปิดหน้าต่าง ExcalidrawZ อื่น ๆ รวมถึงตัวแสดงผล แล้วลองอีกครั้ง</value></data>
+  <data name="DesktopUpdateCurrent" xml:space="preserve"><value>คุณใช้เวอร์ชันล่าสุดแล้ว</value></data>
+  <data name="DesktopUpdateDownloading" xml:space="preserve"><value>กำลังดาวน์โหลดอัปเดต…</value></data>
+  <data name="DesktopUpdateFailed" xml:space="preserve"><value>ไม่สามารถตรวจหาหรือดาวน์โหลดอัปเดตได้ โปรดลองอีกครั้ง</value></data>
+  <data name="DesktopUpdateReadyVersion" xml:space="preserve"><value>เวอร์ชัน {0} พร้อมติดตั้งแล้ว</value></data>
   <data name="Details_45989de" xml:space="preserve"><value>รายละเอียด</value></data>
   <data name="Developer_3fb7b39" xml:space="preserve"><value>ผู้พัฒนา</value></data>
   <data name="Device_6ba0bde" xml:space="preserve"><value>อุปกรณ์</value></data>

@@ -135,10 +135,7 @@ public sealed partial class SettingsView
         StackPanel tipActions = new() { Orientation = Orientation.Horizontal, Spacing = 8 }; tipActions.Children.Add(tips);
         tipActions.Children.Add(Command(AppText.Get("ResetTips_00c83b5"), () => { Preferences.DismissedFeatureTips = []; SavePreferences(); }, "\uE777"));
         Row(help, AppText.Get("FeatureTips_fad197a"), AppText.Get("ShowContextualTipsWhileWorking_537c821"), tipActions);
-        var updates = Section(AppText.Get("Updates_22e2bad"));
-        Row(updates, AppText.Get("AutomaticallyCheckForUpdates_409e6a1"), AppText.Get("AutomaticUpdatesAreNotAvailable_7b7504a"),
-            DisabledToggle());
-        Row(updates, AppText.Get("CheckForUpdates_f26f327"), "", Command(AppText.Get("CheckForUpdates_f26f327"), null, "\uE72C"));
+        BuildUpdateSettings();
         var library = Section(AppText.Get("MyFiles_a1acced"));
         StackPanel syncControls = new() { Orientation = Orientation.Horizontal, Spacing = 8 }; syncControls.Children.Add(DisabledToggle());
         syncControls.Children.Add(Command(AppText.Get("ChooseProvider_c95521b"), () => CloudSyncRequested?.Invoke(this, EventArgs.Empty), "\uE753"));

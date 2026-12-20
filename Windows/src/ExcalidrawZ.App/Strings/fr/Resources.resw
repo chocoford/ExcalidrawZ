@@ -500,6 +500,15 @@
   <data name="Delete_e2d0a54" xml:space="preserve"><value>Supprimer...</value></data>
   <data name="DescribeTheFormula_3044764" xml:space="preserve"><value>Décrivez la formule que vous souhaitez</value></data>
   <data name="DescribeTheResultYouWant_bd88b8a" xml:space="preserve"><value>Lorsqu&apos;un instant dépend du matériel extérieur, ajouter des images ou des images d&apos;écran afin que l&apos;AI puisse les utiliser avec les canvas actuels.</value></data>
+  <data name="DesktopRestartToUpdate" xml:space="preserve"><value>Redémarrer pour mettre à jour</value></data>
+  <data name="DesktopStoreManagesUpdates" xml:space="preserve"><value>Le Microsoft Store gère les mises à jour de cette installation.</value></data>
+  <data name="DesktopUpdateAvailable" xml:space="preserve"><value>Mise à jour disponible</value></data>
+  <data name="DesktopUpdateChecking" xml:space="preserve"><value>Recherche de mises à jour…</value></data>
+  <data name="DesktopUpdateCloseOtherWindows" xml:space="preserve"><value>Fermez les autres fenêtres ExcalidrawZ, y compris la visionneuse, puis réessayez.</value></data>
+  <data name="DesktopUpdateCurrent" xml:space="preserve"><value>Vous utilisez la dernière version.</value></data>
+  <data name="DesktopUpdateDownloading" xml:space="preserve"><value>Téléchargement de la mise à jour…</value></data>
+  <data name="DesktopUpdateFailed" xml:space="preserve"><value>Impossible de rechercher ou de télécharger la mise à jour. Réessayez.</value></data>
+  <data name="DesktopUpdateReadyVersion" xml:space="preserve"><value>La version {0} est prête à être installée.</value></data>
   <data name="Details_45989de" xml:space="preserve"><value>Détails</value></data>
   <data name="Developer_3fb7b39" xml:space="preserve"><value>Developer</value></data>
   <data name="Device_6ba0bde" xml:space="preserve"><value>Dispositif</value></data>

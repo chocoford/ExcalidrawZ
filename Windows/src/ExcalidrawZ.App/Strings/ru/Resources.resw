@@ -500,6 +500,15 @@
   <data name="Delete_e2d0a54" xml:space="preserve"><value>Удалить...</value></data>
   <data name="DescribeTheFormula_3044764" xml:space="preserve"><value>Опишите формулу, которую вы хотите</value></data>
   <data name="DescribeTheResultYouWant_bd88b8a" xml:space="preserve"><value>Опишите желаемый результат на естественном языке. Когда подсказка зависит от внешнего материала, приложите изображения или скриншоты, чтобы ИИ мог использовать их вместе с текущим полотно.</value></data>
+  <data name="DesktopRestartToUpdate" xml:space="preserve"><value>Перезапустить и обновить</value></data>
+  <data name="DesktopStoreManagesUpdates" xml:space="preserve"><value>Обновления этой установки управляются через Microsoft Store.</value></data>
+  <data name="DesktopUpdateAvailable" xml:space="preserve"><value>Доступно обновление</value></data>
+  <data name="DesktopUpdateChecking" xml:space="preserve"><value>Поиск обновлений…</value></data>
+  <data name="DesktopUpdateCloseOtherWindows" xml:space="preserve"><value>Закройте остальные окна ExcalidrawZ, включая просмотрщик, и повторите попытку.</value></data>
+  <data name="DesktopUpdateCurrent" xml:space="preserve"><value>У вас последняя версия.</value></data>
+  <data name="DesktopUpdateDownloading" xml:space="preserve"><value>Загрузка обновления…</value></data>
+  <data name="DesktopUpdateFailed" xml:space="preserve"><value>Не удалось проверить или загрузить обновление. Повторите попытку.</value></data>
+  <data name="DesktopUpdateReadyVersion" xml:space="preserve"><value>Версия {0} готова к установке.</value></data>
   <data name="Details_45989de" xml:space="preserve"><value>Детали</value></data>
   <data name="Developer_3fb7b39" xml:space="preserve"><value>Разработчик</value></data>
   <data name="Device_6ba0bde" xml:space="preserve"><value>Устройство</value></data>

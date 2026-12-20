@@ -22,6 +22,7 @@ public sealed class AppPreferences
     public string DefaultGroupName { get; set; } = Documents.LibraryGroupDisplayNames.DefaultName;
     public bool FeatureTipsEnabled { get; set; } = true;
     public string[] DismissedFeatureTips { get; set; } = [];
+    public bool AutomaticallyCheckForUpdates { get; set; } = true;
     public bool McpEnabled { get; set; }
     public bool McpOptimized { get; set; }
     public int McpPort { get; set; } = 8490;

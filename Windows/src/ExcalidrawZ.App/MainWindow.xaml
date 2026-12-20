@@ -539,7 +539,14 @@
             x:Uid="SidebarSettings"
             Click="SettingsButton_Click"
             Style="{StaticResource SidebarSettingsButtonStyle}">
-            <FontIcon FontSize="16" Glyph="&#xE713;" />
+            <Grid>
+              <FontIcon FontSize="16" Glyph="&#xE713;" />
+              <Ellipse x:Name="SettingsUpdateBadge"
+                Width="7" Height="7" Margin="0,-3,-3,0"
+                HorizontalAlignment="Right" VerticalAlignment="Top"
+                Fill="{ThemeResource AccentFillColorDefaultBrush}"
+                IsHitTestVisible="False" Visibility="Collapsed" />
+            </Grid>
           </ToggleButton>
         </Grid>
       </controls:NavigationView.PaneFooter>

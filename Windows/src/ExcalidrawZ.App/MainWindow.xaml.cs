@@ -102,6 +102,7 @@ public sealed partial class MainWindow : Window, IDisposable
         InitializeComponent();
         sidebarPageSelection = new(ShellNavigationView, SettingsButton);
         activeCanvasSession = localCanvasSession = CreateCanvasSession(LocalCanvasWebView);
+        InitializeDesktopUpdates();
         SettingsViewControl.InitializePreferences(preferencesService);
         SettingsViewControl.RecordAnnotationShortcut = () => RunMenuActionAsync(AppText.Get("ScreenAnnotationShortcut_8850e12"), RecordAnnotationShortcutAsync);
         InitializeAdministrationSettings();
@@ -171,6 +172,7 @@ public sealed partial class MainWindow : Window, IDisposable
         }
 
         isDisposed = true;
+        DisposeDesktopUpdates();
         sidebarPageSelection.Dispose();
         lockedContentMonitor?.Dispose();
         unlockSession.End();
@@ -250,6 +252,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _ = UpdateMcpAsync();
         InitializeAnnotationShortcut();
         QueueAutomaticBackup();
+        _ = RunAutomaticUpdateChecksAsync();
 
         try
         {
@@ -364,7 +367,9 @@ public sealed partial class MainWindow : Window, IDisposable
         pendingPresentationConfigurations.Count > 0 || presentationSaveTasks.Count > 0 || HasPendingLinkedFolderSave ||
         !preferencesService.FlushAsync().IsCompleted || annotationClipboard.HasPendingPersistence;
 
-    private async Task RequestWindowCloseAsync()
+    private Task RequestWindowCloseAsync() => CloseWindowAfterSavingAsync();
+
+    private async Task CloseWindowAfterSavingAsync(Action? beforeClose = null)
     {
         if (isDisposed || isClosingAfterFlush) return;
         isClosingAfterFlush = true;
@@ -386,6 +391,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
             // WebView messages can arrive during any of the writes above. Close in the
             // same dispatcher turn as the final check so a newer revision cannot be skipped.
+            beforeClose?.Invoke();
             allowWindowClose = true;
             Close();
         }

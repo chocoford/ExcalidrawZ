@@ -500,6 +500,15 @@
   <data name="Delete_e2d0a54" xml:space="preserve"><value>Löschen...</value></data>
   <data name="DescribeTheFormula_3044764" xml:space="preserve"><value>Beschreiben Sie die gewünschte Formel</value></data>
   <data name="DescribeTheResultYouWant_bd88b8a" xml:space="preserve"><value>Beschreiben Sie das gewünschte Ergebnis in natürlicher Sprache. Wenn eine Eingabeaufforderung von externem Material abhängig ist, legen Sie Bilder oder Bildschirminhalte hinzu, sodass diese in AI-Software in Zusammenhang mit dieser Teilschicht zu dieser Teilschicht bzgl. Frage zum Stiftgefallen analysierten Stiefkind freier Teilschichtfeld und Teilfeldwertern festliiert und analysiert sind!.</value></data>
+  <data name="DesktopRestartToUpdate" xml:space="preserve"><value>Neu starten und aktualisieren</value></data>
+  <data name="DesktopStoreManagesUpdates" xml:space="preserve"><value>Updates für diese Installation werden vom Microsoft Store verwaltet.</value></data>
+  <data name="DesktopUpdateAvailable" xml:space="preserve"><value>Update verfügbar</value></data>
+  <data name="DesktopUpdateChecking" xml:space="preserve"><value>Suche nach Updates…</value></data>
+  <data name="DesktopUpdateCloseOtherWindows" xml:space="preserve"><value>Schließe alle anderen ExcalidrawZ-Fenster, einschließlich des Viewers, und versuche es erneut.</value></data>
+  <data name="DesktopUpdateCurrent" xml:space="preserve"><value>Du verwendest die neueste Version.</value></data>
+  <data name="DesktopUpdateDownloading" xml:space="preserve"><value>Update wird heruntergeladen…</value></data>
+  <data name="DesktopUpdateFailed" xml:space="preserve"><value>Das Update konnte nicht gesucht oder heruntergeladen werden. Versuche es erneut.</value></data>
+  <data name="DesktopUpdateReadyVersion" xml:space="preserve"><value>Version {0} ist zur Installation bereit.</value></data>
   <data name="Details_45989de" xml:space="preserve"><value>Details</value></data>
   <data name="Developer_3fb7b39" xml:space="preserve"><value>Developer</value></data>
   <data name="Device_6ba0bde" xml:space="preserve"><value>Gerät</value></data>

@@ -500,6 +500,15 @@
   <data name="Delete_e2d0a54" xml:space="preserve"><value>Usuń...</value></data>
   <data name="DescribeTheFormula_3044764" xml:space="preserve"><value>Opisz formułę, którą chcesz</value></data>
   <data name="DescribeTheResultYouWant_bd88b8a" xml:space="preserve"><value>Opisz wynik, który chcesz w języku naturalnym. Gdy monit zależy od materiału zewnętrznego, dołącz obrazy lub zrzuty ekranu, aby AI mogła ich używać razem z bieżącym płótnem.</value></data>
+  <data name="DesktopRestartToUpdate" xml:space="preserve"><value>Uruchom ponownie i zaktualizuj</value></data>
+  <data name="DesktopStoreManagesUpdates" xml:space="preserve"><value>Aktualizacje tej instalacji są zarządzane przez Microsoft Store.</value></data>
+  <data name="DesktopUpdateAvailable" xml:space="preserve"><value>Dostępna aktualizacja</value></data>
+  <data name="DesktopUpdateChecking" xml:space="preserve"><value>Sprawdzanie aktualizacji…</value></data>
+  <data name="DesktopUpdateCloseOtherWindows" xml:space="preserve"><value>Zamknij pozostałe okna ExcalidrawZ, w tym podgląd, i spróbuj ponownie.</value></data>
+  <data name="DesktopUpdateCurrent" xml:space="preserve"><value>Masz najnowszą wersję.</value></data>
+  <data name="DesktopUpdateDownloading" xml:space="preserve"><value>Pobieranie aktualizacji…</value></data>
+  <data name="DesktopUpdateFailed" xml:space="preserve"><value>Nie udało się sprawdzić ani pobrać aktualizacji. Spróbuj ponownie.</value></data>
+  <data name="DesktopUpdateReadyVersion" xml:space="preserve"><value>Wersja {0} jest gotowa do zainstalowania.</value></data>
   <data name="Details_45989de" xml:space="preserve"><value>Szczegóły</value></data>
   <data name="Developer_3fb7b39" xml:space="preserve"><value>Programista</value></data>
   <data name="Device_6ba0bde" xml:space="preserve"><value>Urządzenie</value></data>

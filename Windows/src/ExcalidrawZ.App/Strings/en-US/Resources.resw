@@ -500,6 +500,15 @@
   <data name="Delete_e2d0a54" xml:space="preserve"><value>Delete</value></data>
   <data name="DescribeTheFormula_3044764" xml:space="preserve"><value>Describe the formula</value></data>
   <data name="DescribeTheResultYouWant_bd88b8a" xml:space="preserve"><value>Describe the result you want in natural language. When a prompt depends on external material, attach images or screenshots so AI can use them together with the current canvas.</value></data>
+  <data name="DesktopRestartToUpdate" xml:space="preserve"><value>Restart to update</value></data>
+  <data name="DesktopStoreManagesUpdates" xml:space="preserve"><value>Microsoft Store manages updates for this installation.</value></data>
+  <data name="DesktopUpdateAvailable" xml:space="preserve"><value>Update available</value></data>
+  <data name="DesktopUpdateChecking" xml:space="preserve"><value>Checking for updates…</value></data>
+  <data name="DesktopUpdateCloseOtherWindows" xml:space="preserve"><value>Close any other ExcalidrawZ windows, including Viewer, and try again.</value></data>
+  <data name="DesktopUpdateCurrent" xml:space="preserve"><value>You’re up to date.</value></data>
+  <data name="DesktopUpdateDownloading" xml:space="preserve"><value>Downloading the update…</value></data>
+  <data name="DesktopUpdateFailed" xml:space="preserve"><value>Couldn’t check for or download an update. Try again.</value></data>
+  <data name="DesktopUpdateReadyVersion" xml:space="preserve"><value>Version {0} is ready to install.</value></data>
   <data name="Details_45989de" xml:space="preserve"><value>Details</value></data>
   <data name="Developer_3fb7b39" xml:space="preserve"><value>Developer</value></data>
   <data name="Device_6ba0bde" xml:space="preserve"><value>Device</value></data>

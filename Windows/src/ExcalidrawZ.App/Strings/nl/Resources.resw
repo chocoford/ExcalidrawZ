@@ -500,6 +500,15 @@
   <data name="Delete_e2d0a54" xml:space="preserve"><value>Verwijderen...</value></data>
   <data name="DescribeTheFormula_3044764" xml:space="preserve"><value>Beschrijf de formule die je wilt</value></data>
   <data name="DescribeTheResultYouWant_bd88b8a" xml:space="preserve"><value>Beschrijf het gewenste resultaat in natuurlijke taal. Wanneer een prompt afhankelijk is van extern materiaal, voeg dan afbeeldingen of screenshots toe zodat AI deze samen met het huidige canvas kan gebruiken.</value></data>
+  <data name="DesktopRestartToUpdate" xml:space="preserve"><value>Opnieuw starten en bijwerken</value></data>
+  <data name="DesktopStoreManagesUpdates" xml:space="preserve"><value>Microsoft Store beheert updates voor deze installatie.</value></data>
+  <data name="DesktopUpdateAvailable" xml:space="preserve"><value>Update beschikbaar</value></data>
+  <data name="DesktopUpdateChecking" xml:space="preserve"><value>Zoeken naar updates…</value></data>
+  <data name="DesktopUpdateCloseOtherWindows" xml:space="preserve"><value>Sluit alle andere ExcalidrawZ-vensters, inclusief de viewer, en probeer het opnieuw.</value></data>
+  <data name="DesktopUpdateCurrent" xml:space="preserve"><value>Je gebruikt de nieuwste versie.</value></data>
+  <data name="DesktopUpdateDownloading" xml:space="preserve"><value>Update wordt gedownload…</value></data>
+  <data name="DesktopUpdateFailed" xml:space="preserve"><value>Controleren op updates of downloaden is mislukt. Probeer het opnieuw.</value></data>
+  <data name="DesktopUpdateReadyVersion" xml:space="preserve"><value>Versie {0} is klaar om te installeren.</value></data>
   <data name="Details_45989de" xml:space="preserve"><value>Details</value></data>
   <data name="Developer_3fb7b39" xml:space="preserve"><value>Ontwikkelaar</value></data>
   <data name="Device_6ba0bde" xml:space="preserve"><value>Apparaat</value></data>

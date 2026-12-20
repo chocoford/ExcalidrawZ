@@ -500,6 +500,15 @@
   <data name="Delete_e2d0a54" xml:space="preserve"><value>Xóa...</value></data>
   <data name="DescribeTheFormula_3044764" xml:space="preserve"><value>Mô tả công thức bạn muốn</value></data>
   <data name="DescribeTheResultYouWant_bd88b8a" xml:space="preserve"><value>Mô tả kết quả bạn muốn bằng ngôn ngữ tự nhiên. Khi một lời nhắc phụ thuộc vào vật liệu bên ngoài, gắn hình ảnh hoặc hình ảnh màn hình để AI có thể sử dụng chúng cùng với tấm vải hiện tại.</value></data>
+  <data name="DesktopRestartToUpdate" xml:space="preserve"><value>Khởi động lại để cập nhật</value></data>
+  <data name="DesktopStoreManagesUpdates" xml:space="preserve"><value>Microsoft Store quản lý cập nhật cho bản cài đặt này.</value></data>
+  <data name="DesktopUpdateAvailable" xml:space="preserve"><value>Có bản cập nhật</value></data>
+  <data name="DesktopUpdateChecking" xml:space="preserve"><value>Đang kiểm tra bản cập nhật…</value></data>
+  <data name="DesktopUpdateCloseOtherWindows" xml:space="preserve"><value>Đóng các cửa sổ ExcalidrawZ khác, kể cả trình xem, rồi thử lại.</value></data>
+  <data name="DesktopUpdateCurrent" xml:space="preserve"><value>Bạn đang dùng phiên bản mới nhất.</value></data>
+  <data name="DesktopUpdateDownloading" xml:space="preserve"><value>Đang tải bản cập nhật…</value></data>
+  <data name="DesktopUpdateFailed" xml:space="preserve"><value>Không thể kiểm tra hoặc tải bản cập nhật. Hãy thử lại.</value></data>
+  <data name="DesktopUpdateReadyVersion" xml:space="preserve"><value>Phiên bản {0} đã sẵn sàng cài đặt.</value></data>
   <data name="Details_45989de" xml:space="preserve"><value>Chi tiết</value></data>
   <data name="Developer_3fb7b39" xml:space="preserve"><value>Nhà phát triển</value></data>
   <data name="Device_6ba0bde" xml:space="preserve"><value>Thiết bị</value></data>

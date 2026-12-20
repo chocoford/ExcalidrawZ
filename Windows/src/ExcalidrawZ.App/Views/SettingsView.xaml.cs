@@ -57,6 +57,7 @@ public sealed partial class SettingsView : UserControl, IAsyncDisposable
         if (!isDisposed)
         {
             isDisposed = true;
+            if (desktopUpdates is not null) desktopUpdates.Changed -= DesktopUpdates_Changed;
             preferencesService.StatusChanged -= PreferencesStatusChanged;
         }
         return ValueTask.CompletedTask;
@@ -78,6 +79,9 @@ public sealed partial class SettingsView : UserControl, IAsyncDisposable
     private void Navigate(string? category)
     {
         activeCategory = category;
+        updateNotice = null;
+        updateStatus = null;
+        updateAction = null;
         SettingsContent.Children.Clear();
         SettingsViewportContent.Children.Clear();
         SettingsScroll.Visibility = category == "backups" ? Visibility.Collapsed : Visibility.Visible;
@@ -103,6 +107,7 @@ public sealed partial class SettingsView : UserControl, IAsyncDisposable
 
     private void BuildHome()
     {
+        BuildUpdateNotice();
         var plan = Section(AppText.Get("Plan_fa8ed0b"));
         Row(plan, AppText.Get("Free_f411a1f"), AppText.Get("CompareStarterProAndMax_ffc802e"),
             Command(AppText.Get("ViewPlans_a72e2bd"), () => SubscriptionPlansRequested?.Invoke(this, EventArgs.Empty)));

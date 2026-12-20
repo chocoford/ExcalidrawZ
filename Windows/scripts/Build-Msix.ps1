@@ -1,11 +1,13 @@
-[CmdletBinding()]
+#Requires -Version 7.0
+[CmdletBinding(DefaultParameterSetName = 'Build')]
 param(
     [ValidateSet('x64','ARM64')][string]$Architecture = 'x64',
     [version]$Version = '0.1.0.0',
     [string]$IdentityName = 'ExcalidrawZ.Windows',
     [string]$Publisher = 'CN=ExcalidrawZ',
     [string]$OutputDirectory,
-    [string]$PublishDirectory,
+    [Parameter(Mandatory, ParameterSetName = 'Published')][string]$PublishDirectory,
+    [Parameter(ParameterSetName = 'Build')][string]$ReleaseConfig,
     [ValidateNotNullOrEmpty()][string]$PublisherDisplayName = 'ExcalidrawZ'
 )
 $ErrorActionPreference = 'Stop'
@@ -17,7 +19,6 @@ $staging = Join-Path (Join-Path $windowsRoot '.build') ('msix-' + [Guid]::NewGui
 $null = New-Item -ItemType Directory -Path $staging
 $staging = (Resolve-Path -LiteralPath $staging).Path
 $payload = Join-Path $staging 'payload'
-$runtime = if ($Architecture -eq 'ARM64') { 'win-arm64' } else { 'win-x64' }
 if ($PublishDirectory) {
     $published = (Resolve-Path -LiteralPath $PublishDirectory).Path
     if (-not (Test-Path -LiteralPath (Join-Path $published 'coreclr.dll')) -or
@@ -26,9 +27,8 @@ if ($PublishDirectory) {
     }
     Copy-Item -LiteralPath $published -Destination $payload -Recurse
 } else {
-    $project = Join-Path $windowsRoot 'src/ExcalidrawZ.App/ExcalidrawZ.App.csproj'
-    & dotnet publish $project -c Release -r $runtime --self-contained true "-p:Platform=$Architecture" '-p:BuildStandalonePackage=true' '-p:WindowsPackageType=None' '-p:PublishSingleFile=false' -o $payload --verbosity minimal
-    if ($LASTEXITCODE -ne 0) { throw 'Self-contained publish failed.' }
+    & (Join-Path $PSScriptRoot 'Publish-ReleasePayload.ps1') -Architecture $Architecture -Version $Version.ToString() `
+        -Destination $payload -ReleaseConfig $ReleaseConfig
 }
 [xml]$manifest = Get-Content -LiteralPath (Join-Path $windowsRoot 'packaging/AppxManifest.xml') -Raw
 $manifest.Package.Identity.SetAttribute('Name', $IdentityName)
@@ -76,12 +76,21 @@ $manifest.Save((Join-Path $payload 'AppxManifest.xml'))
 foreach ($asset in @('ExcalidrawZ.App.exe','ExcalidrawZ.App.pri','Assets/FileTypes/ExcalidrawDocument.ico','Assets/Package/StoreLogo.png','Assets/Package/Square44x44Logo.png','Assets/Package/Square150x150Logo.png','CanvasContent/index.html')) {
     if (-not (Test-Path -LiteralPath (Join-Path $payload $asset))) { throw "The package payload is missing $asset" }
 }
-$makeAppx = Get-ChildItem -Path (Join-Path $env:USERPROFILE '.nuget/packages/microsoft.windows.sdk.buildtools/*/bin/*/x64/makeappx.exe') -File |
-    Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+[xml]$packageVersions = Get-Content -LiteralPath (Join-Path $windowsRoot 'Directory.Packages.props') -Raw
+$sdkVersion = $packageVersions.SelectSingleNode("//PackageVersion[@Include='Microsoft.Windows.SDK.BuildTools']").GetAttribute('Version')
+$packageRoots = @($env:NUGET_PACKAGES, (Join-Path $env:USERPROFILE '.nuget/packages')) | Where-Object { $_ } | Select-Object -Unique
+$makeAppx = $packageRoots | ForEach-Object {
+    Get-ChildItem -Path (Join-Path $_ "microsoft.windows.sdk.buildtools/$sdkVersion/bin/*/x64/makeappx.exe") -File -ErrorAction SilentlyContinue
+} | Select-Object -First 1 -ExpandProperty FullName
 if (-not $makeAppx) { throw 'Install/restore Microsoft.Windows.SDK.BuildTools to obtain MakeAppx.exe.' }
 $package = Join-Path $OutputDirectory ("ExcalidrawZ_{0}_{1}.msix" -f $Version.ToString(4), $Architecture.ToLowerInvariant())
 $packLog = Join-Path $staging 'makeappx.log'
 & $makeAppx pack /d $payload /p $package /o *> $packLog
 if ($LASTEXITCODE -ne 0) { Get-Content -LiteralPath $packLog -Tail 25; throw "MSIX validation/packaging failed; see $packLog" }
+$stage = (Resolve-Path -LiteralPath $staging).Path
+if ((Split-Path -Parent $stage) -eq (Join-Path $windowsRoot '.build') -and
+    (Split-Path -Leaf $stage) -match '^msix-[0-9a-f]{32}$') {
+    Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction Continue
+}
 Write-Output "Validated unsigned package: $package"
 Write-Output 'Sign with the matching publisher certificate before sideloading, or submit with the Store-assigned identity.'

@@ -500,6 +500,15 @@
   <data name="Delete_e2d0a54" xml:space="preserve"><value>刪除...</value></data>
   <data name="DescribeTheFormula_3044764" xml:space="preserve"><value>描述您想要的公式</value></data>
   <data name="DescribeTheResultYouWant_bd88b8a" xml:space="preserve"><value>用自然語言描述你想要的結果。如果提示詞依賴外部材料，請附上影象或螢幕截圖，以便 AI 結合當前畫布內容處理。</value></data>
+  <data name="DesktopRestartToUpdate" xml:space="preserve"><value>重新啟動並更新</value></data>
+  <data name="DesktopStoreManagesUpdates" xml:space="preserve"><value>此安裝由 Microsoft Store 管理更新。</value></data>
+  <data name="DesktopUpdateAvailable" xml:space="preserve"><value>有可用更新</value></data>
+  <data name="DesktopUpdateChecking" xml:space="preserve"><value>正在檢查更新…</value></data>
+  <data name="DesktopUpdateCloseOtherWindows" xml:space="preserve"><value>關閉其他 ExcalidrawZ 視窗（包括檢視器）後再試一次。</value></data>
+  <data name="DesktopUpdateCurrent" xml:space="preserve"><value>已是最新版本。</value></data>
+  <data name="DesktopUpdateDownloading" xml:space="preserve"><value>正在下載更新…</value></data>
+  <data name="DesktopUpdateFailed" xml:space="preserve"><value>無法檢查或下載更新，請再試一次。</value></data>
+  <data name="DesktopUpdateReadyVersion" xml:space="preserve"><value>版本 {0} 已下載，可以安裝。</value></data>
   <data name="Details_45989de" xml:space="preserve"><value>詳情</value></data>
   <data name="Developer_3fb7b39" xml:space="preserve"><value>開發者</value></data>
   <data name="Device_6ba0bde" xml:space="preserve"><value>裝置</value></data>

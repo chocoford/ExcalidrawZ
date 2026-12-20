@@ -500,6 +500,15 @@
   <data name="Delete_e2d0a54" xml:space="preserve"><value>Sil...</value></data>
   <data name="DescribeTheFormula_3044764" xml:space="preserve"><value>İstediğiniz formülü tanımlayın</value></data>
   <data name="DescribeTheResultYouWant_bd88b8a" xml:space="preserve"><value>İstediğiniz sonucu doğal dil ile tanımlayın. Bir prompt dış malzemeye bağlı olduğunda, resimleri veya ekran görüntülerini ekleyin böylece AI onları mevcut tuval ile birlikte kullanabilir.</value></data>
+  <data name="DesktopRestartToUpdate" xml:space="preserve"><value>Güncellemek için yeniden başlat</value></data>
+  <data name="DesktopStoreManagesUpdates" xml:space="preserve"><value>Bu kurulumun güncellemelerini Microsoft Store yönetir.</value></data>
+  <data name="DesktopUpdateAvailable" xml:space="preserve"><value>Güncelleme mevcut</value></data>
+  <data name="DesktopUpdateChecking" xml:space="preserve"><value>Güncellemeler denetleniyor…</value></data>
+  <data name="DesktopUpdateCloseOtherWindows" xml:space="preserve"><value>Görüntüleyici dâhil diğer ExcalidrawZ pencerelerini kapatıp tekrar deneyin.</value></data>
+  <data name="DesktopUpdateCurrent" xml:space="preserve"><value>En son sürümü kullanıyorsunuz.</value></data>
+  <data name="DesktopUpdateDownloading" xml:space="preserve"><value>Güncelleme indiriliyor…</value></data>
+  <data name="DesktopUpdateFailed" xml:space="preserve"><value>Güncelleme denetlenemedi veya indirilemedi. Tekrar deneyin.</value></data>
+  <data name="DesktopUpdateReadyVersion" xml:space="preserve"><value>{0} sürümü kuruluma hazır.</value></data>
   <data name="Details_45989de" xml:space="preserve"><value>Ayrıntılar</value></data>
   <data name="Developer_3fb7b39" xml:space="preserve"><value>Geliştirici</value></data>
   <data name="Device_6ba0bde" xml:space="preserve"><value>Aygıt</value></data>

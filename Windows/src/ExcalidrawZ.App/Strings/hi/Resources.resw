@@ -500,6 +500,15 @@
   <data name="Delete_e2d0a54" xml:space="preserve"><value>हटाएं...</value></data>
   <data name="DescribeTheFormula_3044764" xml:space="preserve"><value>जिस सूत्र का आप वर्णन करना चाहते हैं</value></data>
   <data name="DescribeTheResultYouWant_bd88b8a" xml:space="preserve"><value>इसका अर्थ है कि आप जिस भाषा में लिखना चाहते हैं, वह भाषा आपकी भाषा है। जब एक प्रोम्प्ट बाहरी सामग्री पर निर्भर करता है, तो छवियों या स्क्रीनशॉट को संलग्न करें ताकि AI उन्हें वर्तमान कैनवास के साथ उपयोग कर सके।</value></data>
+  <data name="DesktopRestartToUpdate" xml:space="preserve"><value>अपडेट के लिए फिर से शुरू करें</value></data>
+  <data name="DesktopStoreManagesUpdates" xml:space="preserve"><value>इस इंस्टॉलेशन के अपडेट Microsoft Store प्रबंधित करता है।</value></data>
+  <data name="DesktopUpdateAvailable" xml:space="preserve"><value>अपडेट उपलब्ध है</value></data>
+  <data name="DesktopUpdateChecking" xml:space="preserve"><value>अपडेट की जाँच हो रही है…</value></data>
+  <data name="DesktopUpdateCloseOtherWindows" xml:space="preserve"><value>Viewer सहित ExcalidrawZ की बाकी विंडो बंद करें और फिर से कोशिश करें।</value></data>
+  <data name="DesktopUpdateCurrent" xml:space="preserve"><value>आपके पास नवीनतम संस्करण है।</value></data>
+  <data name="DesktopUpdateDownloading" xml:space="preserve"><value>अपडेट डाउनलोड हो रहा है…</value></data>
+  <data name="DesktopUpdateFailed" xml:space="preserve"><value>अपडेट की जाँच या डाउनलोड नहीं हो सका। फिर से कोशिश करें।</value></data>
+  <data name="DesktopUpdateReadyVersion" xml:space="preserve"><value>संस्करण {0} इंस्टॉल करने के लिए तैयार है।</value></data>
   <data name="Details_45989de" xml:space="preserve"><value>विवरण</value></data>
   <data name="Developer_3fb7b39" xml:space="preserve"><value>विकासकर्ता</value></data>
   <data name="Device_6ba0bde" xml:space="preserve"><value>उपकरण</value></data>

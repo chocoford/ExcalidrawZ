@@ -500,6 +500,15 @@
   <data name="Delete_e2d0a54" xml:space="preserve"><value>Excluir...</value></data>
   <data name="DescribeTheFormula_3044764" xml:space="preserve"><value>Descreva a fórmula que você deseja</value></data>
   <data name="DescribeTheResultYouWant_bd88b8a" xml:space="preserve"><value>Descreva o resultado desejado em linguagem natural. Quando um prompt depender de material externo, anexe imagens ou capturas de tela para que a IA possa usá-las junto com a tela atual.</value></data>
+  <data name="DesktopRestartToUpdate" xml:space="preserve"><value>Reiniciar para atualizar</value></data>
+  <data name="DesktopStoreManagesUpdates" xml:space="preserve"><value>A Microsoft Store gerencia as atualizações desta instalação.</value></data>
+  <data name="DesktopUpdateAvailable" xml:space="preserve"><value>Atualização disponível</value></data>
+  <data name="DesktopUpdateChecking" xml:space="preserve"><value>Verificando atualizações…</value></data>
+  <data name="DesktopUpdateCloseOtherWindows" xml:space="preserve"><value>Feche as outras janelas do ExcalidrawZ, incluindo o visualizador, e tente novamente.</value></data>
+  <data name="DesktopUpdateCurrent" xml:space="preserve"><value>Você está usando a versão mais recente.</value></data>
+  <data name="DesktopUpdateDownloading" xml:space="preserve"><value>Baixando a atualização…</value></data>
+  <data name="DesktopUpdateFailed" xml:space="preserve"><value>Não foi possível verificar ou baixar a atualização. Tente novamente.</value></data>
+  <data name="DesktopUpdateReadyVersion" xml:space="preserve"><value>A versão {0} está pronta para instalar.</value></data>
   <data name="Details_45989de" xml:space="preserve"><value>Detalhes</value></data>
   <data name="Developer_3fb7b39" xml:space="preserve"><value>Desenvolvedor</value></data>
   <data name="Device_6ba0bde" xml:space="preserve"><value>Dispositivo</value></data>
