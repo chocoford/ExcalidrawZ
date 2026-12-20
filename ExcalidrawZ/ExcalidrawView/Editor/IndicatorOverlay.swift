@@ -8,6 +8,26 @@
 import SwiftUI
 import ChocofordUI
 
+#if DEBUG
+struct DebugCanvasSavingIndicator: View {
+    @Environment(FileState.self) private var fileState
+
+    let fileID: String?
+
+    var body: some View {
+        if let fileID, fileState.isDebugCanvasSaving(fileID: fileID) {
+            Text(verbatim: "Saving…")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(.black.opacity(0.82), in: Capsule())
+                .allowsHitTesting(false)
+        }
+    }
+}
+#endif
+
 struct IndicatorOverlay: View {
     private static let iconSize: CGFloat = 16
     private static let iconFrame: CGFloat = 24

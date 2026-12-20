@@ -86,12 +86,17 @@ actor ExcalidrawViewportStateStore {
         from data: Data,
         fileID: String
     ) async throws -> Data {
-        guard let viewport = try Self.viewport(fromContentData: data) else {
-            return try Self.contentDataByRemovingViewport(from: data)
+        guard var contentObject = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let appState = contentObject["appState"] as? [String: Any],
+              !Self.strippedViewportKeys.isDisjoint(with: appState.keys) else {
+            return data
         }
 
-        try save(viewport, fileID: fileID)
-        return try Self.contentDataByRemovingViewport(from: data)
+        if let viewport = try Self.viewport(fromAppStateObject: appState) {
+            try save(viewport, fileID: fileID)
+        }
+        contentObject["appState"] = Self.appStateObjectByRemovingViewport(from: appState)
+        return try JSONSerialization.data(withJSONObject: contentObject)
     }
 
     /// Applies the viewport currently visible in the WebView to replacement

@@ -125,7 +125,7 @@ struct TemporaryFileMenuItems: View {
                 systemSymbol: .arrowUpRightSquare
             )
         }
-        .disabled(!isSingleFile)
+        .disabled(!isSingleFile || fileState.showsActiveFileSaveProgress)
         
         if showsMyFiles {
             Menu {

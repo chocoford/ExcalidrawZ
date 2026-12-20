@@ -280,7 +280,7 @@ struct FileMenuItems: View {
                         systemSymbol: .arrowUpRightSquare
                     )
                 }
-                .disabled(!isSingleFile)
+                .disabled(!isSingleFile || fileState.showsActiveFileSaveProgress)
             }
             // Rename - only for single file
             Button {

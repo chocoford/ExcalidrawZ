@@ -822,18 +822,19 @@ final class CloudStorageDocumentStore {
     @discardableResult
     func saveToLocalCache(
         _ data: Data,
-        for reference: CloudStorageDocumentReference
+        for reference: CloudStorageDocumentReference,
+        expectedContent: Data? = nil
     ) async throws -> Bool {
         // Conflict resolution owns the cache and remote revision until the
         // selected version is committed. Ignore stale canvas snapshots that
         // were scheduled before the conflict sheet appeared.
         guard !resolvingConflictDocumentIDs.contains(reference.id) else {
-            return false
+            throw CloudStorageError.conflict
         }
         if case .conflict = syncState(for: reference) {
             throw CloudStorageError.conflict
         }
-        let stagedSave = try await stageLocalSave(data, for: reference)
+        let stagedSave = try await stageLocalSave(data, for: reference, expectedContent: expectedContent)
         guard stagedSave.needsUpload else { return false }
         setPendingSyncState(for: reference)
         return true
@@ -1968,7 +1969,8 @@ final class CloudStorageDocumentStore {
     @discardableResult
     private func stageLocalSave(
         _ data: Data,
-        for reference: CloudStorageDocumentReference
+        for reference: CloudStorageDocumentReference,
+        expectedContent: Data? = nil
     ) async throws -> (generation: UInt64, needsUpload: Bool) {
         guard !invalidatedLocationIDs.contains(reference.locationID) else {
             throw CancellationError()
@@ -1977,7 +1979,7 @@ final class CloudStorageDocumentStore {
         let cacheURL = cachedDocumentURL(for: reference)
         beginLocalCacheMutation(for: reference.id)
         defer { endLocalCacheMutation(for: reference.id) }
-        let didWrite = try await cacheIO.writeIfDifferent(data, to: cacheURL)
+        let didWrite = try await cacheIO.writeIfDifferent(data, to: cacheURL, expectedContent: expectedContent)
         guard !invalidatedLocationIDs.contains(reference.locationID) else {
             try? await cacheIO.removeIfExists(at: cacheURL)
             throw CancellationError()
@@ -1985,18 +1987,22 @@ final class CloudStorageDocumentStore {
         var state = persistedStates[reference.locationID] ?? Self.emptyState
         let generation = localContentGenerations[reference.id, default: 0]
         if !didWrite {
+            let needsUpload = state.dirtyItemIDs.contains(reference.itemID)
+            if needsUpload {
+                // A prior attempt can write the cache before persisting its upload marker.
+                try persist(state, for: reference.locationID)
+            }
             return (
                 generation,
-                state.dirtyItemIDs.contains(reference.itemID)
+                needsUpload
             )
         }
 
         state.dirtyItemIDs.insert(reference.itemID)
         apply(state, to: reference.locationID)
-        try persist(state, for: reference.locationID)
-
         let nextGeneration = generation &+ 1
         localContentGenerations[reference.id] = nextGeneration
+        try persist(state, for: reference.locationID)
         notifyDocumentContentDidChange(reference)
         return (nextGeneration, true)
     }

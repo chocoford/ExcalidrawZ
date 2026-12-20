@@ -55,8 +55,11 @@ extension FileState {
                 let parsedFile = try ExcalidrawFile(data: content, id: activeFile.id)
 
                 try await LocalFolder.withSecurityScopedAccessToContainingFolder(for: fileURL) {
-                    try await FileCoordinator.shared.coordinatedWrite(url: fileURL, data: content)
-                    Self.touchLocalFileModificationDate(fileURL, logger: self.logger)
+                    try await FileCoordinator.shared.coordinatedWrite(
+                        url: fileURL,
+                        data: content,
+                        ensuresModificationDateChange: true
+                    )
                 }
                 do {
                     try await recordLocalRestoreCheckpoint(

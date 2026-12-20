@@ -67,12 +67,12 @@ struct LocalFilesListContentView: View {
     @State private var isBeingDropped: Bool = false
     
     var body: some View {
-        LocalFilesProvider(folder: folder, sortField: sortField) { files, updateFlags in
+        LocalFilesProvider(folder: folder, sortField: sortField) { files, values in
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(files, id: \.sidebarLocalFileScrollTarget) { file in
                     LocalFileRowView(
                         file: file,
-                        updateFlag: updateFlags[file],
+                        modifiedDate: values[file]?.updatedAt ?? .distantPast,
                         files: files,
                         fileState: fileState
                     )

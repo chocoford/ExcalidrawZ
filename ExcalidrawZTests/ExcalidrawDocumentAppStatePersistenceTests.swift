@@ -7,6 +7,20 @@ import XCTest
 @testable import ExcalidrawZ
 
 final class ExcalidrawDocumentAppStatePersistenceTests: XCTestCase {
+    func testAppStateRebaseKeepsNewerElementsAndImages() throws {
+        let stored = Data(##"{"elements":[{"id":"new-image","fileId":"image-file"}],"files":{"image-file":{"id":"image-file"}},"appState":{"viewBackgroundColor":"#000000"}}"##.utf8)
+
+        let merged = try XCTUnwrap(ExcalidrawDocumentAppStatePersistence.updatingAppState(
+            in: stored,
+            from: ["viewBackgroundColor": "#ffffff"],
+            nativeFileName: nil
+        ))
+        let document = try XCTUnwrap(JSONSerialization.jsonObject(with: merged) as? [String: Any])
+        XCTAssertEqual((document["elements"] as? [[String: String]])?.first?["id"], "new-image")
+        XCTAssertNotNil((document["files"] as? [String: Any])?["image-file"])
+        XCTAssertEqual((document["appState"] as? [String: Any])?["viewBackgroundColor"] as? String, "#ffffff")
+    }
+
     func testDocumentDataStripsRuntimeCollaboratorsAndSetsNativeName() throws {
         let input = Data(#"{"type":"excalidraw","appState":{"collaborators":{},"name":"Untitled"}}"#.utf8)
 

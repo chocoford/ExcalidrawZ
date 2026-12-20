@@ -11,6 +11,7 @@ final class ExcalidrawDocumentContentSnapshotScheduler: @unchecked Sendable {
     struct CommitState {
         let expectedFileID: String?
         let expectedRevision: Int?
+        let programmaticMutationID: UUID?
     }
 
     private let lock = NSLock()
@@ -18,14 +19,16 @@ final class ExcalidrawDocumentContentSnapshotScheduler: @unchecked Sendable {
 
     private var commitTask: Task<Void, Never>?
     private var isCommitInFlight = false
+    private var flushesInProgress = 0
     private var latestStateRevision: Int?
     private var pendingRevision: Int?
     private var pendingFileID: String?
     private var hasPendingWithoutRevision = false
-    private var lastCommitStartedAt: Date?
+    private var pendingProgrammaticMutationID: UUID?
+    private var lastCommitStartedAt: UInt64?
 
-    private let initialDelayNanoseconds: UInt64 = 1_000_000_000
     private let throttleIntervalNanoseconds: UInt64 = 5_000_000_000
+    private let canvasInputRetryDelayNanoseconds: UInt64 = 250_000_000
 
     init(onScheduledCommit: @escaping @Sendable () async -> Void) {
         self.onScheduledCommit = onScheduledCommit
@@ -35,11 +38,11 @@ final class ExcalidrawDocumentContentSnapshotScheduler: @unchecked Sendable {
         lock.lock()
         commitTask?.cancel()
         commitTask = nil
-        isCommitInFlight = false
         latestStateRevision = nil
         pendingRevision = nil
         pendingFileID = nil
         hasPendingWithoutRevision = false
+        pendingProgrammaticMutationID = nil
         lastCommitStartedAt = nil
         lock.unlock()
     }
@@ -51,23 +54,6 @@ final class ExcalidrawDocumentContentSnapshotScheduler: @unchecked Sendable {
         lock.unlock()
     }
 
-    func markClean(_ revision: Int?) {
-        lock.lock()
-        if let revision {
-            if let latestStateRevision, revision < latestStateRevision {
-                lock.unlock()
-                return
-            }
-            latestStateRevision = revision
-        }
-        pendingRevision = nil
-        pendingFileID = nil
-        hasPendingWithoutRevision = false
-        commitTask?.cancel()
-        commitTask = nil
-        lock.unlock()
-    }
-
     func recordPendingContentDirtyMetadata(
         _ metadata: ExcalidrawCore.StateChangedMetadata,
         currentFileID: String?
@@ -76,10 +62,10 @@ final class ExcalidrawDocumentContentSnapshotScheduler: @unchecked Sendable {
         let expectedRevision = metadata.revision
 
         lock.lock()
-        pendingFileID = expectedFileID
+        setPendingFileLocked(expectedFileID)
         if let expectedRevision {
-            latestStateRevision = expectedRevision
-            pendingRevision = expectedRevision
+            latestStateRevision = max(latestStateRevision ?? expectedRevision, expectedRevision)
+            pendingRevision = max(pendingRevision ?? expectedRevision, expectedRevision)
             hasPendingWithoutRevision = false
         } else if pendingRevision == nil {
             if let latestStateRevision {
@@ -93,111 +79,172 @@ final class ExcalidrawDocumentContentSnapshotScheduler: @unchecked Sendable {
         lock.unlock()
     }
 
+    func recordProgrammaticMutation(fileID: String) {
+        lock.lock()
+        setPendingFileLocked(fileID)
+        // A native edit can arrive before Web metadata advances its revision.
+        pendingProgrammaticMutationID = UUID()
+        scheduleCommitIfNeededLocked()
+        lock.unlock()
+    }
+
     func hasPendingDirtySnapshot() -> Bool {
         lock.lock()
-        let hasPending = pendingRevision != nil || hasPendingWithoutRevision
-        lock.unlock()
-        return hasPending
+        defer { lock.unlock() }
+        return hasPendingSnapshotLocked
     }
 
     func takeScheduledCommitState() -> CommitState? {
         lock.lock()
-        let shouldCommit = pendingRevision != nil || hasPendingWithoutRevision
-        guard shouldCommit else {
+        guard !Task.isCancelled, !isCommitInFlight, flushesInProgress == 0 else {
+            lock.unlock()
+            return nil
+        }
+        guard hasPendingSnapshotLocked else {
             commitTask = nil
             lock.unlock()
             return nil
         }
 
-        let state = CommitState(
-            expectedFileID: pendingFileID,
-            expectedRevision: pendingRevision
-        )
+        let state = pendingSnapshotLocked
         commitTask = nil
         isCommitInFlight = true
-        lastCommitStartedAt = Date()
+        lastCommitStartedAt = DispatchTime.now().uptimeNanoseconds
         lock.unlock()
         return state
     }
 
-    func completeScheduledCommit() {
+    func completeScheduledCommit(deferredForCanvasInput: Bool) {
         lock.lock()
         isCommitInFlight = false
-        let hasPendingChanges = pendingRevision != nil || hasPendingWithoutRevision
-        if hasPendingChanges {
-            scheduleCommitIfNeededLocked()
-        }
+        // A deferred snapshot is still pending. Retry without waiting for
+        // another full autosave interval.
+        scheduleCommitIfNeededLocked(
+            delay: deferredForCanvasInput ? canvasInputRetryDelayNanoseconds : nil
+        )
         lock.unlock()
+    }
+
+    func beginFlush() {
+        lock.lock()
+        flushesInProgress += 1
+        commitTask?.cancel()
+        commitTask = nil
+        lock.unlock()
+    }
+
+    func endFlush() {
+        lock.lock()
+        flushesInProgress -= 1
+        scheduleCommitIfNeededLocked()
+        lock.unlock()
+    }
+
+    func canRequestScheduledSnapshot() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return isCommitInFlight && flushesInProgress == 0
     }
 
     func takeFlushState() -> CommitState? {
         lock.lock()
-        let shouldFlush = pendingRevision != nil || hasPendingWithoutRevision
-        guard shouldFlush else {
+        guard hasPendingSnapshotLocked else {
             lock.unlock()
             return nil
         }
 
-        let state = CommitState(
-            expectedFileID: pendingFileID,
-            expectedRevision: pendingRevision
-        )
+        let state = pendingSnapshotLocked
         commitTask?.cancel()
         commitTask = nil
         lock.unlock()
         return state
     }
 
-    func waitForCommitToFinish() async {
-        while true {
-            guard !commitIsInFlight() else {
-                try? await Task.sleep(nanoseconds: 50_000_000)
-                continue
+    func waitForCommitToFinish() async -> Bool {
+        while commitIsInFlight() {
+            do {
+                try await Task.sleep(nanoseconds: 50_000_000)
+            } catch {
+                return false
             }
-            return
         }
+        return !Task.isCancelled
     }
 
     func markCommitted(
         snapshotRevision: Int?,
-        fallbackRevision: Int?
+        fallbackRevision: Int?,
+        fileID: String?,
+        programmaticMutationID: UUID? = nil
     ) {
         lock.lock()
+        defer { lock.unlock() }
+        if let pendingFileID, pendingFileID != fileID {
+            return
+        }
         let committedRevision = snapshotRevision ?? fallbackRevision
         if let committedRevision,
-           let latestStateRevision,
-           committedRevision < latestStateRevision {
-            lock.unlock()
+           let pendingRevision,
+           committedRevision < pendingRevision {
             return
         }
 
         pendingRevision = nil
-        pendingFileID = nil
         hasPendingWithoutRevision = false
-        commitTask = nil
-        if let committedRevision {
-            latestStateRevision = committedRevision
+        if pendingProgrammaticMutationID == programmaticMutationID {
+            pendingProgrammaticMutationID = nil
         }
-        lock.unlock()
+        clearPendingFileIfCleanLocked()
+        if let committedRevision {
+            latestStateRevision = max(latestStateRevision ?? committedRevision, committedRevision)
+        }
     }
 
-    private func scheduleCommitIfNeededLocked() {
-        guard !isCommitInFlight,
+    private var hasPendingSnapshotLocked: Bool {
+        pendingRevision != nil || hasPendingWithoutRevision || pendingProgrammaticMutationID != nil
+    }
+
+    private var pendingSnapshotLocked: CommitState {
+        CommitState(
+            expectedFileID: pendingFileID,
+            expectedRevision: pendingRevision,
+            programmaticMutationID: pendingProgrammaticMutationID
+        )
+    }
+
+    private func setPendingFileLocked(_ fileID: String?) {
+        guard pendingFileID != fileID else { return }
+        pendingFileID = fileID
+        pendingRevision = nil
+        hasPendingWithoutRevision = false
+        pendingProgrammaticMutationID = nil
+    }
+
+    private func clearPendingFileIfCleanLocked() {
+        guard !hasPendingSnapshotLocked else { return }
+        pendingFileID = nil
+        commitTask?.cancel()
+        commitTask = nil
+    }
+
+    private func scheduleCommitIfNeededLocked(delay: UInt64? = nil) {
+        guard hasPendingSnapshotLocked,
+              flushesInProgress == 0,
+              !isCommitInFlight,
               commitTask == nil else {
             return
         }
-        commitTask = makeCommitTask(delay: commitDelayLocked())
+        commitTask = makeCommitTask(delay: delay ?? commitDelayLocked())
     }
 
     private func commitDelayLocked() -> UInt64 {
         guard let lastCommitStartedAt else {
-            return initialDelayNanoseconds
+            // The WebView measures the quiet period from the actual edit.
+            return 0
         }
 
-        let elapsed = Date().timeIntervalSince(lastCommitStartedAt)
-        let throttleInterval = TimeInterval(throttleIntervalNanoseconds) / 1_000_000_000
-        let remaining = max(0, throttleInterval - elapsed)
-        return UInt64(remaining * 1_000_000_000)
+        let elapsed = DispatchTime.now().uptimeNanoseconds - lastCommitStartedAt
+        return throttleIntervalNanoseconds - min(elapsed, throttleIntervalNanoseconds)
     }
 
     private func makeCommitTask(delay: UInt64) -> Task<Void, Never> {
@@ -205,8 +252,8 @@ final class ExcalidrawDocumentContentSnapshotScheduler: @unchecked Sendable {
             do {
                 if delay > 0 {
                     try await Task.sleep(nanoseconds: delay)
-                    try Task.checkCancellation()
                 }
+                try Task.checkCancellation()
                 await onScheduledCommit()
             } catch {
                 return

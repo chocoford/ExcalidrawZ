@@ -109,11 +109,14 @@ extension ExcalidrawFile {
         self.name = checkpoint.file?.name
     }
     
-    mutating func syncFiles(context: NSManagedObjectContext) async throws {
-        let fileID = id
+    mutating func syncFiles(for fileID: UUID? = nil, context: NSManagedObjectContext) async throws {
+        guard let fileID = fileID ?? UUID(uuidString: id) else {
+            try updateContentFilesFromFiles()
+            return
+        }
         let medias = try await context.perform {
             let request = NSFetchRequest<MediaItem>(entityName: "MediaItem")
-            request.predicate = NSPredicate(format: "file.id == %@", fileID as CVarArg)
+            request.predicate = NSPredicate(format: "file.id == %@", fileID as NSUUID)
             return try context.fetch(request)
         }
 
