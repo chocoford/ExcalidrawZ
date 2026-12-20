@@ -116,7 +116,7 @@ height change and retained selection/preview in both widths and themes.
 The narrow preview also gets a scrolled render.
 The diagnostic host is natively disabled so programmatic keyboard-focus requests
 cannot activate it; a foreground-event guard verifies that its HWND never took
-focus. Before/after renders are kept under the ignored `.build/backup-settings-design/`
+focus. Before/after renders are kept under the ignored `Windows/.build/backup-settings-design/`
 directory. They render the controls with synthetic data, not the developer's
 desktop or library, and do not replace macOS runtime visual acceptance.
 
@@ -135,7 +135,7 @@ still visible. The replacement must raise `IsSettingsSelected`, hide those same
 main-menu indicators and retain the gear highlight. Checks also inject a late Home
 selection, then verify that a real return to Home, a folder or a drawing is preserved.
 The before/after PNGs and comparison JSON are saved under the ignored
-`.build/settings-native-selection/` directory.
+`Windows/.build/settings-native-selection/` directory.
 
 ### Security behavior follow-up (2026-11-17)
 

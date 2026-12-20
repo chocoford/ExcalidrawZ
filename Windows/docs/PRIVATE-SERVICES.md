@@ -5,7 +5,7 @@ declarations in the staged manifest. Long native schemes use the Windows uap10
 protocol schema. No client identifiers or callback overrides belong in the
 tracked manifest template, and the existing redirect URIs do not need to change.
 
-The real file is `src/ExcalidrawZ.App/Config/Secrets.json`. It is ignored by Git.
+The real file is `Windows/src/ExcalidrawZ.App/Config/Secrets.json`. It is ignored by Git.
 The example contains empty values only. Preserve the existing collaboration
 configuration when adding other entries. No private endpoint or credential is
 needed for builds or unit tests.
@@ -79,7 +79,7 @@ reassembled from the prompt-source snapshot, and author-only sync scripts are
 not executed or packaged. MCP Optimized resources remain separate from AIChat
 Optimized BYOK.
 
-The loader/copy boundary is the ignored `src/ExcalidrawZ.App/Config/ToolContracts/`
+The loader/copy boundary is the ignored `Windows/src/ExcalidrawZ.App/Config/ToolContracts/`
 directory. Optimized MCP loads the original schemas, descriptions, server
 instructions and guide directly from the verified `Apple/` tree. Only tools
 registered in the Windows runtime are advertised. AI Chat separately accepts

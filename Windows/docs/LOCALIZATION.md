@@ -1,6 +1,6 @@
 # Windows localization
 
-Windows native UI strings live in `src/ExcalidrawZ.App/Localization/Strings.json`.
+Windows native UI strings live in `Windows/src/ExcalidrawZ.App/Localization/Strings.json`.
 The generator reads this catalog to produce WinUI `.resw` resources for
 18 languages. MRT Core falls back to English for missing translations.
 
@@ -19,7 +19,7 @@ and format identifiers retain their original values.
 ## Update strings
 
 1. Add or map a stable key in
-   `src/ExcalidrawZ.App/Localization/Strings.json`. Supply `en-US` and add each
+   `Windows/src/ExcalidrawZ.App/Localization/Strings.json`. Supply `en-US` and add each
    translation under its Windows locale tag, such as `zh-Hans` or `ja`. For
    formatted strings, use .NET composite placeholders such as `{0}`. The
    generator checks that every translation uses the same argument indices as

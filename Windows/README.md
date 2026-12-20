@@ -18,23 +18,20 @@ selects or creates it. The canvas uses the project's `ExcalidrawZ-core` bundle
 and ordinary drawings are served by the app from loopback. Collaboration uses
 the separately configured cloud page, matching the Apple client.
 
-Development uses unpackaged launch. `scripts/Build-Msix.ps1` publishes a
-self-contained Release app and validates/packages it with the Windows SDK. The
-package manifest includes drawing file activation and the dedicated document
-icon. Signing and the final Store/publisher identity are deployment configuration.
+Development uses unpackaged launch. Follow [Windows releases](#windows-releases)
+to generate GitHub installers or Microsoft Store packages.
 
-## Prototype Build
+## Debug in Visual Studio
 
 On Windows, install the .NET 10 SDK and the Visual Studio Windows application
-development workload. Build the shared canvas first, then run the app:
+development workload. Prepare the shared canvas from the repository root:
 
 ```powershell
-cd Windows
-.\scripts\Build-Canvas.ps1
-dotnet restore ExcalidrawZ.Windows.sln
-dotnet test ExcalidrawZ.Windows.sln
-dotnet run --project src/ExcalidrawZ.App/ExcalidrawZ.App.csproj -p:Platform=x64
+.\Windows\scripts\Build-Canvas.ps1
 ```
+
+Open `Windows/ExcalidrawZ.Windows.sln`, set `ExcalidrawZ.App` as the startup
+project, select `Debug` and `x64` or `ARM64`, then press F5.
 
 `Build-Canvas.ps1` synchronizes the same prebuilt bundle used by macOS from
 `ExcalidrawZ/Resources/excalidraw-latest`. The copied bundle is packaged with
@@ -50,8 +47,6 @@ If the shared resources are missing, extract only
 [3.0.1 release](https://github.com/chocoford/ExcalidrawZ/releases/tag/v3.0.1)
 and place it in the shared resource directory. The same directory can be
 passed directly to `Build-Canvas.ps1 -SourcePath`.
-
-Use `-p:Platform=ARM64` for the ARM64 target.
 
 ### Window menu and toolbar
 
@@ -111,7 +106,7 @@ The AI Chat inspector uses the macOS welcome layout and four capability cards,
 with a disabled "Coming soon" button when its service or tool contracts are
 unavailable. Welcome states omit inspector headers. Basic MCP has separate
 setup in AI settings, and Optimized MCP remains entitlement-gated. See
-[private service configuration](PRIVATE-SERVICES.md) for the service requirements.
+[private service configuration](docs/PRIVATE-SERVICES.md) for the service requirements.
 Check that the inspector scrolls at narrow widths or short heights and remains
 readable in light, dark and high-contrast themes.
 
@@ -171,6 +166,8 @@ The intended solution structure is:
 ```text
 Windows/
   ExcalidrawZ.Windows.sln
+  ExcalidrawZRelease.cmd
+  docs/
   src/
     ExcalidrawZ.App/          WinUI views, app lifecycle, and composition
     ExcalidrawZ.Domain/       Documents, groups, history, and domain services
@@ -185,6 +182,11 @@ Windows/
 Keep the project split small while the first prototype is being validated.
 Additional projects should only be introduced when a real ownership or testing
 boundary requires them.
+
+The [localization guide](docs/LOCALIZATION.md) and [private service setup](docs/PRIVATE-SERVICES.md)
+cover configuration. The [feature parity plan](docs/FEATURE-PARITY.md),
+[parity review](docs/PARITY-REVIEW.md), [Settings parity review](docs/SETTINGS-PARITY.md)
+and [validation checklist](docs/WINDOWS-VALIDATION.md) track implementation and verification.
 
 ## Shared Assets and Contracts
 
@@ -247,9 +249,11 @@ ExcalidrawZ/
   history/snapshots/<content-id>.excalidraw
 ```
 
-The root is `%LOCALAPPDATA%\ExcalidrawZ`. Migration does not move, rewrite or
-decrypt drawings. Managed moves are journaled before filesystem changes and
-recovered on startup; directory moves preserve descendant IDs. Copies/imports
+Release uses `%LOCALAPPDATA%\ExcalidrawZ`. Debug starts with a separate profile in
+`%LOCALAPPDATA%\ExcalidrawZ.Dev`, including its own settings, cloud connections
+and saved credentials. Migration does not move, rewrite or decrypt drawings.
+Managed moves are journaled before filesystem changes and recovered on startup;
+directory moves preserve descendant IDs. Copies/imports
 receive fresh IDs, and deleted IDs cannot be inherited by path reuse. The default
 group's physical `documents/default` destination remains fixed when renamed.
 A corrupt, unsupported or unexpectedly missing catalog is reported rather than
@@ -278,15 +282,17 @@ ready acknowledgement, shows a loading indicator for uncached files and reports
 errors visibly. If an older process owns the preferred loopback port, the new
 host serves its own installed assets from an available port.
 
-Unpackaged builds register `.excalidraw` per user on launch, with the stable
+Unpackaged Release builds register `.excalidraw` per user on launch, with the stable
 `ExcalidrawZ.Drawing` ProgID, a quoted open command and the macOS document mark as
 a 10-resolution Windows ICO. Explorer's existing manual-executable alias gets
 the same document icon. Registration is idempotent, updates Explorer's cache
 when changed, and preserves an existing default/UserChoice. A previously
 unassigned extension gets the new document type. Packaged builds use manifest
-registration instead of writing these user keys.
+registration. Debug opens files passed from the IDE, the app, or the command line.
+Launching Release refreshes ExcalidrawZ associations left by older Debug builds.
 
-To register the standard Debug build without opening a window:
+To register the standard Release build without opening a window, or verify the
+registration logic with a Debug build:
 
 ```powershell
 .\Windows\scripts\Register-FileAssociations.ps1
@@ -298,17 +304,79 @@ inside a disposable private registry subtree. `-Unregister` removes only entries
 still owned by the selected executable, preserving user choices. Rebuild the
 shared document/package assets with `scripts/Build-FileTypeAssets.ps1`.
 
-Build an unsigned self-contained package:
+## Windows releases
+
+Double-click [ExcalidrawZRelease.cmd](ExcalidrawZRelease.cmd) in the `Windows`
+folder. Choose a release task for GitHub, Microsoft Store or both, then review
+the version and options before clicking **开始打包**. Both x64 and ARM64 are
+selected by default. **打开产物目录** is available from the task menu and the
+build page. On the build page it opens the completed build's folder when one
+is available.
+
+The version comes from `<Version>` in
+`src/ExcalidrawZ.App/ExcalidrawZ.App.csproj`. In Visual Studio, edit the
+`ExcalidrawZ.App` project file to change the project default. Editing the
+version in the release window applies to the current build only.
+
+The launcher runs `Release.ps1` in the background using PowerShell 7 from the
+system or `Windows/.build/pwsh`. It uses the SDK pinned in `Windows/global.json`,
+with `Windows/.build/dotnet` as a fallback. The same build is available for
+automation from the repository root:
 
 ```powershell
-.\Windows\scripts\Build-Msix.ps1 -Version 0.1.0.0 -Publisher 'CN=ExcalidrawZ'
+pwsh -NoProfile -File Windows/scripts/Release.ps1
 ```
 
-Output goes to ignored `.build/packages`. Supply the actual publisher/Store
-identity for distribution and sign before sideloading. This command neither
-installs the app nor trusts a certificate. It generates native OAuth protocol
-declarations from the ignored published configuration; private callback/client
-values are not committed to the manifest template.
+The script also reads the project version by default. Use `-Version` to
+override it for one build. Outputs go to `Windows/.build/releases/<version>`.
+A repeat build gets a new directory such as `1.0.0.build-2`, and `-OutputRoot`
+can choose a different parent. Use `-Architecture x64` or `-Architecture ARM64`
+for a single target.
+Pass `-ReleaseConfig` with the public deployment configuration to enable
+linked cloud drives and other hosted services. The build excludes the local
+development config and rejects development tokens.
+
+### GitHub Releases
+
+Attach all files in the resulting `github` folder to the Windows GitHub
+Release. The installers are named `ExcalidrawZ-win-x64-Setup.exe` and
+`ExcalidrawZ-win-arm64-Setup.exe`. The folder also contains the current update
+packages and their matching indexes. A tag such as `windows-v1.0.0` can coexist
+with the macOS tags.
+For a preview build, use a version such as `1.0.0-beta.1` and mark the GitHub
+release as a prerelease. To generate incremental updates, pass the previous
+published release's `github` folder (or a folder with its downloaded full
+packages) to `-PreviousReleaseDirectory`:
+
+```powershell
+pwsh -NoProfile -File Windows/scripts/Release.ps1 -Version 1.0.1 -PreviousReleaseDirectory Windows/.build/releases/1.0.0/github
+```
+
+Velopack can sign the installer through its [signing settings](https://docs.velopack.io/packaging/signing).
+GitHub installs check in the background and offer **Restart to update** once
+a download is ready. **Settings > General > Updates** has the automatic check
+toggle and manual check. The updater reads the matching
+`releases.<channel>.json` from public [ExcalidrawZ GitHub Releases](https://github.com/chocoford/ExcalidrawZ/releases).
+To test the preview channel, install the older preview setup and publish a newer
+GitHub prerelease with its generated update assets. A draft release won't be
+visible to installed apps.
+
+### Microsoft Store
+
+Use `-Target Store` for unsigned MSIX packages in the `store` folder. Use
+`-Target Both` to produce MSIX and GitHub installers from the same build for
+each architecture. Set the package identity from Partner Center for submission.
+
+```powershell
+pwsh -NoProfile -File Windows/scripts/Release.ps1 -Version 1.0.0 -Target Store `
+    -StoreIdentityName '<Package/Identity/Name>' -StorePublisher '<Package/Identity/Publisher>' `
+    -StorePublisherDisplayName '<Publisher display name>'
+```
+
+The MSIX uses the four-part version `1.0.0.0` and generates native OAuth
+protocol declarations from the supplied release config. Store installations use
+Store updates. The [package identity and signing requirements](https://learn.microsoft.com/windows/apps/publish/store-readiness-checklist)
+apply when submitting or sideloading.
 
 ## Linked Storage
 

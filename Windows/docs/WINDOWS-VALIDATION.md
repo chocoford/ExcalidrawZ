@@ -183,13 +183,13 @@ Checkpoints use immutable document snapshots plus an atomic index in
 
 ## External files and Temporary
 
-`scripts/Register-FileAssociations.ps1 -Verify` runs without opening a window.
+`Windows/scripts/Register-FileAssociations.ps1 -Verify` runs without opening a window.
 Windows loads all 10 ICO frames (16–256 px); isolated HKCU keys exercise repeated
 registration, exact quoted activation, the old manual-executable alias, preserved
 UserChoice, and refusing to unregister entries now owned by another build.
-`scripts/Build-Msix.ps1` validates the desktop file association, ICO logo, quoted
+`Windows/scripts/Build-Msix.ps1` validates the desktop file association, ICO logo, quoted
 file argument and configured native sign-in protocols. Its generated payload and
-private manifest stay under ignored `.build`.
+private manifest stay under ignored `Windows/.build`.
 
 - [ ] After an unpackaged launch/explicit registration, Explorer shows the
   dedicated drawing icon and ExcalidrawZ in Open with. Existing default apps
@@ -286,7 +286,7 @@ activate the folder. Native left/right keyboard expansion remains available.
 Current results: Domain 206, Storage 193 and Canvas 204 tests passed (603 total),
 plus 90 Viewer/insert JavaScript tests. The x64 Debug and Release native builds
 passed with zero warnings/errors. The standard Debug executable under
-`src/ExcalidrawZ.App/bin/x64/Debug/net10.0-windows10.0.26100.0/` is updated;
+`Windows/src/ExcalidrawZ.App/bin/x64/Debug/net10.0-windows10.0.26100.0/` is updated;
 Release was verified in `obj/ParityReleaseVerify/`, without installing a package.
 See [the per-item status](PARITY-REVIEW.md).
 
