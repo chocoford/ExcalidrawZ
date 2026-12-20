@@ -23,7 +23,7 @@ internal static class NativeDocumentRegistration
 
     internal static bool RegisterCurrentBuild()
     {
-        if (HasPackageIdentity()) return false;
+        if (AppProfile.IsDevelopment || HasPackageIdentity()) return false;
         string executable = Environment.ProcessPath ?? throw new IOException(AppText.Get("TheExecutablePathIsUnavailable_2396ea3"));
         using RegistryKey? existing = Registry.ClassesRoot.OpenSubKey(Extension);
         using RegistryKey? choice = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.excalidraw\UserChoice");

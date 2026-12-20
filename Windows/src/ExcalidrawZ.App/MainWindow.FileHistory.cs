@@ -10,8 +10,7 @@ namespace ExcalidrawZ.App;
 
 public sealed partial class MainWindow
 {
-    private readonly FileHistoryStore fileHistoryStore = new(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ExcalidrawZ", "history"));
+    private readonly FileHistoryStore fileHistoryStore = new(Path.Combine(AppProfile.DataRoot, "history"));
     private readonly FileHistoryWindow fileHistoryWindow = new();
     private readonly HashSet<Task> historyTasks = [];
     private CancellationTokenSource historyPreviewCancellation = new();

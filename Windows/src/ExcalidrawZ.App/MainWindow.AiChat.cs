@@ -14,7 +14,8 @@ namespace ExcalidrawZ.App;
 
 public sealed partial class MainWindow
 {
-    private readonly AiConversationStore aiConversations = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ExcalidrawZ", "ai", "conversations"), new AtomicFileDocumentStore());
+    private const string ManagedAiVaultResource = AppProfile.Name + ".AI";
+    private readonly AiConversationStore aiConversations = new(Path.Combine(AppProfile.DataRoot, "ai", "conversations"), new AtomicFileDocumentStore());
     private readonly HttpClient aiHttp = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }) { Timeout = TimeSpan.FromMinutes(5) };
     private AiServiceClient? aiClient;
     private readonly object aiAccountSync = new();
@@ -102,7 +103,7 @@ public sealed partial class MainWindow
         {
             generation = aiAccountGeneration;
             PasswordCredential credential;
-            try { credential = vault.Retrieve("ExcalidrawZ.AI", "account"); credential.RetrievePassword(); }
+            try { credential = vault.Retrieve(ManagedAiVaultResource, "account"); credential.RetrievePassword(); }
             catch (System.Runtime.InteropServices.COMException) { throw new IOException(AppText.Get("SignInToYourAI_3d410b4")); }
             tokens = JsonSerializer.Deserialize<CloudTokens>(credential.Password) ?? throw new IOException(AppText.Get("SignInToYourAI_99a281f"));
         }

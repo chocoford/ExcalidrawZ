@@ -17,8 +17,7 @@ namespace ExcalidrawZ.App;
 
 public sealed partial class MainWindow
 {
-    private readonly CanvasLibraryStore canvasLibraryStore = new(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ExcalidrawZ", "libraries", "collections.json"));
+    private readonly CanvasLibraryStore canvasLibraryStore = new(Path.Combine(AppProfile.DataRoot, "libraries", "collections.json"));
     private readonly HashSet<string> failedLibraryPreviews = [];
     private CancellationTokenSource libraryPreviewCancellation = new();
     private CancellationTokenSource? importLibraryCancellation;

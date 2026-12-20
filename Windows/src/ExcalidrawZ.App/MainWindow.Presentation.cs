@@ -11,8 +11,7 @@ namespace ExcalidrawZ.App;
 
 public sealed partial class MainWindow
 {
-    private readonly PresentationConfigurationStore presentationStore = new(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ExcalidrawZ", "presentation", "configurations.json"));
+    private readonly PresentationConfigurationStore presentationStore = new(Path.Combine(AppProfile.DataRoot, "presentation", "configurations.json"));
     private readonly Dictionary<string, PresentationConfiguration> editedPresentationConfigurations = [];
     private readonly Dictionary<string, PresentationConfiguration> pendingPresentationConfigurations = [];
     private readonly HashSet<Task> presentationTasks = [];

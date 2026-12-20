@@ -22,7 +22,7 @@ public sealed partial class MainWindow
                 lock (aiAccountSync)
                 {
                     aiAccountGeneration++;
-                    try { var vault = new PasswordVault(); vault.Remove(vault.Retrieve("ExcalidrawZ.AI", "account")); }
+                    try { var vault = new PasswordVault(); vault.Remove(vault.Retrieve(ManagedAiVaultResource, "account")); }
                     catch (System.Runtime.InteropServices.COMException) { }
                 }
                 page!.SetServiceEnabled(false);
@@ -56,7 +56,7 @@ public sealed partial class MainWindow
         lock (aiAccountSync)
         {
             generation = aiAccountGeneration;
-            try { _ = vault.Retrieve("ExcalidrawZ.AI", "account"); return; }
+            try { _ = vault.Retrieve(ManagedAiVaultResource, "account"); return; }
             catch (System.Runtime.InteropServices.COMException) { }
         }
         var tokens = await AuthorizeAccountAsync(aiHttp, PrivateServiceConfiguration.AiOAuth(), "AI account", token);
@@ -69,7 +69,7 @@ public sealed partial class MainWindow
         {
             token.ThrowIfCancellationRequested();
             if (generation != aiAccountGeneration) throw new OperationCanceledException("The AI account has been disconnected.");
-            vault.Add(new PasswordCredential("ExcalidrawZ.AI", "account", JsonSerializer.Serialize(tokens)));
+            vault.Add(new PasswordCredential(ManagedAiVaultResource, "account", JsonSerializer.Serialize(tokens)));
         }
     }
 

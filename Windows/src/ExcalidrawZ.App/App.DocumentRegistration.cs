@@ -28,7 +28,12 @@ public partial class App
                     changed = NativeDocumentRegistration.Unregister(Registry.CurrentUser, Environment.ProcessPath!);
                     if (changed) NativeDocumentRegistration.NotifyShell();
                 }
-                else changed = NativeDocumentRegistration.RegisterCurrentBuild();
+                else
+                {
+                    if (AppProfile.IsDevelopment)
+                        throw new InvalidOperationException("Register file associations from the Release build. Use --verify-file-types to test registration in Debug.");
+                    changed = NativeDocumentRegistration.RegisterCurrentBuild();
+                }
                 report = new { success = true, changed, progId = NativeDocumentRegistration.ProgId,
                     executable = Environment.ProcessPath, documentIcon = NativeDocumentRegistration.DocumentIcon(Environment.ProcessPath!) };
             }

@@ -10,7 +10,7 @@ namespace ExcalidrawZ.App;
 
 public sealed partial class MainWindow
 {
-    private const string ByokVault = "ExcalidrawZ.AI.BYOK";
+    private const string ByokVault = AppProfile.Name + ".AI.BYOK";
     private const string BasicByok = "basicBYOK";
     private const string OptimizedByok = "optimizedBYOK";
     private readonly HttpClient byokHttp = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })

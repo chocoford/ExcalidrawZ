@@ -1,10 +1,14 @@
 [CmdletBinding()]
 param(
-    [string]$BuildDirectory = (Join-Path $PSScriptRoot '../src/ExcalidrawZ.App/bin/x64/Debug/net10.0-windows10.0.26100.0'),
+    [string]$BuildDirectory,
     [switch]$Unregister,
     [switch]$Verify
 )
 $ErrorActionPreference = 'Stop'
+if (!$BuildDirectory) {
+    $configuration = if ($Verify) { 'Debug' } else { 'Release' }
+    $BuildDirectory = Join-Path $PSScriptRoot "../src/ExcalidrawZ.App/bin/x64/$configuration/net10.0-windows10.0.26100.0"
+}
 $directory = (Resolve-Path -LiteralPath $BuildDirectory).Path
 $executable = Join-Path $directory 'ExcalidrawZ.App.exe'
 if (-not (Test-Path -LiteralPath $executable)) { throw 'Build the Windows app first.' }

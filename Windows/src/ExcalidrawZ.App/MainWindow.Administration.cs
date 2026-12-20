@@ -7,7 +7,7 @@ namespace ExcalidrawZ.App;
 
 public sealed partial class MainWindow
 {
-    private static string LibraryBackupPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ExcalidrawZ", "backups");
+    private static string LibraryBackupPath => Path.Combine(AppProfile.DataRoot, "backups");
     private readonly HashSet<string> administrationChangedDocuments = new(StringComparer.OrdinalIgnoreCase);
     private LibraryManagementView? libraryManagementPage;
 

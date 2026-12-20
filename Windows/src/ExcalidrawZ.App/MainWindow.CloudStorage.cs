@@ -12,7 +12,8 @@ namespace ExcalidrawZ.App;
 
 public sealed partial class MainWindow
 {
-    private static string CloudDataPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ExcalidrawZ", "cloud");
+    private const string CloudVaultResource = AppProfile.Name + ".Cloud";
+    private static string CloudDataPath => Path.Combine(AppProfile.DataRoot, "cloud");
     private readonly HttpClient cloudHttp = new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(60) };
     private readonly List<CloudConnection> cloudConnections = [];
     private readonly Dictionary<string, CloudSyncSession> cloudSyncSessions = [];
@@ -78,10 +79,10 @@ public sealed partial class MainWindow
 
     private string? CloudCredential(string id)
     {
-        try { var credential = recoveryVault.Retrieve("ExcalidrawZ.Cloud", id); credential.RetrievePassword(); return credential.Password; }
+        try { var credential = recoveryVault.Retrieve(CloudVaultResource, id); credential.RetrievePassword(); return credential.Password; }
         catch (System.Runtime.InteropServices.COMException) { return null; }
     }
-    private void SaveCloudCredential(string id, string value) => recoveryVault.Add(new PasswordCredential("ExcalidrawZ.Cloud", id, value));
+    private void SaveCloudCredential(string id, string value) => recoveryVault.Add(new PasswordCredential(CloudVaultResource, id, value));
 
     private ICloudStorageProvider ProviderFor(CloudConnection connection)
     {
@@ -403,7 +404,7 @@ public sealed partial class MainWindow
     }
     private void RemoveCloudCredential(string id)
     {
-        try { recoveryVault.Remove(recoveryVault.Retrieve("ExcalidrawZ.Cloud", id)); }
+        try { recoveryVault.Remove(recoveryVault.Retrieve(CloudVaultResource, id)); }
         catch (System.Runtime.InteropServices.COMException) { }
     }
     private async Task DisconnectCloudAsync(CloudConnection connection)

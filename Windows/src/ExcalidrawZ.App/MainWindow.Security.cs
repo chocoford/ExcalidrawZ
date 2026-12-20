@@ -10,7 +10,7 @@ namespace ExcalidrawZ.App;
 
 public sealed partial class MainWindow
 {
-    private const string RecoveryVaultResource = "ExcalidrawZ.LockedContent.RecoveryKey";
+    private const string RecoveryVaultResource = AppProfile.Name + ".LockedContent.RecoveryKey";
     private readonly PasswordVault recoveryVault = new();
     private Views.SecuritySettingsView? securitySettingsPage;
 

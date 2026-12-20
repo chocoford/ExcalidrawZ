@@ -65,37 +65,22 @@ public sealed partial class MainWindow : Window, IDisposable
     public MainWindow(string? startupDocumentPath = null)
     {
         this.startupDocumentPath = startupDocumentPath;
-        defaultGroupPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "ExcalidrawZ",
-            "documents",
-            "default");
+        defaultGroupPath = Path.Combine(AppProfile.DataRoot, "documents", "default");
         libraryRootPath = Directory.GetParent(defaultGroupPath)?.FullName ??
             throw new InvalidOperationException(AppText.Get("TheDefaultGroupMustHave_171c31a"));
-        collaborationRoomsPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "ExcalidrawZ",
-            "collaboration",
-            "rooms.json");
+        collaborationRoomsPath = Path.Combine(AppProfile.DataRoot, "collaboration", "rooms.json");
         collaborationProfilePath = Path.Combine(
             Path.GetDirectoryName(collaborationRoomsPath) ??
                 throw new InvalidOperationException(AppText.Get("TheCollaborationFolderIsUnavailable_005d709")),
             "profile.txt");
         collaborationPreviewStore = new CollaborationPreviewStore(Path.Combine(
             Path.GetDirectoryName(collaborationRoomsPath)!, "previews"));
-        linkedStoragePlaceholderDismissedPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "ExcalidrawZ",
-            "preferences",
-            "linked-storage-placeholder.dismissed");
+        linkedStoragePlaceholderDismissedPath = Path.Combine(AppProfile.DataRoot, "preferences", "linked-storage-placeholder.dismissed");
         linkedFolderCatalogStore = new LinkedFolderCatalogStore(Path.Combine(
             Path.GetDirectoryName(linkedStoragePlaceholderDismissedPath)!, "local-folders.json"));
         activeGroupPath = defaultGroupPath;
-        preferencesService = new PreferencesService(Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "ExcalidrawZ", "preferences", "settings.json"));
-        libraryCatalog = new LibraryCatalog(libraryRootPath, Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ExcalidrawZ", "library", "catalog.sqlite3"));
+        preferencesService = new PreferencesService(Path.Combine(AppProfile.DataRoot, "preferences", "settings.json"));
+        libraryCatalog = new LibraryCatalog(libraryRootPath, Path.Combine(AppProfile.DataRoot, "library", "catalog.sqlite3"));
         preferencesService.Catalog = libraryCatalog;
         defaultLibraryDocuments = new DefaultLibraryDocumentService(documentStore, defaultGroupPath, libraryCatalog);
         libraryWorkspace = new LibraryWorkspaceService(libraryRootPath, libraryCatalog);

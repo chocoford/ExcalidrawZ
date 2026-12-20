@@ -30,7 +30,7 @@ public sealed partial class MainWindow
             { await mcpServer.DisposeAsync(); mcpServer = null; mcpRuntime = null; }
             if (enabled && mcpServer is null)
             {
-                var runtime = new McpBasicRuntime(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ExcalidrawZ", "mcp", "checkpoints"),
+                var runtime = new McpBasicRuntime(Path.Combine(AppProfile.DataRoot, "mcp", "checkpoints"),
                     new AtomicFileDocumentStore(), (elements, camera, token) => OnUiAsync(() => PublishMcpDiagramAsync(elements, camera, token), token));
                 runtime.ReadLiveCheckpoint = (id, token) => OnUiAsync(async () =>
                 {

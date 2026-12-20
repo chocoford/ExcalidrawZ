@@ -7,7 +7,7 @@ namespace ExcalidrawZ.App;
 
 public sealed partial class MainWindow
 {
-    private static string SecurityDirectory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ExcalidrawZ", "security");
+    private static string SecurityDirectory => Path.Combine(AppProfile.DataRoot, "security");
     private string[] ProtectedStorageRoots => [libraryRootPath, Path.GetDirectoryName(libraryCatalog.DatabasePath)!, Path.Combine(SecurityDirectory, "..", "history"), Path.Combine(SecurityDirectory, "..", "presentation"), LibraryBackupPath, Path.Combine(SecurityDirectory, "..", "ai", "conversations")];
     private sealed record PendingFileLock(string Path, string ContentId);
     private static string PendingFileLockPath => Path.Combine(SecurityDirectory, "pending-file-lock.json");

@@ -10,7 +10,7 @@ internal static class ViewerRuntime
     private static string Identity => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Environment.UserName + "|" + AppContext.BaseDirectory.ToUpperInvariant())))[..20];
     internal static string HubName => "ExcalidrawZ.Viewer." + Identity;
     internal static string EditorName => HubName + ".editor." + Environment.ProcessId;
-    internal static string Registry => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ExcalidrawZ", "viewer", Identity);
+    internal static string Registry => Path.Combine(AppProfile.DataRoot, "viewer", Identity);
     internal static string Registration => Path.Combine(Registry, Environment.ProcessId + ".peer");
     internal static async Task DiscoverEditorsAsync()
     {
