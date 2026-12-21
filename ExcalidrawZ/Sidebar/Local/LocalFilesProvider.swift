@@ -59,7 +59,7 @@ struct LocalFilesProvider<Content: View>: View {
     
     @State private var files: [URL] = []
     @State private var sortValues: [URL: ExcalidrawFileSortProvider.Values] = [:]
-    @State private var didLoadInitialCache = false
+    @State private var loadedFolderKey: LocalFilesProviderCache.Key?
     @State private var loadTask: Task<Void, Never>?
     @State private var loadGeneration = UUID()
 #if os(iOS)
@@ -83,11 +83,14 @@ struct LocalFilesProvider<Content: View>: View {
     var body: some View {
         content(files, sortValues)
             .bindWindow($window)
-            .onAppear {
-                loadCachedFilesIfNeeded()
-            }
-            .task(id: folderContentsLoadID) {
+            .task(id: folderCacheKey) {
+                loadCachedListing()
                 getFolderContents()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .localFolderListingDidChange)) { notification in
+                guard let key = notification.object as? LocalFilesProviderCache.Key, key == folderCacheKey,
+                      let listing = LocalFilesProviderCache.listing(for: key) else { return }
+                applyListing(listing)
             }
 #if os(macOS)
             .onReceive(
@@ -151,6 +154,12 @@ struct LocalFilesProvider<Content: View>: View {
             .onReceive(NotificationCenter.default.publisher(for: .linkedFolderContentsDidChange)) { notification in
                 if LinkedFolderIndexState.affects(notification, folderURL: folder.url) { getFolderContents() }
             }
+            .onReceive(NotificationCenter.default.publisher(for: .iCloudFileDidFinishDownloading)) { notification in
+                guard let url = notification.object as? URL, isDirectChildOfCurrentFolder(url) else { return }
+                if let listedURL = files.first(where: { $0.hasSameFileSystemPath(as: url) }),
+                   sortValues[listedURL]?.updatedAt != nil { return }
+                getFolderContents()
+            }
             .onDisappear { loadTask?.cancel() }
             .onReceive(
                 NotificationCenter.default.publisher(for: .localFolderAvailabilityDidChange)
@@ -161,26 +170,26 @@ struct LocalFilesProvider<Content: View>: View {
             }
     }
 
-    private var folderContentsLoadID: String {
-        folder.url?.filePath ?? folder.objectID.uriRepresentation().absoluteString
+    private var folderCacheKey: LocalFilesProviderCache.Key {
+        .init(folderID: folder.objectID, path: folder.url?.linkedFileStatusKey)
     }
 
-    private var folderCacheKey: String {
-        folder.url?.standardizedFileURL.path ?? folder.objectID.uriRepresentation().absoluteString
-    }
-
-    private func loadCachedFilesIfNeeded() {
-        guard !didLoadInitialCache else { return }
-        didLoadInitialCache = true
-
-        guard files.isEmpty,
-              let cached = LocalFilesProviderCache.listing(for: folderCacheKey) else {
-            return
+    private func loadCachedListing() {
+        let key = folderCacheKey
+        if let listing = LocalFilesProviderCache.listing(for: key) {
+            applyListing(listing)
+        } else if loadedFolderKey != key {
+            applyListing(.init(files: [], values: [:]))
         }
+        loadedFolderKey = key
+    }
 
-        sortValues = cached.values
-        files = cached.files
-        sortFiles(field: sortField)
+    private func applyListing(_ listing: LocalFilesProviderCache.Listing) {
+        if sortValues != listing.values { sortValues = listing.values }
+        let sorted = sortedFiles(listing.files, by: sortField)
+        if files != sorted {
+            withAnimation { files = sorted }
+        }
     }
     
     private func getFolderContents() {
@@ -205,12 +214,9 @@ struct LocalFilesProvider<Content: View>: View {
                         updatedAt: entry.updatedAt, createdAt: entry.createdAt
                     ))
                 }, uniquingKeysWith: { first, _ in first })
-                if sortValues != values { sortValues = values }
-                let sorted = sortedFiles(listed, by: sortField)
-                if files != sorted {
-                    withAnimation { files = sorted }
-                }
-                LocalFilesProviderCache.store(files: files, values: sortValues, for: key)
+                let listing = LocalFilesProviderCache.Listing(files: listed, values: values)
+                applyListing(listing)
+                LocalFilesProviderCache.store(listing, for: key)
             } catch let pending as LinkedFolderScanner.PendingDownload {
                 guard !Task.isCancelled, loadGeneration == generation else { return }
                 await LocalFolderDownloadState.shared.notePending(pending.status, for: folderID)
@@ -251,7 +257,7 @@ struct LocalFilesProvider<Content: View>: View {
             )
             files.append(fileURL)
             sortFiles(field: sortField)
-            LocalFilesProviderCache.store(files: files, values: sortValues, for: folderCacheKey)
+            LocalFilesProviderCache.store(.init(files: files, values: sortValues), for: folderCacheKey)
         }
     }
 
@@ -262,9 +268,15 @@ struct LocalFilesProvider<Content: View>: View {
     }
     
     private func handleItemRemoved(path: String) {
-        if case .localFile(let file) = fileState.currentActiveFile, file.filePath == path {
-            let index = files.firstIndex(where: {$0.filePath == path}) ?? -1
-            if index <= 0 {
+        let removedURL = URL(fileURLWithPath: path)
+        if isDirectChildOfCurrentFolder(removedURL) {
+            // A shared listing can remove this item before the current view receives the event.
+            loadTask?.cancel()
+        }
+        let index = files.firstIndex { $0.hasSameFileSystemPath(as: removedURL) }
+        if let index, case .localFile(let file) = fileState.currentActiveFile,
+           file.hasSameFileSystemPath(as: removedURL) {
+            if index == 0 {
                 if files.count <= 1 {
                     fileState.setActiveFile(nil)
                 } else {
@@ -274,10 +286,10 @@ struct LocalFilesProvider<Content: View>: View {
                 fileState.setActiveFile(.localFile(files[0]))
             }
         }
-        if let removed = files.first(where: { $0.filePath == path }) {
-            files.removeAll { $0.filePath == path }
+        if let index {
+            let removed = files.remove(at: index)
             sortValues.removeValue(forKey: removed)
-            LocalFilesProviderCache.store(files: files, values: sortValues, for: folderCacheKey)
+            LocalFilesProviderCache.store(.init(files: files, values: sortValues), for: folderCacheKey)
         }
         deleteAIConversations(forLocalFileAtPath: path)
     }
@@ -302,7 +314,8 @@ struct LocalFilesProvider<Content: View>: View {
     }
     
     private func handleItemUpdated(path: String) {
-        guard files.contains(where: { $0.filePath == path }) else { return }
+        let url = URL(fileURLWithPath: path)
+        guard files.contains(where: { $0.hasSameFileSystemPath(as: url) }) else { return }
         getFolderContents()
     }
     
@@ -325,18 +338,29 @@ struct LocalFilesProvider<Content: View>: View {
 
 @MainActor
 private enum LocalFilesProviderCache {
-    struct Listing {
+    struct Key: Hashable {
+        let folderID: NSManagedObjectID
+        let path: String?
+    }
+
+    struct Listing: Equatable {
         let files: [URL]
         let values: [URL: ExcalidrawFileSortProvider.Values]
     }
 
-    private static var listings: [String: Listing] = [:]
+    private static var listings: [Key: Listing] = [:]
 
-    static func listing(for folderPath: String) -> Listing? {
-        listings[folderPath]
+    static func listing(for key: Key) -> Listing? {
+        listings[key]
     }
 
-    static func store(files: [URL], values: [URL: ExcalidrawFileSortProvider.Values], for folderPath: String) {
-        listings[folderPath] = Listing(files: files, values: values)
+    static func store(_ listing: Listing, for key: Key) {
+        guard listings[key] != listing else { return }
+        listings[key] = listing
+        NotificationCenter.default.post(name: .localFolderListingDidChange, object: key)
     }
+}
+
+private extension Notification.Name {
+    static let localFolderListingDidChange = Notification.Name("localFolderListingDidChange")
 }

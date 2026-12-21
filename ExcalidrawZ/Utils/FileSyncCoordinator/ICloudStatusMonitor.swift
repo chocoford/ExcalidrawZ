@@ -196,6 +196,9 @@ actor ICloudStatusMonitor {
             let status: ICloudFileStatus
             do {
                 status = try await statusChecker.checkStatus(for: fileURL)
+            } catch where LocalFolder.isReadPermissionDenied(error) {
+                // The status of a placeholder may be temporarily unreadable during download.
+                continue
             } catch {
                 logger.error("Failed to check status for \(fileURL.lastPathComponent): \(error)")
                 status = .error(error.localizedDescription)
