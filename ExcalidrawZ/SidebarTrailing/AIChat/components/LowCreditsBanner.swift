@@ -140,6 +140,7 @@ struct LowCreditsBannerView: View {
 
 struct AICreditsToolbarButton: View {
     @EnvironmentObject private var llmState: LLMStateObject
+    @Environment(\.usesTouchSidebarLayout) private var usesTouchSidebarLayout
 
     private let showsPlanStatus: Bool
     private let action: (() -> Void)?
@@ -193,7 +194,8 @@ struct AICreditsToolbarButton: View {
                         .strokeBorder(Color.accentColor.opacity(0.24), lineWidth: 1)
                         .allowsHitTesting(false)
                 }
-                .contentShape(Capsule())
+                .frame(minHeight: usesTouchSidebarLayout ? 44 : nil)
+                .contentShape(Rectangle())
             } else {
                 HStack(spacing: 4) {
                     Image(systemSymbol: .sparkles)

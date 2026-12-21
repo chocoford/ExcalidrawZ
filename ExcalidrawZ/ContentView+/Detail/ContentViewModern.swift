@@ -10,6 +10,20 @@ import CoreData
 import SwiftyAlert
 import ChocofordUI
 import SFSafeSymbols
+#if os(iOS)
+import UIKit
+
+private struct DesktopToolbarActionsKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var usesDesktopToolbarActions: Bool {
+        get { self[DesktopToolbarActionsKey.self] }
+        set { self[DesktopToolbarActionsKey.self] = newValue }
+    }
+}
+#endif
 
 @available(macOS 13.0, *)
 struct ContentViewModern: View {
@@ -67,11 +81,19 @@ struct ContentViewModern: View {
         } detail: {
              ContentViewDetail(isSettingsPresented: $isSettingsPresented)
         }
+#if os(iOS)
+        .environment(\.usesDesktopToolbarActions, usesDesktopToolbarActions)
+#endif
     }
     
     
 #if os(iOS)
+    private var usesDesktopToolbarActions: Bool {
+        UIDevice.current.userInterfaceIdiom == .pad && horizontalSizeClass == .regular
+    }
+
     private var showsSidebarNewFileButton: Bool {
+        guard !usesDesktopToolbarActions else { return false }
         guard !layoutState.isSidebarPresented, fileState.currentActiveFile == nil else { return true }
 
         switch fileState.currentActiveGroup {

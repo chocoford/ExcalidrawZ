@@ -28,6 +28,7 @@ struct ExcalidrawEditorToolbarModifier: ViewModifier {
     @Environment(ToolState.self) var toolState
     @Environment(LockedContentStateStore.self) private var lockedContentState
 #if os(iOS)
+    @Environment(\.usesDesktopToolbarActions) private var usesDesktopToolbarActions
     @Bindable private var aiChatPreferences = AIChatPreferences.shared
 #endif
 
@@ -364,13 +365,20 @@ struct ExcalidrawEditorToolbarModifier: ViewModifier {
     }
 #endif
 
+    private var showsNewDrawingInDetailToolbar: Bool {
+#if os(iOS)
+        usesDesktopToolbarActions
+#else
+        true
+#endif
+    }
+
     @ToolbarContentBuilder
     private func sharedPrimaryActionToolbarContent() -> some ToolbarContent {
-//        ToolbarItemGroup(placement: .confirmationAction) {
         ToolbarItemGroup(placement: .primaryAction) {
-#if os(macOS)
-            NewFileButton(usesFileHomeOpenTransition: fileState.currentActiveGroup != nil)
-#endif
+            if showsNewDrawingInDetailToolbar {
+                NewFileButton(usesFileHomeOpenTransition: fileState.currentActiveGroup != nil)
+            }
             if fileState.currentActiveFile != nil {
 #if os(iOS)
                 applePencilToggle()
@@ -426,7 +434,7 @@ struct ExcalidrawEditorToolbarModifier: ViewModifier {
 #endif
 
 #if os(iOS)
-                if fileState.currentActiveGroup == nil,
+                if !usesDesktopToolbarActions, fileState.currentActiveGroup == nil,
                    aiChatPreferences.isAIEnabled && AIChatAvailability.isAvailable {
                     AICreditsToolbarButton()
                 }
