@@ -946,11 +946,13 @@ final class CloudStorageDocumentStore {
                     return nil
                 }
                 setSyncState(.queued, for: reference)
+                let localGeneration = localContentGenerations[reference.id, default: 0]
                 if let data = try await cachedContent(for: reference) {
                     retryDirtyUploadIfNeeded(
                         data,
                         reference: reference,
-                        connections: connections
+                        connections: connections,
+                        localGeneration: localGeneration
                     )
                 }
                 return nil
@@ -1158,10 +1160,11 @@ final class CloudStorageDocumentStore {
                 apply(state, to: location.id)
                 try persist(state, for: location.id)
 
-                try await uploadCachedContent(
+                try await enqueueSave(
                     localData,
-                    for: reference,
-                    connections: connections
+                    to: reference,
+                    connections: connections,
+                    localGeneration: localContentGenerations[reference.id, default: 0]
                 )
                 notifyConflictDidResolve(
                     reference,
@@ -1252,12 +1255,14 @@ final class CloudStorageDocumentStore {
                 return try await cacheIO.read(at: cacheURL)
             }
             setSyncState(.queued, for: reference)
+            let localGeneration = localContentGenerations[reference.id, default: 0]
             let data = try await cacheIO.read(at: cacheURL)
             if CloudStorageConnectivityMonitor.shared.canAttemptNetworkRequests {
                 retryDirtyUploadIfNeeded(
                     data,
                     reference: reference,
-                    connections: connections
+                    connections: connections,
+                    localGeneration: localGeneration
                 )
             }
             return data
@@ -1301,7 +1306,8 @@ final class CloudStorageDocumentStore {
     private func retryDirtyUploadIfNeeded(
         _ data: Data,
         reference: CloudStorageDocumentReference,
-        connections: CloudStorageConnectionStore
+        connections: CloudStorageConnectionStore,
+        localGeneration: UInt64
     ) {
         if deferContentUploadUntilMetadataReplayIfNeeded(
             for: reference,
@@ -1326,10 +1332,14 @@ final class CloudStorageDocumentStore {
             }
             do {
                 try Task.checkCancellation()
-                try await self.uploadCachedContent(
+                guard self.persistedStates[reference.locationID]?.dirtyItemIDs.contains(reference.itemID) == true else {
+                    return
+                }
+                try await self.enqueueSave(
                     data,
-                    for: reference,
-                    connections: connections
+                    to: reference,
+                    connections: connections,
+                    localGeneration: localGeneration
                 )
                 self.logger.debug(
                     "Retried dirty cloud document upload: \(self.displayName(for: reference))"
@@ -1382,21 +1392,6 @@ final class CloudStorageDocumentStore {
         )
     }
 
-    private func uploadCachedContent(
-        _ data: Data,
-        for reference: CloudStorageDocumentReference,
-        connections: CloudStorageConnectionStore
-    ) async throws {
-        ensureLocationStateLoaded(reference.locationID)
-        let localGeneration = localContentGenerations[reference.id, default: 0]
-        try await enqueueSave(
-            data,
-            to: reference,
-            connections: connections,
-            localGeneration: localGeneration
-        )
-    }
-
     private func enqueueSave(
         _ data: Data,
         to reference: CloudStorageDocumentReference,
@@ -1422,10 +1417,19 @@ final class CloudStorageDocumentStore {
         let task = Task { @MainActor in
             self.setSyncState(.uploading(progress: nil), for: reference)
             do {
+                let cacheURL = self.cachedDocumentURL(for: reference)
                 var pendingData = data
                 var pendingGeneration = localGeneration
                 while true {
                     try Task.checkCancellation()
+                    let currentGeneration = self.localContentGenerations[saveKey, default: 0]
+                    if pendingGeneration != currentGeneration {
+                        // An edit can finish while the cache read is suspended.
+                        // On resumption, recheck the version before uploading these bytes.
+                        pendingGeneration = currentGeneration
+                        pendingData = try await self.cacheIO.read(at: cacheURL)
+                        continue
+                    }
                     let uploadedLatestContent = try await self.performSave(
                         pendingData,
                         to: reference,
@@ -1435,11 +1439,6 @@ final class CloudStorageDocumentStore {
                     if uploadedLatestContent {
                         break
                     }
-
-                    pendingData = try await self.cacheIO.read(
-                        at: self.cachedDocumentURL(for: reference)
-                    )
-                    pendingGeneration = self.localContentGenerations[reference.id, default: 0]
                 }
                 if self.saveTaskIDs[saveKey] == taskID {
                     self.setSyncState(.synced(lastVerifiedAt: Date()), for: reference)
@@ -1954,7 +1953,8 @@ final class CloudStorageDocumentStore {
         } else {
             state.cachedRevisions.removeValue(forKey: reference.itemID)
         }
-        let uploadedLatestContent = localContentGenerations[reference.id] == localGeneration
+        // Pending uploads survive a restart, but their in-memory generation starts at zero.
+        let uploadedLatestContent = localContentGenerations[reference.id, default: 0] == localGeneration
         if uploadedLatestContent {
             state.dirtyItemIDs.remove(reference.itemID)
         }
