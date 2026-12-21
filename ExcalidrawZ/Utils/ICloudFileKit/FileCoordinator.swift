@@ -54,9 +54,9 @@ public actor FileCoordinator {
     private var ongoingOperations: [URL: Task<Data, Error>] = [:]
 
 #if os(iOS)
-    private static let linkedReadQueue = OperationQueue()
+    private static let linkedAccessQueue = OperationQueue()
 
-    private final class LinkedReadRequest: @unchecked Sendable {
+    private final class LinkedAccessRequest: @unchecked Sendable {
         let coordinator = NSFileCoordinator()
         private let lock = NSLock()
         private var beganAccess = false
@@ -89,8 +89,15 @@ public actor FileCoordinator {
         at url: URL,
         accessor: @Sendable @escaping (URL) throws -> T
     ) async throws -> T {
-        let request = LinkedReadRequest()
         let intent = NSFileAccessIntent.readingIntent(with: url, options: .withoutChanges)
+        return try await coordinatedLinkedAccess(intent, accessor: accessor)
+    }
+
+    private func coordinatedLinkedAccess<T: Sendable>(
+        _ intent: NSFileAccessIntent,
+        accessor: @Sendable @escaping (URL) throws -> T
+    ) async throws -> T {
+        let request = LinkedAccessRequest()
         return try await withTaskCancellationHandler {
             try Task.checkCancellation()
             return try await withCheckedThrowingContinuation { continuation in
@@ -100,7 +107,7 @@ public actor FileCoordinator {
                         request.cancel(with: Foundation.URLError(.timedOut))
                     } catch {}
                 }
-                request.coordinator.coordinate(with: [intent], queue: Self.linkedReadQueue) { error in
+                request.coordinator.coordinate(with: [intent], queue: Self.linkedAccessQueue) { error in
                     let cancellation = request.beginAccess()
                     timeout.cancel()
                     continuation.resume(with: Result {
@@ -253,6 +260,67 @@ public actor FileCoordinator {
             allowsReplacing: true, ensuresModificationDateChange: true,
             expectedContent: nil, skipsUnchangedContent: true
         )
+    }
+
+    /// Creates a new file in an authorized linked folder, trying a numbered name on collisions.
+    func coordinatedCreateFile(named filename: String, in directory: URL, data: Data) async throws -> URL {
+#if os(iOS)
+        try Task.checkCancellation()
+        let stagingDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: stagingDirectory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: stagingDirectory) }
+        let stagedFile = stagingDirectory.appendingPathComponent(filename, isDirectory: false)
+        try data.write(to: stagedFile)
+
+        // Coordinate the existing folder. The new item has no provider URL until it is created.
+        let intent = NSFileAccessIntent.writingIntent(with: directory, options: [])
+        let createdURL = try await coordinatedLinkedAccess(intent) { coordinatedDirectory in
+            let preferredURL = coordinatedDirectory.appendingPathComponent(filename, isDirectory: false)
+            return try Self.createFile(atAvailableName: preferredURL) { url in
+                try FileManager.default.moveItem(at: stagedFile, to: url)
+            }
+        }
+        logger.debug("Created linked file: \(createdURL.lastPathComponent) (\(data.count) bytes)")
+        return createdURL
+#else
+        let preferredURL = directory.appendingPathComponent(filename, isDirectory: false)
+        return try Self.createFile(atAvailableName: preferredURL) { url in
+            _ = try writeUnderCoordination(
+                url: url, data: data, requiresExistingFile: false, allowsReplacing: false,
+                ensuresModificationDateChange: false, expectedContent: nil
+            )
+        }
+#endif
+    }
+
+    private static func createFile(atAvailableName preferredURL: URL, create: (URL) throws -> Void) throws -> URL {
+        let directory = preferredURL.deletingLastPathComponent()
+        let name = preferredURL.deletingPathExtension().lastPathComponent
+        let fileExtension = preferredURL.pathExtension
+        var url = preferredURL
+        var suffix = 0
+        while true {
+            do {
+                try create(url)
+                return url
+            } catch {
+                let underlyingError: NSError
+                if case FileCoordinatorError.writeFailed(let failure) = error {
+                    underlyingError = failure as NSError
+                } else {
+                    underlyingError = error as NSError
+                }
+                let fileExists = underlyingError.domain == NSCocoaErrorDomain
+                    && underlyingError.code == CocoaError.fileWriteFileExists.rawValue
+                let posixFileExists = underlyingError.domain == NSPOSIXErrorDomain
+                    && underlyingError.code == Int(POSIXErrorCode.EEXIST.rawValue)
+                guard fileExists || posixFileExists else { throw error }
+                suffix += 1
+                url = directory.appendingPathComponent("\(name)-\(suffix)", isDirectory: false)
+                if !fileExtension.isEmpty { url.appendPathExtension(fileExtension) }
+            }
+        }
     }
 
     private func writeUnderCoordination(

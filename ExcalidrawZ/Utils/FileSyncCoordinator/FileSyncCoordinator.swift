@@ -320,41 +320,13 @@ actor FileSyncCoordinator {
         reportsReadFailure: Bool,
         read: @Sendable @escaping (URL) throws -> T
     ) async throws -> T {
-        try Task.checkCancellation()
-        let status = Result { try LinkedFolderScanner.downloadStatus(at: url) }
-        let readError: Error?
-        switch status {
-            case .success(.notDownloaded), .success(.outdated), .success(.downloading):
-                readError = nil
-            case .failure(let error) where Self.shouldTryLinkedDownload(after: error):
-                readError = error
-            default:
-                do {
-                    let result = try await fileCoordinator.coordinatedLinkedRead(at: url, accessor: read)
-                    if let currentStatus = try? status.get(), currentStatus.isAvailable {
-                        // A previous read may have left a download badge after the provider recovered.
-                        await publishFileStatus(for: statusURL, status: currentStatus) { previous in
-                            switch previous {
-                                case .notDownloaded, .downloading, .loading, .error: return true
-                                default: return false
-                            }
-                        }
-                    }
-                    return result
-                } catch where Self.shouldTryLinkedDownload(after: error) {
-                    // An evicted iCloud ancestor can leave a cached drawing URL
-                    // that cannot be stat'ed or read until the directory returns.
-                    readError = error
-                }
-        }
         do {
             do {
-                try await materializeLinkedFile(url, root: root, statusURL: statusURL, readError: readError)
-                try Task.checkCancellation()
-                return try await readMaterializedLinkedFile(url, statusURL: statusURL, read: read)
-            } catch where LocalFolder.isReadPermissionDenied(error) {
-                guard let components = url.relativeFilePathComponents(in: root), !components.isEmpty else { throw error }
-                return try await readFromLinkedRoot(root, path: components, statusURL: statusURL, read: read)
+                return try await readLinkedFileOnce(url, root: root, statusURL: statusURL, read: read)
+            } catch where reportsReadFailure && LocalFolder.isReadPermissionDenied(error) {
+                // A newly created item can take a moment to become readable through File Provider.
+                try await Task.sleep(for: .milliseconds(600))
+                return try await readLinkedFileOnce(url, root: root, statusURL: statusURL, read: read)
             }
         } catch is CancellationError {
             if let status = try? LinkedFolderScanner.downloadStatus(at: url) {
@@ -376,6 +348,45 @@ actor FileSyncCoordinator {
                 }
             }
             throw error
+        }
+    }
+
+    private func readLinkedFileOnce<T: Sendable>(
+        _ url: URL,
+        root: URL,
+        statusURL: URL,
+        read: @Sendable @escaping (URL) throws -> T
+    ) async throws -> T {
+        try Task.checkCancellation()
+        let status = try? LinkedFolderScanner.downloadStatus(at: url)
+        let readError: Error?
+        switch status {
+            case .notDownloaded, .outdated, .downloading:
+                readError = nil
+            default:
+                do {
+                    // A metadata probe can fail even when the coordinator can grant access to the file.
+                    let result = try await fileCoordinator.coordinatedLinkedRead(at: url, accessor: read)
+                    await publishFileStatus(for: statusURL, status: status ?? .downloaded) { previous in
+                        switch previous {
+                            case .notDownloaded, .downloading, .loading, .error: return true
+                            default: return false
+                        }
+                    }
+                    return result
+                } catch where Self.shouldTryLinkedDownload(after: error) {
+                    // An evicted iCloud ancestor can leave a cached drawing URL
+                    // that cannot be stat'ed or read until the directory returns.
+                    readError = error
+                }
+        }
+        do {
+            try await materializeLinkedFile(url, root: root, statusURL: statusURL, readError: readError)
+            try Task.checkCancellation()
+            return try await readMaterializedLinkedFile(url, statusURL: statusURL, read: read)
+        } catch where LocalFolder.isReadPermissionDenied(error) {
+            guard let components = url.relativeFilePathComponents(in: root), !components.isEmpty else { throw error }
+            return try await readFromLinkedRoot(root, path: components, statusURL: statusURL, read: read)
         }
     }
 

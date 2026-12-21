@@ -270,10 +270,25 @@ extension LocalFolder {
 
     @discardableResult
     public func withSecurityScopedURL<T>(actions: @escaping (_ scopedURL: URL) async throws -> T) async throws -> T {
-        let urls = try resolvedAccessURLs()
-        try Self.beginResolvedBookmarkAccess(to: urls.scope)
-        defer { urls.scope.stopAccessingSecurityScopedResource() }
-        return try await actions(urls.target)
+        let root = securityScopeRoot
+        guard let bookmark = root.bookmarkData else { throw InvalidScopedURLError() }
+
+        let relativePath: ArraySlice<String>
+        if objectID == root.objectID {
+            relativePath = []
+        } else {
+            guard let rootURL = root.url ?? root.filePath.map({ URL(fileURLWithPath: $0, isDirectory: true) }),
+                  let folderURL = url ?? filePath.map({ URL(fileURLWithPath: $0, isDirectory: true) }),
+                  let components = folderURL.relativeFilePathComponents(in: rootURL) else {
+                throw InvalidScopedURLError()
+            }
+            relativePath = components
+        }
+
+        return try await Self.withSecurityScopedBookmark(bookmark) { scopedRoot in
+            let target = relativePath.reduce(scopedRoot) { $0.appendingPathComponent($1, isDirectory: true) }
+            return try await actions(target)
+        }
     }
 
     static func withSecurityScopedAccessToContainingFolder<T>(

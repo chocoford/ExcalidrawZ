@@ -178,28 +178,18 @@ struct NewFileButton: View {
                 if case .group(let group) = fileState.currentActiveGroup {
                     createFile(in: group.objectID, delay: 0)
                 } else if case .localFolder(let folder) = fileState.currentActiveGroup {
-                    try await folder.withSecurityScopedURL { scopedURL in
-                        do {
-                            guard let url = try await fileState.createNewLocalFile(
-                                active: !usesFileHomeOpenTransition,
-                                folderURL: scopedURL
-                            ) else {
-                                await MainActor.run {
-                                    isCreatingFile = false
-                                }
-                                return
-                            }
-                            await MainActor.run {
-                                localFolderState.itemCreatedPublisher.send(url.filePath)
-                                if usesFileHomeOpenTransition {
-                                    fileState.setActiveFile(.localFile(url))
-                                }
-                                isCreatingFile = false
-                            }
-                        } catch {
-                            await MainActor.run {
-                                isCreatingFile = false
-                                alertToast(error)
+                    let url = try await folder.withSecurityScopedURL { scopedURL in
+                        try await fileState.createNewLocalFile(
+                            active: !usesFileHomeOpenTransition,
+                            folderURL: scopedURL
+                        )
+                    }
+                    await MainActor.run {
+                        isCreatingFile = false
+                        if let url {
+                            localFolderState.itemCreatedPublisher.send(url.filePath)
+                            if usesFileHomeOpenTransition {
+                                fileState.setActiveFile(.localFile(url))
                             }
                         }
                     }
@@ -299,21 +289,19 @@ struct NewFileButton: View {
                 }
 #endif
                 
+                var newLinkedDrawing: URL?
                 if case .group(let group) = fileState.currentActiveGroup {
                     try await fileState.createNewFile(
                         in: group.objectID,
                         context: viewContext,
                     )
                 } else if case .localFolder(let folder) = fileState.currentActiveGroup {
-                    try await folder.withSecurityScopedURL { scopedURL in
-                        do {
-                            if let url = try await fileState.createNewLocalFile(folderURL: scopedURL) {
-                                localFolderState.itemCreatedPublisher.send(url.filePath)
-                            }
-                        } catch {
-                            alertToast(error)
-                        }
+                    let url = try await folder.withSecurityScopedURL { scopedURL in
+                        try await fileState.createNewLocalFile(folderURL: scopedURL)
                     }
+                    guard let url else { return }
+                    newLinkedDrawing = url
+                    localFolderState.itemCreatedPublisher.send(url.filePath)
                 } else if case .cloudStorageFolder(let folder) = fileState.currentActiveGroup {
                     let reference = try await CloudStorageDocumentStore.shared.createDocument(
                         in: folder
@@ -334,6 +322,7 @@ struct NewFileButton: View {
                 }
                 
                 try await Task.sleep(nanoseconds: UInt64(1e+9 * 0.5))
+                if let newLinkedDrawing, fileState.currentActiveFile?.id != newLinkedDrawing.absoluteString { return }
                 // drop clipboard data to current file
                 try await fileState.excalidrawWebCoordinator?.loadImageToExcalidrawCanvas(
                     imageData: pngData,
