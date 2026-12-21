@@ -511,7 +511,7 @@ final class FileState {
     }
 
     @MainActor
-    private var activeFileChangeGeneration = 0
+    private(set) var activeFileChangeGeneration = 0
 
     private enum ActiveFileDeparturePhase {
         case pending

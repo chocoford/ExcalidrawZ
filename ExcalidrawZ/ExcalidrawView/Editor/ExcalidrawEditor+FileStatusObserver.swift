@@ -306,20 +306,21 @@ private struct FileStatusObserverModifier: ViewModifier {
 
         let fileID = url.absoluteString
         isSyncing = true
-        FileStatusService.shared.markSyncInProgress(
-            fileID: fileID,
-            operation: .download
-        )
 
         Task { @MainActor in
             defer {
                 isSyncing = false
             }
+            guard fileState.currentActiveFile?.id == fileID else { return }
+            let generation = fileState.activeFileChangeGeneration
+            FileStatusService.shared.markSyncInProgress(fileID: fileID, operation: .download)
 
             do {
                 let latestData = try await FileSyncCoordinator.shared.openFile(url)
-                onSyncing(latestData) {}
                 FileStatusService.shared.markSyncCompleted(fileID: fileID)
+                guard fileState.activeFileChangeGeneration == generation,
+                      fileState.currentActiveFile?.id == fileID else { return }
+                onSyncing(latestData) {}
             } catch {
                 logger.error("Failed to pull linked iCloud file content: \(error.localizedDescription)")
                 FileStatusService.shared.markSyncFailed(

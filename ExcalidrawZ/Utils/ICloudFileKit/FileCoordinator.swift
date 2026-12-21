@@ -53,6 +53,69 @@ public actor FileCoordinator {
     /// Cache of ongoing file operations (for deduplication)
     private var ongoingOperations: [URL: Task<Data, Error>] = [:]
 
+#if os(iOS)
+    private static let linkedReadQueue = OperationQueue()
+
+    private final class LinkedReadRequest: @unchecked Sendable {
+        let coordinator = NSFileCoordinator()
+        private let lock = NSLock()
+        private var beganAccess = false
+        private var cancellation: Error?
+
+        func beginAccess() -> Error? {
+            lock.withLock {
+                beganAccess = true
+                return cancellation
+            }
+        }
+
+        func cancel(with error: Error) {
+            let shouldCancel = lock.withLock {
+                guard !beganAccess else { return false }
+                if cancellation == nil { cancellation = error }
+                return true
+            }
+            if shouldCancel { coordinator.cancel() }
+        }
+
+        func cancelIfRequested() {
+            if lock.withLock({ !beganAccess && cancellation != nil }) {
+                coordinator.cancel()
+            }
+        }
+    }
+
+    func coordinatedLinkedRead<T: Sendable>(
+        at url: URL,
+        accessor: @Sendable @escaping (URL) throws -> T
+    ) async throws -> T {
+        let request = LinkedReadRequest()
+        let intent = NSFileAccessIntent.readingIntent(with: url, options: .withoutChanges)
+        return try await withTaskCancellationHandler {
+            try Task.checkCancellation()
+            return try await withCheckedThrowingContinuation { continuation in
+                let timeout = Task.detached {
+                    do {
+                        try await Task.sleep(for: .seconds(60))
+                        request.cancel(with: Foundation.URLError(.timedOut))
+                    } catch {}
+                }
+                request.coordinator.coordinate(with: [intent], queue: Self.linkedReadQueue) { error in
+                    let cancellation = request.beginAccess()
+                    timeout.cancel()
+                    continuation.resume(with: Result {
+                        if let error = cancellation ?? error { throw error }
+                        return try accessor(intent.url)
+                    })
+                }
+                request.cancelIfRequested()
+            }
+        } onCancel: {
+            request.cancel(with: CancellationError())
+        }
+    }
+#endif
+
     // MARK: - Initialization
 
     private init() {

@@ -35,6 +35,18 @@ final class LinkedFolderIndexTests: XCTestCase {
         XCTFail(description)
     }
 
+    func testCachedDrawingMatchesLinkedRootThroughSystemVarAlias() throws {
+        let root = URL(fileURLWithPath: "/private/var/mobile/Library/Mobile Documents/com~apple~CloudDocs/Downloads/Linked 17:16")
+        let rootAlias = URL(fileURLWithPath: "/var/mobile/Library/Mobile Documents/com~apple~CloudDocs/Downloads/Linked 17:16")
+        let drawing = URL(fileURLWithPath: "/var/mobile/Library/Mobile Documents/com~apple~CloudDocs/Downloads/Linked 17:16/default/Drawing.excalidraw")
+        let sibling = URL(fileURLWithPath: "/var/mobile/Library/Mobile Documents/com~apple~CloudDocs/Downloads/Linked 17:16 copy/Drawing.excalidraw")
+
+        XCTAssertEqual(Array(try XCTUnwrap(drawing.relativeFilePathComponents(in: root))), ["default", "Drawing.excalidraw"])
+        XCTAssertTrue(LinkedFolderScanner.contains(drawing, in: root))
+        XCTAssertFalse(LinkedFolderScanner.contains(sibling, in: root))
+        XCTAssertTrue(root.hasSameFileSystemPath(as: rootAlias))
+    }
+
     func testShallowBrowsingDoesNotWalkChildrenAndDeepScanKeepsOnlyDrawings() throws {
         let root = try sandbox()
         defer { try? FileManager.default.removeItem(at: root) }

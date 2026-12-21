@@ -252,11 +252,6 @@ struct LocalFolderMonitorModifier: ViewModifier {
                         name: .iCloudFileDidStartDownloading,
                         object: url
                     )
-                } else if case .downloaded = status {
-                    NotificationCenter.default.post(
-                        name: .iCloudFileDidFinishDownloading,
-                        object: url
-                    )
                 }
         }
     }
@@ -264,7 +259,7 @@ struct LocalFolderMonitorModifier: ViewModifier {
     @MainActor
     private func discardActiveSessionIfNeeded(for deletedURL: URL) {
         guard case .localFile(let activeURL) = fileState.currentActiveFile,
-              activeURL.standardizedFileURL == deletedURL.standardizedFileURL else {
+              activeURL.hasSameFileSystemPath(as: deletedURL) else {
             return
         }
         fileState.discardAndCloseActiveFile()

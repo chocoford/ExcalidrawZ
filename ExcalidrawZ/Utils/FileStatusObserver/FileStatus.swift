@@ -94,6 +94,7 @@ struct FileStatus: Equatable {
         case available
         case missing
         case loading
+        case inaccessible(String)
     }
     
     static var `default`: FileStatus {

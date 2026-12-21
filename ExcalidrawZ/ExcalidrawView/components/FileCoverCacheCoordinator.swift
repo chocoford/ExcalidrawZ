@@ -96,6 +96,7 @@ final class FileCoverCacheCoordinator {
     private var queuedKeys: Set<String> = []
     private var inFlightKeys: Set<String> = []
     private var requestedKeys: Set<String> = []
+    @ObservationIgnored private var downloadFinishedDuringPreview: Set<String> = []
     private var cacheGenerations: [String: UInt64] = [:]
     private var nextSequence = 0
     @ObservationIgnored private var processingTask: Task<Void, Never>?
@@ -505,8 +506,11 @@ final class FileCoverCacheCoordinator {
             colorScheme: currentColorScheme
         ) as String
         guard requestedKeys.contains(cacheKey) else { return }
-        // The in-flight local cover can use the file as soon as its download finishes.
-        if case .localFile = activeFile, inFlightKeys.contains(cacheKey) { return }
+        if case .localFile = activeFile, inFlightKeys.contains(cacheKey) {
+            // The current job can finish with the downloaded file. Keep the event for a failed job.
+            downloadFinishedDuringPreview.insert(cacheKey)
+            return
+        }
         refreshCover(for: activeFile, priority: priority)
     }
 
@@ -737,9 +741,10 @@ final class FileCoverCacheCoordinator {
                 try? await Task.sleep(nanoseconds: 750_000_000)
             }
             inFlightKeys.remove(job.cacheKey)
+            let downloadFinished = downloadFinishedDuringPreview.remove(job.cacheKey) != nil
 
             guard !Task.isCancelled else { return }
-            if result == .retry {
+            if result == .retry || (downloadFinished && cache.object(forKey: job.cacheKey as NSString) == nil) {
                 requeue(job)
             }
         }
@@ -1002,6 +1007,13 @@ final class FileCoverCacheCoordinator {
         } catch {
             guard !Task.isCancelled else { return .completed }
             logger.debug("Failed to generate preview for \(job.source.id): \(error)")
+#if os(iOS)
+            // File Provider may deny the first read while a linked folder is becoming available.
+            if case .activeFile(.localFile) = job.source,
+               LocalFolder.isReadPermissionDenied(error) {
+                return .retry
+            }
+#endif
             return .completed
         }
     }
@@ -1088,6 +1100,7 @@ final class FileCoverCacheCoordinator {
             queue.removeAll { $0.cacheKey == cacheKey }
             queuedKeys.remove(cacheKey)
             requestedKeys.remove(cacheKey)
+            downloadFinishedDuringPreview.remove(cacheKey)
             cache.removeObject(forKey: cacheKey as NSString)
         }
     }
@@ -1126,9 +1139,8 @@ final class FileCoverCacheCoordinator {
     }
 
     private func loadLocalFileForPreview(at url: URL) async throws -> ExcalidrawFile {
-        try await LocalFolder.withSecurityScopedAccessToContainingFolder(for: url) {
-            try await FileSyncCoordinator.shared.downloadFileWithActiveSecurityScope(url)
-            return try ExcalidrawFile(contentsOf: url)
+        try await FileSyncCoordinator.shared.readFile(url, reportsReadFailure: false) { coordinatedURL in
+            try ExcalidrawFile(contentsOf: coordinatedURL)
         }
     }
 
