@@ -1,3 +1,17 @@
+## 3.1.2
+
+#### Bug fixed
+
+- Fixed opening and creating drawings in linked iCloud Drive folders on iPhone and iPad, including drawings that need to be downloaded again.
+- Fixed pending uploads repeating after restarting the app. Edits made while an upload is in progress stay queued until their version is synced.
+- Fixed folder names in Recently when file and folder information arrives separately.
+
+#### Optimizations
+
+- Improved download status in Linked Folders and refreshed listings and previews as files become available.
+- Added cloud folder sync details and a Retry button to the toolbar warning.
+- In the sidebar layout on Mac and iPad, New Draw is in the toolbar while browsing and in the sidebar while editing. AI credits now appear in the iPad sidebar.
+
 ## 3.1.1
 
 #### Bug fixed

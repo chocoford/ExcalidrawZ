@@ -159308,6 +159308,119 @@
         }
       }
     },
+    "whatsNewLinkedStorageSyncDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يعرض شريط الأدوات الآن تفاصيل أخطاء مزامنة المجلدات السحابية وزرًا لإعادة المحاولة."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synchronisierungsfehler bei Cloud-Ordnern zeigen jetzt Details und eine Schaltfläche zum erneuten Versuch in der Symbolleiste an."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cloud folder sync errors now show details and a Retry button in the toolbar."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los errores de sincronización de carpetas en la nube muestran ahora detalles y un botón para reintentar en la barra de herramientas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les erreurs de synchronisation des dossiers cloud affichent maintenant des détails et un bouton Réessayer dans la barre d’outils."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "क्लाउड फ़ोल्डर सिंक होने में समस्या आने पर अब टूलबार में उसका विवरण और फिर से कोशिश करने का बटन दिखता है।"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gli errori di sincronizzazione delle cartelle cloud mostrano ora i dettagli e un pulsante per riprovare nella barra degli strumenti."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クラウドフォルダの同期エラーの詳細をツールバーで確認し、その場で再試行できるようになりました。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "클라우드 폴더 동기화 오류의 세부 정보를 도구 막대에서 확인하고 다시 시도할 수 있습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bij synchronisatiefouten voor cloudmappen toont de werkbalk nu details en een knop om het opnieuw te proberen."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Szczegóły błędów synchronizacji folderów w chmurze i przycisk ponowienia próby są teraz dostępne na pasku narzędzi."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os erros de sincronização de pastas na nuvem agora mostram detalhes e um botão de nova tentativa na barra de ferramentas."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Теперь на панели инструментов можно посмотреть сведения об ошибке синхронизации облачной папки и повторить попытку."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เมื่อซิงค์โฟลเดอร์บนคลาวด์ไม่สำเร็จ ตอนนี้สามารถดูรายละเอียดและลองอีกครั้งจากแถบเครื่องมือได้"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bulut klasörlerinin eşzamanlama hataları artık araç çubuğunda ayrıntılar ve yeniden deneme düğmesiyle gösteriliyor."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lỗi đồng bộ thư mục đám mây nay có phần chi tiết và nút Thử lại trên thanh công cụ."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "云盘文件夹同步失败时，可在工具栏查看原因并重试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "雲端資料夾同步失敗時，可在工具列查看原因並重試。"
+          }
+        }
+      }
+    },
     "whatsNewHideMyFilesDescription": {
       "extractionState": "manual",
       "localizations": {
