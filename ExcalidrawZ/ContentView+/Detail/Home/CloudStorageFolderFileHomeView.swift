@@ -18,6 +18,8 @@ struct CloudStorageFolderFileHomeView: View {
     @State private var browser: CloudStorageSidebarBrowserModel
     @State private var connections: CloudStorageConnectionStore
     @State private var selection: String?
+    @State private var isShowingRefreshError = false
+    @State private var isRetryingRefresh = false
 #if os(iOS)
     @Environment(\.usesDesktopToolbarActions) private var usesDesktopToolbarActions
     @Environment(AppPreference.self) private var appPreference
@@ -50,24 +52,53 @@ struct CloudStorageFolderFileHomeView: View {
                 .contentShape(Rectangle())
                 .onTapGesture {}
         }
-#if os(iOS)
         .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                if fileState.currentActiveFile == nil,
-                   fileState.currentActiveGroup == .cloudStorageFolder(folder) {
-                    if appPreference.sidebarLayout == .sidebar {
-                        if !usesDesktopToolbarActions && !layoutState.isSidebarPresented {
-                            NewFileButton(usesFileHomeOpenTransition: true)
-                                .labelStyle(.iconOnly)
-                        }
+            if isActiveFolder {
+#if os(iOS)
+                if showsToolbarCreationActions, usesDesktopToolbarActions || !layoutState.isSidebarPresented {
+                    ToolbarItem(placement: folderToolbarPlacement) {
+                        NewFileButton(usesFileHomeOpenTransition: true)
+                            .labelStyle(.iconOnly)
+                    }
+                    if #available(iOS 26.0, *) {
+                        ToolbarSpacer(.fixed, placement: folderToolbarPlacement)
+                    }
+                }
+#endif
+                if let refreshErrorMessage = browser.errorMessage {
+                    ToolbarItem(placement: folderToolbarPlacement) {
+                        refreshWarningButton(message: refreshErrorMessage)
+                    }
+                    if #available(macOS 26.0, iOS 26.0, *) {
+                        ToolbarSpacer(.fixed, placement: folderToolbarPlacement)
+                    }
+                }
+#if os(iOS)
+                ToolbarItemGroup(placement: folderToolbarPlacement) {
+                    if showsToolbarCreationActions {
                         newFolderButton
                             .labelStyle(.iconOnly)
                     }
 
                     folderActions
                 }
+#endif
             }
         }
+        .onChange(of: isActiveFolder && browser.errorMessage != nil) { _, showsWarning in
+            if !showsWarning { isShowingRefreshError = false }
+        }
+    }
+
+    private var isActiveFolder: Bool {
+        fileState.currentActiveFile == nil && fileState.currentActiveGroup == .cloudStorageFolder(folder)
+    }
+
+    private var folderToolbarPlacement: ToolbarItemPlacement {
+#if os(iOS)
+        .topBarTrailing
+#else
+        .primaryAction
 #endif
     }
 
@@ -89,7 +120,7 @@ struct CloudStorageFolderFileHomeView: View {
                 }
         }
         .overlay {
-            if items == nil, browser.errorMessage == nil {
+            if items == nil, browser.errorMessage == nil || browser.isRefreshing {
                 ProgressView()
                     .controlSize(.small)
             }
@@ -120,7 +151,7 @@ struct CloudStorageFolderFileHomeView: View {
     private var containerHeader: some View {
         VStack(spacing: 30) {
 #if os(iOS)
-            if appPreference.sidebarLayout == .floatingBar {
+            if showsInlineCreationActions {
                 HStack(spacing: 10) {
                     NewFileButton(usesFileHomeOpenTransition: true)
                     newFolderButton
@@ -130,19 +161,6 @@ struct CloudStorageFolderFileHomeView: View {
                 .padding(.horizontal, 30)
             }
 #endif
-            if let errorMessage = browser.errorMessage {
-                HStack {
-                    Spacer()
-                    retryButton(errorMessage: errorMessage)
-#if os(macOS)
-                        .modifier(CloudStorageFileHomeAccessoryButtonModifier())
-#else
-                        .modernButtonStyle(style: .glass, shape: .circle)
-#endif
-                }
-                .padding(.horizontal, 30)
-            }
-
             if showsGoogleDriveAccessBanner {
                 GoogleDriveAccessBanner(folder: folder) {
                     isGoogleDriveAccessHintDismissed = true
@@ -164,9 +182,9 @@ struct CloudStorageFolderFileHomeView: View {
 
     private var fileGridHeaderSpacing: CGFloat {
 #if os(iOS)
-        if appPreference.sidebarLayout == .floatingBar { return 30 }
+        if showsInlineCreationActions { return 30 }
 #endif
-        return showsGoogleDriveAccessBanner || !childFolders.isEmpty || browser.errorMessage != nil ? 30 : 0
+        return showsGoogleDriveAccessBanner || !childFolders.isEmpty ? 30 : 0
     }
 
     private var items: [CloudStorageItem]? {
@@ -193,25 +211,94 @@ struct CloudStorageFolderFileHomeView: View {
         }
     }
 
-    private func retryButton(errorMessage: String) -> some View {
+    private var isRefreshingFolder: Bool {
+        isRetryingRefresh || browser.isRefreshing
+    }
+
+    private var refreshIssueTitle: Text {
+        Text(.localizable(.cloudStorageSyncIssueFormat(folder.location.providerID.displayName)))
+    }
+
+    private func refreshWarningButton(message: String) -> some View {
         Button {
-            Task {
-                await CloudStorageSyncService.shared.prioritizeDocumentsAfterUserEntry(
-                    in: folder.location,
-                    parentID: folder.itemID,
-                    connections: connections
-                )
-                if let errorMessage = browser.errorMessage {
-                    alertToast(.init(displayMode: .hud, type: .error(.red), title: errorMessage))
+            isShowingRefreshError = true
+        } label: {
+            Image(systemSymbol: .exclamationmarkTriangleFill)
+                .foregroundStyle(.yellow)
+        }
+        .accessibilityLabel(refreshIssueTitle)
+        .accessibilityValue(Text(message))
+        .help(message)
+        .popover(isPresented: $isShowingRefreshError) {
+            refreshErrorPopover(message: message)
+#if os(iOS)
+                .presentationCompactAdaptation(.popover)
+#endif
+        }
+    }
+
+    private func refreshErrorPopover(message: String) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemSymbol: .exclamationmarkTriangleFill)
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(.orange)
+                    .frame(width: 32, height: 32)
+                    .background(.yellow.opacity(0.15), in: RoundedRectangle(cornerRadius: 9))
+                    .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    refreshIssueTitle
+                        .font(.headline)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(message)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+
+            HStack {
+                Spacer()
+                if isRefreshingFolder {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text(.localizable(.iCloudStatusSyncing))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Button(.localizable(.generalButtonRetry), action: retryFolderRefresh)
+                        .buttonStyle(.borderedProminent)
+                        .buttonBorderShape(.capsule)
                 }
             }
-        } label: {
-            Image(systemSymbol: .arrowClockwise)
         }
-        .help(errorMessage)
+        .frame(width: 268, alignment: .leading)
+        .padding(16)
+    }
+
+    private func retryFolderRefresh() {
+        guard !isRefreshingFolder else { return }
+        isRetryingRefresh = true
+        Task {
+            defer { isRetryingRefresh = false }
+            await CloudStorageSyncService.shared.prioritizeDocumentsAfterUserEntry(
+                in: folder.location,
+                parentID: folder.itemID,
+                connections: connections
+            )
+        }
     }
 
 #if os(iOS)
+    private var showsToolbarCreationActions: Bool {
+        !editMode.isEditing && appPreference.sidebarLayout == .sidebar
+    }
+
+    private var showsInlineCreationActions: Bool {
+        !editMode.isEditing && appPreference.sidebarLayout == .floatingBar
+    }
+
     private var newFolderButton: some View {
         NewGroupButton(
             type: .cloudStorageFolder,
@@ -343,20 +430,5 @@ struct CloudStorageFileHomeActionsMenu: View {
 
     private var menuLabel: some View {
         Label(.localizable(.generalButtonMore), systemSymbol: .ellipsis)
-    }
-}
-
-private struct CloudStorageFileHomeAccessoryButtonModifier: ViewModifier {
-    @ViewBuilder
-    func body(content: Content) -> some View {
-#if os(macOS)
-        if #available(macOS 14.0, *) {
-            content.buttonStyle(.accessoryBar)
-        } else {
-            content
-        }
-#else
-        content
-#endif
     }
 }

@@ -366,19 +366,41 @@ struct ExcalidrawEditorToolbarModifier: ViewModifier {
 #endif
 
     private var showsNewDrawingInDetailToolbar: Bool {
-#if os(iOS)
-        usesDesktopToolbarActions
+#if os(macOS)
+        fileState.currentActiveFile == nil || appPreference.sidebarLayout == .floatingBar
 #else
-        true
+        guard usesDesktopToolbarActions, fileState.currentActiveFile == nil else { return false }
+        // Folder toolbars hide their creation actions in selection mode.
+        switch fileState.currentActiveGroup {
+            case .group, .localFolder, .cloudStorageFolder: return false
+            default: return true
+        }
 #endif
+    }
+
+    private var hasPrimaryActionsAfterNewDrawing: Bool {
+        if lockedContentState.hasActiveUnlockSession { return true }
+#if os(macOS)
+        if fileState.currentActiveFile != nil { return true }
+        switch fileState.currentActiveGroup {
+            case .group, .localFolder, .cloudStorageFolder: return true
+            default: break
+        }
+#endif
+        return false
     }
 
     @ToolbarContentBuilder
     private func sharedPrimaryActionToolbarContent() -> some ToolbarContent {
-        ToolbarItemGroup(placement: .primaryAction) {
-            if showsNewDrawingInDetailToolbar {
+        if showsNewDrawingInDetailToolbar {
+            ToolbarItem(placement: .primaryAction) {
                 NewFileButton(usesFileHomeOpenTransition: fileState.currentActiveGroup != nil)
             }
+            if #available(macOS 26.0, iOS 26.0, *), hasPrimaryActionsAfterNewDrawing {
+                ToolbarSpacer(.fixed, placement: .primaryAction)
+            }
+        }
+        ToolbarItemGroup(placement: .primaryAction) {
             if fileState.currentActiveFile != nil {
 #if os(iOS)
                 applePencilToggle()

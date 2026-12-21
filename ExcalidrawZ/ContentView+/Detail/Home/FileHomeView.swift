@@ -138,14 +138,20 @@ struct FileHomeView<HomeGroup: ExcalidrawGroup>: View {
         }
 #if os(iOS)
         .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                if fileState.currentActiveFile == nil,
-                   fileState.currentActiveGroup == futureActiveGroup(group) {
-                    if appPreference.sidebarLayout == .sidebar, canCreateInFolder {
-                        if !usesDesktopToolbarActions && !layoutState.isSidebarPresented {
-                            NewFileButton(usesFileHomeOpenTransition: true)
-                                .labelStyle(.iconOnly)
-                        }
+            if fileState.currentActiveFile == nil,
+               fileState.currentActiveGroup == futureActiveGroup(group) {
+                if showsToolbarCreationActions,
+                   usesDesktopToolbarActions || (canCreateInFolder && !layoutState.isSidebarPresented) {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        NewFileButton(usesFileHomeOpenTransition: true)
+                            .labelStyle(.iconOnly)
+                    }
+                    if #available(iOS 26.0, *) {
+                        ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                    }
+                }
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    if showsToolbarCreationActions, canCreateInFolder {
                         NewGroupButton(parentID: group.objectID)
                             .labelStyle(.iconOnly)
                     }
@@ -251,8 +257,12 @@ struct FileHomeView<HomeGroup: ExcalidrawGroup>: View {
         (group as? Group)?.groupType != .trash
     }
 
+    private var showsToolbarCreationActions: Bool {
+        !editMode.isEditing && appPreference.sidebarLayout == .sidebar
+    }
+
     private var showsInlineCreationActions: Bool {
-        appPreference.sidebarLayout == .floatingBar && canCreateInFolder
+        !editMode.isEditing && appPreference.sidebarLayout == .floatingBar && canCreateInFolder
     }
 
     @ViewBuilder

@@ -75,9 +75,7 @@ struct ContentViewModern: View {
         // Known issue: Cause `Unable to simultaneously satisfy constraints.` in iOS
         NavigationSplitView(columnVisibility: $columnVisibility) {
             SidebarView()
-#if os(iOS)
                 .toolbar(content: sidebarToolbar)
-#endif
         } detail: {
              ContentViewDetail(isSettingsPresented: $isSettingsPresented)
         }
@@ -91,9 +89,11 @@ struct ContentViewModern: View {
     private var usesDesktopToolbarActions: Bool {
         UIDevice.current.userInterfaceIdiom == .pad && horizontalSizeClass == .regular
     }
+#endif
 
     private var showsSidebarNewFileButton: Bool {
-        guard !usesDesktopToolbarActions else { return false }
+#if os(iOS)
+        if usesDesktopToolbarActions { return fileState.currentActiveFile != nil }
         guard !layoutState.isSidebarPresented, fileState.currentActiveFile == nil else { return true }
 
         switch fileState.currentActiveGroup {
@@ -104,14 +104,19 @@ struct ContentViewModern: View {
             default:
                 return true
         }
+#else
+        fileState.currentActiveFile != nil
+#endif
     }
+
     @ToolbarContentBuilder
     private func sidebarToolbar() -> some ToolbarContent {
-        ToolbarItemGroup(placement: .primaryAction) {
-            if showsSidebarNewFileButton {
-                NewFileButton(usesFileHomeOpenTransition: fileState.currentActiveGroup != nil)
+        if showsSidebarNewFileButton {
+            ToolbarItem(placement: .primaryAction) {
+                NewFileButton(
+                    usesFileHomeOpenTransition: fileState.currentActiveFile == nil && fileState.currentActiveGroup != nil
+                )
             }
         }
     }
-#endif
 }
