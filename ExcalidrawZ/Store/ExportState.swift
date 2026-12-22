@@ -14,15 +14,68 @@ import UniformTypeIdentifiers
 
 import ChocofordUI
 
-struct ExportedImageData {
-    var name: String
-    var data: Data
-    var url: URL
-    var temporaryDirectory: URL? = nil
+struct ExportedImageFile {
+    let name: String
+    let url: URL
+    let contentType: UTType
+    let temporaryDirectory: URL
+    let reducedScale: Double?
+
+    static func sanitizedName(_ name: String) -> String {
+        let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "/", with: "-")
+            .replacingOccurrences(of: "\0", with: "-")
+        return cleanName.isEmpty ? String(localizable: .generalUntitled) : cleanName
+    }
+
+    static func makeTemporaryDirectory() throws -> URL {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        return directory
+    }
+
+    func renamed(to requestedName: String) throws -> ExportedImageFile {
+        let filename = Self.sanitizedName(requestedName)
+        guard filename != name else { return self }
+
+        let directory = try Self.makeTemporaryDirectory()
+        let destination = directory.appendingPathComponent(filename, conformingTo: contentType)
+        do {
+            try FileManager.default.moveItem(at: url, to: destination)
+        } catch {
+            try? FileManager.default.removeItem(at: directory)
+            throw error
+        }
+        removeTemporaryFile()
+        return ExportedImageFile(
+            name: filename, url: destination, contentType: contentType, temporaryDirectory: directory, reducedScale: reducedScale
+        )
+    }
+
+    func readData() throws -> Data {
+        try Data(contentsOf: url, options: .mappedIfSafe)
+    }
 
     func removeTemporaryFile() {
-        guard let temporaryDirectory else { return }
         try? FileManager.default.removeItem(at: temporaryDirectory)
+    }
+}
+
+extension ExportedImageFile: FileDocument {
+    static var readableContentTypes: [UTType] { [] }
+    static var writableContentTypes: [UTType] { [.excalidrawPNG, .png, .excalidrawSVG, .svg] }
+
+    init(configuration: ReadConfiguration) throws {
+        throw CocoaError(.fileReadUnknown)
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        let filename = url.lastPathComponent
+        guard !filename.isEmpty else { throw CocoaError(.fileWriteInvalidFileName) }
+        let wrapper = try FileWrapper(regularFileWithContents: readData())
+        wrapper.preferredFilename = filename
+        return wrapper
     }
 }
 
@@ -84,7 +137,7 @@ final class ExportState {
         withBackground: Bool,
         colorScheme: ColorScheme,
         exportScale: Int = 1
-    ) async throws -> ExportedImageData {
+    ) async throws -> ExportedImageFile {
         let dbFile = await self.excalidrawWebCoordinator?.parent?.file
         let collaborationFile = await self.excalidrawCollaborationWebCoordinator?.parent?.file
         
@@ -116,8 +169,11 @@ final class ExportState {
         embedScene: Bool,
         withBackground: Bool,
         colorScheme: ColorScheme,
-        exportScale: Int = 1
-    ) async throws -> ExportedImageData {
+        exportScale: Int = 1,
+        viewBackgroundColor: String? = nil,
+        allowLargeScene: Bool = false,
+        nativePNGProgress: NativePngExportBridge.ProgressHandler? = nil
+    ) async throws -> ExportedImageFile {
         guard let coordinator = coordinator ?? excalidrawWebCoordinator else {
             struct NoWebCoordinatorError: LocalizedError {
                 var errorDescription: String? {
@@ -127,47 +183,53 @@ final class ExportState {
             throw NoWebCoordinatorError()
         }
         
-        let imageData: Data
-        let utType: UTType
-        switch type {
-            case .png:
-                imageData = try await coordinator.exportElementsToPNGData(
-                    elements: elements,
-                    files: files,
-                    embedScene: embedScene,
-                    withBackground: withBackground,
-                    colorScheme: colorScheme,
-                    exportScale: exportScale
-                )
-                utType = embedScene ? .excalidrawPNG : .png
-            case .svg:
-                imageData = try await coordinator.exportElementsToSVGData(
-                    elements: elements,
-                    files: files,
-                    embedScene: embedScene,
-                    withBackground: withBackground,
-                    colorScheme: colorScheme
-                )
-                utType = embedScene ? .excalidrawSVG :.svg
+        try Task.checkCancellation()
+        let contentType: UTType = switch type {
+            case .png: embedScene ? .excalidrawPNG : .png
+            case .svg: embedScene ? .excalidrawSVG : .svg
         }
-        
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let filename = name
-        let url = directory.appendingPathComponent(filename, conformingTo: utType)
+        let directory = try ExportedImageFile.makeTemporaryDirectory()
+        let filename = ExportedImageFile.sanitizedName(name)
+        let url = directory.appendingPathComponent(filename, conformingTo: contentType)
+
         do {
+            if case .png = type, let nativePNGProgress,
+               try await coordinator.exportNativePngIfSupported(
+                   elements: elements, files: files, embedScene: embedScene, withBackground: withBackground,
+                   viewBackgroundColor: viewBackgroundColor, colorScheme: colorScheme, scale: exportScale,
+                   allowLargeScene: allowLargeScene,
+                   to: url, onProgress: nativePNGProgress
+               ) {
+                return ExportedImageFile(
+                    name: filename, url: url, contentType: contentType, temporaryDirectory: directory, reducedScale: nil
+                )
+            }
+
+            let imageData: Data
+            let reducedScale: Double?
+            switch type {
+                case .png:
+                    let result = try await coordinator.renderElementsPNG(
+                        elements: elements, files: files, embedScene: embedScene, withBackground: withBackground,
+                        colorScheme: colorScheme, exportScale: exportScale, viewBackgroundColor: viewBackgroundColor
+                    )
+                    imageData = result.data
+                    reducedScale = result.reducedScale
+                case .svg:
+                    imageData = try await coordinator.exportElementsToSVGData(
+                        elements: elements, files: files, embedScene: embedScene, withBackground: withBackground,
+                        colorScheme: colorScheme
+                    )
+                    reducedScale = nil
+            }
+            try Task.checkCancellation()
             try imageData.write(to: url)
+            return ExportedImageFile(
+                name: filename, url: url, contentType: contentType, temporaryDirectory: directory, reducedScale: reducedScale
+            )
         } catch {
             try? FileManager.default.removeItem(at: directory)
             throw error
         }
-        
-        return ExportedImageData(
-            name: filename,
-            data: imageData,
-            url: url,
-            temporaryDirectory: directory
-        )
     }
 }

@@ -96,8 +96,10 @@ extension ExcalidrawCore: WKNavigationDelegate {
         download.delegate = self
     }
     
+    @MainActor
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         logger.debug("didCommit")
+        nativePngExportBridge.pageDidChange()
         self.parent?.loadingState = .loading
         DispatchQueue.main.async {
             self.isNavigating = true
@@ -129,7 +131,9 @@ extension ExcalidrawCore: WKNavigationDelegate {
         self.publishError(error)
     }
 
+    @MainActor
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        nativePngExportBridge.pageDidChange()
         logger.warning("Web content process terminated; reloading Excalidraw")
         parent?.loadingState = .loading
         isNavigating = true

@@ -8,8 +8,8 @@
 import SwiftUI
 import SwiftyAlert
 import ChocofordUI
+import Logging
 import UniformTypeIdentifiers
-import WebKit
 
 struct ExportImageView: View {
 #if canImport(AppKit)
@@ -31,6 +31,7 @@ struct ExportImageView: View {
     private let selectedContent: ExportImageContent
     private let exportCoordinator: ExcalidrawCore?
     private let baseFileName: String
+    private let viewBackgroundColor: String?
     
     private var _dismissAction: (() -> Void)?
     init(
@@ -45,6 +46,7 @@ struct ExportImageView: View {
         self.selectedContent = ExportImageContent(file: file, selectedElementIDs: context.selectedElementIDs)
         self.exportCoordinator = context.coordinator
         self.baseFileName = baseName
+        self.viewBackgroundColor = file.appState.viewBackgroundColor
         self._fileName = State(initialValue: baseName)
         if let dismissAction {
             self._dismissAction = dismissAction
@@ -59,16 +61,24 @@ struct ExportImageView: View {
         }
     }
     
-    @State private var exportedImageData: ExportedImageData?
+    @State private var exportedImage: ExportedImageFile?
     @State private var image: PlatformImage?
-    @State private var loadingImage = true
+    @State private var isLoadingPreview = true
+    @State private var hasPreviewError = false
+    @State private var isVisible = false
+    @State private var exportTask: Task<Void, Never>?
+    @State private var pngProgress: NativePngExportBridge.Progress?
     @State private var showFileExporter = false
+#if os(macOS)
     @State private var showShare: Bool = false
+#else
+    @State private var sharedImageURL: URL?
+#endif
     @State private var fileName: String
     @State private var copied: Bool = false
-    @State private var hasError: Bool = false
-    @State private var latestExportRequestID = UUID()
     @State private var renderedOptions: RenderOptions?
+    @State private var pngMeasurements: [PNGSizeRequest: PNGMeasurement] = [:]
+    @State private var failedPNGSizeRequest: PNGSizeRequest?
 
     @State private var exportScope: ExportImageScope = .all
     @State private var keepEditable = false
@@ -77,28 +87,74 @@ struct ExportImageView: View {
     @State private var exportColorScheme: ColorScheme = .light
     @State private var exportScale: Int = 1
 
-    private struct RenderOptions: Hashable {
+    private struct PreviewOptions: Hashable {
         let scope: ExportImageScope
-        let imageType: Int
-        let keepEditable: Bool
         let withBackground: Bool
         let colorScheme: ColorScheme
+    }
+
+    private struct RenderOptions: Equatable {
+        let preview: PreviewOptions
+        let imageType: Int
+        let keepEditable: Bool
         let scale: Int
+    }
+
+    private struct PNGSizeRequest: Hashable {
+        let scope: ExportImageScope
+        let scale: Int
+    }
+
+    private struct PNGMeasurement {
+        let size: NativePngExportSize?
+    }
+
+    private var previewOptions: PreviewOptions {
+        PreviewOptions(
+            scope: exportScope,
+            withBackground: exportWithBackground,
+            colorScheme: imageType == 0 ? exportColorScheme : .light
+        )
     }
 
     private var renderOptions: RenderOptions {
         RenderOptions(
-            scope: exportScope,
+            preview: previewOptions,
             imageType: imageType,
             keepEditable: keepEditable,
-            withBackground: exportWithBackground,
-            colorScheme: imageType == 0 ? exportColorScheme : .light,
             scale: imageType == 0 ? exportScale : 1
         )
     }
 
-    private var isExportReady: Bool {
-        exportedImageData != nil && renderedOptions == renderOptions && !loadingImage
+    private var exportName: String {
+        fileName.isEmpty ? baseFileName : fileName
+    }
+
+    private var exportCoordinatorForFile: ExcalidrawCore? {
+        exportCoordinator ?? exportState.excalidrawWebCoordinator
+    }
+
+    private var isExporting: Bool {
+        exportTask != nil
+    }
+
+    private var pngSizeRequest: PNGSizeRequest? {
+        guard imageType == 0 else { return nil }
+        return PNGSizeRequest(scope: exportScope, scale: exportScale)
+    }
+
+    private var pngSize: NativePngExportSize? {
+        guard let pngSizeRequest else { return nil }
+        return pngMeasurements[pngSizeRequest]?.size
+    }
+
+    private var isMeasuringPNGSize: Bool {
+        guard let pngSizeRequest else { return false }
+        return pngMeasurements[pngSizeRequest] == nil && failedPNGSizeRequest != pngSizeRequest
+    }
+
+    private var canStartExport: Bool {
+        !isExporting && !isLoadingPreview && !isMeasuringPNGSize && pngSize?.canExport != false
     }
     
     var exportType: UTType {
@@ -122,17 +178,33 @@ struct ExportImageView: View {
                 platformContent
             }
         }
-        .task(id: renderOptions) {
-            await exportImageData(options: renderOptions)
+        .task(id: previewOptions) {
+            await loadPreview(options: previewOptions)
         }
+        .task(id: pngSizeRequest) { [request = pngSizeRequest] in
+            if let request { await measurePNGSize(request) }
+        }
+        .onAppear { isVisible = true }
         .onDisappear {
-            latestExportRequestID = UUID()
-            exportedImageData?.removeTemporaryFile()
-            exportedImageData = nil
+            isVisible = false
+            exportTask?.cancel()
+            exportedImage?.removeTemporaryFile()
+            exportedImage = nil
             renderedOptions = nil
-            loadingImage = true
-            exportState.status = .notRequested
+            pngMeasurements.removeAll()
+            failedPNGSizeRequest = nil
         }
+        .fileExporter(
+            isPresented: $showFileExporter,
+            document: exportedImage,
+            contentType: exportedImage?.contentType ?? exportType,
+            defaultFilename: exportedImage?.name
+        ) { result in
+            if case .failure(let error) = result { alertToast(error) }
+        }
+#if os(iOS)
+        .activitySheet(item: $sharedImageURL)
+#endif
     }
 
     @ViewBuilder
@@ -149,19 +221,11 @@ struct ExportImageView: View {
     @ViewBuilder
     private var content: some View {
         VStack(spacing: 16) {
-            previewSection
+            previewWithInfo
             fileInfoView
+                .disabled(isExporting)
 
-            if let exportedImageData {
-                actionsView(exportedImageData.url)
-            } else {
-                actionsPlaceholderView
-            }
-
-            if hasError {
-                Text(localizable: .exportImageLoadingError)
-                    .foregroundColor(.red)
-            }
+            actionsView
         }
 #if os(macOS)
         .frame(width: macOSContentWidth)
@@ -176,24 +240,16 @@ struct ExportImageView: View {
             Form {
                 Section {
                     exportImageSettingItems()
+                        .disabled(isExporting)
                 } header: {
                     VStack {
-                        previewSection
-                            .frame(height: 200)
+                        previewWithInfo
                             .padding(.vertical)
                         imageNameField()
-
-                        if hasError && exportedImageData == nil {
-                            Text(.localizable(.exportImageLoadingError))
-                                .foregroundColor(.red)
-                        }
+                            .disabled(isExporting)
                     }
                 } footer: {
-                    if let exportedImageData {
-                        actionsFooterView(url: exportedImageData.url)
-                    } else {
-                        actionsFooterPlaceholderView
-                    }
+                    actionsFooterView
                 }
             }
             .formStyle(.grouped)
@@ -217,62 +273,83 @@ struct ExportImageView: View {
     }
 #endif
 
-    @ViewBuilder
-    private func thumbnailView(_ image: PlatformImage, url: URL) -> some View {
-#if os(macOS)
-        DragableImageView(
-            image: image,
-            sourceURL: url
-        )
-        .scaledToFit()
-        .frame(width: 200, height: 120, alignment: .center)
-        .allowsHitTesting(isExportReady)
-#else
-        Color.clear
-            .overlay {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFit()
-            }
+    private var previewWithInfo: some View {
+        VStack(spacing: 4) {
+            previewSection
+#if os(iOS)
+                .frame(height: 200)
 #endif
 
+            PNGExportInfo(
+                size: pngSize,
+                isMeasuring: isMeasuringPNGSize && !isLoadingPreview,
+                reducedScale: renderedOptions == renderOptions ? exportedImage?.reducedScale : nil
+            )
+        }
+        .multilineTextAlignment(.center)
+    }
+
+    @ViewBuilder
+    private func thumbnailView(_ image: PlatformImage, showsProgress: Bool) -> some View {
+#if os(macOS)
+        let thumbnail = Image(nsImage: image)
+#else
+        let thumbnail = Image(uiImage: image)
+#endif
+        let thumbnailShape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        thumbnail
+            .resizable()
+            .scaledToFit()
+            .overlay {
+                if showsProgress {
+                    Rectangle().fill(.regularMaterial.opacity(0.85))
+                }
+            }
+            .clipShape(thumbnailShape)
+            .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
+#if os(macOS)
+            .contentShape(thumbnailShape)
+            .onDrag(makeDragProvider)
+            .hoverCursor(canStartExport ? .grabIdle : .default)
+            .allowsHitTesting(canStartExport)
+            .frame(width: 200, height: 120)
+#endif
     }
 
     @ViewBuilder
     private var previewSection: some View {
+        let showsProgress = isLoadingPreview || isExporting
         ZStack {
-#if os(macOS)
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Color.secondary.opacity(0.08))
-                .frame(width: 220, height: 140)
-#else
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Color.secondary.opacity(0.08))
-#endif
-
-            if let image, let exportedImageData {
-                thumbnailView(image, url: exportedImageData.url)
-            } else {
-                VStack(spacing: 8) {
-                    ProgressView()
-                    Text(localizable: .generalLoading)
-                        .foregroundStyle(.secondary)
-                }
+            if let image {
+                thumbnailView(image, showsProgress: showsProgress)
             }
-        }
-        .overlay {
-            if loadingImage, image != nil, exportedImageData != nil {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(.regularMaterial.opacity(0.85))
 
-                ProgressView()
+            if showsProgress {
+                VStack(spacing: 8) {
+                    if case .encoding(let progress)? = pngProgress {
+                        ProgressView(value: progress)
+                            .frame(width: 136)
+                    } else {
+                        ProgressView()
+                    }
+                    Text(localizable: isExporting ? .archiveFilesExportingMessage : .generalLoading)
+                        .foregroundStyle(.secondary)
+                    if pngProgress != nil {
+                        Button(.localizable(.generalButtonCancel)) { exportTask?.cancel() }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                    }
+                }
+            } else if hasPreviewError {
+                Text(localizable: .exportImageLoadingError)
+                    .foregroundStyle(.secondary)
             }
         }
 #if os(macOS)
         .frame(height: macOSPreviewSectionHeight)
 #endif
     }
-    
+
     @ViewBuilder
     private var fileInfoView: some View {
         VStack(spacing: 12) {
@@ -485,12 +562,12 @@ struct ExportImageView: View {
     }
     
     @ViewBuilder
-    private func actionsView(_ url: URL) -> some View {
+    private var actionsView: some View {
         HStack {
-            actionItems(url)
+            actionItems
         }
         .modernButtonStyle(style: .glass, size: .regular, shape: .capsule)
-        .disabled(!isExportReady)
+        .disabled(!canStartExport)
 #if os(macOS)
         .frame(height: macOSActionsSectionHeight)
 #endif
@@ -505,312 +582,339 @@ struct ExportImageView: View {
     }
 
     @ViewBuilder
-    private var actionsPlaceholderView: some View {
-        HStack {
-            if #available(macOS 13.0, iOS 16.0, *) {
-                Label(.localizable(.exportActionCopy), systemSymbol: .clipboard)
-                    .padding(.horizontal, 6)
-                    .frame(maxWidth: actionItemMaxWidth)
-            } else {
-                Label(.localizable(.exportActionCopy), systemSymbol: .docOnClipboard)
-                    .padding(.horizontal, 6)
-                    .frame(maxWidth: actionItemMaxWidth)
-            }
-
-            Label(.localizable(.exportActionSave), systemSymbol: .squareAndArrowDown)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 1)
-                .frame(maxWidth: actionItemMaxWidth)
-
-            Label(.localizable(.exportActionShare), systemSymbol: .squareAndArrowUp)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 1)
-                .frame(maxWidth: actionItemMaxWidth)
-        }
-        .opacity(0.5)
-        .modernButtonStyle(style: .glass, size: .regular, shape: .capsule)
-        .disabled(true)
-#if os(macOS)
-        .frame(height: macOSActionsSectionHeight)
-#endif
-    }
-
-    @ViewBuilder
-    private func actionsFooterView(url: URL) -> some View {
-        SwiftUI.Group {
-            if containerHorizontalSizeClass == .compact {
-                VStack {
-                    actionItems(url)
-                }
-                .modernButtonStyle(style: .glass)
-            } else {
-                HStack {
-                    Spacer()
-                    HStack {
-                        actionItems(url)
-                    }
-                    .modernButtonStyle(style: .glass)
-                }
-            }
-        }
-        .disabled(!isExportReady)
-    }
-
-    @ViewBuilder
-    private var actionsFooterPlaceholderView: some View {
+    private var actionsFooterView: some View {
         if containerHorizontalSizeClass == .compact {
             VStack {
-                actionsPlaceholderItems
+                actionItems
             }
             .modernButtonStyle(style: .glass)
+            .disabled(!canStartExport)
         } else {
             HStack {
                 Spacer()
                 HStack {
-                    actionsPlaceholderItems
+                    actionItems
                 }
                 .modernButtonStyle(style: .glass)
+                .disabled(!canStartExport)
             }
         }
     }
 
-    @ViewBuilder
-    private var actionsPlaceholderItems: some View {
-        if #available(macOS 13.0, iOS 16.0, *) {
-            Label(.localizable(.exportActionCopy), systemSymbol: .clipboard)
-                .padding(.horizontal, 6)
-                .frame(maxWidth: actionItemMaxWidth)
-        } else {
-            Label(.localizable(.exportActionCopy), systemSymbol: .docOnClipboard)
-                .padding(.horizontal, 6)
-                .frame(maxWidth: actionItemMaxWidth)
-        }
-
-        Label(.localizable(.exportActionSave), systemSymbol: .squareAndArrowDown)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 1)
-            .frame(maxWidth: actionItemMaxWidth)
-
-        Label(.localizable(.exportActionShare), systemSymbol: .squareAndArrowUp)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 1)
-            .frame(maxWidth: actionItemMaxWidth)
+    private enum ExportAction {
+        case copy, save, share
     }
-    
-    @ViewBuilder
-    private func actionItems(_ url: URL) -> some View {
-        Button {
-            guard isExportReady, let data = exportedImageData?.data, !data.isEmpty else { return }
-            switch imageType {
-                case 0:
-                    // Keep the original PNG, including any embedded drawing.
-#if canImport(AppKit)
-                    let pasteboard = NSPasteboard.general
-                    pasteboard.clearContents()
-                    guard pasteboard.setData(data, forType: .png) else { return }
-#elseif canImport(UIKit)
-                    UIPasteboard.general.setData(data, forPasteboardType: UTType.png.identifier)
-#endif
-                case 1:
-                    guard let string = String(data: data, encoding: .utf8) else { return }
-#if canImport(AppKit)
-                    let pasteboard = NSPasteboard.general
-                    pasteboard.clearContents()
-                    guard pasteboard.writeObjects([string as NSString]) else { return }
-#elseif canImport(UIKit)
-                    UIPasteboard.general.setObjects([string as NSString])
-#endif
-                default:
-                    return
-            }
-            
-            withAnimation {
-                copied = true
-            }
-            Timer.scheduledTimer(withTimeInterval: 2.0, repeats: false) { _ in
-                withAnimation {
-                    copied = false
-                }
-            }
-        } label: {
-            ZStack {
-                if copied {
-                    Label(.localizable(.exportActionCopied), systemSymbol: .checkmark)
-                        .padding(.horizontal, 6)
-                } else {
-                    if #available(macOS 13.0, iOS 16.0, *) {
-                        Label(.localizable(.exportActionCopy), systemSymbol: .clipboard)
-                            .padding(.horizontal, 6)
-                    } else {
-                        // Fallback on earlier versions
-                        Label(.localizable(.exportActionCopy), systemSymbol: .docOnClipboard)
-                            .padding(.horizontal, 6)
-                    }
-                }
-            }
-            .frame(maxWidth: actionItemMaxWidth)
-        }
-        .disabled(copied)
-        
-        Button {
-            showFileExporter = true
-        } label: {
-            Label(.localizable(.exportActionSave), systemSymbol: .squareAndArrowDown)
+
+    private var actionItems: some View {
+        SwiftUI.Group {
+            Button {
+                performExport(.copy)
+            } label: {
+                Label(
+                    .localizable(copied ? .exportActionCopied : .exportActionCopy),
+                    systemSymbol: copied ? .checkmark : .clipboard
+                )
                 .padding(.horizontal, 6)
-                .padding(.vertical, 1)
                 .frame(maxWidth: actionItemMaxWidth)
-        }
-        .fileExporter(
-            isPresented: $showFileExporter,
-            document: ImageFile(url),
-            contentType: exportType,// == .excalidrawPNG ? .png : exportType == .excalidrawSVG ? .svg : exportType,
-            defaultFilename: fileName
-        ) { result in
-            switch result {
-                case .success:
-                    break
-                case .failure(let failure):
-                    alertToast(failure)
             }
-        }
-        
-        if #available(macOS 13.0, iOS 16.0, *) {
-            ShareLink(item: url) {
+            .disabled(copied)
+
+            Button {
+                performExport(.save)
+            } label: {
+                Label(.localizable(.exportActionSave), systemSymbol: .squareAndArrowDown)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1)
+                    .frame(maxWidth: actionItemMaxWidth)
+            }
+
+            Button {
+                performExport(.share)
+            } label: {
                 Label(.localizable(.exportActionShare), systemSymbol: .squareAndArrowUp)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 1)
                     .frame(maxWidth: actionItemMaxWidth)
             }
-        } else {
-            Button {
-                self.showShare = true
-            } label: {
-                Label(.localizable(.exportActionShare), systemSymbol: .squareAndArrowUp)
-                    .padding(.horizontal, 6)
-                    .frame(maxWidth: actionItemMaxWidth)
+#if os(macOS)
+            .background {
+                SharingsPicker(isPresented: $showShare, sharingItems: exportedImage.map { [$0.url] } ?? [])
             }
-            .background(
-                SharingsPicker(
-                    isPresented: $showShare,
-                    sharingItems: [url]
-                )
-            )
+#endif
         }
     }
-    
+
     @MainActor
-    private func exportImageData(options: RenderOptions) async {
+    private func measurePNGSize(_ request: PNGSizeRequest) async {
+        guard !Task.isCancelled, request == pngSizeRequest else { return }
+        failedPNGSizeRequest = nil
+        guard pngMeasurements[request] == nil else { return }
+        let content = request.scope == .all ? allContent : selectedContent
+        let coordinator = exportCoordinatorForFile
+        do {
+            let size = try await coordinator?.measureNativePngExport(elements: content.elements, scale: request.scale)
+            guard !Task.isCancelled, request == pngSizeRequest else { return }
+            pngMeasurements[request] = PNGMeasurement(size: size)
+        } catch {
+            guard !Task.isCancelled, request == pngSizeRequest else { return }
+            coordinator?.logger.debug("PNG size preflight failed: \(error)")
+            failedPNGSizeRequest = request
+        }
+    }
+
+    @MainActor
+    private func loadPreview(options: PreviewOptions) async {
         guard !Task.isCancelled else { return }
         if isPreview {
             image = .init(named: "Layout-Inspector-Floating")
-            exportedImageData = .init(name: "Preview", data: Data(), url: URL(string: "https://www.google.com")!)
-            renderedOptions = options
-            loadingImage = false
+            isLoadingPreview = false
             return
         }
 
-        let content = options.scope == .all ? allContent : selectedContent
-        let exportName = fileName.isEmpty ? baseFileName : fileName
-        let requestID = UUID()
-        latestExportRequestID = requestID
-        loadingImage = true
-        hasError = false
-        copied = false
-
-        var pendingExport: ExportedImageData?
-        var previewExport: ExportedImageData?
-        defer {
-            pendingExport?.removeTemporaryFile()
-            previewExport?.removeTemporaryFile()
-        }
+        isLoadingPreview = true
+        hasPreviewError = false
 
         do {
-            let output = try await exportState.exportExcalidrawElementsToImage(
+            guard let coordinator = exportCoordinatorForFile else {
+                throw CocoaError(.fileReadUnknown)
+            }
+            let content = options.scope == .all ? allContent : selectedContent
+            let output = try await coordinator.renderElementsPNG(
                 elements: content.elements,
                 files: content.files,
-                coordinator: exportCoordinator,
-                type: options.imageType == 0 ? .png : .svg,
-                name: exportName,
-                embedScene: options.keepEditable,
                 withBackground: options.withBackground,
                 colorScheme: options.colorScheme,
-                exportScale: options.scale
+                previewMaxDimension: 512,
+                viewBackgroundColor: viewBackgroundColor
             )
-            pendingExport = output
             try Task.checkCancellation()
-
-            // SVG remains the downloadable output; a separate PNG is used only for its preview.
-            let previewData: Data
-            if options.imageType == 0 {
-                previewData = output.data
-            } else {
-                let preview = try await exportState.exportExcalidrawElementsToImage(
-                    elements: content.elements,
-                    files: content.files,
-                    coordinator: exportCoordinator,
-                    type: .png,
-                    name: exportName,
-                    embedScene: false,
-                    withBackground: options.withBackground,
-                    colorScheme: options.colorScheme
-                )
-                previewExport = preview
-                previewData = preview.data
-            }
-            try Task.checkCancellation()
-            guard latestExportRequestID == requestID else { return }
-
-            guard let previewImage = PlatformImage(data: previewData)?
-                .resizeWhileMaintainingAspectRatioToSize(size: .init(width: 200, height: 120)) else {
+            guard let preview = PlatformImage(data: output.data) else {
                 throw CocoaError(.coderReadCorrupt)
             }
-            image = previewImage
-            exportedImageData?.removeTemporaryFile()
-            exportedImageData = output
-            pendingExport = nil
-            renderedOptions = options
-            loadingImage = false
+            image = preview
+            isLoadingPreview = false
         } catch {
-            guard !Task.isCancelled, latestExportRequestID == requestID else { return }
-            exportedImageData?.removeTemporaryFile()
-            exportedImageData = nil
+            guard !Task.isCancelled else { return }
             image = nil
-            loadingImage = false
-            hasError = true
-            alertToast(error)
+            isLoadingPreview = false
+            hasPreviewError = true
         }
     }
+
+    @MainActor
+    private func performExport(_ action: ExportAction) {
+        let options = renderOptions
+        startExport(options: options, name: exportName) { result in
+            do {
+                let output = try result.get()
+                switch action {
+                    case .copy:
+                        try copyImage(output.readData(), isPNG: options.imageType == 0)
+                    case .save:
+                        showFileExporter = true
+                    case .share:
+#if os(macOS)
+                        showShare = true
+#else
+                        sharedImageURL = output.url
+#endif
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                alertToast(error)
+            }
+        }
+    }
+
+    @MainActor
+    @discardableResult
+    private func startExport(
+        options: RenderOptions,
+        name: String,
+        completion: @escaping @MainActor (Result<ExportedImageFile, Error>) -> Void
+    ) -> Task<Void, Never>? {
+        guard isVisible, canStartExport, options == renderOptions, name == exportName else {
+            completion(.failure(CancellationError()))
+            return nil
+        }
+        let allowLargeScene = pngSize?.allowsLargeScene == true
+        let task = Task { @MainActor in
+            let result: Result<ExportedImageFile, Error>
+            do {
+                result = .success(try await prepareOutput(options: options, name: name, allowLargeScene: allowLargeScene))
+            } catch {
+                result = .failure(Task.isCancelled ? CancellationError() : error)
+            }
+            pngProgress = nil
+            exportTask = nil
+            completion(result)
+        }
+        exportTask = task
+        return task
+    }
+
+    @MainActor
+    private func prepareOutput(options: RenderOptions, name: String, allowLargeScene: Bool) async throws -> ExportedImageFile {
+        try Task.checkCancellation()
+        if let exportedImage, renderedOptions == options {
+            let renamed = try exportedImage.renamed(to: name)
+            self.exportedImage = renamed
+            return renamed
+        }
+
+        let content = options.preview.scope == .all ? allContent : selectedContent
+        let output = try await exportState.exportExcalidrawElementsToImage(
+            elements: content.elements,
+            files: content.files,
+            coordinator: exportCoordinatorForFile,
+            type: options.imageType == 0 ? .png : .svg,
+            name: name,
+            embedScene: options.keepEditable,
+            withBackground: options.preview.withBackground,
+            colorScheme: options.preview.colorScheme,
+            exportScale: options.scale,
+            viewBackgroundColor: viewBackgroundColor,
+            allowLargeScene: allowLargeScene,
+            nativePNGProgress: { pngProgress = $0 }
+        )
+        guard !Task.isCancelled else {
+            output.removeTemporaryFile()
+            throw CancellationError()
+        }
+        exportedImage?.removeTemporaryFile()
+        exportedImage = output
+        renderedOptions = options
+        return output
+    }
+
+    @MainActor
+    private func copyImage(_ data: Data, isPNG: Bool) throws {
+        if isPNG {
+#if os(macOS)
+            let pasteboard = NSPasteboard.general
+            pasteboard.clearContents()
+            guard pasteboard.setData(data, forType: .png) else {
+                throw CocoaError(.fileWriteUnknown)
+            }
+#else
+            UIPasteboard.general.setData(data, forPasteboardType: UTType.png.identifier)
+#endif
+        } else {
+            guard let svg = String(data: data, encoding: .utf8) else {
+                throw CocoaError(.coderReadCorrupt)
+            }
+#if os(macOS)
+            let pasteboard = NSPasteboard.general
+            pasteboard.clearContents()
+            guard pasteboard.writeObjects([svg as NSString]) else {
+                throw CocoaError(.fileWriteUnknown)
+            }
+#else
+            UIPasteboard.general.setObjects([svg as NSString])
+#endif
+        }
+
+        withAnimation {
+            copied = true
+        }
+        Timer.scheduledTimer(withTimeInterval: 2, repeats: false) { _ in
+            withAnimation {
+                copied = false
+            }
+        }
+    }
+
+#if os(macOS)
+    @MainActor
+    private func makeDragProvider() -> NSItemProvider {
+        let options = renderOptions
+        let name = exportName
+        let provider = NSItemProvider()
+        provider.suggestedName = name
+        provider.registerFileRepresentation(
+            forTypeIdentifier: exportType.identifier,
+            fileOptions: [],
+            visibility: .all
+        ) { completion in
+            let progress = Progress(totalUnitCount: 1)
+            Task { @MainActor in
+                guard !progress.isCancelled else {
+                    completion(nil, false, CancellationError())
+                    return
+                }
+                let task = startExport(options: options, name: name) { result in
+                    switch result {
+                        case .success(let output):
+                            progress.completedUnitCount = 1
+                            completion(output.url, false, nil)
+                        case .failure(let error):
+                            completion(nil, false, error)
+                    }
+                }
+                progress.cancellationHandler = { task?.cancel() }
+                if progress.isCancelled { task?.cancel() }
+            }
+            return progress
+        }
+        return provider
+    }
+#endif
 }
 
-struct ImageFile: FileDocument {
-    enum ImageFileError: Error {
-        case initFailed
-        case makeFileWrapperFailed
-    }
-    
-    static var readableContentTypes = [UTType.image]
-    static var writableContentTypes: [UTType] {
-        [.excalidrawPNG, .excalidrawSVG, .png, .svg]
-    }
+private struct PNGExportInfo: View {
+    let size: NativePngExportSize?
+    let isMeasuring: Bool
+    let reducedScale: Double?
 
-    // by default our document is empty
-    var url: URL
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(verbatim: " ")
+                .lineLimit(1, reservesSpace: true)
+                .hidden()
+                .accessibilityHidden(true)
+                .frame(maxWidth: .infinity)
+                .overlay {
+                    if let size {
+                        HStack(spacing: 6) {
+                            Text(verbatim: "\(size.width.formatted()) × \(size.height.formatted()) px")
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                            if size.isLarge {
+                                Text(String(localized: "exportImageLargePNG", defaultValue: "Large PNG"))
+                                    .foregroundStyle(.orange)
+                            }
+                        }
+                        .lineLimit(1)
+                    } else if isMeasuring {
+                        ProgressView()
+                            .controlSize(.small)
+                            .accessibilityLabel(Text(localizable: .generalLoading))
+                    }
+                }
 
-    init(_ url: URL) {
-        self.url = url
-    }
-    
-    // this initializer loads data that has been saved previously
-    init(configuration: ReadConfiguration) throws {
-        throw ImageFileError.initFailed
-    }
-
-    // this will be called when the system wants to write our data to disk
-    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
-        let fileWrapper = try FileWrapper(regularFileWithContents: Data(contentsOf: url))
-        return fileWrapper
+            if size?.canExport == false {
+                Text(String(
+                    localized: "exportImagePNGSizeLimitHint",
+                    defaultValue: "PNG exceeds the size limit. Try a lower scale or a smaller selection."
+                ))
+                .foregroundStyle(.orange)
+                .fixedSize(horizontal: false, vertical: true)
+            } else if let reducedScale {
+                let formattedScale = reducedScale.formatted(.number.precision(.fractionLength(0...3)))
+                Text(String(
+                    localized: "exportImageReducedPNGScale",
+                    defaultValue: "PNG was exported at \(formattedScale)× to fit the image size limit."
+                ))
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .font(.footnote)
     }
 }
+
 // no permission
 class ExcalidrawFileWrapper: FileWrapper {
     var isImage: Bool

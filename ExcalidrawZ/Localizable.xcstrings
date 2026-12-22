@@ -50132,6 +50132,28 @@
         }
       }
     },
+    "exportImageLargePNG": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Large PNG"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大尺寸"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大尺寸"
+          }
+        }
+      }
+    },
     "exportImageLoadingError": {
       "extractionState": "manual",
       "localizations": {
@@ -50693,6 +50715,72 @@
           "stringUnit": {
             "state": "translated",
             "value": "Đã chọn"
+          }
+        }
+      }
+    },
+    "exportImagePNGSizeLimitHint": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG exceeds the size limit. Try a lower scale or a smaller selection."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG 尺寸超出上限。请降低倍率或缩小选区。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG 尺寸超出上限。請降低倍率或縮小選取範圍。"
+          }
+        }
+      }
+    },
+    "exportImagePNGTooLarge": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A PNG of %1$@ × %2$@ pixels exceeds the export limit. Try a lower scale or a smaller selection."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ × %2$@ 像素的 PNG 超出导出限制。请降低倍率或缩小选区。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ × %2$@ 像素的 PNG 超出匯出限制。請降低倍率或縮小選取範圍。"
+          }
+        }
+      }
+    },
+    "exportImageReducedPNGScale": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG was exported at %@× to fit the image size limit."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "受图片尺寸限制，PNG 已按 %@ 倍导出。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "受圖片尺寸限制，PNG 已按 %@ 倍匯出。"
           }
         }
       }
