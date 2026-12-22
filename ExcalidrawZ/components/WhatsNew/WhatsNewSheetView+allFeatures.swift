@@ -22,7 +22,7 @@ extension WhatsNewView {
             title: .localizable(.linkedStorageTitle),
             description: .localizable(.whatsNewLinkedStorageSyncDescription),
         ) {
-            Image(systemSymbol: .exclamationmarkTriangleFill)
+            Image(systemSymbol: .icloud)
                 .resizable()
                 .symbolRenderingMode(.hierarchical)
         }

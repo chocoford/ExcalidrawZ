@@ -50151,6 +50151,96 @@
             "state": "translated",
             "value": "大尺寸"
           }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG grande"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG grand"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Großes PNG"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大きな PNG"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대형 PNG"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG grande"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Большой PNG"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صور PNG كبيرة"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "बड़ा PNG"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Büyük PNG"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG lớn"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG ขนาดใหญ่"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grote PNG"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duży PNG"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG Grande"
+          }
         }
       }
     },
@@ -50738,6 +50828,96 @@
             "state": "translated",
             "value": "PNG 尺寸超出上限。請降低倍率或縮小選取範圍。"
           }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El PNG excede el límite de tamaño. Intenta con una escala más baja o una selección más pequeña."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le PNG dépasse la limite de taille. Essayez une échelle plus basse ou une sélection plus petite."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG überschreitet die Größenbeschränkung. Versuchen Sie eine niedrigere Skalierung oder eine kleinere Auswahl."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG がサイズ制限を超えています。より小さなスケールまたはより小さな選択をお試しください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG 파일이 크기 제한을 초과했습니다. 더 낮은 배율이나 더 작은 선택을 시도해 보세요."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il PNG supera il limite di dimensione. Prova una scala inferiore o una selezione più piccola."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG превышает лимит размера. Попробуйте меньший масштаб или меньший выбор."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تجاوز PNG حد الحجم. حاول استخدام مقياس أدنى أو تحديد أصغر."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG आकार सीमा से अधिक है। एक छोटी माप या चयन का प्रयास करें।"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG boyut sınırını aşıyor. Daha düşük bir ölçek veya daha küçük bir seçim deneyin."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG vượt quá giới hạn kích thước. Hãy thử tỉ lệ thấp hơn hoặc một lựa chọn nhỏ hơn."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG เกินขนาดที่กำหนด ลองเลือกขนาดที่เล็กลงหรือการเลือกที่น้อยลง"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG overschrijdt de bestandsgrootte limiet. Probeer een lagere schaal of een kleinere selectie."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG przekracza limit rozmiaru. Spróbuj niższą skalę lub mniejszy wybór."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O PNG excede o limite de tamanho. Tente uma escala menor ou uma seleção menor."
+          }
         }
       }
     },
@@ -50760,6 +50940,96 @@
             "state": "translated",
             "value": "%1$@ × %2$@ 像素的 PNG 超出匯出限制。請降低倍率或縮小選取範圍。"
           }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un PNG de %1$@ × %2$@ píxeles excede el límite de exportación. Intenta con una escala más baja o una selección más pequeña."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un PNG de %1$@ × %2$@ pixels dépasse la limite d'exportation. Essayez une échelle plus basse ou une sélection plus petite."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein PNG von %1$@ × %2$@ Pixeln überschreitet die Exportgrenze. Versuchen Sie eine niedrigere Skalierung oder eine kleinere Auswahl."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ × %2$@ ピクセルの PNG はエクスポート制限を超えています。より小さなスケールまたはより小さな選択をお試しください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ × %2$@ 픽셀의 PNG가 내보내기 제한을 초과했습니다. 더 낮은 배율이나 더 작은 선택을 시도해 보세요."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un PNG di %1$@ × %2$@ pixel supera il limite di esportazione. Prova una scala inferiore o una selezione più piccola."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG размером %1$@ × %2$@ пикселей превышает лимит экспорта. Попробуйте меньший масштаб или меньший выбор."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تجاوز PNG بحجم %1$@ × %2$@ بكسل حد التصدير. حاول استخدام مقياس أدنى أو تحديد أصغر."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ × %2$@ पिक्सल का PNG निर्यात सीमा से अधिक है। एक छोटी माप या चयन का प्रयास करें।"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ × %2$@ piksel boyutundaki bir PNG, dışa aktarım limitini aşıyor. Daha düşük bir ölçek veya daha küçük bir seçim deneyin."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Một PNG có kích thước %1$@ × %2$@ pixel vượt quá giới hạn xuất. Hãy thử tỉ lệ thấp hơn hoặc một lựa chọn nhỏ hơn."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG ขนาด %1$@ × %2$@ พิกเซล เกินขีดจำกัดการส่งออก ลองเลือกขนาดที่เล็กลงหรือการเลือกที่น้อยลง"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een PNG van %1$@ × %2$@ pixels overschrijdt de exportlimiet. Probeer een lagere schaal of een kleinere selectie."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG o wymiarach %1$@ × %2$@ pikseli przekracza limit eksportu. Spróbuj niższą skalę lub mniejszy wybór."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um PNG de %1$@ × %2$@ pixels excede o limite de exportação. Tente uma escala menor ou uma seleção menor."
+          }
         }
       }
     },
@@ -50781,6 +51051,96 @@
           "stringUnit": {
             "state": "translated",
             "value": "受圖片尺寸限制，PNG 已按 %@ 倍匯出。"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El PNG se exportó a %@× para ajustarse al límite de tamaño de imagen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le PNG a été exporté à %@× pour respecter la limite de taille de l'image."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG wurde mit %@× exportiert, um die Bildgrößenbeschränkung einzuhalten."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG は画像サイズ制限に収まるように %@× でエクスポートされました。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG가 이미지 크기 제한에 맞추기 위해 %@×로 내보내졌습니다."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il PNG è stato esportato a %@× per rientrare nel limite di dimensione dell'immagine."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG был экспортирован в %@× чтобы соответствовать лимиту размера изображения."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم تصدير PNG بمقياس %@× لتناسب حد حجم الصورة."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG को छवि आकार सीमा के लिए %@× पर निर्यात किया गया।"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG, resim boyut limitine uymak için %@× olarak dışa aktarıldı."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG đã được xuất với kích thước %@× để phù hợp với giới hạn kích thước hình ảnh."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG ถูกส่งออกที่ %@× เพื่อตรงตามขนาดที่กำหนด"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG is geëxporteerd bij %@× om binnen de afbeeldingsgrootte limiet te passen."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG został wyeksportowany w skali %@×, aby zmieścić się w limicie rozmiaru obrazu."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O PNG foi exportado em %@× para se adequar ao limite de tamanho da imagem."
           }
         }
       }
