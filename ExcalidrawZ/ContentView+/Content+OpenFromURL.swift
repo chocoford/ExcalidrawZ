@@ -181,6 +181,10 @@ struct OpenFromURLModifier: ViewModifier {
     }
     
     private func onOpenLocalFile(_ url: URL) {
+        if url.pathExtension.lowercased() == "excalidrawlib" {
+            onOpenLibraryFile(url)
+            return
+        }
         guard let utType = UTType(filenameExtension: url.pathExtension) else { return }
         var targetURL = url
         
@@ -242,12 +246,6 @@ struct OpenFromURLModifier: ViewModifier {
             }
         }
         
-        // handle library file
-        if utType == .excalidrawlibFile {
-            onOpenLibraryFile(url)
-            return
-        }
-
         if targetURL == url {
             Task { @MainActor in
                 do {

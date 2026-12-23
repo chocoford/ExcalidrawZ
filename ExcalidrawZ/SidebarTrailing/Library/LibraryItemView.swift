@@ -39,7 +39,7 @@ struct LibraryItemView: View {
     @Environment(FileState.self) var fileState
     @Environment(LibraryViewModel.self) var libraryViewModel
     
-    var item: LibraryItem
+    @ObservedObject var item: LibraryItem
     var size: CGFloat = 80
     var selections: Binding<Set<LibraryItem>>?
     var libraries: FetchedResults<Library>
@@ -50,7 +50,7 @@ struct LibraryItemView: View {
         selections: Binding<Set<LibraryItem>>?,
         libraries: FetchedResults<Library>
     ) {
-        self.item = item
+        self._item = ObservedObject(wrappedValue: item)
         self.size = size
         self.selections = selections
         self.libraries = libraries
@@ -400,35 +400,30 @@ struct LibraryItemContentView: View {
     @Environment(ExportState.self) var exportState
     
     private let previewSource: LibraryItemPreviewSource
+    private let previewColorScheme: ColorScheme?
     var size: CGFloat = 80
     
-    init(item: ExcalidrawLibrary, size: CGFloat = 80) {
-        if let firstItem = item.libraryItems.first {
-            self.previewSource = .inline(
-                itemID: firstItem.id,
-                elements: firstItem.elements
-            )
-        } else {
-            self.previewSource = .inline(
-                itemID: item.id.uuidString,
-                elements: []
-            )
-        }
+    init(item: ExcalidrawLibrary.Item, libraryID: UUID, size: CGFloat, colorScheme: ColorScheme? = nil) {
+        self.previewSource = LibraryItemPreviewSource(item: item, libraryID: libraryID)
+        self.previewColorScheme = colorScheme
         self.size = size
     }
     
     init(item: LibraryItem, size: CGFloat = 80) {
-        self.previewSource = .managed(
-            objectID: item.objectID,
-            itemID: item.id ?? item.objectID.uriRepresentation().absoluteString
-        )
+        self.previewSource = LibraryItemPreviewSource(item: item)
+        self.previewColorScheme = nil
         self.size = size
     }
     
-    @State private var image: PlatformImage?
+    @State private var preview: LibraryItemPreviewUpdate?
 
     var displayColorScheme: ColorScheme {
-        appPreference.excalidrawAppearance == .dark || (appPreference.excalidrawAppearance == .auto && colorScheme == .dark) ? .dark : .light
+        if let previewColorScheme { return previewColorScheme }
+        return appPreference.excalidrawAppearance == .dark || (appPreference.excalidrawAppearance == .auto && colorScheme == .dark) ? .dark : .light
+    }
+
+    private var cacheKey: String {
+        LibraryItemPreviewCache.cacheKey(forID: previewSource.id, colorScheme: displayColorScheme) as String
     }
     
     var body: some View {
@@ -437,12 +432,10 @@ struct LibraryItemContentView: View {
                 updatePreview()
             }
             .onDisappear {
-                LibraryItemPreviewCoordinator.shared.cancelRequest(
-                    source: previewSource,
-                    colorScheme: displayColorScheme
-                )
+                LibraryItemPreviewCoordinator.shared.cancelRequest(cacheKey: cacheKey)
             }
-            .watch(value: displayColorScheme) { _ in
+            .onChange(of: cacheKey) { previousKey, _ in
+                LibraryItemPreviewCoordinator.shared.cancelRequest(cacheKey: previousKey)
                 updatePreview()
             }
             .onReceive(
@@ -452,7 +445,7 @@ struct LibraryItemContentView: View {
                       preview.sourceID == previewSource.id,
                       preview.colorScheme == displayColorScheme else { return }
 
-                image = preview.image
+                self.preview = preview
             }
     }
     
@@ -460,8 +453,8 @@ struct LibraryItemContentView: View {
     private func content() -> some View {
         Center {
             VStack {
-                if let image {
-                    Image(platformImage: image)
+                if let preview, preview.sourceID == previewSource.id, preview.colorScheme == displayColorScheme {
+                    Image(platformImage: preview.image)
                         .resizable()
                         .scaledToFit()
                 } else {
@@ -492,17 +485,12 @@ struct LibraryItemContentView: View {
 
     private func updatePreview() {
         let colorScheme = displayColorScheme
-        let cacheKey = LibraryItemPreviewCache.cacheKey(
-            forID: previewSource.id,
-            colorScheme: colorScheme
-        )
-
-        if let platformImage = LibraryItemPreviewCache.shared.object(forKey: cacheKey) {
-            image = platformImage
+        if let image = LibraryItemPreviewCache.shared.object(forKey: cacheKey as NSString) {
+            preview = LibraryItemPreviewUpdate(sourceID: previewSource.id, colorScheme: colorScheme, image: image)
             return
         }
 
-        image = nil
+        preview = nil
         LibraryItemPreviewCoordinator.shared.request(
             source: previewSource,
             colorScheme: colorScheme,
