@@ -160,11 +160,11 @@ struct ExcalidrawLibraryImportSheetView: View {
                 presenting: pendingImport
             ) { plan in
                 if !plan.updateNames.isEmpty {
-                    Button(String(localized: "librariesImportUpdateExisting", defaultValue: "Update Existing"), role: .destructive) {
+                    Button(String(localizable: .librariesImportUpdateExisting), role: .destructive) {
                         performImport(plan.requests, confirmMatches: false)
                     }
                 }
-                Button(String(localized: "librariesImportCreateNew", defaultValue: "Import as New")) {
+                Button(String(localizable: .librariesImportCreateNew)) {
                     let copies = plan.requests.map { LibraryImportRequest(library: $0.library, items: $0.items) }
                     performImport(copies, confirmMatches: false)
                 }
@@ -498,7 +498,7 @@ struct ExcalidrawLibraryImportSheetView: View {
 
     private func selectAllButton(allSelected: Bool, action: @escaping () -> Void) -> some View {
         let title = allSelected
-            ? Text(String(localized: "librariesImportDeselectAll", defaultValue: "Deselect All"))
+            ? Text(.localizable(.librariesImportDeselectAll))
             : Text(.localizable(.librariesImportSelectAll))
         return Button {
             action()
@@ -530,34 +530,25 @@ struct ExcalidrawLibraryImportSheetView: View {
 
     private func confirmationTitle(for plan: LibraryImportPlan) -> String {
         if plan.updateNames.count == 1, let name = plan.updateNames.first {
-            return String(localized: "librariesImportUpdateTitle", defaultValue: "Update “\(name)”?")
+            return String(localizable: .librariesImportUpdateTitle(name))
         }
         if !plan.updateNames.isEmpty {
-            return String(localized: "librariesImportUpdateMultipleTitle", defaultValue: "Update existing libraries?")
+            return String(localizable: .librariesImportUpdateMultipleTitle)
         }
-        return String(localized: "librariesImportAmbiguousTitle", defaultValue: "Library match is ambiguous")
+        return String(localizable: .librariesImportAmbiguousTitle)
     }
 
     private func confirmationMessage(for plan: LibraryImportPlan) -> String {
         guard !plan.updateNames.isEmpty else {
-            return String(
-                localized: "librariesImportAmbiguousMessage",
-                defaultValue: "An existing library could not be identified uniquely. You can import the selected items as new libraries."
-            )
+            return String(localizable: .librariesImportAmbiguousMessage)
         }
         var paragraphs: [String] = []
         if plan.updateNames.count > 1 {
             paragraphs.append(plan.updateNames.formatted(.list(type: .and)))
         }
-        paragraphs.append(String(
-            localized: "librariesImportReplaceHint",
-            defaultValue: "Updating replaces all items in each matched library with the selected items."
-        ))
+        paragraphs.append(String(localizable: .librariesImportReplaceHint))
         if plan.updateNames.count < plan.requests.count {
-            paragraphs.append(String(
-                localized: "librariesImportOtherCopiesHint",
-                defaultValue: "Other selected libraries will be imported as new libraries."
-            ))
+            paragraphs.append(String(localizable: .librariesImportOtherCopiesHint))
         }
         return paragraphs.joined(separator: "\n\n")
     }

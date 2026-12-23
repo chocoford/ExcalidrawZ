@@ -50133,6 +50133,7 @@
       }
     },
     "exportImageLargePNG": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -50810,6 +50811,7 @@
       }
     },
     "exportImagePNGSizeLimitHint": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -50922,6 +50924,7 @@
       }
     },
     "exportImagePNGTooLarge": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -51034,6 +51037,7 @@
       }
     },
     "exportImageReducedPNGScale": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -67760,6 +67764,7 @@
       }
     },
     "librariesImportAmbiguousMessage": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -67872,6 +67877,7 @@
       }
     },
     "librariesImportAmbiguousTitle": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -68210,6 +68216,7 @@
       }
     },
     "librariesImportCreateNew": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -68322,6 +68329,7 @@
       }
     },
     "librariesImportDeselectAll": {
+      "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
@@ -68660,6 +68668,7 @@
       }
     },
     "librariesImportOtherCopiesHint": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -68772,6 +68781,7 @@
       }
     },
     "librariesImportReplaceHint": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -68884,6 +68894,7 @@
       }
     },
     "librariesImportReplacementUnavailable": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -69335,6 +69346,7 @@
       }
     },
     "librariesImportUpdateExisting": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -69447,6 +69459,7 @@
       }
     },
     "librariesImportUpdateMultipleTitle": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -69559,6 +69572,7 @@
       }
     },
     "librariesImportUpdateTitle": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {

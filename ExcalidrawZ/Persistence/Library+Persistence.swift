@@ -148,6 +148,6 @@ private enum LibraryImportError: LocalizedError {
     case replacementUnavailable
 
     var errorDescription: String? {
-        String(localized: "librariesImportReplacementUnavailable", defaultValue: "The library match changed. Try importing again.")
+        String(localizable: .librariesImportReplacementUnavailable)
     }
 }

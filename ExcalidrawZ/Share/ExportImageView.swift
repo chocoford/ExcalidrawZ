@@ -881,7 +881,7 @@ private struct PNGExportInfo: View {
                                 .monospacedDigit()
                                 .foregroundStyle(.secondary)
                             if size.isLarge {
-                                Text(String(localized: "exportImageLargePNG", defaultValue: "Large PNG"))
+                                Text(localizable: .exportImageLargePNG)
                                     .foregroundStyle(.orange)
                             }
                         }
@@ -894,21 +894,15 @@ private struct PNGExportInfo: View {
                 }
 
             if size?.canExport == false {
-                Text(String(
-                    localized: "exportImagePNGSizeLimitHint",
-                    defaultValue: "PNG exceeds the size limit. Try a lower scale or a smaller selection."
-                ))
-                .foregroundStyle(.orange)
-                .fixedSize(horizontal: false, vertical: true)
+                Text(localizable: .exportImagePNGSizeLimitHint)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
             } else if let reducedScale {
                 let formattedScale = reducedScale.formatted(.number.precision(.fractionLength(0...3)))
-                Text(String(
-                    localized: "exportImageReducedPNGScale",
-                    defaultValue: "PNG was exported at \(formattedScale)× to fit the image size limit."
-                ))
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
-                .fixedSize(horizontal: false, vertical: true)
+                Text(localizable: .exportImageReducedPNGScale(formattedScale))
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .font(.footnote)

@@ -110,10 +110,7 @@ final class NativePngExportBridge {
                 case .webViewReloaded:
                     String(localized: "PNG export was interrupted because the editor reloaded. Try again.")
                 case .tooLarge(let width, let height):
-                    String(
-                        localized: "exportImagePNGTooLarge",
-                        defaultValue: "A PNG of \(width.formatted()) × \(height.formatted()) pixels exceeds the export limit. Try a lower scale or a smaller selection."
-                    )
+                    String(localizable: .exportImagePNGTooLarge(width.formatted(), height.formatted()))
                 case .rejected(let message):
                     message
             }
