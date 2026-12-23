@@ -4,7 +4,8 @@ param(
     [Parameter(Mandatory)][string]$Version,
     [Parameter(Mandatory)][ValidateSet('x64', 'ARM64')][string]$Architecture,
     [Parameter(Mandatory)][string]$Destination,
-    [string]$ReleaseConfig
+    [string]$ReleaseConfig,
+    [ValidateRange(1, 65535)][int]$BuildNumber
 )
 
 $ErrorActionPreference = 'Stop'
@@ -31,8 +32,13 @@ if ($ReleaseConfig) {
 
 Push-Location $windowsRoot
 try {
+    $buildProperties = @()
+    if ($PSBoundParameters.ContainsKey('BuildNumber')) {
+        $baseVersion = [version]($Version.Split('-')[0])
+        $buildProperties = @("-p:FileVersion=$($baseVersion.ToString(3)).$BuildNumber")
+    }
     dotnet publish (Join-Path $appRoot 'ExcalidrawZ.App.csproj') -c Release -r $runtime --self-contained true `
-        "-p:Platform=$Architecture" "-p:Version=$Version" -p:BuildStandalonePackage=true `
+        "-p:Platform=$Architecture" "-p:Version=$Version" @buildProperties -p:BuildStandalonePackage=true `
         -p:IncludeLocalServiceConfiguration=false -p:PublishSingleFile=false -o $Destination
     if ($LASTEXITCODE -ne 0) { throw "Could not publish the Windows application for $Architecture." }
 }

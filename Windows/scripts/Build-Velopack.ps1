@@ -44,7 +44,7 @@ try {
             --packId 'Chocoford.ExcalidrawZ.Windows' --packTitle 'ExcalidrawZ' --packAuthors 'Chocoford' `
             --packVersion $Version --packDir $publish --mainExe ExcalidrawZ.App.exe `
             --icon (Join-Path $appRoot 'Assets/AppIcon.ico') --framework webview2 `
-            --shortcuts StartMenuRoot --noPortable --outputDir $OutputDirectory
+            --shortcuts StartMenuRoot --noPortable --msi --instLocation PerMachine --outputDir $OutputDirectory
         if ($LASTEXITCODE -ne 0) { throw 'Could not build the Velopack installer.' }
     }
     finally { Pop-Location }

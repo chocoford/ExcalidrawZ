@@ -307,16 +307,24 @@ shared document/package assets with `scripts/Build-FileTypeAssets.ps1`.
 ## Windows releases
 
 Double-click [ExcalidrawZRelease.cmd](ExcalidrawZRelease.cmd) in the `Windows`
-folder. Choose a release task for GitHub, Microsoft Store or both, then review
-the version and options before clicking **开始打包**. Both x64 and ARM64 are
-selected by default. **打开产物目录** is available from the task menu and the
-build page. On the build page it opens the completed build's folder when one
-is available.
+folder. Choose GitHub, Microsoft Store or both, then set the version and **Build 号**
+before clicking **开始打包**. The window uses build number 1 by default and remembers
+the last successful selection. Both x64 and ARM64 are selected by default.
+**打开产物目录** opens the selected version and build's `github` or `store` folder,
+or their shared parent when building both. **浏览所有版本** opens the releases folder.
 
 The version comes from `<Version>` in
 `src/ExcalidrawZ.App/ExcalidrawZ.App.csproj`. In Visual Studio, edit the
 `ExcalidrawZ.App` project file to change the project default. Editing the
 version in the release window applies to the current build only.
+
+Use `major.minor.patch` for releases. Increment the patch for a fix, the minor
+for a backwards-compatible feature release, and the major for a breaking release.
+GitHub preview builds can use a suffix such as `1.0.1-beta.1` and
+`1.0.1-beta.2`. Store builds use three numeric sections and append `.0` to the
+MSIX package version. The build number goes in the fourth section of the
+executable's file version. Publish a higher release version to deliver an update
+to existing installs.
 
 The launcher runs `Release.ps1` in the background using PowerShell 7 from the
 system or `Windows/.build/pwsh`. It uses the SDK pinned in `Windows/global.json`,
@@ -327,39 +335,72 @@ automation from the repository root:
 pwsh -NoProfile -File Windows/scripts/Release.ps1
 ```
 
-The script also reads the project version by default. Use `-Version` to
-override it for one build. Outputs go to `Windows/.build/releases/<version>`.
-A repeat build gets a new directory such as `1.0.0.build-2`, and `-OutputRoot`
-can choose a different parent. Use `-Architecture x64` or `-Architecture ARM64`
-for a single target.
+The script reads the project version by default. Use `-Version` to override it
+and `-BuildNumber` to select the build (default 1). Version `1.0.1` with build 7
+goes to `Windows/.build/releases/1.0.1.build-7` and gives the executable file version
+`1.0.1.7`. Repeating the same version and build replaces the selected target's
+files after packaging succeeds. Use `-OutputRoot`
+to choose a different parent and `-Architecture x64` or `-Architecture ARM64`
+for a single architecture.
 Pass `-ReleaseConfig` with the public deployment configuration to enable
 linked cloud drives and other hosted services. The build excludes the local
 development config and rejects development tokens.
 
 ### GitHub Releases
 
-Attach all files in the resulting `github` folder to the Windows GitHub
-Release. The installers are named `ExcalidrawZ-win-x64-Setup.exe` and
-`ExcalidrawZ-win-arm64-Setup.exe`. The folder also contains the current update
-packages and their matching indexes. A tag such as `windows-v1.0.0` can coexist
-with the macOS tags.
+Attach the installers (`ExcalidrawZ-win-x64-Setup.exe` and
+`ExcalidrawZ-win-arm64-Setup.exe`) and the `.nupkg` update packages from the
+`github` output folder to the GitHub Release tagged `v<version>`, such as
+`v1.0.0`. Keep the generated `releases.*.json` files in the local output folder
+for the index publishing step.
+
+GitHub setup requests administrator approval at launch and installs for all
+users through the bundled Velopack MSI. The default is the system Program Files
+folder. Use **Browse** to select a different location. The final page offers to
+launch ExcalidrawZ and create a desktop shortcut for your Windows account.
+To uninstall, go to **Settings → Apps → Installed apps → ExcalidrawZ → Uninstall**.
+For unattended installation from an administrator session, run
+`Setup.exe --silent --installto "D:\Program Files\ExcalidrawZ"`.
+
 For a preview build, use a version such as `1.0.0-beta.1` and mark the GitHub
 release as a prerelease. To generate incremental updates, pass the previous
 published release's `github` folder (or a folder with its downloaded full
 packages) to `-PreviousReleaseDirectory`:
 
 ```powershell
-pwsh -NoProfile -File Windows/scripts/Release.ps1 -Version 1.0.1 -PreviousReleaseDirectory Windows/.build/releases/1.0.0/github
+pwsh -NoProfile -File Windows/scripts/Release.ps1 -Version 1.0.1 -BuildNumber 7 -PreviousReleaseDirectory Windows/.build/releases/1.0.0.build-1/github
 ```
 
 Velopack can sign the installer through its [signing settings](https://docs.velopack.io/packaging/signing).
-GitHub installs check in the background and offer **Restart to update** once
-a download is ready. **Settings > General > Updates** has the automatic check
-toggle and manual check. The updater reads the matching
-`releases.<channel>.json` from public [ExcalidrawZ GitHub Releases](https://github.com/chocoford/ExcalidrawZ/releases).
-To test the preview channel, install the older preview setup and publish a newer
-GitHub prerelease with its generated update assets. A draft release won't be
-visible to installed apps.
+
+After the GitHub Release is public, choose **发布 Windows 更新索引** in the
+Windows release launcher. Enter the version, for example `1.0.1`. The launcher
+uses tag `v1.0.1`, displays the most recently generated GitHub output for that
+version under `Windows/.build/releases`, and displays the fixed
+`WebPage/public` directory. The script downloads and verifies every package's
+size and SHA-256 before writing the indexes under `public/downloads/windows`.
+It commits only those indexes in the local `WebPage` repository. Push the
+website's `main` branch to start the configured deployment.
+If an asset is replaced under the same tag and filename, the live index still
+expects the previous package's size and hash until the website is deployed.
+The equivalent command is:
+
+```powershell
+pwsh -NoProfile -File Windows/scripts/Publish-UpdateIndex.ps1 -Version 1.0.1
+```
+
+The app reads `releases.<channel>.json` from the website's `/downloads/windows/`
+directory. The website index points to the versioned `.nupkg` assets in
+[GitHub Releases](https://github.com/chocoford/ExcalidrawZ/releases). The initial
+empty indexes are valid feeds until the first matching release is published.
+**Settings > General > Updates** offers background checks and **Restart to update**.
+The sidebar shows a circled down arrow when a release is found. Clicking while
+the background download is still active reveals its progress ring. Hover to see
+the percentage. If the package is ready, clicking starts the update immediately.
+A protected MSI installation asks for
+administrator approval to stage the verified download on the installation drive.
+The editor saves and closes after verification succeeds. Previews use their own
+indexes, so testing an update requires two increasing prerelease versions.
 
 ### Microsoft Store
 
@@ -373,7 +414,8 @@ pwsh -NoProfile -File Windows/scripts/Release.ps1 -Version 1.0.0 -Target Store `
     -StorePublisherDisplayName '<Publisher display name>'
 ```
 
-The MSIX uses the four-part version `1.0.0.0` and generates native OAuth
+The MSIX uses the release version with a fourth section of `0` (for example,
+`1.0.0.0`), as required for Store submission. The script generates native OAuth
 protocol declarations from the supplied release config. Store installations use
 Store updates. The [package identity and signing requirements](https://learn.microsoft.com/windows/apps/publish/store-readiness-checklist)
 apply when submitting or sideloading.
