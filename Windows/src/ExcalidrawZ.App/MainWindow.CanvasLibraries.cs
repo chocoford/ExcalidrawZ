@@ -481,13 +481,14 @@ public sealed partial class MainWindow
         return await CreateCanvasDocumentPreviewAsync(document, theme, fitToElements: true, decodeWidth: 160, token);
     }
 
-    private async Task<BitmapImage> CreateCanvasDocumentPreviewAsync(JsonElement document, string theme, bool fitToElements, int decodeWidth, CancellationToken token)
+    private async Task<BitmapImage> CreateCanvasDocumentPreviewAsync(JsonElement document, string theme, bool fitToElements,
+        int decodeWidth, CancellationToken token, bool thumbnailViewport = false)
     {
         token.ThrowIfCancellationRequested();
         if (isDisposed || canvasHost is null || !ViewModel.IsCanvasReady) throw new InvalidOperationException(AppText.Get("TheCanvasPreviewRendererIs_98488a5"));
         var message = BridgeMessage.Create(BridgeEvents.RequestPreview, new
         {
-            document, theme, fitToElements,
+            document, theme, fitToElements, maxViewportEdge = thumbnailViewport ? (int?)decodeWidth : null,
         });
         JsonElement preview = await canvasHost.Client.RequestAsync(message, BridgeEvents.DocumentPreview, TimeSpan.FromSeconds(20), token);
         byte[] bytes = Convert.FromBase64String(preview.GetProperty("blobData").GetString()!);
@@ -495,7 +496,9 @@ public sealed partial class MainWindow
         using (DataWriter writer = new(stream.GetOutputStreamAt(0)))
         { writer.WriteBytes(bytes); await writer.StoreAsync(); writer.DetachStream(); }
         stream.Seek(0);
-        BitmapImage image = new() { DecodePixelWidth = decodeWidth };
+        BitmapImage image = new();
+        if (thumbnailViewport) ConfigureCoverDecodeSize(image, preview, decodeWidth);
+        else image.DecodePixelWidth = decodeWidth;
         await image.SetSourceAsync(stream);
         token.ThrowIfCancellationRequested();
         return image;

@@ -31,7 +31,8 @@ public sealed partial class MainWindow
     }
 
     private async Task OpenLinkedFolderAsync(string path, bool flushCanvas = true,
-        PageTransitionDirection direction = PageTransitionDirection.Automatic, bool expandSidebarFolder = true)
+        PageTransitionDirection direction = PageTransitionDirection.Automatic, bool expandSidebarFolder = true,
+        bool useIndexedContents = false)
     {
         if (isDisposed) return;
         string fullPath = Path.GetFullPath(path);
@@ -42,34 +43,45 @@ public sealed partial class MainWindow
                 throw new DirectoryNotFoundException("The folder is no longer linked.");
             if (flushCanvas && currentPage == MainPage.Canvas)
             {
-                if (!await FlushCurrentDocumentAsync(recoverMissing: true, allowDiscard: true))
+                if (!await LeaveCanvasAsync())
                 {
                     SelectActiveDocumentNavigationItem();
                     return;
                 }
-                InvalidateCurrentDocumentCoverIfNeeded();
             }
             if (isDisposed || generation != linkedFolderNavigationGeneration) return;
             ViewModel.StatusText = AppText.Format("Opening_17e2087", Path.GetFileName(fullPath));
-            Stack<string> ancestors = new();
-            for (string? parent = Path.GetDirectoryName(fullPath);
-                parent is not null && IsPathInside(parent, root.Path);
-                parent = Path.GetDirectoryName(parent))
+            bool refreshAfterReturn = useIndexedContents && linkedFolderEntries.ContainsKey(fullPath) &&
+                !unavailableLinkedFolders.ContainsKey(fullPath) && Directory.Exists(fullPath);
+            if (!refreshAfterReturn)
             {
-                if (!linkedFolderEntries.ContainsKey(parent)) ancestors.Push(parent);
-            }
-            while (ancestors.TryPop(out string? ancestor))
-            {
-                await LoadLinkedFolderContentsAsync(ancestor);
+                Stack<string> ancestors = new();
+                for (string? parent = Path.GetDirectoryName(fullPath);
+                    parent is not null && IsPathInside(parent, root.Path);
+                    parent = Path.GetDirectoryName(parent))
+                {
+                    if (!linkedFolderEntries.ContainsKey(parent)) ancestors.Push(parent);
+                }
+                while (ancestors.TryPop(out string? ancestor))
+                {
+                    await LoadLinkedFolderContentsAsync(ancestor);
+                    if (isDisposed || generation != linkedFolderNavigationGeneration) return;
+                }
+                await LoadLinkedFolderContentsAsync(fullPath);
                 if (isDisposed || generation != linkedFolderNavigationGeneration) return;
             }
-            await LoadLinkedFolderContentsAsync(fullPath);
-            if (isDisposed || generation != linkedFolderNavigationGeneration) return;
             if (FindLinkedFolderRoot(fullPath) is null) return;
             SetActiveGroup(fullPath);
             if (expandSidebarFolder && FindLinkedFolderNavigationItem(fullPath) is { } item) item.IsExpanded = true;
-            ShowPage(MainPage.FileHome, direction);
+            await ShowFileReturnPageAsync(MainPage.FileHome, direction);
+            if (isDisposed || currentPage != MainPage.FileHome || activeGroupPath != fullPath) return;
             ViewModel.StatusText = AppText.Format("Drawings_959acc6", Path.GetFileName(fullPath), ViewModel.GroupDocuments.Count);
+            if (refreshAfterReturn)
+            {
+                // The folder monitor and availability UI already handle background refresh results.
+                // Its IO does not need to finish before the indexed cards can appear.
+                await LoadLinkedFolderContentsAsync(fullPath);
+            }
         }
         catch (OperationCanceledException) when (isDisposed) { }
         catch (Exception exception)
@@ -138,7 +150,7 @@ public sealed partial class MainWindow
             if (document is null)
                 ViewModel.RecentDocuments.Add(SidebarDocumentItem.FromPath(entry.Path, GetDocumentDisplayLocation(entry.Path), entry.ModifiedAt));
             else if (previous?.FirstOrDefault(old => string.Equals(old.Path, entry.Path, StringComparison.OrdinalIgnoreCase))
-                is { } old && old.ModifiedAt != entry.ModifiedAt) document.RefreshAfterSave();
+                is { } old && old.ModifiedAt != entry.ModifiedAt) document.RefreshFromFolderScan(entry.ModifiedAt);
         }
         RefreshLinkedFolderNavigationItems();
         if (string.Equals(path, activeGroupPath, StringComparison.OrdinalIgnoreCase)) SetActiveGroup(path);

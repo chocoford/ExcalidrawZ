@@ -70,6 +70,7 @@
   <data name="AddedToCanvas_ac4a3a0" xml:space="preserve"><value>{0} aan canvas toegevoegd</value></data>
   <data name="AdjustElementsPositionShapesOr_869b865" xml:space="preserve"><value>Pas elementen aan, positioneer vormen of verander de stijl van bestaande tekeningen.</value></data>
   <data name="Advanced_9f088db" xml:space="preserve"><value>Geavanceerd</value></data>
+  <data name="AiBasicByok" xml:space="preserve"><value>Basis-BYOK</value></data>
   <data name="AiChat" xml:space="preserve"><value>AI Chat</value></data>
   <data name="AiChatDescription" xml:space="preserve"><value>Vraag AI om je huidige canvas te lezen, uit te leggen en te bewerken.</value></data>
   <data name="AiCompactContext" xml:space="preserve"><value>Compacte Context</value></data>
@@ -81,6 +82,8 @@
   <data name="AiSearchBilling" xml:space="preserve"><value>Deze instelling wordt opgeslagen voor deze verbinding. Uw provider kan extra kosten in rekening brengen voor zoekopdrachten. Uit schakelt deze verzoekoptie; het kan de ingebouwde zoekopdracht van een model of dienst niet uitschakelen.</value></data>
   <data name="AiSearchCompatibility" xml:space="preserve"><value>Web Zoekformaat</value></data>
   <data name="AiSwitchRouteConsent" xml:space="preserve"><value>Vragen, relevante canvasinhoud, bijlagen en toolresultaten worden via ExcalidrawZ naar uw provider gestuurd. Routers of aangepaste gateways kunnen ze doorsturen naar andere modellen. BYOK houdt de AI-verwerking niet op dit apparaat.</value></data>
+  <data name="AiUsageFileId" xml:space="preserve"><value>Bestand {0}</value></data>
+  <data name="AiUsageUnknownFile" xml:space="preserve"><value>Onbekend bestand</value></data>
   <data name="AllItemsInRecentlyDeleted_bf6c0a5" xml:space="preserve"><value>Alle items in Onlangs verwijderd worden definitief verwijderd, inclusief hun geschiedenis.</value></data>
   <data name="AllSavedLibrariesWillBe_4e7082a" xml:space="preserve"><value>Alle opgeslagen bibliotheken worden verwijderd. Dit kan niet ongedaan worden gemaakt.</value></data>
   <data name="AllSlides_7759419" xml:space="preserve"><value>Alle slides bekijken</value></data>
@@ -366,6 +369,8 @@
   <data name="CodexUSERPROFILECodexConfigToml_8f39e33" xml:space="preserve"><value>Codex: %USERPROFILE%\.codex\config.toml</value></data>
   <data name="Collaboration" xml:space="preserve"><value>Samenwerking</value></data>
   <data name="CollaborationNavigation.Content" xml:space="preserve"><value>Samenwerking</value></data>
+  <data name="CollaborationRoomJoined" xml:space="preserve"><value>Deelgenomen</value></data>
+  <data name="CollaborationRoomOwner" xml:space="preserve"><value>Eigenaar</value></data>
   <data name="ComingSoonYourFilesAre_b8a1a74" xml:space="preserve"><value>Binnenkort weer online. Uw bestanden worden op dit apparaat opgeslagen.</value></data>
   <data name="ComingSoon_4f7d640" xml:space="preserve"><value>Binnenkort</value></data>
   <data name="CompareStarterProAndMax_ffc802e" xml:space="preserve"><value>Vergelijk Starter, Pro en Max abonnementen.</value></data>
@@ -480,7 +485,6 @@
   <data name="Dashed_2fe14ad" xml:space="preserve"><value>Gestreept</value></data>
   <data name="DefaultDrawingSettings_13826f2" xml:space="preserve"><value>Tekeninstellingen</value></data>
   <data name="DefaultModel_3840d9d" xml:space="preserve"><value>Standaardmodel</value></data>
-  <data name="Default_37a8eec" xml:space="preserve"><value>standaard</value></data>
   <data name="DeleteBackup_74d9a7c" xml:space="preserve"><value>Back-up verwijderen…</value></data>
   <data name="DeleteCheckpoint_39ccf27" xml:space="preserve"><value>Controlepunt verwijderen</value></data>
   <data name="DeleteCloudDrawingExplanation" xml:space="preserve"><value>{0} wordt verplaatst naar de Prullenbak Windows. Het verwijderen ervan wordt gesynchroniseerd met cloudopslag.</value></data>
@@ -509,6 +513,8 @@
   <data name="DesktopUpdateDownloading" xml:space="preserve"><value>Update wordt gedownload…</value></data>
   <data name="DesktopUpdateFailed" xml:space="preserve"><value>Controleren op updates of downloaden is mislukt. Probeer het opnieuw.</value></data>
   <data name="DesktopUpdateReadyVersion" xml:space="preserve"><value>Versie {0} is klaar om te installeren.</value></data>
+  <data name="DesktopUpdateVerificationFailed" xml:space="preserve"><value>Verificatie van de update mislukt</value></data>
+  <data name="DesktopUpdateVerificationFailedMessage" xml:space="preserve"><value>Het gedownloade pakket voor versie {0} kon niet worden geverifieerd. Vermeld dit versienummer wanneer je het probleem meldt bij de ondersteuning van ExcalidrawZ.</value></data>
   <data name="Details_45989de" xml:space="preserve"><value>Details</value></data>
   <data name="Developer_3fb7b39" xml:space="preserve"><value>Ontwikkelaar</value></data>
   <data name="Device_6ba0bde" xml:space="preserve"><value>Apparaat</value></data>
@@ -554,7 +560,9 @@
   <data name="DrawingFileBrowserView_TitleLabel.Text" xml:space="preserve"><value>Maak vanuit een bestand</value></data>
   <data name="DrawingFileBrowserView_UpButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Hoofdmap</value></data>
   <data name="DrawingFileBrowserView_UpButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Hoofdmap</value></data>
+  <data name="DrawingLockedStatus" xml:space="preserve"><value>Vergrendeld</value></data>
   <data name="DrawingLocked_8121cbb" xml:space="preserve"><value>Tekening vergrendeld</value></data>
+  <data name="DrawingModified" xml:space="preserve"><value>Gewijzigd op {0:g}</value></data>
   <data name="DrawingPreferences_045664e" xml:space="preserve"><value>Tekenvoorkeuren</value></data>
   <data name="DrawingRestoredItsRestoreCheckpoint_36e7321" xml:space="preserve"><value>Tekening hersteld, maar het herstelcontrolepunt kon niet worden opgeslagen: {0}</value></data>
   <data name="DrawingSavedButItsCheckpoint_90b290e" xml:space="preserve"><value>Tekening opgeslagen, maar het controlepunt kon niet worden opgeslagen: {0}</value></data>
@@ -675,9 +683,14 @@
   <data name="FileDeletedHistoryCouldNot_709b175" xml:space="preserve"><value>Bestand verwijderd; geschiedenis kon niet worden verwijderd</value></data>
   <data name="FileDeletedPresentationSettingsCould_0b5ff79" xml:space="preserve"><value>Bestand verwijderd; presentatie-instellingen konden niet worden verwijderd</value></data>
   <data name="FileHistory" xml:space="preserve"><value>Bestandsgeschiedenis</value></data>
+  <data name="FileHistoryAiCheckpoint" xml:space="preserve"><value>AI-herstelpunt</value></data>
+  <data name="FileHistoryCheckpointDetails" xml:space="preserve"><value>Elementen: {0} · {1}</value></data>
   <data name="FileHistoryDescription" xml:space="preserve"><value>Herstel eerdere tekeningversies.</value></data>
   <data name="FileHistoryKeepsSnapshotsTied_1369ad1" xml:space="preserve"><value>In de bestandsgeschiedenis worden momentopnamen bewaard die zijn gekoppeld aan de tekening waaraan u werkt.</value></data>
+  <data name="FileHistoryMcpCheckpoint" xml:space="preserve"><value>MCP-herstelpunt</value></data>
   <data name="FileHistoryPanel_EmptyText.Text" xml:space="preserve"><value>Nog geen checkpoints</value></data>
+  <data name="FileHistoryRegularCheckpoint" xml:space="preserve"><value>Regulier herstelpunt</value></data>
+  <data name="FileHistoryRestoreCheckpoint" xml:space="preserve"><value>Herstelcontrolepunt</value></data>
   <data name="FileHomeChooseFiles.Text" xml:space="preserve"><value>Kies bestanden…</value></data>
   <data name="FileHomeChooseFolder.Text" xml:space="preserve"><value>Kies een map…</value></data>
   <data name="FileHomeFolderLabel" xml:space="preserve"><value>Map</value></data>
@@ -891,6 +904,7 @@
   <data name="LoadingLockedContent_dc2faa6" xml:space="preserve"><value>Bezig met laden van vergrendelde inhoud...</value></data>
   <data name="LoadingPDF_4235e95" xml:space="preserve"><value>Laden...</value></data>
   <data name="Loading_ba3bbbe" xml:space="preserve"><value>Laden…</value></data>
+  <data name="LocalDrawing" xml:space="preserve"><value>Lokale tekening</value></data>
   <data name="LocalFirstCanvas_d355b6d" xml:space="preserve"><value>Lokale-eerste canvas</value></data>
   <data name="LocalFolders_fb5025d" xml:space="preserve"><value>Lokale mappen</value></data>
   <data name="LocalHTTPEndpointForCompatible_bb5ffa7" xml:space="preserve"><value>Verbind compatibele MCP-clients met de lokale HTTP-server van ExcalidrawZ.</value></data>
@@ -999,7 +1013,6 @@ MCP diensten zijn nog niet beschikbaar op Windows.</value></data>
   <data name="MainWindow_FileHomeGoogleDriveAccess.Message" xml:space="preserve"><value>Google Drive toont alleen bestanden waarvoor u toegang hebt verleend.</value></data>
   <data name="MainWindow_FileHomeMoreButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Meer opties</value></data>
   <data name="MainWindow_FileHomeMoreButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Meer opties</value></data>
-  <data name="MainWindow_FileHomeTitleText.Text" xml:space="preserve"><value>standaard</value></data>
   <data name="MainWindow_FileOpenLockIcon.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Dit bestand is vergrendeld.</value></data>
   <data name="MainWindow_JoinRoomButton.Content" xml:space="preserve"><value>Neem deel aan een kamer</value></data>
   <data name="MainWindow_LibraryOptionsHeaderButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Opties...</value></data>
@@ -1256,6 +1269,10 @@ MCP diensten zijn nog niet beschikbaar op Windows.</value></data>
   <data name="PdfPreviewView_ZoomOutButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Uitzoomen</value></data>
   <data name="PdfPreviewView_ZoomOutButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Uitzoomen</value></data>
   <data name="PdfScalePercent" xml:space="preserve"><value>PDF schaalpercentage</value></data>
+  <data name="PdfStageLoadDrawing" xml:space="preserve"><value>de tekening werd geladen</value></data>
+  <data name="PdfStageLoadFonts" xml:space="preserve"><value>de lettertypen werden geladen</value></data>
+  <data name="PdfStagePrintDrawing" xml:space="preserve"><value>de tekening werd afgedrukt</value></data>
+  <data name="PdfStageValidateOutput" xml:space="preserve"><value>de pdf werd gecontroleerd</value></data>
   <data name="PdfTileHint" xml:space="preserve"><value>Bij 100% zijn 96 canvas-eenheden gelijk aan 1 inch. Pagina&apos;s lopen van links naar rechts en dan van boven naar beneden.</value></data>
   <data name="PickTheAmountOfAI_5c22ab2" xml:space="preserve"><value>Kies de hoeveelheid AI-kracht die je nodig hebt. Elk betaald plan houdt de kerntekeningen, synchronisatie, export, bibliotheek en samenwerkingsfuncties ontgrendeld.</value></data>
   <data name="Plan_fa8ed0b" xml:space="preserve"><value>Plan</value></data>
@@ -1605,7 +1622,6 @@ MCP diensten zijn nog niet beschikbaar op Windows.</value></data>
   <data name="TheTargetCanvasHasChanged_8c61064" xml:space="preserve"><value>Het doeldoek is gewijzigd. Sleep het bibliotheekitem opnieuw.</value></data>
   <data name="TheTargetDrawingHasNot_40c661a" xml:space="preserve"><value>Het laden van de doeltekening is niet voltooid.</value></data>
   <data name="TheViewerCouldNotStart_29db9e7" xml:space="preserve"><value>De Viewer kon niet worden gestart. Probeer het opnieuw te openen.</value></data>
-  <data name="TheWindowsClientIsTaking_b1e4a6e" xml:space="preserve"><value>De Windows client neemt vorm aan.</value></data>
   <data name="ThereAreNoFoldersAvailable_425a3cc" xml:space="preserve"><value>Er zijn geen mappen beschikbaar.</value></data>
   <data name="TheseDefaultsApplyToNew_0d299ed" xml:space="preserve"><value>Deze standaardwaarden zijn van toepassing op nieuwe canvases.</value></data>
   <data name="TheseItemsAndTheirHistory_c27d149" xml:space="preserve"><value>Deze items en hun geschiedenis kunnen niet worden hersteld.</value></data>
@@ -1620,7 +1636,6 @@ MCP diensten zijn nog niet beschikbaar op Windows.</value></data>
   <data name="ThisGoogleDriveFolderIs_a780fa5" xml:space="preserve"><value>Deze map Google Drive is al gekoppeld.</value></data>
   <data name="ThisGoogleDriveFolderIs_b5b345f" xml:space="preserve"><value>Deze map Google Drive is niet langer gekoppeld.</value></data>
   <data name="ThisInvitationLinkOrRoom_69110f8" xml:space="preserve"><value>Deze uitnodigingslink of ruimte-ID is niet geldig.</value></data>
-  <data name="ThisIsAnEarlyWindows_4643376" xml:space="preserve"><value>Dit is een vroege Windows build. Sommige macOS-functies worden nog steeds overgebracht en gepolijst voor Windows.</value></data>
   <data name="ThisPermanentlyDeletes_0d971a5" xml:space="preserve"><value>Dit verwijdert permanent:</value></data>
   <data name="ThisRemovesTheAccountIts_fff7861" xml:space="preserve"><value>Het ontkoppelen verwijdert dit account, de gekoppelde mappen en lokale caches van ExcalidrawZ. Bestanden die in de cloud zijn opgeslagen, worden niet verwijderd.</value></data>
   <data name="ThisRemovesTheConversationFrom_df4c297" xml:space="preserve"><value>Hiermee wordt het gesprek van dit apparaat verwijderd.</value></data>
@@ -1757,10 +1772,12 @@ Een native Windows-werkruimte voor Excalidraw.</value></data>
   <data name="WhatsNew" xml:space="preserve"><value>Wat is er nieuw</value></data>
   <data name="WhatsNewDescription" xml:space="preserve"><value>De nieuwste ExcalidrawZ functies.</value></data>
   <data name="WhatsNewMenu" xml:space="preserve"><value>Wat is er nieuw</value></data>
+  <data name="WhatsNewUnofficialAppStatement" xml:space="preserve"><value>ExcalidrawZ wordt onderhouden door Chocoford. Gebruik voor hulp met deze app de GitHub- of Discord-links hieronder om verwarring met het Excalidraw-project te voorkomen.</value></data>
+  <data name="WhatsNewUnofficialAppTitle" xml:space="preserve"><value>Onofficiële Excalidraw-client</value></data>
+  <data name="WhatsNewUnofficialNotice.Message" xml:space="preserve"><value>ExcalidrawZ wordt onderhouden door Chocoford. Gebruik voor hulp met deze app de GitHub- of Discord-links hieronder om verwarring met het Excalidraw-project te voorkomen.</value></data>
+  <data name="WhatsNewUnofficialNotice.Title" xml:space="preserve"><value>Onofficiële Excalidraw-client</value></data>
   <data name="WhatsNewView_1.Text" xml:space="preserve"><value>Wat is nieuw in ExcalidrawZ</value></data>
   <data name="WhatsNewView_10.Text" xml:space="preserve"><value>Maak privéruimtes voor samenwerking of sluit u eraan aan en ga naar het gedeelde canvas zonder de app te verlaten.</value></data>
-  <data name="WhatsNewView_11.Text" xml:space="preserve"><value>Dit is een vroege Windows build. Sommige macOS-functies worden nog steeds overgebracht en gepolijst voor Windows.</value></data>
-  <data name="WhatsNewView_2.Text" xml:space="preserve"><value>De Windows client neemt vorm aan.</value></data>
   <data name="WhatsNewView_3.Text" xml:space="preserve"><value>Een inheemse Windows thuis</value></data>
   <data name="WhatsNewView_4.Text" xml:space="preserve"><value>Blader door recente tekeningen, organiseer groepen en beheer gekoppelde opslag in een Windows 11-interface.</value></data>
   <data name="WhatsNewView_5.Text" xml:space="preserve"><value>Lokale-eerste canvas</value></data>

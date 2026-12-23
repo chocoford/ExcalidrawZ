@@ -7,6 +7,54 @@ namespace ExcalidrawZ.App;
 
 public sealed partial class MainWindow
 {
+    private sealed record FileHomeLocation(string Title, string? FolderPath = null)
+    {
+        public override string ToString() => Title;
+    }
+
+    private void UpdateFileHomeBreadcrumb()
+    {
+        List<FileHomeLocation> locations = [];
+        if (isTemporaryFileHome)
+        {
+            locations.Add(new(AppText.Get("Temporary_a29c13b")));
+        }
+        else
+        {
+            string folder = Path.TrimEndingDirectorySeparator(activeGroupPath);
+            if (libraryWorkspace.IsInLibrary(folder))
+            {
+                AddAncestors(folder, libraryRootPath);
+                if (locations.Count == 0) locations.Add(new(AppText.Get("MyFiles"), libraryRootPath));
+            }
+            else if (FindLinkedFolderRoot(folder) is { } root)
+            {
+                locations.Add(new(root.DisplayName, root.Path));
+                AddAncestors(folder, root.Path);
+            }
+        }
+
+        if (FileHomeBreadcrumb.ItemsSource is not FileHomeLocation[] current || !current.SequenceEqual(locations))
+            FileHomeBreadcrumb.ItemsSource = locations.ToArray();
+
+        void AddAncestors(string folder, string root)
+        {
+            Stack<FileHomeLocation> ancestors = new();
+            for (string? path = folder; path is not null && !path.Equals(root, StringComparison.OrdinalIgnoreCase);
+                 path = Path.GetDirectoryName(path))
+                ancestors.Push(new(GetGroupDisplayName(path), path));
+            locations.AddRange(ancestors);
+        }
+    }
+
+    private async void FileHomeBreadcrumb_ItemClicked(BreadcrumbBar sender, BreadcrumbBarItemClickedEventArgs args)
+    {
+        if (currentPage != MainPage.FileHome || sender.ItemsSource is not FileHomeLocation[] locations ||
+            args.Index >= locations.Length - 1 || args.Item is not FileHomeLocation { FolderPath: { } path }) return;
+
+        await OpenFileHomeFolderAsync(path);
+    }
+
     private void UpdateFileHomeFolders(string path)
     {
         var folders = linkedFolderEntries.TryGetValue(path, out var entries)
@@ -35,8 +83,13 @@ public sealed partial class MainWindow
     private async void FileHomeFolder_Click(object sender, RoutedEventArgs args)
     {
         if (sender is not FrameworkElement { DataContext: HomeFolderItem folder }) return;
-        if (libraryWorkspace.IsInLibrary(folder.Path)) OpenGroup(folder.Path);
-        else await OpenLinkedFolderAsync(folder.Path);
+        await OpenFileHomeFolderAsync(folder.Path);
+    }
+
+    private async Task OpenFileHomeFolderAsync(string path)
+    {
+        if (libraryWorkspace.IsInLibrary(path)) OpenGroup(path);
+        else await OpenLinkedFolderAsync(path);
     }
 
     private void FileHomeFolder_ContextRequested(UIElement sender, ContextRequestedEventArgs args)

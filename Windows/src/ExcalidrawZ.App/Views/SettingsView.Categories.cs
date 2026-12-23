@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -55,8 +56,10 @@ public sealed partial class SettingsView
         SettingsContent.Children.Add(identity);
         var version = Section("");
         Assembly assembly = typeof(SettingsView).Assembly;
-        string release = assembly.GetName().Version?.ToString(3) ?? "Unknown";
-        string build = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? release;
+        string release = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
+            ?? assembly.GetName().Version?.ToString(3) ?? AppText.Get("Unavailable_ca18449");
+        string build = Version.TryParse(assembly.GetCustomAttribute<AssemblyFileVersionAttribute>()?.Version, out var fileVersion)
+            && fileVersion.Revision >= 0 ? fileVersion.Revision.ToString(CultureInfo.InvariantCulture) : AppText.Get("Unavailable_ca18449");
         Row(version, AppText.Get("Version_dd16790"), "", Text(release, "SettingsCardValueStyle"));
         Row(version, AppText.Get("Build_bdd254b"), "", Text(build, "SettingsCardValueStyle"));
         version.Children.Add(PolicyLinks());

@@ -18,11 +18,12 @@ public sealed class DocumentCoverCache<TImage> where TImage : class
         Revision++; Theme = null; Image = null;
     }
 
-    public bool TryUpdate(TImage image, string theme, long revision)
+    public bool TryUpdate(TImage image, string theme, long revision, bool supersedePendingRenders = false)
     {
         ArgumentNullException.ThrowIfNull(image);
         ArgumentException.ThrowIfNullOrWhiteSpace(theme);
         if (revision != Revision) return false;
+        if (supersedePendingRenders) Revision++;
 
         Image = image;
         Theme = theme;

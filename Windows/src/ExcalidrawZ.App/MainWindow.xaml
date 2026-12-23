@@ -320,6 +320,7 @@
       OpenPaneLength="286"
       PaneClosed="ShellNavigationView_PaneClosed"
       PaneClosing="ShellNavigationView_PaneClosing"
+      PaneOpened="ShellNavigationView_PaneOpened"
       PaneDisplayMode="Left">
 
       <controls:NavigationView.PaneHeader>
@@ -524,7 +525,7 @@
       </controls:NavigationView.MenuItems>
 
       <controls:NavigationView.PaneFooter>
-        <Grid x:Name="SidebarPaneFooter" Style="{StaticResource SidebarPaneFooterStyle}" ColumnDefinitions="*,Auto"
+        <Grid x:Name="SidebarPaneFooter" Style="{StaticResource SidebarPaneFooterStyle}" ColumnDefinitions="Auto,*,Auto"
           Loaded="SidebarPaneFooter_Loaded" SizeChanged="SidebarPaneFooter_SizeChanged">
           <Button x:Uid="MainWindow_9"
             HorizontalAlignment="Left"
@@ -532,21 +533,37 @@
             Style="{StaticResource SubtleButtonStyle}">
             <FontIcon FontSize="16" Glyph="&#xE8CB;" />
           </Button>
+          <Button x:Name="SidebarUpdateButton"
+            Grid.Column="1"
+            Width="32" Height="32" MinWidth="0" Margin="0,0,6,0" Padding="0"
+            HorizontalAlignment="Right" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+            Visibility="Collapsed"
+            Click="SidebarUpdateButton_Click" Style="{StaticResource SubtleButtonStyle}">
+            <ToolTipService.ToolTip>
+              <ToolTip x:Name="SidebarUpdateToolTip" />
+            </ToolTipService.ToolTip>
+            <Grid Width="20" Height="20" IsHitTestVisible="False">
+              <Ellipse x:Name="SidebarUpdateOutline" Width="16" Height="16"
+                HorizontalAlignment="Center" VerticalAlignment="Center"
+                Stroke="{ThemeResource AccentTextFillColorPrimaryBrush}" StrokeThickness="1.4" />
+              <ProgressRing x:Name="SidebarUpdateActivity" Width="20" Height="20" IsActive="False" IsIndeterminate="False"
+                Minimum="0" Maximum="100" Visibility="Collapsed"
+                Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+              <Path Width="16" Height="16"
+                HorizontalAlignment="Center" VerticalAlignment="Center"
+                Data="M8,4.5 L8,11.3 M5.4,8.7 L8,11.3 L10.6,8.7"
+                Stroke="{ThemeResource AccentTextFillColorPrimaryBrush}" StrokeThickness="1.4"
+                StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+            </Grid>
+          </Button>
           <ToggleButton
             x:Name="SettingsButton"
-            Grid.Column="1"
+            Grid.Column="2"
             HorizontalAlignment="Right"
             x:Uid="SidebarSettings"
             Click="SettingsButton_Click"
             Style="{StaticResource SidebarSettingsButtonStyle}">
-            <Grid>
-              <FontIcon FontSize="16" Glyph="&#xE713;" />
-              <Ellipse x:Name="SettingsUpdateBadge"
-                Width="7" Height="7" Margin="0,-3,-3,0"
-                HorizontalAlignment="Right" VerticalAlignment="Top"
-                Fill="{ThemeResource AccentFillColorDefaultBrush}"
-                IsHitTestVisible="False" Visibility="Collapsed" />
-            </Grid>
+            <FontIcon FontSize="16" Glyph="&#xE713;" />
           </ToggleButton>
         </Grid>
       </controls:NavigationView.PaneFooter>
@@ -767,10 +784,18 @@
           Visibility="Collapsed">
           <StackPanel Padding="48,42,48,56" Spacing="24">
             <Grid ColumnDefinitions="*,Auto,Auto">
-              <TextBlock x:Uid="MainWindow_FileHomeTitleText"
-                x:Name="FileHomeTitleText"
-                Style="{StaticResource TitleTextBlockStyle}"
-                TextTrimming="CharacterEllipsis" />
+              <BreadcrumbBar x:Name="FileHomeBreadcrumb"
+                VerticalAlignment="Center"
+                ItemClicked="FileHomeBreadcrumb_ItemClicked">
+                <BreadcrumbBar.Resources>
+                  <StaticResource x:Key="BreadcrumbBarNormalForegroundBrush" ResourceKey="TextFillColorSecondaryBrush" />
+                </BreadcrumbBar.Resources>
+                <BreadcrumbBar.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock FontSize="24" FontWeight="SemiBold" Text="{Binding}" TextTrimming="CharacterEllipsis" />
+                  </DataTemplate>
+                </BreadcrumbBar.ItemTemplate>
+              </BreadcrumbBar>
               <Button x:Uid="MainWindow_FileHomeCloudRetryButton" x:Name="FileHomeCloudRetryButton"
                 Grid.Column="1" Margin="0,0,8,0" Visibility="Collapsed"
                 Click="RetryCloudFolder_Click" Style="{StaticResource SubtleButtonStyle}">
@@ -1365,7 +1390,10 @@
                       x:Name="CanvasAiChatTabButton"
                       Click="TrailingSidebarTabButton_Click"
                       Tag="aiChat">
-                      <AppBarToggleButton.Icon><FontIcon FontSize="16" Glyph="&#xE945;" /></AppBarToggleButton.Icon>
+                      <AppBarToggleButton.Icon>
+                        <PathIcon Width="16" Height="16"
+                          Data="M6,3 L7.6,6.9 L11.5,8.5 L7.6,10.1 L6,14 L4.4,10.1 L0.5,8.5 L4.4,6.9 Z M13,2 L13.6,3.7 L15.3,4.3 L13.6,4.9 L13,6.6 L12.4,4.9 L10.7,4.3 L12.4,3.7 Z" />
+                      </AppBarToggleButton.Icon>
                     </AppBarToggleButton>
                   </Border>
                 </StackPanel>
@@ -1811,6 +1839,15 @@
                 </Grid>
               </Border>
         </Grid>
+        <Canvas x:Name="FileReturnLayer" Canvas.ZIndex="20" IsHitTestVisible="False" Visibility="Collapsed">
+          <Border x:Name="FileReturnSurface" Background="{ThemeResource SolidBackgroundFillColorBaseBrush}">
+            <Grid>
+              <Image x:Name="FileReturnPreview" Stretch="UniformToFill" />
+              <FontIcon x:Name="FileReturnLockIcon" Glyph="&#xE72E;" Visibility="Collapsed"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </Grid>
+          </Border>
+        </Canvas>
       </Grid>
     </controls:NavigationView>
 

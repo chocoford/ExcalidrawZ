@@ -10,7 +10,6 @@ public sealed partial class SettingsView
     private DesktopUpdateService? desktopUpdates;
     private Func<Task>? checkForUpdate;
     private Func<Task>? restartToUpdate;
-    private InfoBar? updateNotice;
     private TextBlock? updateStatus;
     private Button? updateAction;
 
@@ -20,21 +19,6 @@ public sealed partial class SettingsView
         checkForUpdate = check;
         restartToUpdate = restart;
         updates.Changed += DesktopUpdates_Changed;
-    }
-
-    private void BuildUpdateNotice()
-    {
-        if (desktopUpdates is null) return;
-        Button restart = new() { Content = AppText.Get("DesktopRestartToUpdate") };
-        restart.Click += async (_, _) => await restartToUpdate!();
-        updateNotice = new InfoBar
-        {
-            Title = AppText.Get("DesktopUpdateAvailable"),
-            IsClosable = false,
-            ActionButton = restart,
-        };
-        SettingsContent.Children.Add(updateNotice);
-        DesktopUpdates_Changed(this, EventArgs.Empty);
     }
 
     private void BuildUpdateSettings()
@@ -61,40 +45,28 @@ public sealed partial class SettingsView
         updateAction = new Button();
         updateAction.Click += async (_, _) =>
         {
-            if (desktopUpdates.State == DesktopUpdateState.Ready) await restartToUpdate!();
+            if (desktopUpdates.CanRequestUpdate) await restartToUpdate!();
             else await checkForUpdate!();
         };
-        Row(section, check, "", updateAction);
         updateStatus = Text("");
         AutomationProperties.SetLiveSetting(updateStatus, AutomationLiveSetting.Polite);
-        section.Children.Add(updateStatus);
+        Row(section, check, "", updateAction, detailAccessory: updateStatus);
         DesktopUpdates_Changed(this, EventArgs.Empty);
     }
 
     private void DesktopUpdates_Changed(object? sender, EventArgs args)
     {
-        if (isDisposed || desktopUpdates is null) return;
-        string readyMessage = desktopUpdates.ReadyVersion is { } version
-            ? AppText.Format("DesktopUpdateReadyVersion", version)
-            : "";
-        if (updateNotice is not null)
+        if (isDisposed || desktopUpdates is null || updateAction is null || updateStatus is null) return;
+        string action = AppText.Get(desktopUpdates.AvailableVersion is null ? "CheckForUpdates_f26f327" : desktopUpdates.State switch
         {
-            updateNotice.Message = readyMessage;
-            updateNotice.IsOpen = desktopUpdates.State == DesktopUpdateState.Ready;
-        }
-        if (updateAction is null || updateStatus is null) return;
-        updateAction.Content = AppText.Get(desktopUpdates.State == DesktopUpdateState.Ready
-            ? "DesktopRestartToUpdate" : "CheckForUpdates_f26f327");
-        updateAction.IsEnabled = !desktopUpdates.IsBusy;
-        updateStatus.Text = desktopUpdates.State switch
-        {
-            DesktopUpdateState.Checking => AppText.Get("DesktopUpdateChecking"),
-            DesktopUpdateState.Downloading => AppText.Get("DesktopUpdateDownloading"),
-            DesktopUpdateState.Current => AppText.Get("DesktopUpdateCurrent"),
-            DesktopUpdateState.Ready => readyMessage,
-            DesktopUpdateState.Failed => AppText.Get("DesktopUpdateFailed"),
-            _ => "",
-        };
+            DesktopUpdateState.VerificationFailed => "Details_45989de",
+            DesktopUpdateState.Failed => "TryAgain_d8b8392",
+            _ => "DesktopRestartToUpdate",
+        });
+        updateAction.Content = action;
+        AutomationProperties.SetName(updateAction, action);
+        updateAction.IsEnabled = desktopUpdates.CanRequestUpdate || !desktopUpdates.IsBusy;
+        updateStatus.Text = desktopUpdates.StatusText;
         updateStatus.Visibility = updateStatus.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 }

@@ -70,6 +70,7 @@
   <data name="AddedToCanvas_ac4a3a0" xml:space="preserve"><value>कैनवास में {0} जोड़ा</value></data>
   <data name="AdjustElementsPositionShapesOr_869b865" xml:space="preserve"><value>तत्वों को समायोजित करें, आकारों को स्थिति दें, या मौजूदा चित्रों को पुनः शैली दें।</value></data>
   <data name="Advanced_9f088db" xml:space="preserve"><value>उन्नत</value></data>
+  <data name="AiBasicByok" xml:space="preserve"><value>बुनियादी BYOK</value></data>
   <data name="AiChat" xml:space="preserve"><value>AI चैट</value></data>
   <data name="AiChatDescription" xml:space="preserve"><value>AI से अपने वर्तमान कैनवस को पढ़ने, समझाने और संपादित करने के लिए कहें।</value></data>
   <data name="AiCompactContext" xml:space="preserve"><value>संक्षिप्त संदर्भ</value></data>
@@ -81,6 +82,8 @@
   <data name="AiSearchBilling" xml:space="preserve"><value>यह सेटिंग इस कनेक्शन के लिए सहेजी गई है। आपके प्रदाता खोज के लिए अतिरिक्त शुल्क ले सकता है। बंद करने से इस अनुरोध विकल्प को छोड़ दिया जाता है; यह किसी मॉडल या सेवा में अंतर्निहित खोज को बाधित नहीं कर सकता।</value></data>
   <data name="AiSearchCompatibility" xml:space="preserve"><value>वेब खोज प्रारूप</value></data>
   <data name="AiSwitchRouteConsent" xml:space="preserve"><value>प्रॉम्प्ट, प्रासंगिक कैनवस सामग्री, अटैचमेंट और टूल परिणाम ExcalidrawZ के माध्यम से आपके प्रोवाइडर तक पहुँचते हैं। राउटर या कस्टम गेटवे इन्हें अन्य मॉडल प्रदाताओं तक अग्रेषित कर सकते हैं। BYOK इस डिवाइस पर एआई प्रोसेसिंग नहीं रखता है।</value></data>
+  <data name="AiUsageFileId" xml:space="preserve"><value>फ़ाइल {0}</value></data>
+  <data name="AiUsageUnknownFile" xml:space="preserve"><value>अज्ञात फ़ाइल</value></data>
   <data name="AllItemsInRecentlyDeleted_bf6c0a5" xml:space="preserve"><value>हाल ही में हटाए गए सभी आइटम उनका इतिहास समेत स्थायी रूप से मिटा दिए जाएँगे।</value></data>
   <data name="AllSavedLibrariesWillBe_4e7082a" xml:space="preserve"><value>सभी सहेजे गए लाइब्रेरी हटा दिए जाएँगे. यह पहले जैसा नहीं किया जा सकता.</value></data>
   <data name="AllSlides_7759419" xml:space="preserve"><value>सभी स्लाइड</value></data>
@@ -366,6 +369,8 @@
   <data name="CodexUSERPROFILECodexConfigToml_8f39e33" xml:space="preserve"><value>Codex: %USERPROFILE%\.codex\config.toml</value></data>
   <data name="Collaboration" xml:space="preserve"><value>सहयोग</value></data>
   <data name="CollaborationNavigation.Content" xml:space="preserve"><value>सहयोग</value></data>
+  <data name="CollaborationRoomJoined" xml:space="preserve"><value>शामिल हुए</value></data>
+  <data name="CollaborationRoomOwner" xml:space="preserve"><value>स्वामी</value></data>
   <data name="ComingSoonYourFilesAre_b8a1a74" xml:space="preserve"><value>जल्द ही. आपकी फ़ाइलें इस उपकरण पर भंडारित हैं.</value></data>
   <data name="ComingSoon_4f7d640" xml:space="preserve"><value>जल्द आ रहा है</value></data>
   <data name="CompareStarterProAndMax_ffc802e" xml:space="preserve"><value>स्टार्टर, प्रो और मैक्स योजनाओं की तुलना करें।</value></data>
@@ -480,7 +485,6 @@
   <data name="Dashed_2fe14ad" xml:space="preserve"><value>डैश</value></data>
   <data name="DefaultDrawingSettings_13826f2" xml:space="preserve"><value>ड्रॉइंग सेटिंग्स</value></data>
   <data name="DefaultModel_3840d9d" xml:space="preserve"><value>डिफ़ॉल्ट मॉडल</value></data>
-  <data name="Default_37a8eec" xml:space="preserve"><value>डिफ़ॉल्ट</value></data>
   <data name="DeleteBackup_74d9a7c" xml:space="preserve"><value>बैकअप मिटाएँ…</value></data>
   <data name="DeleteCheckpoint_39ccf27" xml:space="preserve"><value>चेकपोइंट मिटाएँ</value></data>
   <data name="DeleteCloudDrawingExplanation" xml:space="preserve"><value>{0} Windows रीसाइक्लिंग बिन में स्थानांतरित हो जाएगा। इसका विनाश बादल भंडारण में सिंक्रोनाइज होगा।</value></data>
@@ -509,6 +513,8 @@
   <data name="DesktopUpdateDownloading" xml:space="preserve"><value>अपडेट डाउनलोड हो रहा है…</value></data>
   <data name="DesktopUpdateFailed" xml:space="preserve"><value>अपडेट की जाँच या डाउनलोड नहीं हो सका। फिर से कोशिश करें।</value></data>
   <data name="DesktopUpdateReadyVersion" xml:space="preserve"><value>संस्करण {0} इंस्टॉल करने के लिए तैयार है।</value></data>
+  <data name="DesktopUpdateVerificationFailed" xml:space="preserve"><value>अपडेट का सत्यापन विफल रहा</value></data>
+  <data name="DesktopUpdateVerificationFailedMessage" xml:space="preserve"><value>संस्करण {0} के लिए डाउनलोड किया गया पैकेज सत्यापन में विफल रहा। ExcalidrawZ सहायता टीम को समस्या की जानकारी देते समय यह संस्करण संख्या शामिल करें।</value></data>
   <data name="Details_45989de" xml:space="preserve"><value>विवरण</value></data>
   <data name="Developer_3fb7b39" xml:space="preserve"><value>विकासकर्ता</value></data>
   <data name="Device_6ba0bde" xml:space="preserve"><value>उपकरण</value></data>
@@ -554,7 +560,9 @@
   <data name="DrawingFileBrowserView_TitleLabel.Text" xml:space="preserve"><value>एक फ़ाइल से बनाएँ</value></data>
   <data name="DrawingFileBrowserView_UpButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>पैरेंट फ़ोल्डर</value></data>
   <data name="DrawingFileBrowserView_UpButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>पैरेंट फ़ोल्डर</value></data>
+  <data name="DrawingLockedStatus" xml:space="preserve"><value>लॉक है</value></data>
   <data name="DrawingLocked_8121cbb" xml:space="preserve"><value>ड्राइंग तालाबंद</value></data>
+  <data name="DrawingModified" xml:space="preserve"><value>संशोधन: {0:g}</value></data>
   <data name="DrawingPreferences_045664e" xml:space="preserve"><value>चित्रण प्राथमिकताएँ</value></data>
   <data name="DrawingRestoredItsRestoreCheckpoint_36e7321" xml:space="preserve"><value>ड्रॉइंग पुनर्स्थापित की गई, लेकिन उसका पुनर्स्थापन चेकपॉइंट सहेजा नहीं जा सका: {0}</value></data>
   <data name="DrawingSavedButItsCheckpoint_90b290e" xml:space="preserve"><value>चित्र सहेजा गया, लेकिन इसका चेकपोइंट सहेजा नहीं जा सका: {0}</value></data>
@@ -675,9 +683,14 @@
   <data name="FileDeletedHistoryCouldNot_709b175" xml:space="preserve"><value>फ़ाइल मिटाया गया; इतिहास मिटाया नहीं जा सका</value></data>
   <data name="FileDeletedPresentationSettingsCould_0b5ff79" xml:space="preserve"><value>फ़ाइल मिटाया गया; प्रस्तुतिकरण विन्यास हटा नहीं सका</value></data>
   <data name="FileHistory" xml:space="preserve"><value>File History</value></data>
+  <data name="FileHistoryAiCheckpoint" xml:space="preserve"><value>AI चेकपॉइंट</value></data>
+  <data name="FileHistoryCheckpointDetails" xml:space="preserve"><value>एलिमेंट: {0} · {1}</value></data>
   <data name="FileHistoryDescription" xml:space="preserve"><value>1. पुराने संस्करणों को पुनर्स्थापित करें।</value></data>
   <data name="FileHistoryKeepsSnapshotsTied_1369ad1" xml:space="preserve"><value>फ़ाइल इतिहास आपकी रेखाचित्र पर काम करने के लिए स्नेपशॉट को लिंक करता है.</value></data>
+  <data name="FileHistoryMcpCheckpoint" xml:space="preserve"><value>MCP चेकपॉइंट</value></data>
   <data name="FileHistoryPanel_EmptyText.Text" xml:space="preserve"><value>अभी तक कोई चेकपॉइंट नहीं</value></data>
+  <data name="FileHistoryRegularCheckpoint" xml:space="preserve"><value>सामान्य चेकपॉइंट</value></data>
+  <data name="FileHistoryRestoreCheckpoint" xml:space="preserve"><value>पुनर्स्थापना चेकपॉइंट</value></data>
   <data name="FileHomeChooseFiles.Text" xml:space="preserve"><value>फ़ाइलें चुनें...</value></data>
   <data name="FileHomeChooseFolder.Text" xml:space="preserve"><value>फ़ोल्डर चुनें...</value></data>
   <data name="FileHomeFolderLabel" xml:space="preserve"><value>फ़ोल्डर</value></data>
@@ -891,6 +904,7 @@
   <data name="LoadingLockedContent_dc2faa6" xml:space="preserve"><value>लॉक की गई सामग्री लोड हो रही है...</value></data>
   <data name="LoadingPDF_4235e95" xml:space="preserve"><value>लोड हो रहा है...</value></data>
   <data name="Loading_ba3bbbe" xml:space="preserve"><value>लोड हो रहा है…</value></data>
+  <data name="LocalDrawing" xml:space="preserve"><value>स्थानीय चित्र</value></data>
   <data name="LocalFirstCanvas_d355b6d" xml:space="preserve"><value>स्थानीय- प्रथम कैनवास</value></data>
   <data name="LocalFolders_fb5025d" xml:space="preserve"><value>स्थानीय फ़ोल्डर</value></data>
   <data name="LocalHTTPEndpointForCompatible_bb5ffa7" xml:space="preserve"><value>ExcalidrawZ के स्थानीय HTTP सर्वर का उपयोग करके संगत MCP क्लाइंट को कनेक्ट करें।</value></data>
@@ -999,7 +1013,6 @@ MCP सेवाएं Windows पर अभी उपलब्ध नहीं 
   <data name="MainWindow_FileHomeGoogleDriveAccess.Message" xml:space="preserve"><value>Google Drive केवल उन फ़ाइलों को दिखाता है जिनकी पहुँच आप प्रदान कर चुके हैं।</value></data>
   <data name="MainWindow_FileHomeMoreButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>और विकल्प</value></data>
   <data name="MainWindow_FileHomeMoreButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>और विकल्प</value></data>
-  <data name="MainWindow_FileHomeTitleText.Text" xml:space="preserve"><value>डिफ़ॉल्ट</value></data>
   <data name="MainWindow_FileOpenLockIcon.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>यह फ़ाइल लॉक्ड है।</value></data>
   <data name="MainWindow_JoinRoomButton.Content" xml:space="preserve"><value>एक कमरे में शामिल हों</value></data>
   <data name="MainWindow_LibraryOptionsHeaderButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>विकल्प...</value></data>
@@ -1256,6 +1269,10 @@ MCP सेवाएं Windows पर अभी उपलब्ध नहीं 
   <data name="PdfPreviewView_ZoomOutButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>छोटा करें</value></data>
   <data name="PdfPreviewView_ZoomOutButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>छोटा करें</value></data>
   <data name="PdfScalePercent" xml:space="preserve"><value>PDF स्केल प्रतिशत</value></data>
+  <data name="PdfStageLoadDrawing" xml:space="preserve"><value>चित्र लोड हो रहा था</value></data>
+  <data name="PdfStageLoadFonts" xml:space="preserve"><value>फ़ॉन्ट लोड हो रहे थे</value></data>
+  <data name="PdfStagePrintDrawing" xml:space="preserve"><value>चित्र प्रिंट हो रहा था</value></data>
+  <data name="PdfStageValidateOutput" xml:space="preserve"><value>PDF की जाँच हो रही थी</value></data>
   <data name="PdfTileHint" xml:space="preserve"><value>100% पर, 96 कैनवास इकाइयाँ 1 इंच के बराबर होती हैं। दाहिने से बाएँ, ऊपर से नीचे तक।</value></data>
   <data name="PickTheAmountOfAI_5c22ab2" xml:space="preserve"><value>आपको जितनी AI शक्ति की आवश्यकता है, उसे चुनें। हर भुगतानित योजना मूल खींचने, समन्वय, निर्यात, पुस्तकालय, और सहयोग सुविधाओं को अनलॉक रखती है।</value></data>
   <data name="Plan_fa8ed0b" xml:space="preserve"><value>प्लान</value></data>
@@ -1605,7 +1622,6 @@ MCP सेवाएं Windows पर अभी उपलब्ध नहीं 
   <data name="TheTargetCanvasHasChanged_8c61064" xml:space="preserve"><value>लक्ष्य कैनवास बदल गया है. लाइब्रेरी वस्तु को फिर से खींच लें.</value></data>
   <data name="TheTargetDrawingHasNot_40c661a" xml:space="preserve"><value>लक्ष्य चित्र लोड करना पूरा नहीं हुआ.</value></data>
   <data name="TheViewerCouldNotStart_29db9e7" xml:space="preserve"><value>प्रदर्शक प्रारंभ नहीं कर सका. इसे फिर से खोलने की कोशिश करें.</value></data>
-  <data name="TheWindowsClientIsTaking_b1e4a6e" xml:space="preserve"><value>Windows ग्राहक आकार ले रहा है।</value></data>
   <data name="ThereAreNoFoldersAvailable_425a3cc" xml:space="preserve"><value>कोई फ़ोल्डर उपलब्ध नहीं है.</value></data>
   <data name="TheseDefaultsApplyToNew_0d299ed" xml:space="preserve"><value>ये डिफ़ॉल्ट नए कैनवासों पर लागू होते हैं.</value></data>
   <data name="TheseItemsAndTheirHistory_c27d149" xml:space="preserve"><value>इन वस्तुओं तथा उनके इतिहास को बहाल नहीं किया जा सकता.</value></data>
@@ -1620,7 +1636,6 @@ MCP सेवाएं Windows पर अभी उपलब्ध नहीं 
   <data name="ThisGoogleDriveFolderIs_a780fa5" xml:space="preserve"><value>यह Google Drive फ़ोल्डर पहले से ही लिंक किया गया है.</value></data>
   <data name="ThisGoogleDriveFolderIs_b5b345f" xml:space="preserve"><value>यह फ़ोल्डर Google Drive अब लिंक नहीं किया गया है।</value></data>
   <data name="ThisInvitationLinkOrRoom_69110f8" xml:space="preserve"><value>यह निमंत्रण लिंक या कक्ष आईडी वैध नहीं है.</value></data>
-  <data name="ThisIsAnEarlyWindows_4643376" xml:space="preserve"><value>यह एक प्रारंभिक Windows निर्माण है. कुछ macOS सुविधाओं को अभी भी Windows के लिए लाया जा रहा है और पॉलिश किया जा रहा है.</value></data>
   <data name="ThisPermanentlyDeletes_0d971a5" xml:space="preserve"><value>यह स्थायी रूप से हटा देगा:</value></data>
   <data name="ThisRemovesTheAccountIts_fff7861" xml:space="preserve"><value>अलग करने से इस खाते, इसके लिंक किए गए फ़ोल्डर्स और स्थानीय कैश को ExcalidrawZ से हटा दिया जाएगा। क्लाउड में संग्रहीत फ़ाइलें मिटाई नहीं जाएंगी।</value></data>
   <data name="ThisRemovesTheConversationFrom_df4c297" xml:space="preserve"><value>यह इस उपकरण से वार्तालाप को हटाता है.</value></data>
@@ -1757,10 +1772,12 @@ Excalidraw के लिए एक मूल Windows कार्यक्षे
   <data name="WhatsNew" xml:space="preserve"><value>क्या नया है</value></data>
   <data name="WhatsNewDescription" xml:space="preserve"><value>नवीनतम ExcalidrawZ सुविधाएँ।</value></data>
   <data name="WhatsNewMenu" xml:space="preserve"><value>क्या नया है</value></data>
+  <data name="WhatsNewUnofficialAppStatement" xml:space="preserve"><value>ExcalidrawZ का रखरखाव Chocoford करते हैं। Excalidraw प्रोजेक्ट से भ्रम से बचने के लिए, इस ऐप की मदद के लिए नीचे दिए गए GitHub या Discord लिंक का उपयोग करें।</value></data>
+  <data name="WhatsNewUnofficialAppTitle" xml:space="preserve"><value>Excalidraw का अनौपचारिक क्लाइंट</value></data>
+  <data name="WhatsNewUnofficialNotice.Message" xml:space="preserve"><value>ExcalidrawZ का रखरखाव Chocoford करते हैं। Excalidraw प्रोजेक्ट से भ्रम से बचने के लिए, इस ऐप की मदद के लिए नीचे दिए गए GitHub या Discord लिंक का उपयोग करें।</value></data>
+  <data name="WhatsNewUnofficialNotice.Title" xml:space="preserve"><value>Excalidraw का अनौपचारिक क्लाइंट</value></data>
   <data name="WhatsNewView_1.Text" xml:space="preserve"><value>ExcalidrawZ में नया क्या है</value></data>
   <data name="WhatsNewView_10.Text" xml:space="preserve"><value>निजी सहयोग कक्षों को बनाएँ या उनमें शामिल हों और अनुप्रयोग को छोड़े बिना साझा कैनवास में चले जाएँ।</value></data>
-  <data name="WhatsNewView_11.Text" xml:space="preserve"><value>यह एक प्रारंभिक Windows निर्माण है. कुछ macOS सुविधाओं को अभी भी Windows के लिए लाया जा रहा है और पॉलिश किया जा रहा है.</value></data>
-  <data name="WhatsNewView_2.Text" xml:space="preserve"><value>Windows ग्राहक आकार ले रहा है।</value></data>
   <data name="WhatsNewView_3.Text" xml:space="preserve"><value>एक मूल Windows घर</value></data>
   <data name="WhatsNewView_4.Text" xml:space="preserve"><value>हाल के चित्रों को ब्राउज़ करें, समूहों को संगठित करें और Windows 11 इंटरफेस में लिंक्ड भंडारण का प्रबंधन करें.</value></data>
   <data name="WhatsNewView_5.Text" xml:space="preserve"><value>स्थानीय- प्रथम कैनवास</value></data>

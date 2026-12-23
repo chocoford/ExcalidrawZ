@@ -94,17 +94,22 @@ public sealed partial class MainWindow
         TemporaryFilesHeader.ContextFlyout = CreateTemporaryGroupMenu();
     }
 
-    private void ShowTemporaryFileHome(PageTransitionDirection direction = PageTransitionDirection.Automatic)
+    private void ShowTemporaryFileHome()
+    {
+        PrepareTemporaryFileHome();
+        ShowPage(MainPage.FileHome);
+    }
+
+    private void PrepareTemporaryFileHome()
     {
         if (!isTemporaryFileHome) FileHomeDocumentsGrid.SelectedItems.Clear();
         isTemporaryFileHome = true;
         UpdateTemporaryFileHome();
-        ShowPage(MainPage.FileHome, direction);
     }
 
     private void UpdateTemporaryFileHome()
     {
-        FileHomeTitleText.Text = AppText.Get("Temporary_a29c13b");
+        UpdateFileHomeBreadcrumb();
         FileHomeCommandBar.Visibility = Visibility.Collapsed;
         TemporaryFileHomeCommandBar.Visibility = Visibility.Visible;
         FileHomeCloudRetryButton.Visibility = Visibility.Collapsed;
@@ -201,6 +206,7 @@ public sealed partial class MainWindow
             bool closesRetained = currentDocumentPath is { } retained && paths.Contains(retained, StringComparer.OrdinalIgnoreCase);
             if (closesRetained)
             {
+                if (!await PrepareCanvasExitAsync()) return;
                 do
                 {
                     if (!await FlushCurrentDocumentAsync() || !await FlushPresentationSettingsAsync() || isDisposed) return;

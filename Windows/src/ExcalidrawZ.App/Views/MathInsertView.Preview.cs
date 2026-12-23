@@ -16,7 +16,7 @@ public sealed partial class MathInsertView
 
     private async Task InitializeRendererAsync()
     {
-        rendererHost = new WebViewCanvasHost(RendererWebView);
+        rendererHost = new WebViewCanvasHost(RendererWebView, userDataFolder: AppProfile.WebViewDataPath);
         rendererHost.MessageReceived += Renderer_MessageReceived;
         rendererHost.MessageRejected += Renderer_MessageRejected;
         // Preview scene and storage never share the active drawing's loopback origin.

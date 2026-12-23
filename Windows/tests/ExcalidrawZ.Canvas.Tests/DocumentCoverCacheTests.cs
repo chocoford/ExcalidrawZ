@@ -51,6 +51,18 @@ public sealed class DocumentCoverCacheTests
     }
 
     [TestMethod]
+    public void LiveCoverSupersedesPendingDiskRenders()
+    {
+        DocumentCoverCache<object> cache = new();
+        long pendingDiskRevision = cache.Revision;
+        object currentViewport = new();
+        Assert.IsTrue(cache.TryUpdate(currentViewport, "dark", pendingDiskRevision, supersedePendingRenders: true));
+        Assert.IsFalse(cache.TryUpdate(new(), "dark", pendingDiskRevision));
+        Assert.AreSame(currentViewport, cache.Image);
+        Assert.AreEqual("dark", cache.Theme);
+    }
+
+    [TestMethod]
     public void SaveDuringDecodeCannotOverwriteTheNewestCover()
     {
         DocumentCoverCache<object> cache = new();

@@ -10,6 +10,7 @@ namespace ExcalidrawZ.App;
 
 public sealed partial class MainWindow
 {
+    private const int HistoryThumbnailMaxPixelSize = 256;
     private readonly FileHistoryStore fileHistoryStore = new(Path.Combine(AppProfile.DataRoot, "history"));
     private readonly FileHistoryWindow fileHistoryWindow = new();
     private readonly HashSet<Task> historyTasks = [];
@@ -19,7 +20,6 @@ public sealed partial class MainWindow
     private bool isGeneratingHistoryPreviews;
     private bool historyActionRunning;
     private bool fileHistoryCapturePending;
-    private bool historyPreviewsNeedReset;
     private Flyout? historyDetailFlyout;
 
     private bool IsHistoryVisible => isTrailingSidebarOpen && activeTrailingSidebarTab == TrailingSidebarTab.History;
@@ -53,22 +53,18 @@ public sealed partial class MainWindow
         historyPreviewCancellation.Dispose();
         historyPreviewCancellation = new();
         if (isDisposed) return;
-        CanvasHistoryPanel.SetCheckpoints([], currentDocumentPath is not null, resetPreviews: true);
+        CanvasHistoryPanel.SetCheckpoints([], currentDocumentPath is not null, GetEffectiveTheme());
         QueueFileHistoryRefresh();
     }
 
-    private void QueueFileHistoryRefresh(bool resetPreviews = false)
+    private void QueueFileHistoryRefresh()
     {
-        historyPreviewsNeedReset |= resetPreviews;
-        if (isDisposed || !IsHistoryVisible) return;
+        if (isDisposed || !IsHistoryVisible || historyPreviewCancellation.IsCancellationRequested) return;
         long generation = ++historyRefreshGeneration;
-        historyPreviewCancellation.Cancel();
-        historyPreviewCancellation.Dispose();
-        historyPreviewCancellation = new();
-        TrackHistoryTask(RefreshFileHistoryAsync(currentDocumentPath, generation, historyPreviewsNeedReset, historyPreviewCancellation.Token));
+        TrackHistoryTask(RefreshFileHistoryAsync(currentDocumentPath, generation, historyPreviewCancellation.Token));
     }
 
-    private async Task RefreshFileHistoryAsync(string? path, long generation, bool resetPreviews, CancellationToken token)
+    private async Task RefreshFileHistoryAsync(string? path, long generation, CancellationToken token)
     {
         bool newFile = !string.Equals(historyPanelPath, path, StringComparison.OrdinalIgnoreCase);
         if (newFile) CanvasHistoryPanel.SetLoading();
@@ -77,23 +73,23 @@ public sealed partial class MainWindow
             var checkpoints = path is null ? [] : await fileHistoryStore.LoadAsync(path, token);
             if (isDisposed || token.IsCancellationRequested || generation != historyRefreshGeneration) return;
             historyPanelPath = path;
-            CanvasHistoryPanel.SetCheckpoints(checkpoints, path is not null, resetPreviews || newFile);
-            historyPreviewsNeedReset = false;
+            CanvasHistoryPanel.SetCheckpoints(checkpoints, path is not null, GetEffectiveTheme());
             QueueHistoryPreviews();
         }
         catch (OperationCanceledException) { }
         catch (Exception exception)
         {
-            if (isDisposed || generation != historyRefreshGeneration) return;
+            if (isDisposed || token.IsCancellationRequested || generation != historyRefreshGeneration) return;
             historyPanelPath = path;
-            CanvasHistoryPanel.SetCheckpoints([], path is not null);
+            CanvasHistoryPanel.SetCheckpoints([], path is not null, GetEffectiveTheme());
             CanvasHistoryPanel.ShowError(AppText.Format("CouldNotLoadFileHistory_6801df6", exception.Message));
         }
     }
 
     private void QueueHistoryPreviews()
     {
-        if (isDisposed || isGeneratingHistoryPreviews || !IsHistoryVisible || canvasHost is null || !ViewModel.IsCanvasReady ||
+        if (isDisposed || isGeneratingHistoryPreviews || historyPreviewCancellation.IsCancellationRequested ||
+            !IsHistoryVisible || canvasHost is null || !ViewModel.IsCanvasReady ||
             historyPanelPath is null || !string.Equals(historyPanelPath, currentDocumentPath, StringComparison.OrdinalIgnoreCase)) return;
         TrackHistoryTask(GenerateHistoryPreviewsAsync(historyPanelPath, historyPreviewCancellation.Token));
     }
@@ -103,14 +99,16 @@ public sealed partial class MainWindow
         isGeneratingHistoryPreviews = true;
         try
         {
-            while (IsHistoryVisible && CanvasHistoryPanel.TakePreview() is { } item)
+            while (!token.IsCancellationRequested && IsHistoryVisible && CanvasHistoryPanel.TakePreview() is { } next)
             {
-                token.ThrowIfCancellationRequested();
+                var (item, theme) = next;
                 try
                 {
                     var document = await fileHistoryStore.ReadDocumentAsync(path, item.Checkpoint, token);
-                    var preview = await CreateCanvasDocumentPreviewAsync(document.Root, GetEffectiveTheme(), fitToElements: false, decodeWidth: 720, token);
-                    if (!isDisposed && !token.IsCancellationRequested) item.Preview = preview;
+                    var preview = await CreateCanvasDocumentPreviewAsync(document.Root, theme, fitToElements: false,
+                        decodeWidth: HistoryThumbnailMaxPixelSize, token, thumbnailViewport: true);
+                    if (!isDisposed && !token.IsCancellationRequested)
+                        CanvasHistoryPanel.SetPreview(item.Checkpoint.ContentId, theme, preview);
                 }
                 catch (OperationCanceledException) { throw; }
                 catch (Exception) { /* A failed thumbnail must not prevent opening the checkpoint's content. */ }
@@ -151,7 +149,7 @@ public sealed partial class MainWindow
         var target = documentSyncSession.CaptureSaveTarget(historyPanelPath);
         if (target is null) return;
         historyDetailFlyout?.Hide();
-        FileHistoryDetailView detail = new(item, Math.Clamp(RootGrid.ActualWidth - 64, 260, 400));
+        FileHistoryDetailView detail = new(item, Math.Clamp(RootGrid.ActualWidth - 64, 260, 400), RootGrid.ActualTheme);
         Flyout flyout = new() { Content = detail, Placement = FlyoutPlacementMode.Left };
         Style presenter = new(typeof(FlyoutPresenter));
         presenter.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(0)));
@@ -159,6 +157,7 @@ public sealed partial class MainWindow
         flyout.FlyoutPresenterStyle = presenter;
         historyDetailFlyout = flyout;
         CancellationTokenSource previewCancellation = new();
+        CancellationToken token = previewCancellation.Token;
         Task previewTask = Task.CompletedTask;
         flyout.Closed += async (_, _) =>
         {
@@ -170,25 +169,22 @@ public sealed partial class MainWindow
         detail.DeleteRequested += (_, _) => TrackHistoryTask(DeleteFileCheckpointAsync(target, item, detail, flyout));
         detail.RestoreRequested += (_, _) => TrackHistoryTask(RestoreFileCheckpointAsync(target, item, detail, flyout));
         flyout.ShowAt(CanvasHistoryPanel.ContainerFor(item) ?? CanvasHistoryPanel);
-        previewTask = LoadFileCheckpointDetailAsync(target.Path, item, detail, previewCancellation);
+        previewTask = LoadFileCheckpointDetailAsync(target.Path, item, detail, token);
         TrackHistoryTask(previewTask);
     }
 
-    private async Task LoadFileCheckpointDetailAsync(string path, FileHistoryItem item, FileHistoryDetailView detail, CancellationTokenSource cancellation)
+    private async Task LoadFileCheckpointDetailAsync(string path, FileHistoryItem item, FileHistoryDetailView detail, CancellationToken token)
     {
         try
         {
-            var document = await fileHistoryStore.ReadDocumentAsync(path, item.Checkpoint, cancellation.Token);
-            cancellation.Token.ThrowIfCancellationRequested();
+            var document = await fileHistoryStore.ReadDocumentAsync(path, item.Checkpoint, token);
+            token.ThrowIfCancellationRequested();
             if (isDisposed) return;
             detail.ContentReady();
-            if (item.Checkpoint.ElementCount == 0) { detail.PreviewFinished(); return; }
-            var preview = await CreateCanvasDocumentPreviewAsync(document.Root, GetEffectiveTheme(), true, 1200, cancellation.Token);
-            if (!isDisposed && !cancellation.IsCancellationRequested) detail.SetPreview(preview);
+            await detail.ShowPreviewAsync(document, token);
         }
         catch (OperationCanceledException) { }
-        catch (Exception exception) { if (!isDisposed && !cancellation.IsCancellationRequested) detail.ShowError(exception.Message); }
-        finally { if (!isDisposed) detail.PreviewFinished(); }
+        catch (Exception exception) { if (!isDisposed && !token.IsCancellationRequested) detail.ShowError(exception.Message); }
     }
 
     private async Task DeleteFileCheckpointAsync(DocumentSaveTarget target, FileHistoryItem item, FileHistoryDetailView detail, Flyout flyout)

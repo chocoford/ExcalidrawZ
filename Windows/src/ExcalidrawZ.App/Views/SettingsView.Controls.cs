@@ -28,14 +28,15 @@ public sealed partial class SettingsView
         return section;
     }
 
-    private static void Row(StackPanel section, string title, string description, FrameworkElement? control = null)
+    private static void Row(StackPanel section, string title, string description, FrameworkElement? control = null,
+        FrameworkElement? detailAccessory = null)
     {
         var group = section.Children.OfType<SettingsFormGroup>().FirstOrDefault();
         if (group is null)
         {
             group = new(); section.Children.Add(group);
         }
-        group.Add(SettingsFormLayout.Row(title, description, control));
+        group.Add(SettingsFormLayout.Row(title, description, control, detailAccessory: detailAccessory));
     }
 
     private static ComboBox Choice(

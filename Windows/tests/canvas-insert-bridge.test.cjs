@@ -1174,14 +1174,18 @@ test('Core syntax failures return to the dialog without a success or dirty event
 test('History previews preserve checkpoint content and never mutate or dirty the active drawing', async () => {
   const h = await harness();
   const document = { elements: [{ id: 'old-shape', type: 'rectangle', x: 0, y: 0, width: 50, height: 50 }],
-    appState: { viewBackgroundColor: '#abc123', scrollX: 100, zoom: { value: 2 } },
+    appState: { viewBackgroundColor: '#abc123', width: 1024, height: 640, scrollX: 100, scrollY: -25, zoom: { value: 2 } },
     files: { image: { dataURL: 'data:image/png;base64,eA==' } } };
   const original = JSON.stringify(document);
-  const row = h.send('document.requestPreview', { document, theme: 'dark', fitToElements: false });
+  const row = h.send('document.requestPreview', { document, theme: 'dark', fitToElements: false, maxViewportEdge: 256 });
   await h.settle();
   assert.equal(h.calls[0][0], 'viewportPreview');
   assert.equal(h.calls[0][1].files, document.files);
   assert.equal(h.calls[0][1].appState.scrollX, 100);
+  assert.equal(h.calls[0][1].appState.scrollY, -25);
+  assert.equal(h.calls[0][1].appState.width, 256);
+  assert.equal(h.calls[0][1].appState.height, 160);
+  assert.equal(h.calls[0][1].appState.zoom.value, 0.5);
   assert.equal(h.calls[0][1].appState.theme, 'dark');
   const detail = h.send('document.requestPreview', { document, theme: 'light', fitToElements: true });
   await h.settle();
@@ -1193,6 +1197,38 @@ test('History previews preserve checkpoint content and never mutate or dirty the
   assert.equal(h.posts[0].correlationId, row);
   assert.equal(h.posts[1].correlationId, detail);
   assert.ok(h.posts.every(message => message.event === 'document.preview'));
+});
+
+test('A live file cover preserves the current viewport and rejects results after the editor switches drawings', async () => {
+  let finishPreview;
+  const scene = { elements: [{ id: 'live-shape' }], files: {}, appState: { width: 1440, height: 800, scrollX: 44, scrollY: -12, zoom: { value: 1.5 } } };
+  const rendered = [];
+  const h = await harness({
+    _api: { getSceneElements: () => scene.elements, getAppState: () => scene.appState, getFiles: () => scene.files },
+    exportViewportToBlob: input => {
+      rendered.push(input);
+      return new Promise(resolve => finishPreview = resolve);
+    },
+  });
+  const request = { contextId: 'file-a', theme: 'dark', maxViewportEdge: 720 };
+  const current = h.send('document.requestPreview', request);
+  await h.settle();
+  assert.equal(rendered[0].elements, scene.elements);
+  assert.equal(rendered[0].appState.scrollX, 44);
+  assert.equal(rendered[0].appState.scrollY, -12);
+  assert.equal(rendered[0].appState.width, 720);
+  assert.equal(rendered[0].appState.zoom.value, .75);
+  finishPreview({ blobData: 'eA==' });
+  await h.settle();
+  assert.equal(h.posts.find(message => message.correlationId === current).payload.contextId, 'file-a');
+
+  const pending = h.send('document.requestPreview', request);
+  await h.settle();
+  h.send('document.open', { fileId: 'file-b', document: { elements: [] } });
+  await h.settle();
+  finishPreview({ blobData: 'eA==' });
+  await h.settle();
+  assert.equal(h.posts.find(message => message.correlationId === pending).event, 'bridge.error');
 });
 
 test('A file cover can finish refreshing while another drawing is opened without using or modifying its scene', async () => {

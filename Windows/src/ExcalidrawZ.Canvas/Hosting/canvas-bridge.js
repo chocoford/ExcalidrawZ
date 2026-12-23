@@ -1377,8 +1377,21 @@
         }
 
         case "document.requestPreview": {
-          const document = message.payload.document;
-          if (!document || typeof document !== "object" || Array.isArray(document)) {
+          const { contextId } = message.payload;
+          const assertPreviewContext = () => {
+            if (contextId != null && (contextId !== canvasContextId() || isApplyingDocument || isInsertingContent)) {
+              throw new Error("The drawing has changed or is still loading.");
+            }
+          };
+          assertPreviewContext();
+          const api = helper._api;
+          const document = contextId == null ? message.payload.document : {
+            elements: api?.getSceneElements?.(),
+            appState: api?.getAppState?.(),
+            files: api?.getFiles?.(),
+          };
+          if (!document || typeof document !== "object" || Array.isArray(document) ||
+              (contextId != null && !Array.isArray(document.elements))) {
             throw new Error("The document.requestPreview payload is invalid.");
           }
 
@@ -1386,6 +1399,21 @@
             ...(document.appState ?? {}),
             theme: message.payload.theme,
           };
+          const maxEdge = message.payload.maxViewportEdge;
+          if (message.payload.fitToElements !== true && Number.isSafeInteger(maxEdge) && maxEdge > 0) {
+            const liveState = helper._api?.getAppState?.() ?? {};
+            const width = Number(appState.width ?? liveState.width);
+            const height = Number(appState.height ?? liveState.height);
+            const scale = maxEdge / Math.max(width, height);
+            if (width > 0 && height > 0 && scale > 0 && scale < 1) {
+              // Scale viewport dimensions and zoom together to preserve the saved framing.
+              const zoom = appState.zoom ?? liveState.zoom;
+              const value = Number(zoom?.value);
+              appState.width = Math.max(1, Math.round(width * scale));
+              appState.height = Math.max(1, Math.round(height * scale));
+              appState.zoom = { ...zoom, value: (Number.isFinite(value) && value > 0 ? value : 1) * scale };
+            }
+          }
           const preview = message.payload.fitToElements === true
             ? await helper.exportElementsToBlob(document.elements ?? [], document.files ?? {}, {
               withBackground: true, exportWithDarkMode: message.payload.theme === "dark",
@@ -1393,9 +1421,10 @@
             }) : await helper.exportViewportToBlob({
             elements: document.elements ?? [],
             appState,
-            files: document.files ?? {},
+            files: contextId == null ? document.files ?? {} : document.files,
           });
-          post("document.preview", preview, message.messageId);
+          assertPreviewContext();
+          post("document.preview", contextId == null ? preview : { ...preview, contextId }, message.messageId);
           break;
         }
 

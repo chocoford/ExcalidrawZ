@@ -5,7 +5,9 @@ namespace ExcalidrawZ.App.ViewModels;
 
 internal sealed record AIUsageTransaction(string Id, DateTimeOffset CreatedAt, double Amount, string Type, string? Reason, string? FileName, string? FileId)
 {
-    internal string FileLabel => !string.IsNullOrEmpty(FileName) ? FileName : !string.IsNullOrEmpty(FileId) ? "File " + FileId[..Math.Min(8, FileId.Length)] : "Unknown File";
+    internal string FileLabel => !string.IsNullOrEmpty(FileName) ? FileName : !string.IsNullOrEmpty(FileId)
+        ? AppText.Format("AiUsageFileId", FileId[..Math.Min(8, FileId.Length)])
+        : AppText.Get("AiUsageUnknownFile");
     internal bool HasFileContext => !string.IsNullOrEmpty(FileName) || !string.IsNullOrEmpty(FileId);
     internal string Title => Type switch
     {

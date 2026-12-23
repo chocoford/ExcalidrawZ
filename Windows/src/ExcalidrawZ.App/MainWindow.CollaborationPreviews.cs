@@ -82,7 +82,7 @@ public sealed partial class MainWindow
             if (isDisposed || !IsRetainedRoomSession(session) ||
                 reply.GetProperty("contextId").GetString() != context || !ViewModel.CollaborationRooms.Contains(room)) return;
             ExcalidrawDocument snapshot = ExcalidrawDocument.Parse(reply.GetProperty("document").GetRawText());
-            await collaborationPreviewStore.SaveAsync(room.RoomId, snapshot, token);
+            session.PreviewDiskVersion = await collaborationPreviewStore.SaveAsync(room.RoomId, snapshot, token);
             if (isDisposed || !IsRetainedRoomSession(session)) return;
             cover.RefreshAfterSave();
             if (revision == session.PreviewRevision) session.PreviewDirty = false;

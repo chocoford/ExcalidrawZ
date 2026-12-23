@@ -14,7 +14,7 @@ public sealed partial class MainWindow
         if (desktopUpdates is null) return;
         desktopUpdates.Changed += DesktopUpdates_Changed;
         SettingsViewControl.InitializeUpdates(desktopUpdates, CheckForDesktopUpdatesAsync, RestartToUpdateAsync);
-        DesktopUpdates_Changed(this, EventArgs.Empty);
+        UpdateSidebarUpdateVisibility();
     }
 
     private Task CheckForDesktopUpdatesAsync() =>
@@ -39,35 +39,57 @@ public sealed partial class MainWindow
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
     }
 
-    private void DesktopUpdates_Changed(object? sender, EventArgs args)
+    private void DesktopUpdates_Changed(object? sender, EventArgs args) => UpdateSidebarUpdateVisibility();
+
+    private void UpdateSidebarUpdateVisibility()
     {
-        bool ready = desktopUpdates?.State == DesktopUpdateState.Ready;
-        SettingsUpdateBadge.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
-        AutomationProperties.SetHelpText(SettingsButton, ready ? AppText.Get("DesktopUpdateAvailable") : "");
+        if (isDisposed || desktopUpdates is not { } updates) return;
+        bool showProgress = updates.ShowsDownloadProgress;
+        SidebarUpdateButton.Visibility = ShellNavigationView.IsPaneOpen && updates.AvailableVersion is not null
+            ? Visibility.Visible : Visibility.Collapsed;
+        SidebarUpdateOutline.Visibility = showProgress ? Visibility.Collapsed : Visibility.Visible;
+        SidebarUpdateActivity.Visibility = showProgress ? Visibility.Visible : Visibility.Collapsed;
+        if (showProgress) SidebarUpdateActivity.Value = updates.DownloadPercent;
+        SidebarUpdateActivity.IsActive = SidebarUpdateButton.Visibility == Visibility.Visible && showProgress;
+
+        string label = updates.State == DesktopUpdateState.Ready ? AppText.Get("DesktopRestartToUpdate") : updates.StatusText;
+        AutomationProperties.SetName(SidebarUpdateButton, label);
+        SidebarUpdateToolTip.Content = label;
     }
+
+    private async void SidebarUpdateButton_Click(object sender, RoutedEventArgs e) => await RestartToUpdateAsync();
 
     private async Task RestartToUpdateAsync()
     {
-        if (isDisposed || desktopUpdates is not { State: DesktopUpdateState.Ready } updates) return;
+        if (isDisposed || isClosingAfterFlush || desktopUpdates is not { CanRequestUpdate: true } updates) return;
         string title = AppText.Get("DesktopRestartToUpdate");
-        if (DesktopUpdateService.HasOtherRunningInstances())
+        if (updates.State != DesktopUpdateState.VerificationFailed && DesktopUpdateService.HasOtherRunningInstances())
         {
             await ShowErrorDialogAsync(title, AppText.Get("DesktopUpdateCloseOtherWindows"));
             return;
         }
 
-        await RunMenuActionAsync(title, () => CloseWindowAfterSavingAsync(() =>
+        try { await updates.RestartAsync(CloseWindowAfterSavingAsync, desktopUpdateLifetime.Token); }
+        catch (OperationCanceledException) when (isDisposed) { }
+        catch (Exception error)
         {
-            if (DesktopUpdateService.HasOtherRunningInstances())
-                throw new InvalidOperationException(AppText.Get("DesktopUpdateCloseOtherWindows"));
-            updates.ApplyAfterExit();
-        }));
+            if (!isDisposed) await RunMenuActionAsync(title, () => ShowErrorDialogAsync(title, error.Message));
+            return;
+        }
+
+        if (updates.State == DesktopUpdateState.VerificationFailed && updates.AvailableVersion is { } version)
+        {
+            string failureTitle = AppText.Get("DesktopUpdateVerificationFailed");
+            string message = AppText.Format("DesktopUpdateVerificationFailedMessage", version);
+            await RunMenuActionAsync(failureTitle, () => ShowErrorDialogAsync(failureTitle, message));
+        }
     }
 
     private void DisposeDesktopUpdates()
     {
         if (desktopUpdates is not null) desktopUpdates.Changed -= DesktopUpdates_Changed;
         desktopUpdateLifetime.Cancel();
+        desktopUpdates?.Dispose();
         desktopUpdateLifetime.Dispose();
     }
 }

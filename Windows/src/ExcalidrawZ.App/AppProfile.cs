@@ -12,4 +12,6 @@ internal static class AppProfile
 
     internal static string DataRoot { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Name);
+
+    internal static string WebViewDataPath { get; } = Path.Combine(DataRoot, "WebView2");
 }

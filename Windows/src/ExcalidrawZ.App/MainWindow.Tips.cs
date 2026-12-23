@@ -8,16 +8,54 @@ namespace ExcalidrawZ.App;
 public sealed partial class MainWindow
 {
     private bool isTipDialogOpen;
+    private bool startupWhatsNewHandled;
     private double requestedTipModalWidth = 720;
-    private TaskCompletionSource? tipModalCompletion;
+    private TaskCompletionSource<bool>? tipModalCompletion;
 
-    private async void WhatsNewTip_Click(object sender, RoutedEventArgs e)
+    private async void WhatsNewTip_Click(object sender, RoutedEventArgs e) => await ShowWhatsNewAsync();
+
+    private async Task ShowStartupWhatsNewAsync()
     {
-        await ShowTipDialogAsync(
-            null,
-            new WhatsNewView(),
-            maxWidth: 780);
+        if (isDisposed || startupWhatsNewHandled) return;
+#if !DEBUG
+        if (!preferencesService.ShouldShowWhatsNew(GetWhatsNewVersion())) return;
+#endif
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        if (isDisposed || startupWhatsNewHandled) return;
+
+        startupWhatsNewHandled = true;
+        if (isClosingAfterFlush || currentPage != MainPage.Home || !AppWindow.IsVisible) return;
+        await ShowWhatsNewAsync();
     }
+
+    private async Task ShowWhatsNewAsync()
+    {
+        if (isDisposed || isTipDialogOpen || RootGrid.XamlRoot is null) return;
+        startupWhatsNewHandled = true;
+        if (!await ShowTipDialogAsync(null, new WhatsNewView(), maxWidth: 780) || isDisposed) return;
+#if !DEBUG
+        await preferencesService.AcknowledgeWhatsNewAsync(GetWhatsNewVersion());
+#endif
+    }
+
+#if !DEBUG
+    private static Version GetWhatsNewVersion()
+    {
+        try
+        {
+            if (Windows.ApplicationModel.Package.Current is { } package)
+            {
+                var version = package.Id.Version;
+                return new Version(version.Major, version.Minor, version.Build, version.Revision);
+            }
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            // Standalone builds use their assembly version.
+        }
+        return typeof(App).Assembly.GetName().Version ?? new Version(0, 0, 0, 0);
+    }
+#endif
 
     private async void AiTip_Click(object sender, RoutedEventArgs e)
     {
@@ -99,17 +137,18 @@ public sealed partial class MainWindow
                     AppText.Get("ArchiveCollectsTheDrawingsStored_74a7fd6"))));
     }
 
-    private async Task ShowTipDialogAsync(
+    private async Task<bool> ShowTipDialogAsync(
         string? title,
         FrameworkElement content,
         double maxWidth = 720)
     {
-        if (isTipDialogOpen || RootGrid.XamlRoot is null)
+        if (isDisposed || isTipDialogOpen || RootGrid.XamlRoot is null)
         {
-            return;
+            return false;
         }
 
         isTipDialogOpen = true;
+        tipModalCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
         try
         {
             requestedTipModalWidth = maxWidth;
@@ -123,15 +162,16 @@ public sealed partial class MainWindow
             TipModalOverlay.Visibility = Visibility.Visible;
             TipModalCloseButton.Focus(FocusState.Programmatic);
 
-            tipModalCompletion = new TaskCompletionSource(
-                TaskCreationOptions.RunContinuationsAsynchronously);
-            await tipModalCompletion.Task;
+            return await tipModalCompletion.Task;
         }
         finally
         {
-            TipModalOverlay.Visibility = Visibility.Collapsed;
-            TipModalContent.Content = null;
-            TipModalTitleText.Text = string.Empty;
+            if (!isDisposed)
+            {
+                TipModalOverlay.Visibility = Visibility.Collapsed;
+                TipModalContent.Content = null;
+                TipModalTitleText.Text = string.Empty;
+            }
             tipModalCompletion = null;
             isTipDialogOpen = false;
         }
@@ -139,7 +179,7 @@ public sealed partial class MainWindow
 
     private void TipModalCloseButton_Click(object sender, RoutedEventArgs e)
     {
-        tipModalCompletion?.TrySetResult();
+        tipModalCompletion?.TrySetResult(true);
     }
 
     private void TipModalOverlay_KeyDown(
@@ -152,7 +192,7 @@ public sealed partial class MainWindow
         }
 
         e.Handled = true;
-        tipModalCompletion?.TrySetResult();
+        tipModalCompletion?.TrySetResult(true);
     }
 
     private void TipModalOverlay_SizeChanged(

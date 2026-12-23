@@ -70,6 +70,7 @@
   <data name="AddedToCanvas_ac4a3a0" xml:space="preserve"><value>Adicionado {0} para tela</value></data>
   <data name="AdjustElementsPositionShapesOr_869b865" xml:space="preserve"><value>Ajuste elementos, posicione formas ou reestilize desenhos existentes.</value></data>
   <data name="Advanced_9f088db" xml:space="preserve"><value>Avançado</value></data>
+  <data name="AiBasicByok" xml:space="preserve"><value>BYOK básico</value></data>
   <data name="AiChat" xml:space="preserve"><value>Chat da IA</value></data>
   <data name="AiChatDescription" xml:space="preserve"><value>Peça à IA para ler, explicar e editar seu quadro atual.</value></data>
   <data name="AiCompactContext" xml:space="preserve"><value>Contexto Compacto</value></data>
@@ -81,6 +82,8 @@
   <data name="AiSearchBilling" xml:space="preserve"><value>Esta configuração é salva para esta conexão. Seu provedor pode cobrar taxas adicionais pela pesquisa. Desligar omite esta opção de solicitação; isso não pode desativar a pesquisa integrada em um modelo ou serviço.</value></data>
   <data name="AiSearchCompatibility" xml:space="preserve"><value>Formato de Pesquisa Web</value></data>
   <data name="AiSwitchRouteConsent" xml:space="preserve"><value>Os prompts, o conteúdo relevante da tela, os anexos e os resultados das ferramentas passam pelo ExcalidrawZ para seu provedor. Roteadores ou gateways personalizados podem encaminhá-los para outros provedores de modelos. O BYOK não mantém o processamento da IA neste dispositivo.</value></data>
+  <data name="AiUsageFileId" xml:space="preserve"><value>Arquivo {0}</value></data>
+  <data name="AiUsageUnknownFile" xml:space="preserve"><value>Arquivo desconhecido</value></data>
   <data name="AllItemsInRecentlyDeleted_bf6c0a5" xml:space="preserve"><value>Todos os itens em Apagados recentemente serão excluídos permanentemente, incluindo o histórico.</value></data>
   <data name="AllSavedLibrariesWillBe_4e7082a" xml:space="preserve"><value>Todas as bibliotecas salvas serão removidas. Isso não pode ser desfeito.</value></data>
   <data name="AllSlides_7759419" xml:space="preserve"><value>Todos os slides</value></data>
@@ -366,6 +369,8 @@
   <data name="CodexUSERPROFILECodexConfigToml_8f39e33" xml:space="preserve"><value>Codex: %USERPROFILE%\.codex\config.toml</value></data>
   <data name="Collaboration" xml:space="preserve"><value>Colaboração</value></data>
   <data name="CollaborationNavigation.Content" xml:space="preserve"><value>Colaboração</value></data>
+  <data name="CollaborationRoomJoined" xml:space="preserve"><value>Participando</value></data>
+  <data name="CollaborationRoomOwner" xml:space="preserve"><value>Proprietário</value></data>
   <data name="ComingSoonYourFilesAre_b8a1a74" xml:space="preserve"><value>Em breve. Os seus ficheiros estão armazenados neste dispositivo.</value></data>
   <data name="ComingSoon_4f7d640" xml:space="preserve"><value>Em Breve</value></data>
   <data name="CompareStarterProAndMax_ffc802e" xml:space="preserve"><value>Compare os planos Starter, Pro e Max.</value></data>
@@ -480,7 +485,6 @@
   <data name="Dashed_2fe14ad" xml:space="preserve"><value>Tracejado</value></data>
   <data name="DefaultDrawingSettings_13826f2" xml:space="preserve"><value>Configurações de desenho</value></data>
   <data name="DefaultModel_3840d9d" xml:space="preserve"><value>Modelo padrão</value></data>
-  <data name="Default_37a8eec" xml:space="preserve"><value>padrão</value></data>
   <data name="DeleteBackup_74d9a7c" xml:space="preserve"><value>Excluir backup…</value></data>
   <data name="DeleteCheckpoint_39ccf27" xml:space="preserve"><value>Excluir ponto de verificação</value></data>
   <data name="DeleteCloudDrawingExplanation" xml:space="preserve"><value>{0} será movido para a Lixeira Windows. Sua exclusão será sincronizada com o armazenamento em nuvem.</value></data>
@@ -509,6 +513,8 @@
   <data name="DesktopUpdateDownloading" xml:space="preserve"><value>Baixando a atualização…</value></data>
   <data name="DesktopUpdateFailed" xml:space="preserve"><value>Não foi possível verificar ou baixar a atualização. Tente novamente.</value></data>
   <data name="DesktopUpdateReadyVersion" xml:space="preserve"><value>A versão {0} está pronta para instalar.</value></data>
+  <data name="DesktopUpdateVerificationFailed" xml:space="preserve"><value>Falha na verificação da atualização</value></data>
+  <data name="DesktopUpdateVerificationFailedMessage" xml:space="preserve"><value>O pacote baixado da versão {0} não passou na verificação. Inclua este número de versão ao relatar o problema ao suporte do ExcalidrawZ.</value></data>
   <data name="Details_45989de" xml:space="preserve"><value>Detalhes</value></data>
   <data name="Developer_3fb7b39" xml:space="preserve"><value>Desenvolvedor</value></data>
   <data name="Device_6ba0bde" xml:space="preserve"><value>Dispositivo</value></data>
@@ -554,7 +560,9 @@
   <data name="DrawingFileBrowserView_TitleLabel.Text" xml:space="preserve"><value>Criar a partir de um arquivo</value></data>
   <data name="DrawingFileBrowserView_UpButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Pasta principal</value></data>
   <data name="DrawingFileBrowserView_UpButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Pasta principal</value></data>
+  <data name="DrawingLockedStatus" xml:space="preserve"><value>Bloqueado</value></data>
   <data name="DrawingLocked_8121cbb" xml:space="preserve"><value>Desenho bloqueado</value></data>
+  <data name="DrawingModified" xml:space="preserve"><value>Modificado em {0:g}</value></data>
   <data name="DrawingPreferences_045664e" xml:space="preserve"><value>Preferências de Desenho</value></data>
   <data name="DrawingRestoredItsRestoreCheckpoint_36e7321" xml:space="preserve"><value>Desenho restaurado, mas não foi possível salvar o ponto de restauração: {0}</value></data>
   <data name="DrawingSavedButItsCheckpoint_90b290e" xml:space="preserve"><value>Desenho salvo, mas seu ponto de verificação não pôde ser salvo: {0}</value></data>
@@ -675,9 +683,14 @@
   <data name="FileDeletedHistoryCouldNot_709b175" xml:space="preserve"><value>Arquivo excluído; o histórico não pôde ser removido</value></data>
   <data name="FileDeletedPresentationSettingsCould_0b5ff79" xml:space="preserve"><value>Arquivo excluído; configurações de apresentação não puderam ser removidas</value></data>
   <data name="FileHistory" xml:space="preserve"><value>Histórico de Arquivos</value></data>
+  <data name="FileHistoryAiCheckpoint" xml:space="preserve"><value>Ponto de controle de IA</value></data>
+  <data name="FileHistoryCheckpointDetails" xml:space="preserve"><value>Elementos: {0} · {1}</value></data>
   <data name="FileHistoryDescription" xml:space="preserve"><value>Recupere versões anteriores de desenhos.</value></data>
   <data name="FileHistoryKeepsSnapshotsTied_1369ad1" xml:space="preserve"><value>O histórico de arquivos mantém instantâneos vinculados ao desenho no qual você está trabalhando.</value></data>
+  <data name="FileHistoryMcpCheckpoint" xml:space="preserve"><value>Ponto de controle de MCP</value></data>
   <data name="FileHistoryPanel_EmptyText.Text" xml:space="preserve"><value>Ainda não há checkpoints</value></data>
+  <data name="FileHistoryRegularCheckpoint" xml:space="preserve"><value>Ponto de controle comum</value></data>
+  <data name="FileHistoryRestoreCheckpoint" xml:space="preserve"><value>Ponto de controle de restauração</value></data>
   <data name="FileHomeChooseFiles.Text" xml:space="preserve"><value>Escolha os arquivos…</value></data>
   <data name="FileHomeChooseFolder.Text" xml:space="preserve"><value>Escolha uma pasta…</value></data>
   <data name="FileHomeFolderLabel" xml:space="preserve"><value>Pasta</value></data>
@@ -891,6 +904,7 @@
   <data name="LoadingLockedContent_dc2faa6" xml:space="preserve"><value>Carregando conteúdo bloqueado...</value></data>
   <data name="LoadingPDF_4235e95" xml:space="preserve"><value>Carregando...</value></data>
   <data name="Loading_ba3bbbe" xml:space="preserve"><value>Carregando…</value></data>
+  <data name="LocalDrawing" xml:space="preserve"><value>Desenho local</value></data>
   <data name="LocalFirstCanvas_d355b6d" xml:space="preserve"><value>Local-primeiro canvas</value></data>
   <data name="LocalFolders_fb5025d" xml:space="preserve"><value>Pastas locais</value></data>
   <data name="LocalHTTPEndpointForCompatible_bb5ffa7" xml:space="preserve"><value>Conecte clientes MCP compatíveis usando o servidor HTTP local do ExcalidrawZ.</value></data>
@@ -999,7 +1013,6 @@ Os serviços de MCP ainda não estão disponíveis em Windows.</value></data>
   <data name="MainWindow_FileHomeGoogleDriveAccess.Message" xml:space="preserve"><value>Google Drive mostra apenas os arquivos aos quais você concedeu acesso.</value></data>
   <data name="MainWindow_FileHomeMoreButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Mais opções</value></data>
   <data name="MainWindow_FileHomeMoreButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Mais opções</value></data>
-  <data name="MainWindow_FileHomeTitleText.Text" xml:space="preserve"><value>padrão</value></data>
   <data name="MainWindow_FileOpenLockIcon.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Este arquivo está bloqueado.</value></data>
   <data name="MainWindow_JoinRoomButton.Content" xml:space="preserve"><value>Entrar em uma sala</value></data>
   <data name="MainWindow_LibraryOptionsHeaderButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Opções...</value></data>
@@ -1256,6 +1269,10 @@ Os serviços de MCP ainda não estão disponíveis em Windows.</value></data>
   <data name="PdfPreviewView_ZoomOutButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Diminuir zoom</value></data>
   <data name="PdfPreviewView_ZoomOutButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Diminuir zoom</value></data>
   <data name="PdfScalePercent" xml:space="preserve"><value>PDF escala por cento</value></data>
+  <data name="PdfStageLoadDrawing" xml:space="preserve"><value>o desenho era carregado</value></data>
+  <data name="PdfStageLoadFonts" xml:space="preserve"><value>as fontes eram carregadas</value></data>
+  <data name="PdfStagePrintDrawing" xml:space="preserve"><value>o desenho era impresso</value></data>
+  <data name="PdfStageValidateOutput" xml:space="preserve"><value>o PDF era validado</value></data>
   <data name="PdfTileHint" xml:space="preserve"><value>A 100%, 96 unidades de tela são iguais a 1 polegada. As páginas correm da esquerda para a direita e depois de cima para baixo.</value></data>
   <data name="PickTheAmountOfAI_5c22ab2" xml:space="preserve"><value>Escolha a quantidade de poder de IA de que você precisa. Cada plano pago mantém as funções principais de desenho, sincronização, exportação, biblioteca e colaboração desbloqueadas.</value></data>
   <data name="Plan_fa8ed0b" xml:space="preserve"><value>Plano</value></data>
@@ -1605,7 +1622,6 @@ Os serviços de MCP ainda não estão disponíveis em Windows.</value></data>
   <data name="TheTargetCanvasHasChanged_8c61064" xml:space="preserve"><value>A tela de destino mudou. Arraste o item da biblioteca novamente.</value></data>
   <data name="TheTargetDrawingHasNot_40c661a" xml:space="preserve"><value>O desenho de destino não terminou de carregar.</value></data>
   <data name="TheViewerCouldNotStart_29db9e7" xml:space="preserve"><value>O Visualizador não pôde ser iniciado. Tente abri-lo novamente.</value></data>
-  <data name="TheWindowsClientIsTaking_b1e4a6e" xml:space="preserve"><value>O cliente Windows está tomando forma.</value></data>
   <data name="ThereAreNoFoldersAvailable_425a3cc" xml:space="preserve"><value>Não há pastas disponíveis.</value></data>
   <data name="TheseDefaultsApplyToNew_0d299ed" xml:space="preserve"><value>Esses padrões se aplicam a novas telas.</value></data>
   <data name="TheseItemsAndTheirHistory_c27d149" xml:space="preserve"><value>Esses itens e seu histórico não podem ser recuperados.</value></data>
@@ -1620,7 +1636,6 @@ Os serviços de MCP ainda não estão disponíveis em Windows.</value></data>
   <data name="ThisGoogleDriveFolderIs_a780fa5" xml:space="preserve"><value>Esta pasta Google Drive já está vinculada.</value></data>
   <data name="ThisGoogleDriveFolderIs_b5b345f" xml:space="preserve"><value>Esta pasta Google Drive não está mais vinculada.</value></data>
   <data name="ThisInvitationLinkOrRoom_69110f8" xml:space="preserve"><value>Este link de convite ou ID da sala não é válido.</value></data>
-  <data name="ThisIsAnEarlyWindows_4643376" xml:space="preserve"><value>Esta é uma versão inicial do Windows. Alguns recursos do macOS ainda estão sendo adaptados e aprimorados para o Windows.</value></data>
   <data name="ThisPermanentlyDeletes_0d971a5" xml:space="preserve"><value>Isto exclui permanentemente:</value></data>
   <data name="ThisRemovesTheAccountIts_fff7861" xml:space="preserve"><value>Desconectar remove esta conta, suas pastas vinculadas e caches locais do ExcalidrawZ. Os arquivos armazenados na nuvem não serão excluídos.</value></data>
   <data name="ThisRemovesTheConversationFrom_df4c297" xml:space="preserve"><value>Isso remove a conversa desse dispositivo.</value></data>
@@ -1757,10 +1772,12 @@ Um espaço de trabalho Windows nativo para Excalidraw.</value></data>
   <data name="WhatsNew" xml:space="preserve"><value>Novidades</value></data>
   <data name="WhatsNewDescription" xml:space="preserve"><value>As mais recentes funcionalidades do ExcalidrawZ.</value></data>
   <data name="WhatsNewMenu" xml:space="preserve"><value>Novidades</value></data>
+  <data name="WhatsNewUnofficialAppStatement" xml:space="preserve"><value>O ExcalidrawZ é mantido por Chocoford. Para evitar confusão com o projeto Excalidraw, use os links do GitHub ou do Discord abaixo para obter ajuda com o app.</value></data>
+  <data name="WhatsNewUnofficialAppTitle" xml:space="preserve"><value>Cliente não oficial do Excalidraw</value></data>
+  <data name="WhatsNewUnofficialNotice.Message" xml:space="preserve"><value>O ExcalidrawZ é mantido por Chocoford. Para evitar confusão com o projeto Excalidraw, use os links do GitHub ou do Discord abaixo para obter ajuda com o app.</value></data>
+  <data name="WhatsNewUnofficialNotice.Title" xml:space="preserve"><value>Cliente não oficial do Excalidraw</value></data>
   <data name="WhatsNewView_1.Text" xml:space="preserve"><value>Novidades no ExcalidrawZ</value></data>
   <data name="WhatsNewView_10.Text" xml:space="preserve"><value>Crie ou participe de salas de colaboração privadas e passe para a tela compartilhada sem sair do aplicativo.</value></data>
-  <data name="WhatsNewView_11.Text" xml:space="preserve"><value>Esta é uma versão inicial do Windows. Alguns recursos do macOS ainda estão sendo adaptados e aprimorados para o Windows.</value></data>
-  <data name="WhatsNewView_2.Text" xml:space="preserve"><value>O cliente Windows está tomando forma.</value></data>
   <data name="WhatsNewView_3.Text" xml:space="preserve"><value>Um nativo Windows casa</value></data>
   <data name="WhatsNewView_4.Text" xml:space="preserve"><value>Navegue por desenhos recentes, organize grupos e gerencie armazenamento vinculado em uma interface Windows 11.</value></data>
   <data name="WhatsNewView_5.Text" xml:space="preserve"><value>Local-primeiro canvas</value></data>

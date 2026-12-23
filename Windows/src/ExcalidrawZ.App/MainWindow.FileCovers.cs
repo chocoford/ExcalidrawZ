@@ -1,8 +1,10 @@
 using ExcalidrawZ.App.ViewModels;
 using ExcalidrawZ.Canvas.Bridge;
+using ExcalidrawZ.Canvas.Synchronization;
 using ExcalidrawZ.Domain.Documents;
 using ExcalidrawZ.Storage.Documents;
 using Microsoft.UI.Xaml.Media.Imaging;
+using System.Text.Json;
 using Windows.Storage.Streams;
 
 namespace ExcalidrawZ.App;
@@ -16,8 +18,13 @@ public sealed partial class MainWindow
         string Path,
         string Theme,
         int Generation,
-        long Revision);
+        long Revision,
+        string? DiskKey = null,
+        string? DiskVersion = null);
 
+    internal sealed record FileCoverImage(BitmapImage Image, byte[] Png);
+
+    private readonly FileCoverDiskCache fileCoverDiskCache = new(Path.Combine(AppProfile.DataRoot, "cache", "file-covers", "v1"));
     private readonly Queue<FileCoverRequest> pendingFileCovers = new();
     private readonly HashSet<string> queuedFileCoverPaths = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim sidebarLockProbes = new(2, 2);
@@ -27,6 +34,59 @@ public sealed partial class MainWindow
     private bool isPreparingFileCover;
     private bool currentDocumentCoverNeedsRefresh;
     private int fileCoverGeneration;
+
+    private async Task<BitmapImage?> CacheCurrentFileViewportAsync()
+    {
+        CanvasSession session = activeCanvasSession;
+        if (isDisposed || currentPage != MainPage.Canvas || !session.IsReady || session.PendingLoad is not null ||
+            securityLockedDocumentPath is not null) return null;
+
+        string? path = session.DocumentPath;
+        DocumentSaveTarget? target = session.Sync.CaptureSaveTarget(path);
+        CollaborationRoomItem? room = session.Room;
+        string? contextId = room is null ? target?.FileId : session.Sync.LoadedFileId ?? $"room:{room.RoomId}";
+        SidebarDocumentItem? document = room?.PreviewDocument ?? ViewModel.RecentDocuments.FirstOrDefault(
+            item => string.Equals(item.Path, path, StringComparison.OrdinalIgnoreCase));
+        if (contextId is null || document is null || document.CoverAccess == FileCoverAccess.Locked) return null;
+
+        if (room is null) currentDocumentCoverNeedsRefresh = false;
+        var request = new FileCoverRequest(document, document.Path, GetEffectiveTheme(), fileCoverGeneration, document.InvalidateCover());
+        long roomRevision = session.PreviewRevision;
+        string? diskVersion = room is null
+            ? (session.Sync.IsDirty ? null : session.DiskVersion)
+            : (session.PreviewDirty ? null : session.PreviewDiskVersion);
+        try
+        {
+            FileCoverImage? cover = await RequestCurrentFileViewportAsync(session.Host.Client, contextId,
+                request.Theme, securityAccessCancellation.Token);
+            if (cover is null || !IsFileCoverCurrent(request) ||
+                (target is not null && !session.Sync.CanPersist(target)) ||
+                roomRevision != session.PreviewRevision || request.Theme != GetEffectiveTheme() ||
+                !document.TrySetCover(cover.Image, request.Theme, request.Revision, supersedePendingRenders: true)) return null;
+
+            if (diskVersion is not null && !session.Sync.IsDirty && document.CoverAccess == FileCoverAccess.Plaintext &&
+                GetFileCoverDiskKey(request.Path) is { } diskKey)
+                _ = fileCoverDiskCache.StoreAsync(diskKey, request.Path, request.Theme, diskVersion, cover.Png, replacesViewport: true);
+
+            return cover.Image;
+        }
+        catch (Exception exception)
+        {
+            System.Diagnostics.Debug.WriteLine($"Live file cover unavailable: {exception.Message}");
+            return null;
+        }
+    }
+
+    internal static async Task<FileCoverImage?> RequestCurrentFileViewportAsync(CanvasClient client,
+        string contextId, string theme, CancellationToken token)
+    {
+        var message = BridgeMessage.Create(BridgeEvents.RequestPreview, new
+        {
+            contextId, theme, maxViewportEdge = FileCoverMaxPixelSize,
+        });
+        var result = await client.RequestAsync(message, BridgeEvents.DocumentPreview, BridgeRequestTimeout, token);
+        return result.GetProperty("contextId").GetString() == contextId ? await DecodeFileCoverAsync(result) : null;
+    }
 
     private void QueueMissingFileCovers(bool resetForTheme = false)
     {
@@ -46,7 +106,7 @@ public sealed partial class MainWindow
                 activeFileCover.Generation == fileCoverGeneration &&
                 activeFileCover.Revision == document.CoverRevision &&
                 string.Equals(activeFileCover.Theme, theme, StringComparison.Ordinal);
-            if (document.HasCurrentLockedCover || document.CoverTheme == theme ||
+            if (IsEditingFileCover(document.Path) || document.HasCurrentLockedCover || document.CoverTheme == theme ||
                 isActiveRequest ||
                 !queuedFileCoverPaths.Add(document.Path))
             {
@@ -69,11 +129,15 @@ public sealed partial class MainWindow
         ViewModel.IsCanvasReady &&
         pendingDocumentLoad is null && activeCanvasSession.PendingSnapshot is null;
 
+    // The editor exports its current viewport when it leaves. A saved-scene render would duplicate that work.
+    private bool IsEditingFileCover(string path) => currentPage == MainPage.Canvas && activeFileOpenTransition is null &&
+        string.Equals(currentCollaborationRoom?.PreviewDocument?.Path ?? currentDocumentPath, path, StringComparison.OrdinalIgnoreCase);
+
     private void TryStartNextFileCover()
     {
-        if (!CanGenerateFileCovers ||
+        if (isDisposed ||
             activeFileCover is not null ||
-            isPreparingFileCover)
+            isPreparingFileCover || pendingFileCovers.Count == 0)
         {
             return;
         }
@@ -84,6 +148,7 @@ public sealed partial class MainWindow
     private async Task StartNextFileCoverAsync()
     {
         isPreparingFileCover = true;
+        List<FileCoverRequest> waitingForCanvas = [];
         try
         {
             while (pendingFileCovers.TryDequeue(out FileCoverRequest? request))
@@ -91,31 +156,54 @@ public sealed partial class MainWindow
                 queuedFileCoverPaths.Remove(request.Path);
                 SidebarDocumentItem? currentDocument = CoverDocuments.FirstOrDefault(
                     document => string.Equals(document.Path, request.Path, StringComparison.OrdinalIgnoreCase));
-                if (request.Generation != fileCoverGeneration ||
+                if (request.Generation != fileCoverGeneration || IsEditingFileCover(request.Path) ||
                     currentDocument is null || currentDocument.HasCurrentLockedCover || currentDocument.CoverTheme == request.Theme)
                 {
                     continue;
                 }
 
-                request = request with { Document = currentDocument, Revision = currentDocument.CoverRevision };
+                request = request with { Document = currentDocument, Revision = currentDocument.CoverRevision, DiskKey = null, DiskVersion = null };
                 string source = GetCoverSourcePath(request.Document);
                 try
                 {
-                    string json = System.Text.Encoding.UTF8.GetString((await documentStore.ReadAsync(source)).Content);
+                    string? diskKey = string.Equals(source, request.Path, StringComparison.OrdinalIgnoreCase) &&
+                        !trashPage.CoverDocuments.Contains(request.Document) ? GetFileCoverDiskKey(source) : null;
+                    if (!CanGenerateFileCovers && (diskKey is null || !fileCoverDiskCache.HasEntry(diskKey, request.Theme)))
+                    {
+                        waitingForCanvas.Add(request);
+                        continue;
+                    }
+
+                    DocumentFileContent content = await documentStore.ReadAsync(source);
                     if (!IsFileCoverCurrent(request)) continue;
-                    request.Document.SetCoverAccess(documentStore.IsKnownProtected(source) ? FileCoverAccess.TemporarilyUnlocked : FileCoverAccess.Plaintext);
+                    bool isProtected = content.ProtectionId is not null;
+                    request.Document.SetCoverAccess(isProtected ? FileCoverAccess.TemporarilyUnlocked : FileCoverAccess.Plaintext);
+                    if (isProtected) _ = RemoveProtectedFileCoverAsync(source);
+                    if (!isProtected && diskKey is not null)
+                    {
+                        request = request with { DiskKey = diskKey, DiskVersion = content.Version };
+                        if (await fileCoverDiskCache.LoadAsync(diskKey, request.Theme, content.Version) is { } png)
+                        {
+                            if (!IsFileCoverCurrent(request)) continue;
+                            BitmapImage? cachedImage = await TryDecodeCachedFileCoverAsync(png);
+                            if (!IsFileCoverCurrent(request)) continue;
+                            if (cachedImage is not null && TryPublishFileCover(request, cachedImage)) continue;
+                        }
+                    }
+                    if (!IsFileCoverCurrent(request) || IsEditingFileCover(request.Path)) continue;
                     if (!CanGenerateFileCovers)
                     {
-                        if (queuedFileCoverPaths.Add(request.Path)) pendingFileCovers.Enqueue(request);
-                        return;
+                        waitingForCanvas.Add(request);
+                        continue;
                     }
-                    ExcalidrawDocument document = ExcalidrawDocument.Parse(json);
+                    ExcalidrawDocument document = ExcalidrawDocument.Parse(System.Text.Encoding.UTF8.GetString(content.Content));
                     BridgeMessage message = BridgeMessage.Create(
                         BridgeEvents.RequestPreview,
                         new
                         {
                             document = document.Root,
                             theme = request.Theme,
+                            maxViewportEdge = FileCoverMaxPixelSize,
                         });
 
                     activeFileCover = request;
@@ -129,6 +217,7 @@ public sealed partial class MainWindow
                     error is InvalidDataException && documentStore.IsKnownProtected(source))
                 {
                     if (IsFileCoverCurrent(request)) request.Document.SetCoverAccess(FileCoverAccess.Locked);
+                    _ = RemoveProtectedFileCoverAsync(source);
                 }
                 catch (Exception)
                 {
@@ -139,7 +228,10 @@ public sealed partial class MainWindow
         }
         finally
         {
+            foreach (FileCoverRequest request in waitingForCanvas)
+                if (IsFileCoverCurrent(request) && queuedFileCoverPaths.Add(request.Path)) pendingFileCovers.Enqueue(request);
             isPreparingFileCover = false;
+            if (CanGenerateFileCovers) TryStartNextFileCover();
         }
     }
 
@@ -147,6 +239,26 @@ public sealed partial class MainWindow
     {
         foreach (var document in CoverDocuments.Where(document => document.Path.Equals(path, StringComparison.OrdinalIgnoreCase)))
             document.SetCoverAccess(access);
+        if (access != FileCoverAccess.Plaintext) _ = RemoveProtectedFileCoverAsync(path);
+    }
+
+    private string? GetFileCoverDiskKey(string path)
+    {
+        if (!libraryCatalog.Contains(path)) return $"path:{Path.GetFullPath(path).ToUpperInvariant()}";
+        // Managed drawings keep their identity across moves so locking can purge earlier covers.
+        return libraryCatalog.IsInitialized && libraryCatalog.Find(path) is { } item ? $"library:{item.Id:N}" : null;
+    }
+
+    private async Task RemoveProtectedFileCoverAsync(string path)
+    {
+        try
+        {
+            if (GetFileCoverDiskKey(path) is { } key) await fileCoverDiskCache.RemoveAsync(key);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            System.Diagnostics.Debug.WriteLine($"Could not remove protected drawing cover: {error.Message}");
+        }
     }
 
     private async Task ProbeSidebarDrawingLockAsync(SidebarDocumentItem document)
@@ -176,6 +288,7 @@ public sealed partial class MainWindow
                 string.Equals(document.Path, path, StringComparison.OrdinalIgnoreCase))
                 document.SetCoverAccess(access == FileCoverAccess.TemporarilyUnlocked && accessGeneration != unlockGeneration
                     ? FileCoverAccess.Locked : access);
+            if (access != FileCoverAccess.Plaintext) _ = RemoveProtectedFileCoverAsync(path);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or OperationCanceledException)
         {
@@ -190,7 +303,10 @@ public sealed partial class MainWindow
             string source = GetCoverSourcePath(document);
             if (document.CoverAccess != FileCoverAccess.Plaintext || documentStore.IsKnownProtected(source) ||
                 document.CoverImage is not null && IsProtectedDrawing(source))
+            {
                 document.SetCoverAccess(FileCoverAccess.Locked);
+                _ = RemoveProtectedFileCoverAsync(source);
+            }
         }
     }
 
@@ -209,40 +325,16 @@ public sealed partial class MainWindow
         CompleteActiveFileCover();
         try
         {
-            if (request is null ||
-                !IsFileCoverCurrent(request) ||
-                !message.Payload.TryGetProperty("blobData", out var blobDataElement))
+            if (request is null || !IsFileCoverCurrent(request))
             {
                 return;
             }
 
-            string? blobData = blobDataElement.GetString();
-            if (string.IsNullOrWhiteSpace(blobData))
-            {
-                return;
-            }
-
-            byte[] bytes = Convert.FromBase64String(blobData);
-            using InMemoryRandomAccessStream stream = new();
-            using (DataWriter writer = new(stream.GetOutputStreamAt(0)))
-            {
-                writer.WriteBytes(bytes);
-                await writer.StoreAsync();
-                writer.DetachStream();
-            }
-
-            stream.Seek(0);
-            BitmapImage image = new();
-            ConfigureCoverDecodeSize(image, message.Payload);
-            await image.SetSourceAsync(stream);
-            if (IsFileCoverCurrent(request) && request.Document.TrySetCover(image, request.Theme, request.Revision) &&
-                activeFileOpenTransition is { } transition &&
-                IsCurrentFileOpenTransition(transition) && transition.OpenGeneration == documentOpenRequestGeneration &&
-                string.Equals(transition.FileId, request.Document.Path, StringComparison.OrdinalIgnoreCase))
-            {
-                // The transition may have started with the retained older cover while this render was pending.
-                SetFileOpenCoverDisplay(image, locked: false);
-            }
+            FileCoverImage? cover = await DecodeFileCoverAsync(message.Payload);
+            if (cover is not null && TryPublishFileCover(request, cover.Image) &&
+                request.Document.CoverAccess == FileCoverAccess.Plaintext &&
+                request.DiskKey is { } diskKey && request.DiskVersion is { } version)
+                _ = fileCoverDiskCache.StoreAsync(diskKey, request.Path, request.Theme, version, cover.Png);
         }
         catch (Exception)
         {
@@ -252,6 +344,49 @@ public sealed partial class MainWindow
         {
             TryStartNextFileCover();
         }
+    }
+
+    private bool TryPublishFileCover(FileCoverRequest request, BitmapImage image)
+    {
+        if (!IsFileCoverCurrent(request) || !request.Document.TrySetCover(image, request.Theme, request.Revision)) return false;
+        if (activeFileOpenTransition is { } transition &&
+            IsCurrentFileOpenTransition(transition) && transition.OpenGeneration == documentOpenRequestGeneration &&
+            string.Equals(transition.FileId, request.Document.Path, StringComparison.OrdinalIgnoreCase))
+        {
+            // The transition may have started with the retained older cover.
+            SetFileOpenCoverDisplay(image, locked: false);
+        }
+        return true;
+    }
+
+    internal static async Task<BitmapImage?> TryDecodeCachedFileCoverAsync(byte[] png)
+    {
+        try { return await DecodeFileCoverAsync(png); }
+        catch (Exception) { return null; }
+    }
+
+    private static async Task<FileCoverImage?> DecodeFileCoverAsync(JsonElement payload)
+    {
+        string? blobData = payload.TryGetProperty("blobData", out var data) ? data.GetString() : null;
+        if (string.IsNullOrWhiteSpace(blobData)) return null;
+        byte[] png = Convert.FromBase64String(blobData);
+        return new(await DecodeFileCoverAsync(png, payload), png);
+    }
+
+    private static async Task<BitmapImage> DecodeFileCoverAsync(byte[] png, JsonElement? payload = null)
+    {
+        using InMemoryRandomAccessStream stream = new();
+        using (DataWriter writer = new(stream.GetOutputStreamAt(0)))
+        {
+            writer.WriteBytes(png);
+            await writer.StoreAsync();
+            writer.DetachStream();
+        }
+        stream.Seek(0);
+        BitmapImage image = new();
+        if (payload is { } dimensions) ConfigureCoverDecodeSize(image, dimensions);
+        await image.SetSourceAsync(stream);
+        return image;
     }
 
     private bool HandleFileCoverError(string? correlationId)
@@ -294,7 +429,7 @@ public sealed partial class MainWindow
         request.Generation == fileCoverGeneration && request.Revision == request.Document.CoverRevision &&
         CoverDocuments.Contains(request.Document);
 
-    private static void ConfigureCoverDecodeSize(BitmapImage image, System.Text.Json.JsonElement payload)
+    private static void ConfigureCoverDecodeSize(BitmapImage image, System.Text.Json.JsonElement payload, int maxPixelSize = FileCoverMaxPixelSize)
     {
         if (!payload.TryGetProperty("width", out var widthElement) ||
             !widthElement.TryGetInt32(out int width) ||
@@ -306,18 +441,18 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (Math.Max(width, height) <= FileCoverMaxPixelSize)
+        if (Math.Max(width, height) <= maxPixelSize)
         {
             return;
         }
 
         if (width >= height)
         {
-            image.DecodePixelWidth = FileCoverMaxPixelSize;
+            image.DecodePixelWidth = maxPixelSize;
         }
         else
         {
-            image.DecodePixelHeight = FileCoverMaxPixelSize;
+            image.DecodePixelHeight = maxPixelSize;
         }
     }
 

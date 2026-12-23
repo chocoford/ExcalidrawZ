@@ -22,7 +22,7 @@ internal sealed class AiProposalCanvas : IDisposable
     private AiProposalCanvas(Panel parent)
     {
         this.parent = parent;
-        host = new(view);
+        host = new(view, userDataFolder: AppProfile.WebViewDataPath);
     }
 
     internal static async Task<AiProposalCanvas> CreateAsync(Panel parent, CancellationToken token)

@@ -17,6 +17,7 @@ public sealed partial class MainWindow
     {
         if (!libraryWorkspace.IsInLibrary(job.Path)) throw new IOException(AppText.Get("ThePendingLockIsOutside_d9e8bfa"));
         _ = ContainedStoragePath.Resolve(libraryRootPath, Path.GetRelativePath(libraryRootPath, job.Path));
+        string? coverKey = GetFileCoverDiskKey(job.Path);
         await documentStore.LockAsync(job.Path, key, async (id, recovery) =>
         {
             await fileHistoryStore.ProtectAsync(job.Path, recovery);
@@ -24,7 +25,9 @@ public sealed partial class MainWindow
             using LibraryBackupStore backups = new(libraryRootPath, LibraryBackupPath, new AtomicFileDocumentStore(), catalog: libraryCatalog);
             await backups.ProtectDrawingAsync(job.Path, recovery, id);
             await aiConversations.ProtectRelatedAsync(job.Path, recovery);
+            if (coverKey is not null) await fileCoverDiskCache.RemoveAsync(coverKey);
         }, contentId: job.ContentId);
+        if (coverKey is not null) await fileCoverDiskCache.RemoveAsync(coverKey);
         SetFileCoverAccess(job.Path, FileCoverAccess.Locked);
         File.Delete(PendingFileLockPath);
     }

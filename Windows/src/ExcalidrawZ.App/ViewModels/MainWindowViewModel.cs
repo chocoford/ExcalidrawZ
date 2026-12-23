@@ -138,7 +138,7 @@ public sealed record CollaborationRoomItem(
     DateTimeOffset UpdatedAt,
     string? LocalDocumentPath = null)
 {
-    public string RoleText => IsOwner ? "Owner" : "Joined";
+    public string RoleText => AppText.Get(IsOwner ? "CollaborationRoomOwner" : "CollaborationRoomJoined");
 
     [JsonIgnore]
     public SidebarDocumentItem? PreviewDocument { get; set; }
@@ -153,6 +153,7 @@ public sealed class SidebarDocumentItem : ObservableObject
     private long lockedCoverRevision = -1;
     private string displayLocation;
     private string modifiedText;
+    private DateTime modifiedAtUtc;
     private CloudSyncProgress? cloudStatus;
     private string displayName;
     private string path;
@@ -161,12 +162,13 @@ public sealed class SidebarDocumentItem : ObservableObject
         string displayName,
         string path,
         string displayLocation,
-        string modifiedText)
+        DateTime modifiedAtUtc)
     {
         this.displayName = displayName;
         this.path = path;
         this.displayLocation = displayLocation;
-        this.modifiedText = modifiedText;
+        this.modifiedAtUtc = modifiedAtUtc;
+        modifiedText = FormatModifiedTime(modifiedAtUtc);
     }
 
     public string DisplayName { get => displayName; private set => SetProperty(ref displayName, value); }
@@ -223,10 +225,7 @@ public sealed class SidebarDocumentItem : ObservableObject
     public static SidebarDocumentItem FromPath(string path, string? displayLocation = null, DateTime? modifiedAt = null,
         string? displayName = null)
     {
-        DateTime modified = modifiedAt?.ToLocalTime() ?? File.GetLastWriteTime(path);
-        string modifiedText = modified == default
-            ? "Local drawing"
-            : $"Modified {modified:g}";
+        DateTime modified = modifiedAt?.ToUniversalTime() ?? File.GetLastWriteTimeUtc(path);
         string? fallbackLocation = System.IO.Path.GetFileName(
             System.IO.Path.GetDirectoryName(path));
         return new SidebarDocumentItem(
@@ -235,7 +234,7 @@ public sealed class SidebarDocumentItem : ObservableObject
             !string.IsNullOrWhiteSpace(displayLocation)
                 ? displayLocation
                 : string.IsNullOrWhiteSpace(fallbackLocation) ? "/" : fallbackLocation,
-            modifiedText);
+            modified);
     }
 
     public void SetDisplayLocation(string value)
@@ -246,24 +245,39 @@ public sealed class SidebarDocumentItem : ObservableObject
         }
     }
 
-    public bool TrySetCover(ImageSource image, string theme, long revision)
+    public bool TrySetCover(ImageSource image, string theme, long revision, bool supersedePendingRenders = false)
     {
-        if (coverAccess == FileCoverAccess.Locked || !coverCache.TryUpdate(image, theme, revision)) return false;
+        if (coverAccess == FileCoverAccess.Locked || !coverCache.TryUpdate(image, theme, revision, supersedePendingRenders)) return false;
         OnPropertyChanged(nameof(CoverImage));
         return true;
     }
 
-    public void RefreshAfterSave(bool invalidateCover = true)
+    internal long InvalidateCover()
     {
-        DateTime modified = File.GetLastWriteTime(Path);
-        ModifiedText = modified == default
-            ? "Local drawing"
-            : $"Modified {modified:g}";
+        coverCache.Invalidate();
+        return coverCache.Revision;
+    }
+
+    public void RefreshAfterSave(bool invalidateCover = true) =>
+        UpdateModifiedTime(File.GetLastWriteTimeUtc(Path), invalidateCover);
+
+    internal void RefreshFromFolderScan(DateTime modified)
+    {
+        if (modified != modifiedAtUtc) UpdateModifiedTime(modified, invalidateCover: true);
+    }
+
+    private void UpdateModifiedTime(DateTime modified, bool invalidateCover)
+    {
+        modifiedAtUtc = modified;
+        ModifiedText = FormatModifiedTime(modified);
         if (invalidateCover)
         {
-            coverCache.Invalidate();
+            InvalidateCover();
         }
     }
+
+    private static string FormatModifiedTime(DateTime modified) =>
+        modified == default ? AppText.Get("LocalDrawing") : AppText.Format("DrawingModified", modified.ToLocalTime());
 
     public override string ToString() => DisplayName;
 }

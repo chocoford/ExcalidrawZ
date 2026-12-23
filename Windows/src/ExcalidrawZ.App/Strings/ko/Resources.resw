@@ -70,6 +70,7 @@
   <data name="AddedToCanvas_ac4a3a0" xml:space="preserve"><value>캔버스에 {0} 추가</value></data>
   <data name="AdjustElementsPositionShapesOr_869b865" xml:space="preserve"><value>요소 조정, 도형 위치 변경 또는 기존 그림 스타일 변경.</value></data>
   <data name="Advanced_9f088db" xml:space="preserve"><value>고급</value></data>
+  <data name="AiBasicByok" xml:space="preserve"><value>기본 BYOK</value></data>
   <data name="AiChat" xml:space="preserve"><value>AI 채팅</value></data>
   <data name="AiChatDescription" xml:space="preserve"><value>AI에게 현재 캔버스를 읽고, 설명하고, 편집해 달라고 요청하세요.</value></data>
   <data name="AiCompactContext" xml:space="preserve"><value>간결한 컨텍스트</value></data>
@@ -81,6 +82,8 @@
   <data name="AiSearchBilling" xml:space="preserve"><value>이 설정은 이 연결을 위해 저장됩니다. 제공자가 검색에 대해 추가 요금을 청구할 수 있습니다. 해제하면 이 요청 옵션이 생략되며, 모델이나 서비스에 내장된 검색을 비활성화할 수는 없습니다.</value></data>
   <data name="AiSearchCompatibility" xml:space="preserve"><value>웹 검색 형식</value></data>
   <data name="AiSwitchRouteConsent" xml:space="preserve"><value>프롬프트, 관련 캔버스 콘텐츠, 첨부 파일 및 도구 결과가 ExcalidrawZ를 통해 귀하의 제공업체로 전달됩니다. 라우터나 사용자 지정 게이트웨이가 이를 다른 모델 제공업체로 전달할 수 있습니다. BYOK는 이 장치에서 AI 처리를 유지하지 않습니다.</value></data>
+  <data name="AiUsageFileId" xml:space="preserve"><value>파일 {0}</value></data>
+  <data name="AiUsageUnknownFile" xml:space="preserve"><value>알 수 없는 파일</value></data>
   <data name="AllItemsInRecentlyDeleted_bf6c0a5" xml:space="preserve"><value>최근 삭제됨의 모든 항목과 기록이 영구 삭제됩니다.</value></data>
   <data name="AllSavedLibrariesWillBe_4e7082a" xml:space="preserve"><value>모든 저장된 라이브러리가 제거됩니다. 이것은 실행 취소할 수 없습니다.</value></data>
   <data name="AllSlides_7759419" xml:space="preserve"><value>모든 슬라이드</value></data>
@@ -366,6 +369,8 @@
   <data name="CodexUSERPROFILECodexConfigToml_8f39e33" xml:space="preserve"><value>Codex: %USERPROFILE%\.codex\config.toml 네, 네, 네요</value></data>
   <data name="Collaboration" xml:space="preserve"><value>협업</value></data>
   <data name="CollaborationNavigation.Content" xml:space="preserve"><value>협업</value></data>
+  <data name="CollaborationRoomJoined" xml:space="preserve"><value>참여 중</value></data>
+  <data name="CollaborationRoomOwner" xml:space="preserve"><value>소유자</value></data>
   <data name="ComingSoonYourFilesAre_b8a1a74" xml:space="preserve"><value>곧 올게요 파일이 이 장치에 저장됩니다.</value></data>
   <data name="ComingSoon_4f7d640" xml:space="preserve"><value>곧 출시됩니다</value></data>
   <data name="CompareStarterProAndMax_ffc802e" xml:space="preserve"><value>Starter, Pro 및 Max 플랜을 비교해 보세요.</value></data>
@@ -480,7 +485,6 @@
   <data name="Dashed_2fe14ad" xml:space="preserve"><value>파선</value></data>
   <data name="DefaultDrawingSettings_13826f2" xml:space="preserve"><value>그리기 설정</value></data>
   <data name="DefaultModel_3840d9d" xml:space="preserve"><value>기본 모델</value></data>
-  <data name="Default_37a8eec" xml:space="preserve"><value>기본값</value></data>
   <data name="DeleteBackup_74d9a7c" xml:space="preserve"><value>백업 삭제…</value></data>
   <data name="DeleteCheckpoint_39ccf27" xml:space="preserve"><value>체크포인트 삭제</value></data>
   <data name="DeleteCloudDrawingExplanation" xml:space="preserve"><value>{0}은 Windows 휴지통으로 이동됩니다. 그것의 삭제는 클라우드 스토리지에 동기화됩니다.</value></data>
@@ -509,6 +513,8 @@
   <data name="DesktopUpdateDownloading" xml:space="preserve"><value>업데이트 다운로드 중…</value></data>
   <data name="DesktopUpdateFailed" xml:space="preserve"><value>업데이트를 확인하거나 다운로드할 수 없습니다. 다시 시도하세요.</value></data>
   <data name="DesktopUpdateReadyVersion" xml:space="preserve"><value>버전 {0}을 설치할 준비가 되었습니다.</value></data>
+  <data name="DesktopUpdateVerificationFailed" xml:space="preserve"><value>업데이트 패키지 검증 실패</value></data>
+  <data name="DesktopUpdateVerificationFailedMessage" xml:space="preserve"><value>다운로드한 {0} 버전의 업데이트 패키지 검증에 실패했습니다. ExcalidrawZ 지원팀에 문제를 신고할 때 이 버전 번호를 알려 주세요.</value></data>
   <data name="Details_45989de" xml:space="preserve"><value>자세한 정보</value></data>
   <data name="Developer_3fb7b39" xml:space="preserve"><value>개발자</value></data>
   <data name="Device_6ba0bde" xml:space="preserve"><value>장치</value></data>
@@ -554,7 +560,9 @@
   <data name="DrawingFileBrowserView_TitleLabel.Text" xml:space="preserve"><value>파일에서 만들기</value></data>
   <data name="DrawingFileBrowserView_UpButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>상위 폴더</value></data>
   <data name="DrawingFileBrowserView_UpButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>상위 폴더</value></data>
+  <data name="DrawingLockedStatus" xml:space="preserve"><value>잠김</value></data>
   <data name="DrawingLocked_8121cbb" xml:space="preserve"><value>그림 잠겨있음</value></data>
+  <data name="DrawingModified" xml:space="preserve"><value>수정한 날짜 {0:g}</value></data>
   <data name="DrawingPreferences_045664e" xml:space="preserve"><value>그리기 설정</value></data>
   <data name="DrawingRestoredItsRestoreCheckpoint_36e7321" xml:space="preserve"><value>그림을 복원했지만 복원 체크포인트를 저장하지 못했습니다: {0}</value></data>
   <data name="DrawingSavedButItsCheckpoint_90b290e" xml:space="preserve"><value>도면이 저장되었지만 체크포인트를 저장할 수 없습니다.: {0}</value></data>
@@ -675,9 +683,14 @@
   <data name="FileDeletedHistoryCouldNot_709b175" xml:space="preserve"><value>파일이 삭제되었습니다. 과거 기록을 삭제할 수 없습니다.</value></data>
   <data name="FileDeletedPresentationSettingsCould_0b5ff79" xml:space="preserve"><value>파일이 삭제되었습니다. 프레젠테이션 설정을 제거할 수 없습니다.</value></data>
   <data name="FileHistory" xml:space="preserve"><value>파일 기록</value></data>
+  <data name="FileHistoryAiCheckpoint" xml:space="preserve"><value>AI 체크포인트</value></data>
+  <data name="FileHistoryCheckpointDetails" xml:space="preserve"><value>요소 {0}개 · {1}</value></data>
   <data name="FileHistoryDescription" xml:space="preserve"><value>이전 도면 버전 복구.</value></data>
   <data name="FileHistoryKeepsSnapshotsTied_1369ad1" xml:space="preserve"><value>파일 기록은 작업 중인 도면에 연결된 스냅샷을 유지합니다.</value></data>
+  <data name="FileHistoryMcpCheckpoint" xml:space="preserve"><value>MCP 체크포인트</value></data>
   <data name="FileHistoryPanel_EmptyText.Text" xml:space="preserve"><value>아직 체크포인트가 없습니다</value></data>
+  <data name="FileHistoryRegularCheckpoint" xml:space="preserve"><value>일반 체크포인트</value></data>
+  <data name="FileHistoryRestoreCheckpoint" xml:space="preserve"><value>복원 체크포인트</value></data>
   <data name="FileHomeChooseFiles.Text" xml:space="preserve"><value>파일 선택...</value></data>
   <data name="FileHomeChooseFolder.Text" xml:space="preserve"><value>폴더 선택...</value></data>
   <data name="FileHomeFolderLabel" xml:space="preserve"><value>폴더</value></data>
@@ -891,6 +904,7 @@
   <data name="LoadingLockedContent_dc2faa6" xml:space="preserve"><value>잠금된 콘텐츠 로딩 중...</value></data>
   <data name="LoadingPDF_4235e95" xml:space="preserve"><value>로딩 중...</value></data>
   <data name="Loading_ba3bbbe" xml:space="preserve"><value>로딩 중…</value></data>
+  <data name="LocalDrawing" xml:space="preserve"><value>로컬 그림</value></data>
   <data name="LocalFirstCanvas_d355b6d" xml:space="preserve"><value>로컬 우선 캔버스</value></data>
   <data name="LocalFolders_fb5025d" xml:space="preserve"><value>로컬 폴더</value></data>
   <data name="LocalHTTPEndpointForCompatible_bb5ffa7" xml:space="preserve"><value>ExcalidrawZ의 로컬 HTTP 서버를 사용하여 호환 가능한 MCP 클라이언트를 연결하세요.</value></data>
@@ -999,7 +1013,6 @@ MCP 서비스는 Windows에서 아직 사용할 수 없습니다.</value></data>
   <data name="MainWindow_FileHomeGoogleDriveAccess.Message" xml:space="preserve"><value>Google Drive은 액세스 권한을 부여한 파일만 표시합니다.</value></data>
   <data name="MainWindow_FileHomeMoreButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>옵션 더 보기</value></data>
   <data name="MainWindow_FileHomeMoreButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>옵션 더 보기</value></data>
-  <data name="MainWindow_FileHomeTitleText.Text" xml:space="preserve"><value>기본값</value></data>
   <data name="MainWindow_FileOpenLockIcon.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>이 파일은 잠겨 있습니다.</value></data>
   <data name="MainWindow_JoinRoomButton.Content" xml:space="preserve"><value>방에 참여하기</value></data>
   <data name="MainWindow_LibraryOptionsHeaderButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>옵션...</value></data>
@@ -1256,6 +1269,10 @@ MCP 서비스는 Windows에서 아직 사용할 수 없습니다.</value></data>
   <data name="PdfPreviewView_ZoomOutButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>축소</value></data>
   <data name="PdfPreviewView_ZoomOutButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>축소</value></data>
   <data name="PdfScalePercent" xml:space="preserve"><value>PDF 크기 퍼센트</value></data>
+  <data name="PdfStageLoadDrawing" xml:space="preserve"><value>그림을 불러오는 중</value></data>
+  <data name="PdfStageLoadFonts" xml:space="preserve"><value>글꼴을 불러오는 중</value></data>
+  <data name="PdfStagePrintDrawing" xml:space="preserve"><value>그림을 인쇄하는 중</value></data>
+  <data name="PdfStageValidateOutput" xml:space="preserve"><value>PDF를 확인하는 중</value></data>
   <data name="PdfTileHint" xml:space="preserve"><value>100%에서 96개의 캔버스 단위는 1인치와 같습니다. 페이지는 왼쪽에서 오른쪽으로, 그리고 위에서 아래로 읽습니다.</value></data>
   <data name="PickTheAmountOfAI_5c22ab2" xml:space="preserve"><value>필요한 AI 파워의 양을 선택하세요. 모든 유료 요금제가 핵심 그리기, 동기화, 내보내기, 라이브러리 및 협업 기능을 잠금 해제합니다.</value></data>
   <data name="Plan_fa8ed0b" xml:space="preserve"><value>플랜</value></data>
@@ -1605,7 +1622,6 @@ MCP 서비스는 Windows에서 아직 사용할 수 없습니다.</value></data>
   <data name="TheTargetCanvasHasChanged_8c61064" xml:space="preserve"><value>대상 캔버스가 변경되었습니다. 라이브러리 항목을 다시 드래그하십시오.</value></data>
   <data name="TheTargetDrawingHasNot_40c661a" xml:space="preserve"><value>대상 도면의 로딩이 완료되지 않았습니다.</value></data>
   <data name="TheViewerCouldNotStart_29db9e7" xml:space="preserve"><value>뷰어를 시작할 수 없습니다. 다시 열어보십시오.</value></data>
-  <data name="TheWindowsClientIsTaking_b1e4a6e" xml:space="preserve"><value>Windows 클라이언트가 형태를 갖추고 있습니다.</value></data>
   <data name="ThereAreNoFoldersAvailable_425a3cc" xml:space="preserve"><value>사용 가능한 폴더가 없습니다.</value></data>
   <data name="TheseDefaultsApplyToNew_0d299ed" xml:space="preserve"><value>이 기본값은 새 캔버스에 적용됩니다.</value></data>
   <data name="TheseItemsAndTheirHistory_c27d149" xml:space="preserve"><value>이러한 항목과 그 이력은 복구할 수 없습니다.</value></data>
@@ -1620,7 +1636,6 @@ MCP 서비스는 Windows에서 아직 사용할 수 없습니다.</value></data>
   <data name="ThisGoogleDriveFolderIs_a780fa5" xml:space="preserve"><value>이 Google Drive 폴더는 이미 연결되어 있습니다.</value></data>
   <data name="ThisGoogleDriveFolderIs_b5b345f" xml:space="preserve"><value>이 Google Drive 폴더는 더 이상 연결되지 않습니다.</value></data>
   <data name="ThisInvitationLinkOrRoom_69110f8" xml:space="preserve"><value>이 초대장 링크 또는 방 ID가 유효하지 않습니다.</value></data>
-  <data name="ThisIsAnEarlyWindows_4643376" xml:space="preserve"><value>이것은 초기 Windows 빌드입니다. macOS의 일부 기능은 아직도 Windows에 대해 향상되고 향상되고 있습니다.</value></data>
   <data name="ThisPermanentlyDeletes_0d971a5" xml:space="preserve"><value>이로 인해 영구적으로 삭제됩니다:</value></data>
   <data name="ThisRemovesTheAccountIts_fff7861" xml:space="preserve"><value>연결 해제를 통해 이 계정, 연결된 폴더 및 ExcalidrawZ의 로컬 캐시가 제거됩니다. 클라우드에 저장된 파일은 삭제되지 않습니다.</value></data>
   <data name="ThisRemovesTheConversationFrom_df4c297" xml:space="preserve"><value>이렇게 하면 이 장치에서 대화가 제거됩니다.</value></data>
@@ -1757,10 +1772,12 @@ Excalidraw에 대한 기본 Windows 작업 공간.</value></data>
   <data name="WhatsNew" xml:space="preserve"><value>새로운 기능</value></data>
   <data name="WhatsNewDescription" xml:space="preserve"><value>최신 ExcalidrawZ 기능.</value></data>
   <data name="WhatsNewMenu" xml:space="preserve"><value>새로운 기능</value></data>
+  <data name="WhatsNewUnofficialAppStatement" xml:space="preserve"><value>ExcalidrawZ는 Chocoford가 관리합니다. Excalidraw 프로젝트와 혼동하지 않도록 이 앱에 관한 문의는 아래 GitHub 또는 Discord 링크를 이용해 주세요.</value></data>
+  <data name="WhatsNewUnofficialAppTitle" xml:space="preserve"><value>비공식 Excalidraw 클라이언트</value></data>
+  <data name="WhatsNewUnofficialNotice.Message" xml:space="preserve"><value>ExcalidrawZ는 Chocoford가 관리합니다. Excalidraw 프로젝트와 혼동하지 않도록 이 앱에 관한 문의는 아래 GitHub 또는 Discord 링크를 이용해 주세요.</value></data>
+  <data name="WhatsNewUnofficialNotice.Title" xml:space="preserve"><value>비공식 Excalidraw 클라이언트</value></data>
   <data name="WhatsNewView_1.Text" xml:space="preserve"><value>ExcalidrawZ의 새로운 기능</value></data>
   <data name="WhatsNewView_10.Text" xml:space="preserve"><value>개인 협업 공간을 만들거나 참여하고 앱을 떠나지 않고 공유 캔버스로 이동하세요.</value></data>
-  <data name="WhatsNewView_11.Text" xml:space="preserve"><value>이것은 초기 Windows 빌드입니다. macOS의 일부 기능은 아직도 Windows에 대해 향상되고 향상되고 있습니다.</value></data>
-  <data name="WhatsNewView_2.Text" xml:space="preserve"><value>Windows 클라이언트가 형태를 갖추고 있습니다.</value></data>
   <data name="WhatsNewView_3.Text" xml:space="preserve"><value>네이티브 Windows 홈</value></data>
   <data name="WhatsNewView_4.Text" xml:space="preserve"><value>최근 도면을 탐색하고, 그룹을 구성하고, 링크된 스토리지를 Windows 11 인터페이스에서 관리합니다.</value></data>
   <data name="WhatsNewView_5.Text" xml:space="preserve"><value>로컬 우선 캔버스</value></data>

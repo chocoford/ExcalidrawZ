@@ -4,6 +4,10 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:views="using:ExcalidrawZ.App.Views"
   HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+  <UserControl.Resources>
+    <SolidColorBrush x:Key="CheckpointBadgeFillBrush" Color="{ThemeResource SystemAccentColor}" Opacity="0.12" />
+    <SolidColorBrush x:Key="CheckpointBadgeStrokeBrush" Color="{ThemeResource SystemAccentColor}" Opacity="0.3" />
+  </UserControl.Resources>
   <Grid RowDefinitions="Auto,*">
     <InfoBar x:Name="ErrorBar" Severity="Error" IsClosable="True" Margin="10,8,10,0" />
     <Grid Grid.Row="1">
@@ -35,7 +39,22 @@
               <StackPanel Grid.Column="1" Spacing="4">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                   <TextBlock Text="{x:Bind Title}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Grid.Column="1" Text="{x:Bind Badge}" FontSize="11" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" Visibility="{x:Bind BadgeVisibility}" />
+                  <TextBlock Grid.Column="1" Text="{x:Bind Badge}" FontSize="11" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                    Visibility="{x:Bind IntegrationBadgeVisibility}" />
+                  <Border Grid.Column="1" VerticalAlignment="Top" Padding="6,2" CornerRadius="10" BorderThickness="0.5"
+                    Background="{ThemeResource CheckpointBadgeFillBrush}" BorderBrush="{ThemeResource CheckpointBadgeStrokeBrush}"
+                    Visibility="{x:Bind RestoreBadgeVisibility}" IsHitTestVisible="False">
+                    <StackPanel Orientation="Horizontal" Spacing="3">
+                      <FontIcon Glyph="&#xE72C;" FontSize="10" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                        VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5" AutomationProperties.AccessibilityView="Raw">
+                        <FontIcon.RenderTransform>
+                          <ScaleTransform ScaleX="-1" />
+                        </FontIcon.RenderTransform>
+                      </FontIcon>
+                      <TextBlock Text="{x:Bind Badge}" FontSize="11" FontWeight="Medium" VerticalAlignment="Center"
+                        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                    </StackPanel>
+                  </Border>
                 </Grid>
                 <TextBlock Text="{x:Bind Details}" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
                 <TextBlock Text="{x:Bind Date}" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />

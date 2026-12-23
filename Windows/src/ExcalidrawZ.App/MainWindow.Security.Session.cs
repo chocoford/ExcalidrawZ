@@ -77,6 +77,7 @@ public sealed partial class MainWindow
     }
     private void CoverRevokedSession()
     {
+        StopFileReturnTransition();
         unlockSession.End();
         securityAccessCancellation.Cancel(); securityAccessCancellation.Dispose(); securityAccessCancellation = new();
         securitySettingsPage?.SetManagementUnlocked(false);
@@ -85,6 +86,8 @@ public sealed partial class MainWindow
         documentStore.RevokeReadAccess(); aiConversations.RevokeReadAccess();
         aiProposalPreview?.Close();
         fileCoverGeneration++; historyPreviewCancellation.Cancel();
+        historyDetailFlyout?.Hide();
+        CanvasHistoryPanel.ClearPreviews();
         if (aiConversation is { } conversation && aiConversations.IsLocked(conversation.Id))
         { securityLockedConversationId = conversation.Id; aiTurn?.Cancel(); CanvasAiChatPanel.SetPrivacyShield(true); }
         CoverLockedFilePreviews();

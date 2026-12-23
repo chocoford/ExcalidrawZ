@@ -16,6 +16,10 @@ public sealed class CollaborationPreviewStore(string directory, IAtomicDocumentS
         return Path.Combine(directory, key + ".excalidraw");
     }
 
-    public Task SaveAsync(string roomId, ExcalidrawDocument snapshot, CancellationToken cancellationToken = default) =>
-        writer.WriteAsync(GetPath(roomId), Encoding.UTF8.GetBytes(snapshot.ToJson(writeIndented: false)), cancellationToken);
+    public async Task<string> SaveAsync(string roomId, ExcalidrawDocument snapshot, CancellationToken cancellationToken = default)
+    {
+        byte[] bytes = Encoding.UTF8.GetBytes(snapshot.ToJson(writeIndented: false));
+        await writer.WriteAsync(GetPath(roomId), bytes, cancellationToken).ConfigureAwait(false);
+        return DocumentFileAccess.ComputeVersion(bytes);
+    }
 }

@@ -70,6 +70,7 @@
   <data name="AddedToCanvas_ac4a3a0" xml:space="preserve"><value>Tuvalete {0} eklendi</value></data>
   <data name="AdjustElementsPositionShapesOr_869b865" xml:space="preserve"><value>Ögeleri ayarlayın, şekilleri konumlandırın veya mevcut çizimleri yeniden stilize edin.</value></data>
   <data name="Advanced_9f088db" xml:space="preserve"><value>Gelişmiş</value></data>
+  <data name="AiBasicByok" xml:space="preserve"><value>Temel BYOK</value></data>
   <data name="AiChat" xml:space="preserve"><value>AI Sohbet</value></data>
   <data name="AiChatDescription" xml:space="preserve"><value>AI&apos;den mevcut tuvalinizi okumasını, açıklamasını ve düzenlemesini isteyin.</value></data>
   <data name="AiCompactContext" xml:space="preserve"><value>Kompakt Bağlam</value></data>
@@ -81,6 +82,8 @@
   <data name="AiSearchBilling" xml:space="preserve"><value>Bu ayar bu bağlantı için kaydedildi. Sağlayıcınız arama için ek ücret talep edebilir. Kapalı, bu isteği opsiyonunu hariç tutar; bir model veya hizmete entegre edilmiş aramayı devre dışı bırakamaz.</value></data>
   <data name="AiSearchCompatibility" xml:space="preserve"><value>Web Arama Formatı</value></data>
   <data name="AiSwitchRouteConsent" xml:space="preserve"><value>İstekler, ilgili tuval içeriği, ekler ve araç sonuçları ExcalidrawZ üzerinden sağlayıcınıza iletilmektedir. Yönlendiriciler veya özel geçitler bunları diğer model sağlayıcılarına iletebilir. BYOK, AI işlemesini bu cihazda tutmaz.</value></data>
+  <data name="AiUsageFileId" xml:space="preserve"><value>Dosya {0}</value></data>
+  <data name="AiUsageUnknownFile" xml:space="preserve"><value>Bilinmeyen dosya</value></data>
   <data name="AllItemsInRecentlyDeleted_bf6c0a5" xml:space="preserve"><value>Son Silinenler&apos;deki tüm öğeler, geçmişleriyle birlikte kalıcı olarak silinecek.</value></data>
   <data name="AllSavedLibrariesWillBe_4e7082a" xml:space="preserve"><value>Tüm kaydedilmiş kütüphaneler kaldırılacaktır. Bu geri alınamaz.</value></data>
   <data name="AllSlides_7759419" xml:space="preserve"><value>Tüm slaytları</value></data>
@@ -366,6 +369,8 @@
   <data name="CodexUSERPROFILECodexConfigToml_8f39e33" xml:space="preserve"><value>Codex: %USERPROFILE%\.codex\config.toml</value></data>
   <data name="Collaboration" xml:space="preserve"><value>İşbirliği</value></data>
   <data name="CollaborationNavigation.Content" xml:space="preserve"><value>İşbirliği</value></data>
+  <data name="CollaborationRoomJoined" xml:space="preserve"><value>Katılındı</value></data>
+  <data name="CollaborationRoomOwner" xml:space="preserve"><value>Sahip</value></data>
   <data name="ComingSoonYourFilesAre_b8a1a74" xml:space="preserve"><value>Yakında geliyor. Dosyalarınız bu cihazda saklanıyor.</value></data>
   <data name="ComingSoon_4f7d640" xml:space="preserve"><value>Çok Yakında</value></data>
   <data name="CompareStarterProAndMax_ffc802e" xml:space="preserve"><value>Starter, Pro ve Max planlarını karşılaştırın.</value></data>
@@ -480,7 +485,6 @@
   <data name="Dashed_2fe14ad" xml:space="preserve"><value>Kesik çizgili</value></data>
   <data name="DefaultDrawingSettings_13826f2" xml:space="preserve"><value>Çizim Ayarları</value></data>
   <data name="DefaultModel_3840d9d" xml:space="preserve"><value>Varsayılan model</value></data>
-  <data name="Default_37a8eec" xml:space="preserve"><value>default</value></data>
   <data name="DeleteBackup_74d9a7c" xml:space="preserve"><value>Yedeklemeyi Sil…</value></data>
   <data name="DeleteCheckpoint_39ccf27" xml:space="preserve"><value>Kontrol noktasını sil</value></data>
   <data name="DeleteCloudDrawingExplanation" xml:space="preserve"><value>{0} Windows Geri Dönüşüm Kutusuna taşınacaktır. Silme işlemi bulut depolama ile senkronize olacaktır.</value></data>
@@ -509,6 +513,8 @@
   <data name="DesktopUpdateDownloading" xml:space="preserve"><value>Güncelleme indiriliyor…</value></data>
   <data name="DesktopUpdateFailed" xml:space="preserve"><value>Güncelleme denetlenemedi veya indirilemedi. Tekrar deneyin.</value></data>
   <data name="DesktopUpdateReadyVersion" xml:space="preserve"><value>{0} sürümü kuruluma hazır.</value></data>
+  <data name="DesktopUpdateVerificationFailed" xml:space="preserve"><value>Güncelleme doğrulanamadı</value></data>
+  <data name="DesktopUpdateVerificationFailedMessage" xml:space="preserve"><value>{0} sürümü için indirilen paket doğrulamadan geçemedi. Sorunu ExcalidrawZ desteğine bildirirken bu sürüm numarasını belirtin.</value></data>
   <data name="Details_45989de" xml:space="preserve"><value>Ayrıntılar</value></data>
   <data name="Developer_3fb7b39" xml:space="preserve"><value>Geliştirici</value></data>
   <data name="Device_6ba0bde" xml:space="preserve"><value>Aygıt</value></data>
@@ -554,7 +560,9 @@
   <data name="DrawingFileBrowserView_TitleLabel.Text" xml:space="preserve"><value>Bir dosyadan oluştur</value></data>
   <data name="DrawingFileBrowserView_UpButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Ana dizin</value></data>
   <data name="DrawingFileBrowserView_UpButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Ana dizin</value></data>
+  <data name="DrawingLockedStatus" xml:space="preserve"><value>Kilitli</value></data>
   <data name="DrawingLocked_8121cbb" xml:space="preserve"><value>Çizimlerim kilitlendi</value></data>
+  <data name="DrawingModified" xml:space="preserve"><value>Değiştirilme: {0:g}</value></data>
   <data name="DrawingPreferences_045664e" xml:space="preserve"><value>Çizim Tercihleri</value></data>
   <data name="DrawingRestoredItsRestoreCheckpoint_36e7321" xml:space="preserve"><value>Çizim geri yüklendi ancak geri yükleme denetim noktası kaydedilemedi: {0}</value></data>
   <data name="DrawingSavedButItsCheckpoint_90b290e" xml:space="preserve"><value>Çizim kaydedildi, ama kontrol noktası kaydedilemedi: {0}</value></data>
@@ -675,9 +683,14 @@
   <data name="FileDeletedHistoryCouldNot_709b175" xml:space="preserve"><value>Dosya silinmiş; geçmiş silmedi</value></data>
   <data name="FileDeletedPresentationSettingsCould_0b5ff79" xml:space="preserve"><value>Dosya silinmiş; sunumun ayarları silinemedi</value></data>
   <data name="FileHistory" xml:space="preserve"><value>Dosya Geçmişi</value></data>
+  <data name="FileHistoryAiCheckpoint" xml:space="preserve"><value>Yapay zekâ kontrol noktası</value></data>
+  <data name="FileHistoryCheckpointDetails" xml:space="preserve"><value>Öğeler: {0} · {1}</value></data>
   <data name="FileHistoryDescription" xml:space="preserve"><value>Daha önceki çizim versiyonlarını geri getir.</value></data>
   <data name="FileHistoryKeepsSnapshotsTied_1369ad1" xml:space="preserve"><value>Dosya geçmişi üzerinde çalıştığınız çizimle bağlantılı olan fotoğrafları tutar.</value></data>
+  <data name="FileHistoryMcpCheckpoint" xml:space="preserve"><value>MCP kontrol noktası</value></data>
   <data name="FileHistoryPanel_EmptyText.Text" xml:space="preserve"><value>Henüz kontrol noktası yok</value></data>
+  <data name="FileHistoryRegularCheckpoint" xml:space="preserve"><value>Normal kontrol noktası</value></data>
+  <data name="FileHistoryRestoreCheckpoint" xml:space="preserve"><value>Geri yükleme kontrol noktası</value></data>
   <data name="FileHomeChooseFiles.Text" xml:space="preserve"><value>Dosyaları Seç...</value></data>
   <data name="FileHomeChooseFolder.Text" xml:space="preserve"><value>Dizini Seç…</value></data>
   <data name="FileHomeFolderLabel" xml:space="preserve"><value>Klasör</value></data>
@@ -891,6 +904,7 @@
   <data name="LoadingLockedContent_dc2faa6" xml:space="preserve"><value>Kilitli içerik yükleniyor...</value></data>
   <data name="LoadingPDF_4235e95" xml:space="preserve"><value>Yükleniyor...</value></data>
   <data name="Loading_ba3bbbe" xml:space="preserve"><value>Yükleniyor...</value></data>
+  <data name="LocalDrawing" xml:space="preserve"><value>Yerel çizim</value></data>
   <data name="LocalFirstCanvas_d355b6d" xml:space="preserve"><value>Yerel öncelikli tuval</value></data>
   <data name="LocalFolders_fb5025d" xml:space="preserve"><value>Yerel dizinler</value></data>
   <data name="LocalHTTPEndpointForCompatible_bb5ffa7" xml:space="preserve"><value>ExcalidrawZ&apos;nin yerel HTTP sunucusunu kullanarak uyumlu MCP istemcilerini bağlayın.</value></data>
@@ -999,7 +1013,6 @@ MCP hizmetleri Windows&apos;da henüz mevcut değil.</value></data>
   <data name="MainWindow_FileHomeGoogleDriveAccess.Message" xml:space="preserve"><value>Google Drive sadece erişim hakkı verdiğiniz dosyaları gösterir.</value></data>
   <data name="MainWindow_FileHomeMoreButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Daha fazla seçenek</value></data>
   <data name="MainWindow_FileHomeMoreButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Daha fazla seçenek</value></data>
-  <data name="MainWindow_FileHomeTitleText.Text" xml:space="preserve"><value>default</value></data>
   <data name="MainWindow_FileOpenLockIcon.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Bu dosya kilitli.</value></data>
   <data name="MainWindow_JoinRoomButton.Content" xml:space="preserve"><value>Bir odaya katıl</value></data>
   <data name="MainWindow_LibraryOptionsHeaderButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Seçenekler...</value></data>
@@ -1256,6 +1269,10 @@ Etiketler ekle ve ilişkileri açıkla.</value></data>
   <data name="PdfPreviewView_ZoomOutButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Uzaklaştır</value></data>
   <data name="PdfPreviewView_ZoomOutButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Uzaklaştır</value></data>
   <data name="PdfScalePercent" xml:space="preserve"><value>PDF ölçek yüzdesi</value></data>
+  <data name="PdfStageLoadDrawing" xml:space="preserve"><value>çizim yüklenirken</value></data>
+  <data name="PdfStageLoadFonts" xml:space="preserve"><value>yazı tipleri yüklenirken</value></data>
+  <data name="PdfStagePrintDrawing" xml:space="preserve"><value>çizim yazdırılırken</value></data>
+  <data name="PdfStageValidateOutput" xml:space="preserve"><value>PDF doğrulanırken</value></data>
   <data name="PdfTileHint" xml:space="preserve"><value>%100&apos;de, 96 tuval birimi 1 inç&apos;e eşittir. Sayfalar soldan sağa, sonra da yukarıdan aşağıya doğru ilerler.</value></data>
   <data name="PickTheAmountOfAI_5c22ab2" xml:space="preserve"><value>İhtiyacınız olan AI gücünü seçin. Her ücretli plan, temel çizim, senkronizasyon, dışa aktarma, kütüphane ve iş birliği özelliklerini açık tutar.</value></data>
   <data name="Plan_fa8ed0b" xml:space="preserve"><value>Plan</value></data>
@@ -1605,7 +1622,6 @@ Etiketler ekle ve ilişkileri açıkla.</value></data>
   <data name="TheTargetCanvasHasChanged_8c61064" xml:space="preserve"><value>Hedef değişti. Kütüphane öğesini tekrar çekin.</value></data>
   <data name="TheTargetDrawingHasNot_40c661a" xml:space="preserve"><value>Hedef çizim yüklenmesini tamamlamadı.</value></data>
   <data name="TheViewerCouldNotStart_29db9e7" xml:space="preserve"><value>Gözlemci başlatılamadı. Tekrar açmaya çalış.</value></data>
-  <data name="TheWindowsClientIsTaking_b1e4a6e" xml:space="preserve"><value>Windows müşterisi şekillenmeye başlıyor.</value></data>
   <data name="ThereAreNoFoldersAvailable_425a3cc" xml:space="preserve"><value>Dizinler mevcut değil.</value></data>
   <data name="TheseDefaultsApplyToNew_0d299ed" xml:space="preserve"><value>Bu varsayımlar yeni tuvallere uygulanır.</value></data>
   <data name="TheseItemsAndTheirHistory_c27d149" xml:space="preserve"><value>Bu nesneler ve geçmişleri geri alınamaz.</value></data>
@@ -1620,7 +1636,6 @@ Etiketler ekle ve ilişkileri açıkla.</value></data>
   <data name="ThisGoogleDriveFolderIs_a780fa5" xml:space="preserve"><value>Bu Google Drive dizini zaten bağlanmıştır.</value></data>
   <data name="ThisGoogleDriveFolderIs_b5b345f" xml:space="preserve"><value>Bu Google Drive dizini artık bağlantısızdır.</value></data>
   <data name="ThisInvitationLinkOrRoom_69110f8" xml:space="preserve"><value>Bu davet bağlantısı veya oda ID&apos;si geçersiz.</value></data>
-  <data name="ThisIsAnEarlyWindows_4643376" xml:space="preserve"><value>Bu Windows&apos;nın erken bir inşası. Bazı macOS özellikleri hala Windows için getirilip parlatılmaktadır.</value></data>
   <data name="ThisPermanentlyDeletes_0d971a5" xml:space="preserve"><value>Bu kalıcı olarak silinir:</value></data>
   <data name="ThisRemovesTheAccountIts_fff7861" xml:space="preserve"><value>Bağlantıyı kesmek, bu hesabı, bağlı klasörlerini ve ExcalidrawZ&apos;deki yerel önbellekleri kaldırır. Bulutta depolanan dosyalar silinmez.</value></data>
   <data name="ThisRemovesTheConversationFrom_df4c297" xml:space="preserve"><value>Bu konuşmayı bu cihazdan siler.</value></data>
@@ -1757,10 +1772,12 @@ Excalidraw için bir yerli Windows çalışma alanı.</value></data>
   <data name="WhatsNew" xml:space="preserve"><value>Yenilikler</value></data>
   <data name="WhatsNewDescription" xml:space="preserve"><value>NGC ExcalidrawZ nesnesi için NED sonuçları (İngilizce).</value></data>
   <data name="WhatsNewMenu" xml:space="preserve"><value>Yenilikler</value></data>
+  <data name="WhatsNewUnofficialAppStatement" xml:space="preserve"><value>ExcalidrawZ, Chocoford tarafından sürdürülür. Excalidraw projesiyle karışıklığı önlemek için uygulama desteğine aşağıdaki GitHub veya Discord bağlantılarından ulaşın.</value></data>
+  <data name="WhatsNewUnofficialAppTitle" xml:space="preserve"><value>Resmî olmayan Excalidraw istemcisi</value></data>
+  <data name="WhatsNewUnofficialNotice.Message" xml:space="preserve"><value>ExcalidrawZ, Chocoford tarafından sürdürülür. Excalidraw projesiyle karışıklığı önlemek için uygulama desteğine aşağıdaki GitHub veya Discord bağlantılarından ulaşın.</value></data>
+  <data name="WhatsNewUnofficialNotice.Title" xml:space="preserve"><value>Resmî olmayan Excalidraw istemcisi</value></data>
   <data name="WhatsNewView_1.Text" xml:space="preserve"><value>ExcalidrawZ&apos;deki Yenilikler</value></data>
   <data name="WhatsNewView_10.Text" xml:space="preserve"><value>Özel işbirliği odaları oluşturun veya katılın ve uygulamayı bırakmadan paylaşılan tuvalete gidin.</value></data>
-  <data name="WhatsNewView_11.Text" xml:space="preserve"><value>Bu Windows&apos;nın erken bir inşası. Bazı macOS özellikleri hala Windows için getirilip parlatılmaktadır.</value></data>
-  <data name="WhatsNewView_2.Text" xml:space="preserve"><value>Windows müşterisi şekillenmeye başlıyor.</value></data>
   <data name="WhatsNewView_3.Text" xml:space="preserve"><value>Windows yerli bir ev.</value></data>
   <data name="WhatsNewView_4.Text" xml:space="preserve"><value>Son çizimleri tarayın, grupları organize edin ve bağlantılı depolamayı Windows 11 arayüzünde yönetin.</value></data>
   <data name="WhatsNewView_5.Text" xml:space="preserve"><value>Yerel öncelikli tuval</value></data>

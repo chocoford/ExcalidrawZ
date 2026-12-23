@@ -158,6 +158,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
         isDisposed = true;
         DisposeDesktopUpdates();
+        tipModalCompletion?.TrySetResult(false);
         sidebarPageSelection.Dispose();
         lockedContentMonitor?.Dispose();
         unlockSession.End();
@@ -189,6 +190,7 @@ public sealed partial class MainWindow : Window, IDisposable
         ClearSidebarDragState();
         StopSidebarReorderAnimations();
         StopTrailingSidebarAnimation();
+        StopFileReturnTransition();
         CompleteActiveFileCover();
         _ = SettingsViewControl.DisposeAsync().AsTask();
         SettingsViewControl.SubscriptionPlansRequested -= SettingsView_SubscriptionPlansRequested;
@@ -365,14 +367,14 @@ public sealed partial class MainWindow : Window, IDisposable
             // Leave the AppWindow.Closing callback before trying to close the window again.
             await Task.Yield();
             if (isDisposed) return;
-            if (HasPendingWindowWrites || HasPendingCollaborationPreview)
+            do
             {
-                do
-                {
-                    if (!await FlushWindowWritesAsync() || isDisposed) return;
-                }
-                while (HasPendingWindowWrites);
+                if ((HasPendingWindowWrites || HasPendingCollaborationPreview) &&
+                    (!await FlushWindowWritesAsync() || isDisposed)) return;
+                await FileCoverDiskCache.FlushAsync();
+                if (isDisposed) return;
             }
+            while (HasPendingWindowWrites);
 
             // WebView messages can arrive during any of the writes above. Close in the
             // same dispatcher turn as the final check so a newer revision cannot be skipped.

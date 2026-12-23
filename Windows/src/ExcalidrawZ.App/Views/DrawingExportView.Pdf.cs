@@ -24,9 +24,8 @@ public sealed partial class DrawingExportView
     public async Task<byte[]> CreatePdfAsync(string svg, DrawingPdfOptions options, CancellationToken token)
     {
         DrawingPdfDocument document = DrawingPdfDocument.FromSvg(svg, options);
-        await PdfWebView.EnsureCoreWebView2Async();
+        CoreWebView2 core = await WebViewInitialization.EnsureAsync(PdfWebView, AppProfile.WebViewDataPath);
         token.ThrowIfCancellationRequested();
-        CoreWebView2 core = PdfWebView.CoreWebView2;
         InitializePdfRenderer(core);
         using InMemoryRandomAccessStream html = new();
         using (DataWriter writer = new(html.GetOutputStreamAt(0)))
@@ -39,7 +38,7 @@ public sealed partial class DrawingExportView
         PdfExportNavigation navigation = new();
         pdfNavigation = navigation;
         pdfHtmlContent = html;
-        string stage = "loading the drawing";
+        string stage = "PdfStageLoadDrawing";
         TaskCompletionSource loaded = new(TaskCreationOptions.RunContinuationsAsynchronously);
         void Completed(CoreWebView2 _, CoreWebView2NavigationCompletedEventArgs args)
         {
@@ -53,7 +52,7 @@ public sealed partial class DrawingExportView
             // Serve the HTML directly: NavigateToString has a 2 MB limit, including embedded images and fonts.
             core.Navigate(navigation.DocumentUri.AbsoluteUri);
             await loaded.Task.WaitAsync(TimeSpan.FromSeconds(30), token);
-            stage = "loading fonts";
+            stage = "PdfStageLoadFonts";
             string readyMessage = JsonSerializer.Serialize(Guid.NewGuid().ToString("N"));
             TaskCompletionSource fontsReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
             void FontsReady(CoreWebView2 _, CoreWebView2WebMessageReceivedEventArgs args)
@@ -67,7 +66,7 @@ public sealed partial class DrawingExportView
                 await fontsReady.Task.WaitAsync(TimeSpan.FromSeconds(30), token);
             }
             finally { core.WebMessageReceived -= FontsReady; }
-            stage = "printing the drawing";
+            stage = "PdfStagePrintDrawing";
             CoreWebView2PrintSettings settings = core.Environment.CreatePrintSettings();
             settings.PageWidth = document.WidthInches;
             settings.PageHeight = document.HeightInches;
@@ -80,7 +79,7 @@ public sealed partial class DrawingExportView
             using IRandomAccessStream pdfStream = await core.PrintToPdfStreamAsync(settings);
             token.ThrowIfCancellationRequested();
             if (pdfStream.Size == 0 || pdfStream.Size > int.MaxValue) throw new IOException(AppText.Get("ThePDFRendererReturnedAn_245f4ba"));
-            stage = "validating the PDF";
+            stage = "PdfStageValidateOutput";
             pdfStream.Seek(0);
             PdfDocument pdf = await PdfDocument.LoadFromStreamAsync(pdfStream).AsTask(token);
             if (pdf.PageCount == 0) throw new IOException(AppText.Get("TheGeneratedPDFContainsNo_16a7349"));
@@ -95,11 +94,11 @@ public sealed partial class DrawingExportView
         }
         catch (TimeoutException exception)
         {
-            throw new IOException(AppText.Format("PDFGenerationTimedOutWhile_abca18c", stage), exception);
+            throw new IOException(AppText.Format("PDFGenerationTimedOutWhile_abca18c", AppText.Get(stage)), exception);
         }
         catch (Exception exception) when (exception is not OperationCanceledException and not IOException)
         {
-            throw new IOException(AppText.Format("CouldNotGenerateThePDF_8c17b13", stage, exception.Message), exception);
+            throw new IOException(AppText.Format("CouldNotGenerateThePDF_8c17b13", AppText.Get(stage), exception.Message), exception);
         }
         finally
         {

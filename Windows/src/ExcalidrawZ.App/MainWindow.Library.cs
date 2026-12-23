@@ -220,6 +220,8 @@ public sealed partial class MainWindow
             SetActiveGroup(groupPath);
             RefreshRecentDocumentNavigationItems();
             ShowPage(MainPage.FileHome);
+            var row = isLocal ? FindLinkedFolderNavigationItem(groupPath) : groupNavigationItems.GetValueOrDefault(groupPath);
+            if (row is not null) SidebarNavigation.Reveal(ShellNavigationView, row, focus: true);
             ViewModel.StatusText = AppText.Format("Created_304b99c", Path.GetFileName(groupPath));
         }
         catch (Exception exception)

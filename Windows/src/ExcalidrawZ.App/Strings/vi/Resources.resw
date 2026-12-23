@@ -70,6 +70,7 @@
   <data name="AddedToCanvas_ac4a3a0" xml:space="preserve"><value>Đã thêm {0} vào vải</value></data>
   <data name="AdjustElementsPositionShapesOr_869b865" xml:space="preserve"><value>Căn chỉnh các yếu tố, định vị hình dạng hoặc làm mới phong cách các bản vẽ hiện có.</value></data>
   <data name="Advanced_9f088db" xml:space="preserve"><value>Tối ưu</value></data>
+  <data name="AiBasicByok" xml:space="preserve"><value>BYOK cơ bản</value></data>
   <data name="AiChat" xml:space="preserve"><value>AI Chat</value></data>
   <data name="AiChatDescription" xml:space="preserve"><value>Hãy yêu cầu AI đọc, giải thích và chỉnh sửa canvas hiện tại của bạn.</value></data>
   <data name="AiCompactContext" xml:space="preserve"><value>Ngữ cảnh gọn nhẹ</value></data>
@@ -81,6 +82,8 @@
   <data name="AiSearchBilling" xml:space="preserve"><value>Cài đặt này được lưu cho kết nối này. Nhà cung cấp của bạn có thể tính phí thêm cho việc tìm kiếm. Tắt sẽ bỏ qua tùy chọn yêu cầu này; nó không thể vô hiệu hóa tìm kiếm được tích hợp vào mô hình hoặc dịch vụ.</value></data>
   <data name="AiSearchCompatibility" xml:space="preserve"><value>Định dạng Tìm kiếm Web</value></data>
   <data name="AiSwitchRouteConsent" xml:space="preserve"><value>Các prompt, nội dung canvas liên quan, đính kèm và kết quả công cụ được truyền qua ExcalidrawZ đến nhà cung cấp của bạn. Các router hoặc cổng tùy chỉnh có thể chuyển tiếp chúng đến các nhà cung cấp mô hình khác. BYOK không giữ việc xử lý AI trên thiết bị này.</value></data>
+  <data name="AiUsageFileId" xml:space="preserve"><value>Tệp {0}</value></data>
+  <data name="AiUsageUnknownFile" xml:space="preserve"><value>Tệp không xác định</value></data>
   <data name="AllItemsInRecentlyDeleted_bf6c0a5" xml:space="preserve"><value>Tất cả mục trong Đã xóa gần đây sẽ bị xóa vĩnh viễn, bao gồm cả lịch sử.</value></data>
   <data name="AllSavedLibrariesWillBe_4e7082a" xml:space="preserve"><value>Tất cả thư viện đã lưu sẽ bị gỡ bỏ. Không thể hủy bỏ được.</value></data>
   <data name="AllSlides_7759419" xml:space="preserve"><value>Tất cả các slide</value></data>
@@ -366,6 +369,8 @@
   <data name="CodexUSERPROFILECodexConfigToml_8f39e33" xml:space="preserve"><value>Codex: %USERPROFILE%\.codex\config.toml</value></data>
   <data name="Collaboration" xml:space="preserve"><value>Hợp tác</value></data>
   <data name="CollaborationNavigation.Content" xml:space="preserve"><value>Hợp tác</value></data>
+  <data name="CollaborationRoomJoined" xml:space="preserve"><value>Đã tham gia</value></data>
+  <data name="CollaborationRoomOwner" xml:space="preserve"><value>Chủ phòng</value></data>
   <data name="ComingSoonYourFilesAre_b8a1a74" xml:space="preserve"><value>Sớm thôi. Tập tin của anh được lưu trữ trên thiết bị này.</value></data>
   <data name="ComingSoon_4f7d640" xml:space="preserve"><value>Sẽ có sớm</value></data>
   <data name="CompareStarterProAndMax_ffc802e" xml:space="preserve"><value>So sánh các kế hoạch Starter, Pro và Max.</value></data>
@@ -480,7 +485,6 @@
   <data name="Dashed_2fe14ad" xml:space="preserve"><value>Gạch ngang</value></data>
   <data name="DefaultDrawingSettings_13826f2" xml:space="preserve"><value>Cài đặt vẽ</value></data>
   <data name="DefaultModel_3840d9d" xml:space="preserve"><value>Mô hình mặc định</value></data>
-  <data name="Default_37a8eec" xml:space="preserve"><value>mặc định</value></data>
   <data name="DeleteBackup_74d9a7c" xml:space="preserve"><value>Xoá bản sao lưu...</value></data>
   <data name="DeleteCheckpoint_39ccf27" xml:space="preserve"><value>Xoá điểm kiểm tra</value></data>
   <data name="DeleteCloudDrawingExplanation" xml:space="preserve"><value>{0} sẽ được chuyển đến thùng rác Windows. Việc xóa sẽ đồng bộ hóa với lưu trữ đám mây.</value></data>
@@ -509,6 +513,8 @@
   <data name="DesktopUpdateDownloading" xml:space="preserve"><value>Đang tải bản cập nhật…</value></data>
   <data name="DesktopUpdateFailed" xml:space="preserve"><value>Không thể kiểm tra hoặc tải bản cập nhật. Hãy thử lại.</value></data>
   <data name="DesktopUpdateReadyVersion" xml:space="preserve"><value>Phiên bản {0} đã sẵn sàng cài đặt.</value></data>
+  <data name="DesktopUpdateVerificationFailed" xml:space="preserve"><value>Không xác minh được bản cập nhật</value></data>
+  <data name="DesktopUpdateVerificationFailedMessage" xml:space="preserve"><value>Không xác minh được gói đã tải xuống cho phiên bản {0}. Vui lòng cung cấp số phiên bản này khi báo lỗi cho bộ phận hỗ trợ ExcalidrawZ.</value></data>
   <data name="Details_45989de" xml:space="preserve"><value>Chi tiết</value></data>
   <data name="Developer_3fb7b39" xml:space="preserve"><value>Nhà phát triển</value></data>
   <data name="Device_6ba0bde" xml:space="preserve"><value>Thiết bị</value></data>
@@ -554,7 +560,9 @@
   <data name="DrawingFileBrowserView_TitleLabel.Text" xml:space="preserve"><value>Tạo từ một tệp</value></data>
   <data name="DrawingFileBrowserView_UpButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Thư mục mẹ</value></data>
   <data name="DrawingFileBrowserView_UpButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Thư mục mẹ</value></data>
+  <data name="DrawingLockedStatus" xml:space="preserve"><value>Đã khóa</value></data>
   <data name="DrawingLocked_8121cbb" xml:space="preserve"><value>Vẽ khóa</value></data>
+  <data name="DrawingModified" xml:space="preserve"><value>Sửa đổi lúc {0:g}</value></data>
   <data name="DrawingPreferences_045664e" xml:space="preserve"><value>Tùy Chọn Vẽ</value></data>
   <data name="DrawingRestoredItsRestoreCheckpoint_36e7321" xml:space="preserve"><value>Đã khôi phục bản vẽ nhưng không thể lưu điểm kiểm tra khôi phục: {0}</value></data>
   <data name="DrawingSavedButItsCheckpoint_90b290e" xml:space="preserve"><value>Ảnh đã được lưu, nhưng không thể lưu điểm kiểm tra của nó: {0}</value></data>
@@ -675,9 +683,14 @@
   <data name="FileDeletedHistoryCouldNot_709b175" xml:space="preserve"><value>Tập tin đã bị xoá; không thể xóa lịch sử</value></data>
   <data name="FileDeletedPresentationSettingsCould_0b5ff79" xml:space="preserve"><value>Tập tin đã bị xoá; không thể gỡ bỏ cài đặt trình bày</value></data>
   <data name="FileHistory" xml:space="preserve"><value>Lịch sử Tệp</value></data>
+  <data name="FileHistoryAiCheckpoint" xml:space="preserve"><value>Điểm lưu AI</value></data>
+  <data name="FileHistoryCheckpointDetails" xml:space="preserve"><value>Phần tử: {0} · {1}</value></data>
   <data name="FileHistoryDescription" xml:space="preserve"><value>Phục hồi phiên bản vẽ trước đó.</value></data>
   <data name="FileHistoryKeepsSnapshotsTied_1369ad1" xml:space="preserve"><value>Lịch sử tập tin giữ các bức ảnh chụp liên kết với bản vẽ bạn đang làm việc.</value></data>
+  <data name="FileHistoryMcpCheckpoint" xml:space="preserve"><value>Điểm lưu MCP</value></data>
   <data name="FileHistoryPanel_EmptyText.Text" xml:space="preserve"><value>Chưa có điểm kiểm tra</value></data>
+  <data name="FileHistoryRegularCheckpoint" xml:space="preserve"><value>Điểm lưu thông thường</value></data>
+  <data name="FileHistoryRestoreCheckpoint" xml:space="preserve"><value>Điểm lưu khôi phục</value></data>
   <data name="FileHomeChooseFiles.Text" xml:space="preserve"><value>Chọn tập tin...</value></data>
   <data name="FileHomeChooseFolder.Text" xml:space="preserve"><value>Chọn thư mục...</value></data>
   <data name="FileHomeFolderLabel" xml:space="preserve"><value>Thư mục</value></data>
@@ -891,6 +904,7 @@
   <data name="LoadingLockedContent_dc2faa6" xml:space="preserve"><value>Đang tải nội dung bị khóa...</value></data>
   <data name="LoadingPDF_4235e95" xml:space="preserve"><value>Đang tải...</value></data>
   <data name="Loading_ba3bbbe" xml:space="preserve"><value>Đang tải…</value></data>
+  <data name="LocalDrawing" xml:space="preserve"><value>Bản vẽ cục bộ</value></data>
   <data name="LocalFirstCanvas_d355b6d" xml:space="preserve"><value>Tấm vải cục bộ đầu tiên</value></data>
   <data name="LocalFolders_fb5025d" xml:space="preserve"><value>Thư mục cục bộ</value></data>
   <data name="LocalHTTPEndpointForCompatible_bb5ffa7" xml:space="preserve"><value>Kết nối các khách hàng MCP tương thích bằng máy chủ HTTP cục bộ của ExcalidrawZ.</value></data>
@@ -999,7 +1013,6 @@ MCP dịch vụ chưa có sẵn trên Windows.</value></data>
   <data name="MainWindow_FileHomeGoogleDriveAccess.Message" xml:space="preserve"><value>Google Drive chỉ hiển thị các tập tin mà bạn đã cho phép truy cập.</value></data>
   <data name="MainWindow_FileHomeMoreButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Tùy chọn khác</value></data>
   <data name="MainWindow_FileHomeMoreButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Tùy chọn khác</value></data>
-  <data name="MainWindow_FileHomeTitleText.Text" xml:space="preserve"><value>mặc định</value></data>
   <data name="MainWindow_FileOpenLockIcon.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Tập tin này đã bị khóa.</value></data>
   <data name="MainWindow_JoinRoomButton.Content" xml:space="preserve"><value>Tham gia một phòng</value></data>
   <data name="MainWindow_LibraryOptionsHeaderButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Tùy chọn...</value></data>
@@ -1256,6 +1269,10 @@ MCP dịch vụ chưa có sẵn trên Windows.</value></data>
   <data name="PdfPreviewView_ZoomOutButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Thu nhỏ</value></data>
   <data name="PdfPreviewView_ZoomOutButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Thu nhỏ</value></data>
   <data name="PdfScalePercent" xml:space="preserve"><value>PDF tỷ lệ phần trăm</value></data>
+  <data name="PdfStageLoadDrawing" xml:space="preserve"><value>đang tải bản vẽ</value></data>
+  <data name="PdfStageLoadFonts" xml:space="preserve"><value>đang tải phông chữ</value></data>
+  <data name="PdfStagePrintDrawing" xml:space="preserve"><value>đang in bản vẽ</value></data>
+  <data name="PdfStageValidateOutput" xml:space="preserve"><value>đang kiểm tra PDF</value></data>
   <data name="PdfTileHint" xml:space="preserve"><value>Ở 100%, 96 đơn vị vải tương đương 1 inch. Các trang chạy từ trái sang phải, sau đó từ trên xuống dưới.</value></data>
   <data name="PickTheAmountOfAI_5c22ab2" xml:space="preserve"><value>Chọn mức năng lượng AI bạn cần. Mỗi gói trả phí đều giữ các tính năng vẽ, đồng bộ, xuất, thư viện và hợp tác được mở khóa.</value></data>
   <data name="Plan_fa8ed0b" xml:space="preserve"><value>Phương án</value></data>
@@ -1605,7 +1622,6 @@ MCP dịch vụ chưa có sẵn trên Windows.</value></data>
   <data name="TheTargetCanvasHasChanged_8c61064" xml:space="preserve"><value>Mục tiêu đã thay đổi. Kéo mục thư viện lại.</value></data>
   <data name="TheTargetDrawingHasNot_40c661a" xml:space="preserve"><value>Bức vẽ mục tiêu chưa hoàn thành việc tải.</value></data>
   <data name="TheViewerCouldNotStart_29db9e7" xml:space="preserve"><value>Không thể khởi động trình xem. Thử mở lại xem.</value></data>
-  <data name="TheWindowsClientIsTaking_b1e4a6e" xml:space="preserve"><value>Khách hàng Windows đang hình thành.</value></data>
   <data name="ThereAreNoFoldersAvailable_425a3cc" xml:space="preserve"><value>Không có thư mục nào sẵn sàng.</value></data>
   <data name="TheseDefaultsApplyToNew_0d299ed" xml:space="preserve"><value>Những mặc định này áp dụng cho các tấm vải mới.</value></data>
   <data name="TheseItemsAndTheirHistory_c27d149" xml:space="preserve"><value>Những mục này và lịch sử của chúng không thể phục hồi.</value></data>
@@ -1620,7 +1636,6 @@ MCP dịch vụ chưa có sẵn trên Windows.</value></data>
   <data name="ThisGoogleDriveFolderIs_a780fa5" xml:space="preserve"><value>Thư mục Google Drive này đã được liên kết.</value></data>
   <data name="ThisGoogleDriveFolderIs_b5b345f" xml:space="preserve"><value>Thư mục Google Drive này không còn liên kết nữa.</value></data>
   <data name="ThisInvitationLinkOrRoom_69110f8" xml:space="preserve"><value>Liên kết mời hay ID phòng này không hợp lệ.</value></data>
-  <data name="ThisIsAnEarlyWindows_4643376" xml:space="preserve"><value>Đây là bản Windows đầu tiên. Một số tính năng từ macOS vẫn đang được chuyển sang và hoàn thiện cho Windows.</value></data>
   <data name="ThisPermanentlyDeletes_0d971a5" xml:space="preserve"><value>Điều này sẽ xóa vĩnh viễn:</value></data>
   <data name="ThisRemovesTheAccountIts_fff7861" xml:space="preserve"><value>Việc ngắt kết nối sẽ xóa tài khoản này, các thư mục liên kết của nó và bộ nhớ cache cục bộ khỏi ExcalidrawZ. Các tệp lưu trữ trên đám mây sẽ không bị xóa.</value></data>
   <data name="ThisRemovesTheConversationFrom_df4c297" xml:space="preserve"><value>Điều này sẽ gỡ cuộc nói chuyện khỏi thiết bị này.</value></data>
@@ -1757,10 +1772,12 @@ Một không gian làm việc bản địa Windows cho Excalidraw.</value></data
   <data name="WhatsNew" xml:space="preserve"><value>Có gì mới</value></data>
   <data name="WhatsNewDescription" xml:space="preserve"><value>Các tính năng mới nhất ExcalidrawZ.</value></data>
   <data name="WhatsNewMenu" xml:space="preserve"><value>Có gì mới</value></data>
+  <data name="WhatsNewUnofficialAppStatement" xml:space="preserve"><value>ExcalidrawZ do Chocoford duy trì. Để tránh nhầm lẫn với dự án Excalidraw, hãy dùng liên kết GitHub hoặc Discord bên dưới để được hỗ trợ về ứng dụng này.</value></data>
+  <data name="WhatsNewUnofficialAppTitle" xml:space="preserve"><value>Ứng dụng khách Excalidraw không chính thức</value></data>
+  <data name="WhatsNewUnofficialNotice.Message" xml:space="preserve"><value>ExcalidrawZ do Chocoford duy trì. Để tránh nhầm lẫn với dự án Excalidraw, hãy dùng liên kết GitHub hoặc Discord bên dưới để được hỗ trợ về ứng dụng này.</value></data>
+  <data name="WhatsNewUnofficialNotice.Title" xml:space="preserve"><value>Ứng dụng khách Excalidraw không chính thức</value></data>
   <data name="WhatsNewView_1.Text" xml:space="preserve"><value>Có gì mới trong ExcalidrawZ</value></data>
   <data name="WhatsNewView_10.Text" xml:space="preserve"><value>Tạo hoặc tham gia các phòng cộng tác riêng và di chuyển vào tấm vải chia sẻ mà không cần rời ứng dụng.</value></data>
-  <data name="WhatsNewView_11.Text" xml:space="preserve"><value>Đây là bản Windows đầu tiên. Một số tính năng từ macOS vẫn đang được chuyển sang và hoàn thiện cho Windows.</value></data>
-  <data name="WhatsNewView_2.Text" xml:space="preserve"><value>Khách hàng Windows đang hình thành.</value></data>
   <data name="WhatsNewView_3.Text" xml:space="preserve"><value>Một người bản địa Windows nhà</value></data>
   <data name="WhatsNewView_4.Text" xml:space="preserve"><value>Xem xét các bản vẽ gần đây, tổ chức nhóm, và quản lý lưu trữ liên kết trong giao diện Windows 11.</value></data>
   <data name="WhatsNewView_5.Text" xml:space="preserve"><value>Tấm vải cục bộ đầu tiên</value></data>

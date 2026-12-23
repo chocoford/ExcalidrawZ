@@ -47,6 +47,27 @@ public sealed class PreferencesServiceTests
     public void Cleanup() => Directory.Delete(directory, recursive: true);
 
     [TestMethod]
+    public async Task WhatsNewRemembersDismissedBuildsAndShowsForNewerVersions()
+    {
+        await File.WriteAllTextAsync(SettingsPath, """{"CanvasTheme":"dark"}""");
+        Version previous = new(0, 1, 8, 0);
+        Version dismissed = new(0, 1, 9, 0);
+        Version next = new(0, 1, 10, 0);
+        await using (PreferencesService service = new(SettingsPath))
+        {
+            Assert.IsTrue(service.ShouldShowWhatsNew(dismissed));
+            await service.AcknowledgeWhatsNewAsync(dismissed);
+            await service.AcknowledgeWhatsNewAsync(previous);
+        }
+
+        await using PreferencesService restarted = new(SettingsPath);
+        Assert.IsFalse(restarted.ShouldShowWhatsNew(previous));
+        Assert.IsFalse(restarted.ShouldShowWhatsNew(dismissed));
+        Assert.IsTrue(restarted.ShouldShowWhatsNew(next));
+        Assert.AreEqual("dark", restarted.Preferences.CanvasTheme);
+    }
+
+    [TestMethod]
     public async Task DefaultGroupRenamePersistsWithoutMovingDrawingsOrChangingTheDefaultDestination()
     {
         string defaultPath = Path.Combine(directory, "documents", "default");

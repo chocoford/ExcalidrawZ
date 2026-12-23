@@ -19,6 +19,7 @@ public sealed class WebViewCanvasHost : IDisposable
 
     private readonly WebView2 webView;
     private readonly Func<Uri>? collaborationPageProvider;
+    private readonly string? userDataFolder;
     private readonly List<IRandomAccessStream> nativeAssetStreams = [];
     private string? canvasContentRoot;
     private LocalCanvasServer? localServer;
@@ -29,10 +30,11 @@ public sealed class WebViewCanvasHost : IDisposable
     private CanvasDocumentNavigation? documentNavigation;
     private TaskCompletionSource? navigationReady;
 
-    public WebViewCanvasHost(WebView2 webView, Func<Uri>? collaborationPageProvider = null)
+    public WebViewCanvasHost(WebView2 webView, Func<Uri>? collaborationPageProvider = null, string? userDataFolder = null)
     {
         this.webView = webView ?? throw new ArgumentNullException(nameof(webView));
         this.collaborationPageProvider = collaborationPageProvider;
+        this.userDataFolder = userDataFolder;
         Client = new CanvasClient(Send);
     }
 
@@ -87,10 +89,9 @@ public sealed class WebViewCanvasHost : IDisposable
         if (isInitialized) return;
         canvasContentRoot = contentRoot;
 
-        await webView.EnsureCoreWebView2Async();
+        CoreWebView2 coreWebView = await WebViewInitialization.EnsureAsync(webView, userDataFolder);
         ObjectDisposedException.ThrowIf(isDisposed, this);
 
-        CoreWebView2 coreWebView = webView.CoreWebView2;
         coreWebView.Settings.IsWebMessageEnabled = true;
         coreWebView.Settings.AreHostObjectsAllowed = false;
         coreWebView.Settings.IsScriptEnabled = true;

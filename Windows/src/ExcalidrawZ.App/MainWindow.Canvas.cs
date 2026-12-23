@@ -123,6 +123,8 @@ public sealed partial class MainWindow
                 if (currentCollaborationRoom is not null) MarkCollaborationPreviewDirty();
                 HideCollaborationLoading(loadingGeneration);
                 QueueMissingFileCovers();
+                if (ReferenceEquals(session, localCanvasSession))
+                    _ = RunMenuActionAsync(AppText.Get("WhatsNewMenu"), ShowStartupWhatsNewAsync);
                 break;
 
             case BridgeEvents.DocumentPreview:

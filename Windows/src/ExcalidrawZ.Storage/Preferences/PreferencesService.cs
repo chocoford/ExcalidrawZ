@@ -32,6 +32,16 @@ public sealed class PreferencesService : IAsyncDisposable
     public event EventHandler? Changed;
     public event EventHandler? StatusChanged;
 
+    public bool ShouldShowWhatsNew(Version version) =>
+        Preferences.LastSeenWhatsNewVersion is not { } seen || version > seen;
+
+    public Task AcknowledgeWhatsNewAsync(Version version)
+    {
+        if (!ShouldShowWhatsNew(version)) return Task.CompletedTask;
+        Preferences.LastSeenWhatsNewVersion = version;
+        return SaveAsync();
+    }
+
     public async Task RenameDefaultGroupAsync(string name)
     {
         ObjectDisposedException.ThrowIf(isDisposed, this);

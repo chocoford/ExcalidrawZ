@@ -32,7 +32,8 @@ internal static partial class ExternalFileOpenCheck
                 WebView2 view = new();
                 TemporaryFilesNavigationItem temporaryHeader = new();
                 if (temporaryHeader.Visibility != Visibility.Collapsed) throw new InvalidOperationException("An empty Temporary section is visible.");
-                NavigationView sidebar = new() { Content = view, IsPaneOpen = true, PaneDisplayMode = NavigationViewPaneDisplayMode.Left, IsSettingsVisible = false };
+                Grid content = new() { Children = { view } };
+                NavigationView sidebar = new() { Content = content, IsPaneOpen = true, PaneDisplayMode = NavigationViewPaneDisplayMode.Left, IsSettingsVisible = false };
                 sidebar.MenuItems.Add(new NavigationViewItem { Content = "Home" });
                 sidebar.MenuItems.Add(new NavigationViewItem { Content = "Collaboration" });
                 sidebar.MenuItems.Add(temporaryHeader);
@@ -40,6 +41,7 @@ internal static partial class ExternalFileOpenCheck
                 sidebar.MenuItems.Add(myFiles);
                 window = new Window { Content = sidebar };
                 nint handle = WinRT.Interop.WindowNative.GetWindowHandle(window);
+                using NativeParityForegroundGuard foregroundGuard = new(handle);
                 nint region = CreateRectRgn(0, 0, 0, 0);
                 if (region == 0) throw new Win32Exception(Marshal.GetLastWin32Error());
                 if (SetWindowRgn(handle, region, false) == 0)
@@ -51,7 +53,7 @@ internal static partial class ExternalFileOpenCheck
                 { AdditionalBrowserArguments = "--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows" });
                 await view.EnsureCoreWebView2Async(environment);
                 host = new(view);
-                int requestedPort = role == "receiver" ? 0 : int.Parse(File.ReadAllText(Path.Combine(directory, "receiver.ready")), System.Globalization.CultureInfo.InvariantCulture);
+                int requestedPort = role == "sender" ? int.Parse(File.ReadAllText(Path.Combine(directory, "receiver.ready")), System.Globalization.CultureInfo.InvariantCulture) : 0;
                 await host.InitializeAsync(Path.Combine(AppContext.BaseDirectory, "CanvasContent"), requestedPort);
                 if (requestedPort != 0 && view.Source.Port == requestedPort) throw new InvalidOperationException("The second window reused the first window's port.");
                 ExcalidrawDocument document = ExcalidrawDocument.Parse(await File.ReadAllTextAsync(paths[0]));
@@ -59,10 +61,22 @@ internal static partial class ExternalFileOpenCheck
                 JsonElement loaded = await host.Client.RequestAsync(BridgeMessage.Create(BridgeEvents.OpenDocument,
                     new { document = document.Root, fileName = Path.GetFileName(paths[0]), fileId }), BridgeEvents.DocumentLoaded, TimeSpan.FromSeconds(30));
                 if (loaded.GetProperty("elementCount").GetInt32() != 1) throw new InvalidOperationException("The external drawing's element did not load.");
+                if (role == "cover")
+                {
+                    await CheckSlowFileCoverAsync(host, view, content, paths[0], fileId);
+                    File.WriteAllText(Path.Combine(directory, "cover.report.json"), JsonSerializer.Serialize(new { success = true }));
+                    return;
+                }
                 JsonElement snapshot = await host.Client.RequestAsync(BridgeMessage.Create(BridgeEvents.RequestExport,
                     new { contextId = fileId, format = "snapshot" }), BridgeEvents.DocumentExport, TimeSpan.FromSeconds(10));
                 if (snapshot.GetProperty("document").GetProperty("elements")[0].GetProperty("id").GetString() != document.Root.GetProperty("elements")[0].GetProperty("id").GetString())
                     throw new InvalidOperationException("The canvas snapshot lost the external element.");
+                JsonElement liveCover = await host.Client.RequestAsync(BridgeMessage.Create(BridgeEvents.RequestPreview,
+                    new { contextId = fileId, theme = "light", maxViewportEdge = 256 }),
+                    BridgeEvents.DocumentPreview, TimeSpan.FromSeconds(10));
+                if (liveCover.GetProperty("contextId").GetString() != fileId || string.IsNullOrEmpty(liveCover.GetProperty("blobData").GetString()) ||
+                    Math.Max(liveCover.GetProperty("width").GetInt32(), liveCover.GetProperty("height").GetInt32()) > 256)
+                    throw new InvalidOperationException("The live FileItem cover did not render the current context at thumbnail size.");
                 TemporaryDocumentWorkspace workspace = new();
                 foreach (string path in paths)
                 {
@@ -88,6 +102,7 @@ internal static partial class ExternalFileOpenCheck
                 {
                     await CheckViewerMirrorAsync(window, sidebar, view, host, fileId, directory);
                     await CheckDeletedCardCoverAsync(host, document, directory);
+                    await CheckHistoryThumbnailAsync(host, document);
                     await CheckAnnotationAndImageImportsAsync(directory);
                     File.WriteAllText(Path.Combine(directory, "receiver.ready"), view.Source.Port.ToString(System.Globalization.CultureInfo.InvariantCulture));
                     DateTimeOffset deadline = DateTimeOffset.UtcNow.AddSeconds(30);
@@ -104,11 +119,14 @@ internal static partial class ExternalFileOpenCheck
                 }
                 temporaryHeader.MenuItems.Clear(); temporaryHeader.RefreshVisibility();
                 if (temporaryHeader.Visibility != Visibility.Collapsed) throw new InvalidOperationException("Closing the last temporary item left its section visible.");
+                if (foregroundGuard.TookFocus || GetForegroundWindow() == handle)
+                    throw new InvalidOperationException("The invisible sidebar check took foreground focus.");
                 report = new { success = true, paths = paths.Count, independentWindow = true, temporaryDocuments = workspace.Paths.Count,
                     temporarySidebarVisible = true, temporaryClockIcon = true, reopenedGroupExpanded = true, emptySectionCollapsed = true,
                     linkedFileSelected = true, ancestorFoldersExpanded = true, folderOnlySelection = true, revealDoesNotInvoke = true,
-                    rowActivationPreservesExpansion = true, chevronExpansionDoesNotNavigate = true, sectionRowTogglesExpansion = true,
+                    firstChildFolderRevealed = true, rowActivationPreservesExpansion = true, chevronExpansionDoesNotNavigate = true, sectionRowTogglesExpansion = true,
                     viewerMirrorVerified = role == "receiver", deletedCardCoverVerified = role == "receiver",
+                    historyThumbnailVerified = role == "receiver",
                     annotationInsertionAndImageImportsVerified = role == "receiver",
                     loadedElements = loaded.GetProperty("elementCount").GetInt32(), occupiedPortFallback = true, foregroundUnchanged = GetForegroundWindow() == foreground };
             }
@@ -158,6 +176,20 @@ internal static partial class ExternalFileOpenCheck
             nested.MenuItems.Remove(document);
             if (!SidebarNavigation.Reveal(sidebar, nested) || !ReferenceEquals(sidebar.SelectedItem, nested))
                 throw new InvalidOperationException("The folders-only sidebar did not select the containing folder.");
+
+            SidebarNavigationItem emptyFolder = new() { Content = "Previously empty" };
+            section.MenuItems.Add(emptyFolder);
+            sidebar.SelectedItem = emptyFolder;
+            SidebarNavigationItem created = new() { Content = "New group" };
+            TaskCompletionSource bringIntoView = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            created.BringIntoViewRequested += (_, _) => bringIntoView.TrySetResult();
+            emptyFolder.MenuItems.Add(created);
+            emptyFolder.IsExpanded = false;
+            if (!SidebarNavigation.Reveal(sidebar, created, focus: true) || !emptyFolder.IsExpanded)
+                throw new InvalidOperationException("Creating the first child did not expand its parent.");
+            await bringIntoView.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            if (!created.IsLoaded || !created.IsSelected || !ReferenceEquals(sidebar.SelectedItem, created))
+                throw new InvalidOperationException("The new folder was not selected and brought into view.");
             section.IsExpanded = false;
         }
         temporaryHeader.IsExpanded = false;

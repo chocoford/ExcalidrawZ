@@ -278,6 +278,15 @@ public sealed class BridgeJsonCodecTests
     }
 
     [TestMethod]
+    public void SerializeAcceptsLiveViewportPreviewByContext()
+    {
+        var message = BridgeMessage.Create(BridgeEvents.RequestPreview,
+            new { contextId = "drawing-a", theme = "dark", maxViewportEdge = 720 });
+        string json = BridgeJsonCodec.Serialize(message, BridgeDirection.NativeToJavaScript);
+        StringAssert.Contains(json, "\"contextId\":\"drawing-a\"");
+    }
+
+    [TestMethod]
     public void DeserializeAcceptsDocumentPreviewResponse()
     {
         const string Json = """

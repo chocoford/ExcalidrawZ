@@ -108,8 +108,8 @@ public sealed class AIChatView : UserControl
         string text = message["content"]?.GetValue<string>() ?? "";
         if (role == "tool")
         {
-            try { var result = JsonNode.Parse(text); text = result?["error"]?.GetValue<string>() ?? result?["message"]?.GetValue<string>() ?? "Completed"; }
-            catch (System.Text.Json.JsonException) { text = "Completed"; }
+            try { var result = JsonNode.Parse(text); text = result?["error"]?.GetValue<string>() ?? result?["message"]?.GetValue<string>() ?? AppText.Get("Done_11a6767"); }
+            catch (System.Text.Json.JsonException) { text = AppText.Get("Done_11a6767"); }
         }
         if (message["toolCalls"] is JsonArray calls && calls.Count > 0)
             text += (text.Length > 0 ? "\n" : "") + string.Join(" · ", calls.Select(call => call?["name"]?.GetValue<string>()?.Replace('_', ' ')));

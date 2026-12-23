@@ -10,6 +10,7 @@ public sealed partial class MainWindow
     private enum PageTransitionDirection
     {
         Automatic,
+        None,
         Forward,
         Backward,
         CrossFade,

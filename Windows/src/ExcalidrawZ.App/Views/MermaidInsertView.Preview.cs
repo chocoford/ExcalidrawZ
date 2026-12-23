@@ -15,7 +15,7 @@ public sealed partial class MermaidInsertView
 
     private async Task InitializeRendererAsync()
     {
-        rendererHost = new WebViewCanvasHost(RendererWebView);
+        rendererHost = new WebViewCanvasHost(RendererWebView, userDataFolder: AppProfile.WebViewDataPath);
         rendererHost.MessageReceived += Renderer_MessageReceived;
         rendererHost.MessageRejected += Renderer_MessageRejected;
         // A separate loopback origin keeps preview storage, scene and camera isolated from the open drawing.

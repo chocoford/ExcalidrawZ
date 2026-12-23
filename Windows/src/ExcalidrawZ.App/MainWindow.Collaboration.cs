@@ -260,6 +260,11 @@ public sealed partial class MainWindow
                 ShowPage(previousPage);
                 return;
             }
+            if (previousPage == MainPage.Canvas && currentCollaborationRoom?.RoomId != room.RoomId)
+            {
+                await CacheCurrentFileViewportAsync();
+                if (isDisposed) return;
+            }
             InvalidateCurrentDocumentCoverIfNeeded();
             CancelFileOpenTransition(activeFileOpenTransition);
             startupDocumentPath = null;

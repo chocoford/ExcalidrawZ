@@ -26,6 +26,7 @@ public sealed partial class MainWindow
         public string? MissingSavePath { get; set; }
         public PendingDocumentLoad? PendingLoad { get; set; }
         public PendingDocumentSnapshot? PendingSnapshot { get; set; }
+        public PendingAppStateSave? LatestAppStateSave { get; set; }
         public bool IsReady { get; set; }
         public bool SupportsFreehandAutoClose { get; set; }
         public bool IsFaulted { get; set; }
@@ -35,6 +36,7 @@ public sealed partial class MainWindow
         public bool CustomizeDrawingSettings { get; set; }
         public bool PreviewDirty { get; set; }
         public long PreviewRevision { get; set; }
+        public string? PreviewDiskVersion { get; set; }
         public CancellationTokenSource? PreviewDelay { get; set; }
         public Task? PreviewTask { get; set; }
 
@@ -51,6 +53,7 @@ public sealed partial class MainWindow
             PendingLoad = null;
             PendingSnapshot?.Completion.TrySetCanceled();
             PendingSnapshot = null;
+            LatestAppStateSave = null;
             Sync.Reset();
             SetDocumentBaseline(null, null);
         }
@@ -67,7 +70,7 @@ public sealed partial class MainWindow
     private CanvasSession CreateCanvasSession(WebView2 view, CollaborationRoomItem? room = null)
     {
         WebViewCanvasHost host = new(view, () => CanvasEndpointConfiguration.Load(
-            Path.Combine(AppContext.BaseDirectory, "Config", "Secrets.json")).RequireCollaborationPage());
+            Path.Combine(AppContext.BaseDirectory, "Config", "Secrets.json")).RequireCollaborationPage(), AppProfile.WebViewDataPath);
         CanvasSession session = new(view, host, room) { DrawingSettings = CreateGlobalDrawingSettings() };
         host.MessageReceived += CanvasHost_MessageReceived;
         host.MessageRejected += (_, reason) =>

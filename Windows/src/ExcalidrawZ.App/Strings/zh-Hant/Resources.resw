@@ -70,6 +70,7 @@
   <data name="AddedToCanvas_ac4a3a0" xml:space="preserve"><value>已新增 {0} 到畫布</value></data>
   <data name="AdjustElementsPositionShapesOr_869b865" xml:space="preserve"><value>調整元素、定位形狀或重新設計現有圖形。</value></data>
   <data name="Advanced_9f088db" xml:space="preserve"><value>高階</value></data>
+  <data name="AiBasicByok" xml:space="preserve"><value>基本 BYOK</value></data>
   <data name="AiChat" xml:space="preserve"><value>AI 聊天</value></data>
   <data name="AiChatDescription" xml:space="preserve"><value>請 AI 閱讀、解釋和編輯您當前的畫布。</value></data>
   <data name="AiCompactContext" xml:space="preserve"><value>緊湊上下文</value></data>
@@ -81,6 +82,8 @@
   <data name="AiSearchBilling" xml:space="preserve"><value>此設定已為此連接儲存。您的提供者可能會對搜尋收取額外費用。關閉會排除此請求選項；它無法禁用內建於模型或服務中的搜尋。</value></data>
   <data name="AiSearchCompatibility" xml:space="preserve"><value>網路搜尋格式</value></data>
   <data name="AiSwitchRouteConsent" xml:space="preserve"><value>提示詞、相關畫布內容、附件和工具結果會經由 ExcalidrawZ 傳送至你的服務商。路由服務或自訂閘道可能繼續轉發至其他模型服務商。BYOK 並非本機 AI 處理。</value></data>
+  <data name="AiUsageFileId" xml:space="preserve"><value>檔案 {0}</value></data>
+  <data name="AiUsageUnknownFile" xml:space="preserve"><value>未知檔案</value></data>
   <data name="AllItemsInRecentlyDeleted_bf6c0a5" xml:space="preserve"><value>「最近刪除」中的所有項目都會永久刪除，包含其歷史記錄。</value></data>
   <data name="AllSavedLibrariesWillBe_4e7082a" xml:space="preserve"><value>所有已儲存的素材庫都會被移除。此操作無法撤銷。</value></data>
   <data name="AllSlides_7759419" xml:space="preserve"><value>全部幻燈片</value></data>
@@ -366,6 +369,8 @@
   <data name="CodexUSERPROFILECodexConfigToml_8f39e33" xml:space="preserve"><value>Codex：%USERPROFILE%\.codex\config.toml</value></data>
   <data name="Collaboration" xml:space="preserve"><value>協作</value></data>
   <data name="CollaborationNavigation.Content" xml:space="preserve"><value>協作</value></data>
+  <data name="CollaborationRoomJoined" xml:space="preserve"><value>已加入</value></data>
+  <data name="CollaborationRoomOwner" xml:space="preserve"><value>建立者</value></data>
   <data name="ComingSoonYourFilesAre_b8a1a74" xml:space="preserve"><value>即將推出。檔案目前儲存在此裝置上。</value></data>
   <data name="ComingSoon_4f7d640" xml:space="preserve"><value>即將推出</value></data>
   <data name="CompareStarterProAndMax_ffc802e" xml:space="preserve"><value>比較 Starter、Pro 和 Max 方案。</value></data>
@@ -480,7 +485,6 @@
   <data name="Dashed_2fe14ad" xml:space="preserve"><value>虛線</value></data>
   <data name="DefaultDrawingSettings_13826f2" xml:space="preserve"><value>繪圖設定</value></data>
   <data name="DefaultModel_3840d9d" xml:space="preserve"><value>預設模型</value></data>
-  <data name="Default_37a8eec" xml:space="preserve"><value>預設</value></data>
   <data name="DeleteBackup_74d9a7c" xml:space="preserve"><value>刪除備份…</value></data>
   <data name="DeleteCheckpoint_39ccf27" xml:space="preserve"><value>刪除檢查點</value></data>
   <data name="DeleteCloudDrawingExplanation" xml:space="preserve"><value>{0} 將移到 Windows 回收站。刪除操作會同步到雲端儲存。</value></data>
@@ -509,6 +513,8 @@
   <data name="DesktopUpdateDownloading" xml:space="preserve"><value>正在下載更新…</value></data>
   <data name="DesktopUpdateFailed" xml:space="preserve"><value>無法檢查或下載更新，請再試一次。</value></data>
   <data name="DesktopUpdateReadyVersion" xml:space="preserve"><value>版本 {0} 已下載，可以安裝。</value></data>
+  <data name="DesktopUpdateVerificationFailed" xml:space="preserve"><value>更新套件驗證失敗</value></data>
+  <data name="DesktopUpdateVerificationFailedMessage" xml:space="preserve"><value>下載的 {0} 版更新套件未通過驗證。請向 ExcalidrawZ 回報此問題，並附上此版本號碼。</value></data>
   <data name="Details_45989de" xml:space="preserve"><value>詳情</value></data>
   <data name="Developer_3fb7b39" xml:space="preserve"><value>開發者</value></data>
   <data name="Device_6ba0bde" xml:space="preserve"><value>裝置</value></data>
@@ -554,7 +560,9 @@
   <data name="DrawingFileBrowserView_TitleLabel.Text" xml:space="preserve"><value>從文件創建</value></data>
   <data name="DrawingFileBrowserView_UpButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>上級資料夾</value></data>
   <data name="DrawingFileBrowserView_UpButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>上級資料夾</value></data>
+  <data name="DrawingLockedStatus" xml:space="preserve"><value>已鎖定</value></data>
   <data name="DrawingLocked_8121cbb" xml:space="preserve"><value>繪圖已鎖定</value></data>
+  <data name="DrawingModified" xml:space="preserve"><value>修改於 {0:g}</value></data>
   <data name="DrawingPreferences_045664e" xml:space="preserve"><value>繪圖偏好設定</value></data>
   <data name="DrawingRestoredItsRestoreCheckpoint_36e7321" xml:space="preserve"><value>已還原繪圖，但無法儲存其還原檢查點：{0}</value></data>
   <data name="DrawingSavedButItsCheckpoint_90b290e" xml:space="preserve"><value>繪圖已儲存，但無法儲存其檢查點：{0}</value></data>
@@ -675,9 +683,14 @@
   <data name="FileDeletedHistoryCouldNot_709b175" xml:space="preserve"><value>檔案已刪除，但無法移除歷史記錄</value></data>
   <data name="FileDeletedPresentationSettingsCould_0b5ff79" xml:space="preserve"><value>檔案已刪除，但無法移除演示設定</value></data>
   <data name="FileHistory" xml:space="preserve"><value>檔案歷史</value></data>
+  <data name="FileHistoryAiCheckpoint" xml:space="preserve"><value>AI 檢查點</value></data>
+  <data name="FileHistoryCheckpointDetails" xml:space="preserve"><value>{0} 個元素 · {1}</value></data>
   <data name="FileHistoryDescription" xml:space="preserve"><value>恢復繪圖的早期版本。</value></data>
   <data name="FileHistoryKeepsSnapshotsTied_1369ad1" xml:space="preserve"><value>檔案歷史記錄會與當前繪圖關聯儲存。</value></data>
+  <data name="FileHistoryMcpCheckpoint" xml:space="preserve"><value>MCP 檢查點</value></data>
   <data name="FileHistoryPanel_EmptyText.Text" xml:space="preserve"><value>暫無歷史記錄</value></data>
+  <data name="FileHistoryRegularCheckpoint" xml:space="preserve"><value>一般檢查點</value></data>
+  <data name="FileHistoryRestoreCheckpoint" xml:space="preserve"><value>還原檢查點</value></data>
   <data name="FileHomeChooseFiles.Text" xml:space="preserve"><value>選擇檔案…</value></data>
   <data name="FileHomeChooseFolder.Text" xml:space="preserve"><value>選擇資料夾…</value></data>
   <data name="FileHomeFolderLabel" xml:space="preserve"><value>資料夾</value></data>
@@ -891,6 +904,7 @@
   <data name="LoadingLockedContent_dc2faa6" xml:space="preserve"><value>正在加載鎖定內容...</value></data>
   <data name="LoadingPDF_4235e95" xml:space="preserve"><value>加載中...</value></data>
   <data name="Loading_ba3bbbe" xml:space="preserve"><value>加載中…</value></data>
+  <data name="LocalDrawing" xml:space="preserve"><value>本機圖稿</value></data>
   <data name="LocalFirstCanvas_d355b6d" xml:space="preserve"><value>本地優先的畫布</value></data>
   <data name="LocalFolders_fb5025d" xml:space="preserve"><value>本地資料夾</value></data>
   <data name="LocalHTTPEndpointForCompatible_bb5ffa7" xml:space="preserve"><value>使用 ExcalidrawZ 的本地 HTTP 伺服器連接兼容的 MCP 客戶端。</value></data>
@@ -999,7 +1013,6 @@ Windows 暫不支援 MCP 服務。</value></data>
   <data name="MainWindow_FileHomeGoogleDriveAccess.Message" xml:space="preserve"><value>Google 雲端硬碟僅顯示你已授權訪問的檔案。</value></data>
   <data name="MainWindow_FileHomeMoreButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>更多選項</value></data>
   <data name="MainWindow_FileHomeMoreButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>更多選項</value></data>
-  <data name="MainWindow_FileHomeTitleText.Text" xml:space="preserve"><value>預設</value></data>
   <data name="MainWindow_FileOpenLockIcon.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>此檔案已被鎖定。</value></data>
   <data name="MainWindow_JoinRoomButton.Content" xml:space="preserve"><value>加入房間</value></data>
   <data name="MainWindow_LibraryOptionsHeaderButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>選項...</value></data>
@@ -1256,6 +1269,10 @@ Windows 暫不支援 MCP 服務。</value></data>
   <data name="PdfPreviewView_ZoomOutButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>縮小</value></data>
   <data name="PdfPreviewView_ZoomOutButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>縮小</value></data>
   <data name="PdfScalePercent" xml:space="preserve"><value>PDF 縮放百分比</value></data>
+  <data name="PdfStageLoadDrawing" xml:space="preserve"><value>載入圖稿</value></data>
+  <data name="PdfStageLoadFonts" xml:space="preserve"><value>載入字型</value></data>
+  <data name="PdfStagePrintDrawing" xml:space="preserve"><value>列印圖稿</value></data>
+  <data name="PdfStageValidateOutput" xml:space="preserve"><value>驗證 PDF</value></data>
   <data name="PdfTileHint" xml:space="preserve"><value>縮放為 100% 時，96 個畫布單位等於 1 英寸。頁面從左至右、從上至下排列。</value></data>
   <data name="PickTheAmountOfAI_5c22ab2" xml:space="preserve"><value>選擇所需的 AI 功能量。每個付費計劃都解鎖核心繪圖、同步、導出、庫和協作功能。</value></data>
   <data name="Plan_fa8ed0b" xml:space="preserve"><value>訂閱方案</value></data>
@@ -1605,7 +1622,6 @@ Windows 暫不支援 MCP 服務。</value></data>
   <data name="TheTargetCanvasHasChanged_8c61064" xml:space="preserve"><value>目標畫布已更改。請重新拖入素材庫專案。</value></data>
   <data name="TheTargetDrawingHasNot_40c661a" xml:space="preserve"><value>目標繪圖尚未載入完成。</value></data>
   <data name="TheViewerCouldNotStart_29db9e7" xml:space="preserve"><value>Viewer 無法啟動。請重試開啟。</value></data>
-  <data name="TheWindowsClientIsTaking_b1e4a6e" xml:space="preserve"><value>Windows 客戶端正在逐步完善。</value></data>
   <data name="ThereAreNoFoldersAvailable_425a3cc" xml:space="preserve"><value>沒有可用的資料夾。</value></data>
   <data name="TheseDefaultsApplyToNew_0d299ed" xml:space="preserve"><value>這些預設設定適用於新建畫布。</value></data>
   <data name="TheseItemsAndTheirHistory_c27d149" xml:space="preserve"><value>這些專案及其歷史記錄無法恢復。</value></data>
@@ -1620,7 +1636,6 @@ Windows 暫不支援 MCP 服務。</value></data>
   <data name="ThisGoogleDriveFolderIs_a780fa5" xml:space="preserve"><value>此 Google Drive 資料夾已連結。</value></data>
   <data name="ThisGoogleDriveFolderIs_b5b345f" xml:space="preserve"><value>此 Google Drive 資料夾已不再連結。</value></data>
   <data name="ThisInvitationLinkOrRoom_69110f8" xml:space="preserve"><value>此邀請連結或房間 ID 無效。</value></data>
-  <data name="ThisIsAnEarlyWindows_4643376" xml:space="preserve"><value>這是早期 Windows 版本。部分 macOS 功能仍在移植和完善中。</value></data>
   <data name="ThisPermanentlyDeletes_0d971a5" xml:space="preserve"><value>這將永久刪除：</value></data>
   <data name="ThisRemovesTheAccountIts_fff7861" xml:space="preserve"><value>斷開連接將移除此帳戶、其鏈接的資料夾和本地緩存從 ExcalidrawZ 中。存儲在雲端的文件不會被刪除。</value></data>
   <data name="ThisRemovesTheConversationFrom_df4c297" xml:space="preserve"><value>此操作會從這臺裝置中移除此對話。</value></data>
@@ -1757,10 +1772,12 @@ Excalidraw 的原生 Windows 工作區。</value></data>
   <data name="WhatsNew" xml:space="preserve"><value>新功能</value></data>
   <data name="WhatsNewDescription" xml:space="preserve"><value>檢視 ExcalidrawZ 的最新功能。</value></data>
   <data name="WhatsNewMenu" xml:space="preserve"><value>新功能</value></data>
+  <data name="WhatsNewUnofficialAppStatement" xml:space="preserve"><value>ExcalidrawZ 由 Chocoford 維護。為避免與官方專案混淆，使用問題請透過下方的 GitHub 或 Discord 聯繫開發者。</value></data>
+  <data name="WhatsNewUnofficialAppTitle" xml:space="preserve"><value>非官方 Excalidraw 用戶端</value></data>
+  <data name="WhatsNewUnofficialNotice.Message" xml:space="preserve"><value>ExcalidrawZ 由 Chocoford 維護。為避免與官方專案混淆，使用問題請透過下方的 GitHub 或 Discord 聯繫開發者。</value></data>
+  <data name="WhatsNewUnofficialNotice.Title" xml:space="preserve"><value>非官方 Excalidraw 用戶端</value></data>
   <data name="WhatsNewView_1.Text" xml:space="preserve"><value>ExcalidrawZ 的新功能</value></data>
   <data name="WhatsNewView_10.Text" xml:space="preserve"><value>建立或加入私密協作房間，並在應用內進入共享畫布。</value></data>
-  <data name="WhatsNewView_11.Text" xml:space="preserve"><value>這是早期 Windows 版本。部分 macOS 功能仍在移植和完善中。</value></data>
-  <data name="WhatsNewView_2.Text" xml:space="preserve"><value>Windows 客戶端正在逐步完善。</value></data>
   <data name="WhatsNewView_3.Text" xml:space="preserve"><value>原生 Windows 主頁</value></data>
   <data name="WhatsNewView_4.Text" xml:space="preserve"><value>在 Windows 11 介面中瀏覽最近的繪圖、整理群組，並管理已連結的位置。</value></data>
   <data name="WhatsNewView_5.Text" xml:space="preserve"><value>本地優先的畫布</value></data>

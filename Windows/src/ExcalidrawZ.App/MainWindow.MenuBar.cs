@@ -46,7 +46,7 @@ public sealed partial class MainWindow
         tools.Items.Add(MenuAction(Get("AnnotateScreen"), () => StartScreenAnnotationAsync(region: false)));
         tools.Items.Add(MenuAction(Get("AnnotateRegion"), () => StartScreenAnnotationAsync(region: true)));
         MenuBarItem help = AddMenu(Get("MenuHelp"), "H");
-        help.Items.Add(MenuAction(Get("WhatsNewMenu"), () => ShowTipDialogAsync(null, new Views.WhatsNewView(), maxWidth: 780)));
+        help.Items.Add(MenuAction(Get("WhatsNewMenu"), ShowWhatsNewAsync));
         help.Items.Add(new MenuFlyoutSeparator());
         help.Items.Add(MenuAction(Get("Website"), async () => { await Launcher.LaunchUriAsync(new Uri("https://excalidrawz.chocoford.com/")); }));
         help.Items.Add(MenuAction(Get("About"), ShowAboutFromMenuAsync));

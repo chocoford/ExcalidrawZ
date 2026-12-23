@@ -100,6 +100,7 @@ public sealed partial class MainWindow
 
         if (shouldPullFullSnapshot || session.Sync.IsContentDirty)
         {
+            session.LatestAppStateSave = null;
             CancelScheduledAppStateAutosave();
             ScheduleDocumentAutosave();
         }
@@ -251,6 +252,11 @@ public sealed partial class MainWindow
                 return true;
             }
 
+            // Closing can use the same viewport save as autosave when it still covers the latest change.
+            if (appStateSave is null && session.LatestAppStateSave is { } latest &&
+                session.Sync.CanPersistAppState(latest.Target))
+                appStateSave = latest;
+
             target = appStateSave?.Target ?? session.Sync.CaptureSaveTarget(session.DocumentPath);
             if (target is null || session.IsFaulted || !session.IsReady)
             {
@@ -291,6 +297,7 @@ public sealed partial class MainWindow
 
             session.SetDocumentBaseline(merged, writtenVersion);
             bool isCurrentRevisionSaved = session.Sync.MarkCommitted(target, snapshot?.Revision, includesContent);
+            if (isCurrentRevisionSaved) session.LatestAppStateSave = null;
             if (!isDisposed && ReferenceEquals(activeCanvasSession, session))
             {
                 ViewModel.IsDirty = session.Sync.IsDirty;
@@ -459,7 +466,9 @@ public sealed partial class MainWindow
 
         CancellationTokenSource cancellation = new();
         appStateAutosaveCancellation = cancellation;
-        _ = RunScheduledAppStateAutosaveAsync(session, new(target, appState.Clone()), cancellation);
+        PendingAppStateSave pending = new(target, appState.Clone());
+        session.LatestAppStateSave = pending;
+        _ = RunScheduledAppStateAutosaveAsync(session, pending, cancellation);
     }
 
     private async Task RunScheduledAppStateAutosaveAsync(

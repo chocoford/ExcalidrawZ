@@ -234,8 +234,11 @@ public static class BridgeJsonCodec
                 ValidatePositiveIntegerProperty(message.Payload, "chunkSize") ??
                 ValidateBooleanProperty(message.Payload, "includeFiles"),
             BridgeEvents.RequestPreview =>
-                ValidateObjectProperty(message.Payload, "document") ??
+                (message.Payload.TryGetProperty("contextId", out var previewContext) && previewContext.ValueKind != JsonValueKind.Null
+                    ? ValidateStringProperty(message.Payload, "contextId")
+                    : ValidateObjectProperty(message.Payload, "document")) ??
                 ValidateOptionalBooleanProperty(message.Payload, "fitToElements") ??
+                ValidateOptionalIntegerProperty(message.Payload, "maxViewportEdge") ??
                 ValidateTheme(message.Payload),
             BridgeEvents.RequestExport => CanvasExportValidation.ValidateRequest(message.Payload),
             BridgeEvents.SetTheme => ValidateTheme(message.Payload),

@@ -17,9 +17,12 @@ public sealed partial class MainWindow
     private void ShellNavigationView_PaneClosed(NavigationView sender, object args)
     {
         isNavigationPaneTransitioning = false;
+        UpdateSidebarUpdateVisibility();
         appliedCanvasToolbarLayout = null;
         QueueCanvasToolbarLayout();
     }
+
+    private void ShellNavigationView_PaneOpened(NavigationView sender, object args) => UpdateSidebarUpdateVisibility();
 
     private async void ShellNavigationView_ItemInvoked(
         NavigationView sender,
@@ -62,19 +65,15 @@ public sealed partial class MainWindow
         if (group is not null)
         {
             if (currentPage == MainPage.Canvas &&
-                !await FlushCurrentDocumentAsync(recoverMissing: true, allowDiscard: true))
+                !await LeaveCanvasAsync())
             {
                 SelectActiveDocumentNavigationItem();
                 return;
             }
-            if (currentPage == MainPage.Canvas)
-            {
-                InvalidateCurrentDocumentCoverIfNeeded();
-            }
 
             SetActiveGroup(group.Path);
             ViewModel.StatusText = group.DisplayName;
-            ShowPage(MainPage.FileHome);
+            await ShowFileReturnPageAsync(MainPage.FileHome);
             return;
         }
 
@@ -91,32 +90,28 @@ public sealed partial class MainWindow
         string? tag = item?.Tag?.ToString();
         if (currentPage == MainPage.Canvas &&
             tag is "Home" or "Collaboration" or "FileHome" or "Temporary" &&
-            !await FlushCurrentDocumentAsync(recoverMissing: true, allowDiscard: true))
+            !await LeaveCanvasAsync())
         {
             SelectActiveDocumentNavigationItem();
             return;
-        }
-        if (currentPage == MainPage.Canvas &&
-            tag is "Home" or "Collaboration" or "FileHome" or "Temporary")
-        {
-            InvalidateCurrentDocumentCoverIfNeeded();
         }
 
         switch (tag)
         {
             case "Temporary":
-                ShowTemporaryFileHome();
+                PrepareTemporaryFileHome();
+                await ShowFileReturnPageAsync(MainPage.FileHome);
                 break;
             case "Home":
-                ShowPage(MainPage.Home);
+                await ShowFileReturnPageAsync(MainPage.Home);
                 break;
             case "Collaboration":
-                ShowPage(MainPage.Collaboration);
+                await ShowFileReturnPageAsync(MainPage.Collaboration);
                 break;
             case "FileHome":
                 HomeSearchBox.Text = string.Empty;
                 UpdateEmptyStates();
-                ShowPage(MainPage.FileHome);
+                await ShowFileReturnPageAsync(MainPage.FileHome);
                 break;
         }
     }
@@ -218,37 +213,14 @@ public sealed partial class MainWindow
         {
             case MainPage.Canvas:
                 TitleBarBackButton.IsEnabled = false;
-                if (!await FlushCurrentDocumentAsync(recoverMissing: true, allowDiscard: true))
+                try
                 {
-                    TitleBarBackButton.IsEnabled = true;
-                    return;
+                    await NavigateBackFromCanvasAsync();
                 }
-                InvalidateCurrentDocumentCoverIfNeeded();
-                if (currentCollaborationRoom is not null)
+                finally
                 {
-                    startupDocumentPath = null;
-                    ViewModel.StatusText = AppText.Get("Collaboration");
-                    ShowPage(MainPage.Collaboration, PageTransitionDirection.Backward);
-                    break;
+                    if (!isDisposed && currentPage == MainPage.Canvas) TitleBarBackButton.IsEnabled = true;
                 }
-                if (currentDocumentPath is { } temporary && temporaryDocuments.Contains(temporary))
-                {
-                    ShowTemporaryFileHome(PageTransitionDirection.Backward);
-                    break;
-                }
-                if (currentDocumentPath is not null && libraryWorkspace.IsInLibrary(currentDocumentPath))
-                {
-                    SetActiveGroup(Path.GetDirectoryName(currentDocumentPath) ?? defaultGroupPath);
-                }
-                else if (currentDocumentPath is not null && FindLinkedFolderRoot(currentDocumentPath) is not null)
-                {
-                    await OpenLinkedFolderAsync(Path.GetDirectoryName(currentDocumentPath)!, flushCanvas: false,
-                        direction: PageTransitionDirection.Backward);
-                    if (currentPage == MainPage.Canvas) TitleBarBackButton.IsEnabled = true;
-                    break;
-                }
-                ViewModel.StatusText = GetGroupDisplayName(activeGroupPath);
-                ShowPage(MainPage.FileHome, PageTransitionDirection.Backward);
                 break;
             case MainPage.Trash:
                 ShowPage(MainPage.Home, PageTransitionDirection.Backward);
@@ -268,22 +240,96 @@ public sealed partial class MainWindow
         }
     }
 
+    private async Task NavigateBackFromCanvasAsync()
+    {
+        if (!await LeaveCanvasAsync()) return;
+        if (currentCollaborationRoom is not null)
+        {
+            startupDocumentPath = null;
+            ViewModel.StatusText = AppText.Get("Collaboration");
+            await ShowFileReturnPageAsync(MainPage.Collaboration);
+            return;
+        }
+        if (currentDocumentPath is { } path)
+        {
+            if (temporaryDocuments.Contains(path))
+            {
+                PrepareTemporaryFileHome();
+                await ShowFileReturnPageAsync(MainPage.FileHome);
+                return;
+            }
+            if (libraryWorkspace.IsInLibrary(path))
+            {
+                SetActiveGroup(Path.GetDirectoryName(path) ?? defaultGroupPath);
+            }
+            else if (FindLinkedFolderRoot(path) is not null)
+            {
+                await OpenLinkedFolderAsync(Path.GetDirectoryName(path)!, flushCanvas: false, useIndexedContents: true);
+                return;
+            }
+        }
+        ViewModel.StatusText = GetGroupDisplayName(activeGroupPath);
+        await ShowFileReturnPageAsync(MainPage.FileHome);
+    }
+
+    private async Task<bool> LeaveCanvasAsync()
+    {
+        long navigation = linkedFolderNavigationGeneration;
+        long openIntent = documentOpenIntentGeneration;
+        if (!await PrepareCanvasExitAsync() ||
+            !await FlushCurrentDocumentAsync(recoverMissing: true, allowDiscard: true) || isDisposed ||
+            currentPage != MainPage.Canvas || navigation != linkedFolderNavigationGeneration ||
+            openIntent != documentOpenIntentGeneration)
+        {
+            return false;
+        }
+        InvalidateCurrentDocumentCoverIfNeeded();
+        return true;
+    }
+
+    private async Task<bool> PrepareCanvasExitAsync()
+    {
+        if (isDisposed || currentPage != MainPage.Canvas) return !isDisposed;
+
+        long navigation = linkedFolderNavigationGeneration;
+        long openIntent = documentOpenIntentGeneration;
+        if (isTrailingSidebarOpen) CloseTrailingSidebar();
+        if (trailingSidebarTransition is { } transition)
+        {
+            // Match the existing dismissal animation, even if rendering pauses while minimized.
+            TimeSpan remaining = transition.Duration - trailingSidebarAnimationClock.Elapsed;
+            if (remaining > TimeSpan.Zero) await Task.Delay(remaining);
+        }
+
+        return !isDisposed && currentPage == MainPage.Canvas &&
+            navigation == linkedFolderNavigationGeneration && openIntent == documentOpenIntentGeneration;
+    }
+
     private void ShowPage(
         MainPage page,
-        PageTransitionDirection direction = PageTransitionDirection.Automatic)
+        PageTransitionDirection direction = PageTransitionDirection.Automatic,
+        FileReturnTransition? fileReturn = null)
     {
         if (page == MainPage.Canvas && currentDocumentPath is { } changedPath && administrationChangedDocuments.Remove(changedPath))
         { _ = RunMenuActionAsync(AppText.Get("RefreshDrawing_0db7cc9"), () => OpenDocumentAsync(changedPath, forceReload: true)); return; }
+        StopFileReturnTransition();
         ++linkedFolderNavigationGeneration;
         MainPage previousPage = currentPage;
         if (page != MainPage.Canvas) HideCollaborationLoading();
         if (previousPage == MainPage.Canvas && page != MainPage.Canvas) InvalidateCurrentDocumentCoverIfNeeded();
         currentPage = page;
+        if (page is not (MainPage.Canvas or MainPage.Settings) && isTrailingSidebarOpen)
+        {
+            CloseTrailingSidebar();
+        }
+        else if (page != MainPage.Canvas && trailingSidebarTransition is not null)
+        {
+            CompleteTrailingSidebarAnimation();
+        }
         QueueCloudStatusRefresh();
         UpdateWindowHeader();
         UpdateWindowMenuState();
         if (page != MainPage.Home) HomeSearchBox.IsSuggestionListOpen = false;
-        if (page != MainPage.Canvas) CompleteTrailingSidebarAnimation();
         PreparePageVisibility(previousPage, page);
         if (page == MainPage.Canvas)
         {
@@ -292,13 +338,15 @@ public sealed partial class MainWindow
             if (IsPresentationVisible) QueuePresentationRefresh();
         }
         else InvalidatePresentation(delayed: true);
-        if (previousPage != page)
+        if (previousPage != page && direction != PageTransitionDirection.None)
         {
             BeginPageTransition(previousPage, page, direction);
         }
         else
         {
+            ++pageTransitionGeneration;
             CompletePageVisibility(page);
+            if (fileReturn is not null) StartFileReturnTransition(fileReturn);
         }
 
         bool canNavigateBack = page is MainPage.FileHome or MainPage.Canvas or MainPage.Settings or MainPage.Trash;

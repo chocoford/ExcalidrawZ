@@ -36,8 +36,8 @@ public sealed partial class MainWindow
         RefreshDocumentDisplayLocations();
         foreach (var (path, item) in documentNavigationItems)
             ToolTipService.SetToolTip(item, GetDocumentDisplayLocation(path));
-        if (string.Equals(activeGroupPath, defaultGroupPath, StringComparison.OrdinalIgnoreCase))
-            FileHomeTitleText.Text = GetGroupDisplayName(activeGroupPath);
+        if (!isTemporaryFileHome && IsPathInside(activeGroupPath, defaultGroupPath))
+            UpdateFileHomeBreadcrumb();
         UpdateWindowHeader();
         ViewModel.StatusText = AppText.Format("RenamedGroupTo_562d503", preferencesService.Preferences.DefaultGroupName);
     }

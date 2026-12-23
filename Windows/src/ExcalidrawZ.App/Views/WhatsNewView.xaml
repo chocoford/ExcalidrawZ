@@ -35,16 +35,19 @@
         </Rectangle>
       </Grid>
 
-      <StackPanel Margin="20,0" Spacing="6">
-        <TextBlock x:Uid="WhatsNewView_1"
-          HorizontalAlignment="Center"
-          FontSize="30"
-          FontWeight="SemiBold" />
-        <TextBlock x:Uid="WhatsNewView_2"
-          HorizontalAlignment="Center"
-          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-          Style="{StaticResource BodyTextBlockStyle}" />
-      </StackPanel>
+      <TextBlock x:Uid="WhatsNewView_1"
+        Margin="20,0"
+        HorizontalAlignment="Center"
+        FontSize="30"
+        FontWeight="SemiBold"
+        TextAlignment="Center"
+        TextWrapping="Wrap" />
+
+      <InfoBar x:Uid="WhatsNewUnofficialNotice"
+        Margin="20,0"
+        IsClosable="False"
+        IsOpen="True"
+        Severity="Warning" />
 
       <StackPanel Margin="20,0" Spacing="18">
         <Grid ColumnDefinitions="68,*" ColumnSpacing="12">
@@ -93,17 +96,10 @@
         </Grid>
       </StackPanel>
 
-      <Border
-        Margin="20,4,20,0"
-        Padding="16"
-        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-        BorderThickness="1"
-        CornerRadius="8">
-        <TextBlock x:Uid="WhatsNewView_11"
-          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-          TextWrapping="WrapWholeWords" />
-      </Border>
+      <StackPanel Margin="20,0" Orientation="Horizontal" Spacing="8">
+        <HyperlinkButton Content="GitHub" NavigateUri="https://github.com/chocoford/ExcalidrawZ" />
+        <HyperlinkButton Content="Discord" NavigateUri="https://discord.gg/aCv6w4HxDg" />
+      </StackPanel>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

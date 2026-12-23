@@ -38,7 +38,8 @@ public sealed partial class AuxiliaryCanvasWindow : Window, IDisposable
 
     public AuxiliaryCanvasWindow(string title, Func<ExcalidrawDocument, Task>? save, IReadOnlyList<string>? orderedTools = null)
     {
-        this.save = save; Title = title + AppText.Get("ExcalidrawZ_05ea93a"); host = new(view);
+        this.save = save; Title = title + AppText.Get("ExcalidrawZ_05ea93a");
+        host = new(view, userDataFolder: AppProfile.WebViewDataPath);
         toolOrder = orderedTools?.ToArray() ?? ["selection", "rectangle", "ellipse", "arrow", "freedraw", "text", "eraser", "hand"];
         root.Background = (Brush)Application.Current.Resources["ApplicationPageBackgroundThemeBrush"];
         toolbar = new() { ColumnDefinitions = { new() { Width = new GridLength(1, GridUnitType.Star) }, new() { Width = GridLength.Auto } }, Padding = new Thickness(8), ColumnSpacing = 8 };

@@ -53,7 +53,7 @@ public sealed partial class MainWindow
             SyncCanvasTheme();
             QueueMissingFileCovers(resetForTheme: true);
             RefreshLibraryTheme();
-            QueueFileHistoryRefresh(resetPreviews: true);
+            QueueFileHistoryRefresh();
             InvalidatePresentation(delayed: true);
         }
         if (!appliedToolOrder.SequenceEqual(preferencesService.Preferences.ToolOrder))
@@ -77,7 +77,7 @@ public sealed partial class MainWindow
             SyncCanvasTheme();
             QueueMissingFileCovers(resetForTheme: true);
             RefreshLibraryTheme();
-            QueueFileHistoryRefresh(resetPreviews: true);
+            QueueFileHistoryRefresh();
             InvalidatePresentation(delayed: true);
         });
     }
@@ -106,7 +106,7 @@ public sealed partial class MainWindow
             SyncCanvasTheme();
             QueueMissingFileCovers(resetForTheme: true);
             RefreshLibraryTheme();
-            QueueFileHistoryRefresh(resetPreviews: true);
+            QueueFileHistoryRefresh();
             InvalidatePresentation(delayed: true);
         }
     }

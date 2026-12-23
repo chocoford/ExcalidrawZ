@@ -1,3 +1,5 @@
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -63,7 +65,7 @@ internal static class SidebarNavigation
         items.Insert(index, item);
     }
 
-    internal static bool Reveal(NavigationView sidebar, NavigationViewItem target)
+    internal static bool Reveal(NavigationView sidebar, NavigationViewItem target, bool focus = false)
     {
         List<NavigationViewItem> ancestors = [];
         if (!FindAncestors(sidebar.MenuItems, target, ancestors)) return false;
@@ -71,6 +73,18 @@ internal static class SidebarNavigation
         // NavigationView needs the expanded containers before it can select a nested row.
         sidebar.UpdateLayout();
         sidebar.SelectedItem = target;
+        if (focus)
+        {
+            // Let the expanded row load and the creation dialog restore focus before moving it.
+            sidebar.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+            {
+                if (!sidebar.IsPaneOpen || !target.IsLoaded || !ReferenceEquals(sidebar.SelectedItem, target)) return;
+                target.StartBringIntoView();
+                if (target.XamlRoot?.ContentIslandEnvironment is { } environment &&
+                    InputActivationListener.GetForWindowId(environment.AppWindowId)?.State == InputActivationState.Activated)
+                    target.Focus(FocusState.Programmatic);
+            });
+        }
         return true;
     }
 

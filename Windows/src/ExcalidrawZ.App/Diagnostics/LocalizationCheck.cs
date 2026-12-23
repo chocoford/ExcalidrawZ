@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using ExcalidrawZ.App.Views;
 using ExcalidrawZ.Canvas.Bridge;
 using ExcalidrawZ.Canvas.Hosting;
+using ExcalidrawZ.Domain.Documents;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Graphics;
@@ -28,6 +29,13 @@ internal static class LocalizationCheck
             using ScreenAnnotationPresentation concealed = new(WindowNative.GetWindowHandle(window));
             window.AppWindow.IsShownInSwitchers = false;
             window.AppWindow.MoveAndResize(new RectInt32(-32000, -32000, 960, 680));
+            var whatsNew = new WhatsNewView();
+            var sections = (StackPanel)((ScrollViewer)whatsNew.Content).Content;
+            var notice = sections.Children.OfType<InfoBar>().Single();
+            if (!notice.IsOpen || notice.IsClosable || notice.Title != AppText.Get("WhatsNewUnofficialAppTitle") ||
+                notice.Message != AppText.Get("WhatsNewUnofficialAppStatement"))
+                throw new InvalidOperationException("What's New did not show its localized unofficial-client notice.");
+
             var export = new DrawingExportView("test", collaboration: false);
             try
             {
@@ -64,7 +72,15 @@ internal static class LocalizationCheck
             if (state.GetProperty("route").GetString() != AppText.CanvasLanguage || state.GetProperty("locale").GetString() != AppText.CanvasLanguage ||
                 state.GetProperty("persisted").GetString() != AppText.CanvasLanguage)
                 throw new InvalidOperationException($"The drawing core selected an unexpected language: {state}.");
-            result = new { success = true, language = Language, canvas = state };
+            var history = new FileHistoryItem(new FileHistoryCheckpoint(Guid.NewGuid(), Guid.NewGuid(),
+                DateTimeOffset.Now, "drawing.excalidraw", FileCheckpointSource.RestorePost, null, 512, 12, ""));
+            result = new
+            {
+                success = true,
+                language = Language,
+                canvas = state,
+                native = new { export = AppText.Get("Export"), checkpoint = history.Title, restore = history.Badge },
+            };
         }
         catch (Exception error) { result = new { success = false, error = error.ToString() }; }
         finally { window.Close(); }

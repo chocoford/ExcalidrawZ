@@ -90,8 +90,10 @@ public sealed partial class MainWindow
     }
     private async Task ShowLibraryTrashAsync()
     {
-        if (!await FlushCurrentDocumentAsync() || !await FlushPresentationSettingsAsync()) return;
-        if (RefreshTrash()) { MyFilesHeader.IsExpanded = true; ShowPage(MainPage.Trash); }
-        else ShowPage(MainPage.Home);
+        if (!await PrepareCanvasExitAsync() ||
+            !await FlushCurrentDocumentAsync() || !await FlushPresentationSettingsAsync() || isDisposed) return;
+        bool hasTrash = RefreshTrash();
+        if (hasTrash) MyFilesHeader.IsExpanded = true;
+        await ShowFileReturnPageAsync(hasTrash ? MainPage.Trash : MainPage.Home);
     }
 }

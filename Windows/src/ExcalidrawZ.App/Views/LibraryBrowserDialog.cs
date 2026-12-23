@@ -1,3 +1,4 @@
+using ExcalidrawZ.Canvas.Hosting;
 using ExcalidrawZ.Domain.Libraries;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -61,9 +62,8 @@ public static class LibraryBrowserDialog
         {
             try
             {
-                await web.EnsureCoreWebView2Async();
+                CoreWebView2 core = await WebViewInitialization.EnsureAsync(web, AppProfile.WebViewDataPath);
                 if (closed) return;
-                CoreWebView2 core = web.CoreWebView2;
                 core.Settings.IsWebMessageEnabled = false;
                 core.Settings.AreHostObjectsAllowed = false;
                 core.PermissionRequested += (_, args) => args.State = CoreWebView2PermissionState.Deny;

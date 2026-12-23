@@ -298,8 +298,8 @@ public sealed partial class MainWindow
                 root.DataContext = root.Tag = renamed;
                 root.Content = locationName;
                 RefreshDocumentDisplayLocations();
-                if (!isTemporaryFileHome && string.Equals(activeGroupPath, cache, StringComparison.OrdinalIgnoreCase))
-                    FileHomeTitleText.Text = locationName;
+                if (!isTemporaryFileHome && IsPathInside(activeGroupPath, cache))
+                    UpdateFileHomeBreadcrumb();
             }
             var icon = CreateCloudProviderIcon(provider.Icon);
             icon.Width = icon.Height = 18;

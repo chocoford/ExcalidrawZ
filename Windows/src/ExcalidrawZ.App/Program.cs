@@ -6,8 +6,10 @@ namespace ExcalidrawZ.App;
 internal static class Program
 {
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
+        if (MachineDesktopUpdate.HandleStartup(args)) return;
+
         // Installer hooks must finish before any WinUI, storage or file activation work.
         VelopackApp.Build()
             .SetAutoApplyOnStartup(false)

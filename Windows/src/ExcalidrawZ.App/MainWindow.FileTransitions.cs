@@ -31,6 +31,7 @@ public sealed partial class MainWindow
         FrameworkElement? source,
         ImageSource? retainedCanvasPreview = null)
     {
+        StopFileReturnTransition();
         CancelFileOpenTransition(activeFileOpenTransition, restoreCanvas: false);
         bool animationsEnabled = AreSystemAnimationsEnabled();
 
@@ -219,7 +220,7 @@ public sealed partial class MainWindow
     private async Task<ImageSource?> CaptureCurrentCanvasPreviewAsync()
     {
         if (canvasHost is null || currentPage != MainPage.Canvas ||
-            currentDocumentPath is null || CanvasWebView.Opacity == 0)
+            (currentDocumentPath is null && currentCollaborationRoom is null) || CanvasWebView.Opacity == 0)
         {
             return null;
         }

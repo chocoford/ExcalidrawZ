@@ -79,9 +79,9 @@ public sealed class SecuritySettingsView : StackPanel
             Button more = new() { Content = new FontIcon { Glyph = "\uE712", FontSize = 16 }, Flyout = menu,
                 IsEnabled = !busy, Style = (Style)Application.Current.Resources["SubtleButtonStyle"] };
             AutomationProperties.SetName(more, AppText.Get("ActionsFor_2225766") + file.Name);
-            string status = file.IsUnlocked ? "Temporarily unlocked" : "Locked";
+            string status = AppText.Get(file.IsUnlocked ? "TemporarilyUnlocked_84b7c17" : "DrawingLockedStatus");
             string description = status + " · " + file.File.UpdatedAt.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture);
-            if (file.File.TrashEntryId is not null) description += " · Recently Deleted";
+            if (file.File.TrashEntryId is not null) description += " · " + AppText.Get("RecentlyDeleted");
             Grid row = new() { ColumnSpacing = 12, ColumnDefinitions = { new() { Width = new(24) }, new() { Width = new(1, GridUnitType.Star) }, new() { Width = GridLength.Auto } } };
             FontIcon icon = new() { Glyph = file.IsUnlocked ? "\uE785" : "\uE72E", FontSize = 20 };
             if (file.IsUnlocked) icon.Foreground = (Brush)Application.Current.Resources["SystemControlHighlightAccentBrush"];

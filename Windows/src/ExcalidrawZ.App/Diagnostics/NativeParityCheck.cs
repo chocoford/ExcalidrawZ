@@ -59,6 +59,8 @@ internal static partial class NativeParityCheck
                 root.RequestedTheme = theme;
                 Stage($"{theme}: sidebar drawing icon");
                 await CheckSidebarDrawingIconAsync(root);
+                Stage($"{theme}: file history detail");
+                await CheckFileHistoryDetailAsync(root);
                 foreach (double width in new[] { 800d, 360d })
                 {
                     root.Width = width;

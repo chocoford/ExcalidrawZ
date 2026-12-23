@@ -121,7 +121,7 @@ public sealed partial class MainWindow
         foreach (var field in new FrameworkElement[] { connections, name, providers, endpoint, key, model, discover, discovered, searchAdapter, webSearch, searchHelp, error }) panel.Children.Add(field);
         ContentDialog dialog = new()
         {
-            XamlRoot = root, Title = "Basic BYOK", Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
+            XamlRoot = root, Title = AppText.Get("AiBasicByok"), Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
             PrimaryButtonText = AppText.Get("Save"), SecondaryButtonText = AppText.Get("Remove_c3812fc"), CloseButtonText = AppText.Get("Cancel"),
         };
         DialogButtonRoles.Apply(dialog);

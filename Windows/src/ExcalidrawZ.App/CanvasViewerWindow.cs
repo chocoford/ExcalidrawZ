@@ -36,7 +36,7 @@ public sealed class CanvasViewerWindow : Window, IDisposable
         message.Children.Add(progress); message.Children.Add(status); message.Children.Add(retry);
         placeholder = new() { Background = root.Background, Child = message, Padding = new Thickness(32) };
         root.Children.Add(view); root.Children.Add(placeholder); Content = root;
-        host = new(view);
+        host = new(view, userDataFolder: AppProfile.WebViewDataPath);
         host.MessageReceived += (_, message) =>
         {
             if (message.EventName == BridgeEvents.CanvasReady) { ready = true; coreReady.TrySetResult(); }

@@ -296,6 +296,12 @@ public sealed partial class MainWindow
                 throw new IOException(AppText.Get("TheCurrentDrawingCouldNot_4441509"));
             }
             if (!IsCurrentRequest()) return;
+            if (!backgroundCloudRefresh && sourcePage == MainPage.Canvas &&
+                (currentCollaborationRoom is not null || !string.Equals(currentDocumentPath, fullPath, StringComparison.OrdinalIgnoreCase)))
+            {
+                await CacheCurrentFileViewportAsync();
+                if (!IsCurrentRequest()) return;
+            }
             InvalidateCurrentDocumentCoverIfNeeded();
 
             bool isRoomBackingDocument = currentCollaborationRoom?.LocalDocumentPath is { } backingPath &&
@@ -477,8 +483,7 @@ public sealed partial class MainWindow
         if (wasTemporaryFileHome || !string.Equals(activeGroupPath, fullPath, StringComparison.OrdinalIgnoreCase))
             FileHomeDocumentsGrid.SelectedItems.Clear();
         activeGroupPath = fullPath;
-        FileHomeTitleText.Text = FindLinkedFolderRoot(fullPath) is { } root && root.Path.Equals(fullPath, StringComparison.OrdinalIgnoreCase)
-            ? root.DisplayName : GetGroupDisplayName(activeGroupPath);
+        UpdateFileHomeBreadcrumb();
         ViewModel.SetGroupDocuments(SortGroupDocuments(
             ViewModel.RecentDocuments.Where(document => string.Equals(
                 Path.GetDirectoryName(document.Path),
