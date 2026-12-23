@@ -115,6 +115,3 @@ Resources/scripts/**
 
 # Maintained as a separate private repository.
 /worker/
-
-# Owner-provided canonical AI/MCP resource bundle.
-/Windows/src/ExcalidrawZ.App/Config/ToolContracts/

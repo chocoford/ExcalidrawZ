@@ -1,5 +1,13 @@
 # Windows private service configuration
 
+Windows follows the macOS source boundary. Keep live credentials, private
+service endpoints, owner-supplied AI/MCP prompts and tool contracts, and
+production billing or entitlement configuration outside this repository. The
+app's `Config/` directory is ignored apart from the empty
+`Secrets.example.json` template. Service-side AI, billing and entitlement
+implementations belong in private repositories. The shared repository tracks
+client UI, feature gates, and integration code, as it does for macOS.
+
 MSIX builds read the published ignored config and generate native OAuth protocol
 declarations in the staged manifest. Long native schemes use the Windows uap10
 protocol schema. No client identifiers or callback overrides belong in the

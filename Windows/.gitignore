@@ -7,7 +7,9 @@ TestResults/
 node_modules/
 .vite/
 .cache/
-src/ExcalidrawZ.App/Config/Secrets.json
+# Keep private AI/MCP resources and local service or billing configuration out of Git.
+/src/ExcalidrawZ.App/Config/*
+!/src/ExcalidrawZ.App/Config/Secrets.example.json
 src/ExcalidrawZ.App/Content/Canvas/
 !scripts/
 !scripts/Build-Canvas.ps1
