@@ -1134,6 +1134,9 @@ I servizi di MCP non sono ancora disponibili su Windows.</value></data>
   <data name="NSaved_c5d062f" xml:space="preserve"><value>{0:N0} salvato</value></data>
   <data name="Name_dcd1d52" xml:space="preserve"><value>Nome</value></data>
   <data name="NarrowMargins" xml:space="preserve"><value>Stretto (6,35 mm)</value></data>
+  <data name="NativePngDimensions" xml:space="preserve"><value>{0:N0} × {1:N0} px</value></data>
+  <data name="NativePngExportIncomplete" xml:space="preserve"><value>L’esportazione PNG è incompleta.</value></data>
+  <data name="NativePngExportTimedOut" xml:space="preserve"><value>Tempo scaduto per l’esportazione PNG.</value></data>
   <data name="NewConversation_396c946" xml:space="preserve"><value>Nuova conversazione</value></data>
   <data name="NewDrawing" xml:space="preserve"><value>Nuovo disegno</value></data>
   <data name="NewFile" xml:space="preserve"><value>Nuovo disegno</value></data>
@@ -1810,4 +1813,5 @@ Un&apos;area di lavoro nativa Windows per Excalidraw.</value></data>
   <data name="ZoomIn_0e47f09" xml:space="preserve"><value>Aumenta ingrandimento</value></data>
   <data name="ZoomOut_bc7b631" xml:space="preserve"><value>Riduci ingrandimento</value></data>
   <data name="Zoom_509c517" xml:space="preserve"><value>Zoom</value></data>
+  <data name="exportImagePNGTooLarge" xml:space="preserve"><value>Un PNG di {0} × {1} pixel supera il limite di esportazione. Prova una scala inferiore o una selezione più piccola.</value></data>
 </root>

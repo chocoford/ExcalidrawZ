@@ -133,6 +133,38 @@ test('A cloud refresh reserves idle canvas input and only its matching release u
   assert.equal(await pause('cloud-2'), true);
 });
 
+test('Large PNG export measures, streams core chunks, and releases the Blob after a document switch', async () => {
+  const calls = [];
+  const h = await harness({
+    measureNativePngExport: async () => ({ width: 10000, height: 8000, isLarge: true, canExport: true }),
+    startNativePngExport: options => { calls.push(['start', options]); return { accepted: true, exportID: options.exportID }; },
+    readNativePngExportChunk: async (exportID, offset, length) => ({ exportID, offset, length, base64: 'YWJj' }),
+    cancelNativePngExport: id => calls.push(['cancel', id]),
+    releaseNativePngExport: id => calls.push(['release', id]),
+  });
+  const request = { contextId: 'file-a', document: { elements: [{ id: 'shape' }] },
+    theme: 'dark', withBackground: false, embedScene: true, scale: 3, allowLargeScene: true };
+  const exportID = webcrypto.randomUUID();
+  const query = async (format, args = {}) => presentationReply(h, 'document.requestExport', { ...request, format, exportID, ...args });
+  assert.equal((await query('png-measure')).payload.width, 10000);
+  assert.equal((await query('png-begin')).payload.exportID, exportID);
+  assert.equal(calls[0][1].options.allowLargeScene, true);
+  assert.equal(calls[0][1].options.exportEmbedScene, true);
+  assert.equal((await query('png-chunk', { offset: 0, length: 3 })).event, 'bridge.error');
+  const sendCore = (event, data) => h.context.window.webkit.messageHandlers.excalidrawZ.postMessage({ event, data });
+  sendCore('nativePngExportProgress', { exportID, progress: 0.5 });
+  assert.equal((await query('png-status')).payload.progress, 0.5);
+  sendCore('nativePngExportFinished', { exportID, width: 10000, height: 8000, totalBytes: 100,
+    mimeType: 'image/png', maxChunkBytes: 16 });
+  assert.equal((await query('png-status')).payload.totalBytes, 100);
+  assert.equal((await query('png-chunk', { offset: 8, length: 3 })).payload.base64, 'YWJj');
+  h.send('document.open', { document: { elements: [] }, fileId: 'file-b' });
+  await h.settle();
+  assert.equal((await query('png-chunk', { offset: 8, length: 3 })).event, 'bridge.error');
+  assert.equal((await query('png-release')).payload.exportID, exportID);
+  assert.deepEqual(calls.slice(1), [['cancel', exportID], ['release', exportID]]);
+});
+
 test('Native drawing drops prevent the core default and release their bytes on cancellation', async () => {
   const h = await harness({}, { setTimeout() {}, btoa });
   const payload = Buffer.from('abc');

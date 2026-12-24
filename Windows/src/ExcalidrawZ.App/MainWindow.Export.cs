@@ -74,6 +74,8 @@ public sealed partial class MainWindow
         CanvasExportButton.IsEnabled = false;
         JsonElement? snapshot = null;
         byte[]? preparedBytes = null;
+        NativePngPlan? preparedPng = null;
+        CancellationTokenSource? pngActionCancellation = null;
         List<Task> tasks = [];
         using SemaphoreSlim renderGate = new(1, 1);
         CancellationTokenSource? renderCancellation = null;
@@ -112,6 +114,8 @@ public sealed partial class MainWindow
             int scale = content.ExportScale;
             DrawingPdfOptions pdfOptions = content.PdfOptions;
             preparedBytes = null;
+            preparedPng = null;
+            content.SetPngDimensions();
             try
             {
                 if (route == DrawingExportRoute.Home || snapshot is null) return;
@@ -128,6 +132,29 @@ public sealed partial class MainWindow
                 await renderGate.WaitAsync(token);
                 try
                 {
+                    if (route == DrawingExportRoute.Image && format == "png")
+                    {
+                        NativePngPlan plan = new(snapshot.Value, theme, background, editable, scale);
+                        var size = await MeasureNativePngAsync(context, plan, token);
+                        token.ThrowIfCancellationRequested();
+                        if (size is not null)
+                        {
+                            content.SetPngDimensions(size.Width, size.Height);
+                            if (!size.CanExport) throw new IOException(AppText.Format("exportImagePNGTooLarge", size.Width.ToString("N0"), size.Height.ToString("N0")));
+                            BitmapImage? thumbnail = null;
+                            try
+                            {
+                                var preview = await RequestDrawingExportAsync(context, new { contextId = context, document = plan.Document,
+                                    format = "png", theme, withBackground = background, embedScene = false, scale = 1, previewMaxDimension = 512 }, token);
+                                thumbnail = await DecodeExportPreviewAsync(Convert.FromBase64String(preview.GetProperty("blobData").GetString()!));
+                            }
+                            catch (Exception) when (!token.IsCancellationRequested) { /* The preview is optional. */ }
+                            token.ThrowIfCancellationRequested();
+                            preparedPng = plan with { AllowLargeScene = size.IsLarge };
+                            content.SetNativePngPreview(thumbnail);
+                            return;
+                        }
+                    }
                     JsonElement result = await RequestDrawingExportAsync(context, new { contextId = context,
                         document = snapshot.Value, format, theme, withBackground = background, embedScene = editable, scale }, token);
                     if (route == DrawingExportRoute.Pdf)
@@ -252,9 +279,13 @@ public sealed partial class MainWindow
             if (content.IsActionBusy || cancellation.IsCancellationRequested) return;
             if (action == DrawingExportAction.Open && content.Route != DrawingExportRoute.Pdf) return;
             content.SetActionBusy(true);
+            NativePngPlan? pngPlan = preparedPng;
+            using var actionCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellation.Token);
+            if (pngPlan is not null) pngActionCancellation = actionCancellation;
+            var actionToken = actionCancellation.Token;
             try
             {
-                if (preparedBytes is null) return;
+                if (preparedBytes is null && pngPlan is null) return;
                 string name = ExportFileName(content.FileName, content.FileExtension);
                 if (action == DrawingExportAction.Print)
                 {
@@ -270,7 +301,7 @@ public sealed partial class MainWindow
                     if (destination is null) return;
                     if (currentDocumentPath is { } activePath && string.Equals(activePath, destination.Path, StringComparison.OrdinalIgnoreCase))
                         throw new IOException(AppText.Get("ChooseADifferentFileName_7507188"));
-                    await documentStore.WriteAsync(destination.Path, preparedBytes, cancellation.Token);
+                    await WriteActionOutputAsync(destination.Path);
                     content.ShowMessage(AppText.Get("Saved"));
                     ViewModel.StatusText = AppText.Format("Exported_09eeed2", name);
                 }
@@ -278,10 +309,10 @@ public sealed partial class MainWindow
                 {
                     string directory = Path.Combine(Path.GetTempPath(), "ExcalidrawZ", "Exports", Guid.NewGuid().ToString("N"));
                     string path = Path.Combine(directory, name);
-                    await documentStore.WriteAsync(path, preparedBytes, cancellation.Token);
+                    await WriteActionOutputAsync(path);
                     StorageFile file = await StorageFile.GetFileFromPathAsync(path);
                     bool png = content.Route == DrawingExportRoute.Image && content.Format == "png";
-                    string? text = content.Route == DrawingExportRoute.Image && content.Format == "svg" ? Encoding.UTF8.GetString(preparedBytes) : null;
+                    string? text = content.Route == DrawingExportRoute.Image && content.Format == "svg" ? Encoding.UTF8.GetString(preparedBytes!) : null;
                     if (action == DrawingExportAction.Copy)
                     {
                         DataPackage data = new() { RequestedOperation = DataPackageOperation.Copy };
@@ -298,9 +329,21 @@ public sealed partial class MainWindow
                     else ShowExportShare(file, png, text);
                 }
             }
-            catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+            catch (OperationCanceledException) when (actionToken.IsCancellationRequested) { }
             catch (Exception exception) { if (!cancellation.IsCancellationRequested) content.ShowMessage(exception.Message, InfoBarSeverity.Error); }
-            finally { if (!isDisposed && !cancellation.IsCancellationRequested) content.SetActionBusy(false); }
+            finally
+            {
+                pngActionCancellation = null;
+                if (!isDisposed && !cancellation.IsCancellationRequested)
+                {
+                    content.EndNativePngProgress();
+                    content.SetActionBusy(false);
+                }
+            }
+
+            Task WriteActionOutputAsync(string path) => pngPlan is null
+                ? documentStore.WriteAsync(path, preparedBytes!, actionToken)
+                : WriteNativePngAsync(path, context, pngPlan, content.SetNativePngProgress, actionToken);
         }
 
         content.CloseRequested += (_, _) => dialog.Hide();
@@ -314,8 +357,14 @@ public sealed partial class MainWindow
             content.ShowMessage(AppText.Get("InvitationLinkCopied_332973e"));
         };
         content.ActionRequested += (_, action) => tasks.Add(PerformActionAsync(action));
+        content.CancelPngRequested += (_, _) => pngActionCancellation?.Cancel();
         dialog.Opened += (_, _) => tasks.Add(CaptureAsync());
-        dialog.Closing += (_, args) => { if (content.IsActionBusy && !isDisposed) args.Cancel = true; };
+        dialog.Closing += (_, args) =>
+        {
+            if (!content.IsActionBusy || isDisposed) return;
+            args.Cancel = true;
+            pngActionCancellation?.Cancel();
+        };
         dialog.Closed += (_, _) => cancellation.Cancel();
         xamlRoot.Changed += RootChanged;
         try { await dialog.ShowAsync(); }

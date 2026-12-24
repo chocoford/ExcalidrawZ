@@ -43,6 +43,7 @@ public sealed partial class DrawingExportView : UserControl
     public event EventHandler? RetryRequested;
     public event EventHandler? InviteRequested;
     public event EventHandler? ArchiveRequested;
+    public event EventHandler? CancelPngRequested;
     public event EventHandler<DrawingExportAction>? ActionRequested;
     public DrawingExportRoute Route { get; private set; }
     public string Format => FormatBox.SelectedIndex == 1 ? "svg" : "png";
@@ -102,6 +103,35 @@ public sealed partial class DrawingExportView : UserControl
         UpdateProgressVisibility();
         UpdateButtons();
     }
+
+    public void SetPngDimensions(int width = 0, int height = 0)
+    {
+        PngDimensionsText.Visibility = width > 0 && height > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (PngDimensionsText.Visibility == Visibility.Visible)
+            PngDimensionsText.Text = AppText.Format("NativePngDimensions", width, height);
+    }
+
+    public void SetNativePngPreview(BitmapImage? image)
+    {
+        PreviewImage.Source = image;
+        SetReady();
+    }
+
+    public void SetNativePngProgress(double fraction, bool transferring)
+    {
+        NativePngProgressPanel.Visibility = Visibility.Visible;
+        DataActions.Visibility = Visibility.Collapsed;
+        CancelPngExportButton.Content = AppText.Get("Cancel");
+        NativePngProgressBar.Value = Math.Clamp(fraction, 0, 1) * 100;
+        NativePngProgressText.Text = $"{AppText.Get(transferring ? "SavingTheFile_6eaca5a" : "ExportImage")} · {fraction:P0}";
+    }
+
+    public void EndNativePngProgress()
+    {
+        NativePngProgressPanel.Visibility = Visibility.Collapsed;
+        DataActions.Visibility = Route == DrawingExportRoute.Home ? Visibility.Collapsed : Visibility.Visible;
+    }
+    private void CancelPngExport_Click(object sender, RoutedEventArgs args) => CancelPngRequested?.Invoke(this, EventArgs.Empty);
 
     public void ShowMessage(string message, InfoBarSeverity severity = InfoBarSeverity.Success)
     {

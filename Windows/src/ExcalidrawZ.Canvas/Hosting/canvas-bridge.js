@@ -94,6 +94,7 @@
       composingDrawingText?.isConnected === true || now - lastDrawingEdit < 1000 ||
       (api && !api.isDestroyed && api.getAppState?.()?.cursorButton === "down");
   };
+  const nativePngExports = new Map();
   const snapshotContextChanged = "The requested snapshot does not match the loaded document.";
   const ensureSnapshotContext = fileId => {
     if (isApplyingDocument || !hasDocument || fileId !== loadedFileId) throw new Error(snapshotContextChanged);
@@ -341,6 +342,26 @@
 
   const handleCoreMessage = (message) => {
     if (!message || typeof message !== "object") {
+      return;
+    }
+
+    if (typeof message.event === "string" && message.event.startsWith("nativePngExport")) {
+      const data = message.data;
+      const job = nativePngExports.get(data?.exportID);
+      if (!job) return;
+      switch (message.event) {
+        case "nativePngExportProgress":
+          if (typeof data.progress === "number" && data.progress >= 0 && data.progress <= 1) job.progress = data.progress;
+          break;
+        case "nativePngExportFinished":
+          Object.assign(job, { status: "finished", width: data.width, height: data.height,
+            totalBytes: data.totalBytes, maxChunkBytes: data.maxChunkBytes, mimeType: data.mimeType });
+          break;
+        case "nativePngExportFailed":
+          Object.assign(job, { status: "failed", code: data.code, message: data.message });
+          break;
+        case "nativePngExportCancelled": job.status = "cancelled"; break;
+      }
       return;
     }
 
@@ -1230,13 +1251,32 @@
         }
 
         case "document.requestExport": {
-          const { contextId, format, theme, withBackground, embedScene, scale } = message.payload;
+          const { contextId, format, theme, withBackground, embedScene, scale, exportID } = message.payload;
           const assertExportContext = () => {
             if (!contextId || contextId !== canvasContextId() || isApplyingDocument) {
               throw new Error("The drawing has changed or is still loading. Open Export again.");
             }
           };
+          const reply = payload => post("document.export", { contextId, format, ...payload }, message.messageId);
+          if (format === "png-release") {
+            if (nativePngExports.delete(exportID)) {
+              try { helper.cancelNativePngExport?.(exportID); }
+              finally { helper.releaseNativePngExport?.(exportID); }
+            }
+            reply({ exportID });
+            break;
+          }
           assertExportContext();
+          if (format === "png-status" || format === "png-chunk") {
+            const job = nativePngExports.get(exportID);
+            if (!job || job.contextId !== contextId) throw new Error("The PNG export is no longer available.");
+            if (format === "png-status") reply({ ...job, exportID });
+            else {
+              if (job.status !== "finished") throw new Error("The PNG export is still encoding.");
+              reply(await helper.readNativePngExportChunk(exportID, message.payload.offset, message.payload.length));
+            }
+            break;
+          }
           if (format === "snapshot") {
             const snapshot = await helper.getCurrentFileSnapshot();
             assertExportContext();
@@ -1249,7 +1289,7 @@
             post("document.export", { contextId, format, document }, message.messageId);
             break;
           }
-          if (!["png", "svg"].includes(format) || !["light", "dark"].includes(theme) ||
+          if (!["png", "svg", "png-measure", "png-begin"].includes(format) || !["light", "dark"].includes(theme) ||
               typeof withBackground !== "boolean" || typeof embedScene !== "boolean" ||
               !Number.isInteger(scale) || scale < 1 || scale > 3 || !Array.isArray(message.payload.document?.elements)) {
             throw new Error("Invalid drawing export options.");
@@ -1259,10 +1299,42 @@
           if (!elements.length) throw new Error("Add something to the drawing before exporting an image.");
           const files = document.files ?? {};
           const background = document.appState?.viewBackgroundColor ?? "#ffffff";
+          if (format === "png-measure") {
+            const supported = ["measureNativePngExport", "startNativePngExport", "readNativePngExportChunk", "releaseNativePngExport"]
+              .every(name => typeof helper[name] === "function");
+            reply(supported ? { supported, ...await helper.measureNativePngExport({ elements, options: { exportScale: scale } }) } : { supported });
+            break;
+          }
+          if (format === "png-begin") {
+            if (nativePngExports.size || typeof helper.startNativePngExport !== "function") throw new Error("PNG encoding is unavailable.");
+            nativePngExports.set(exportID, { contextId, status: "encoding", progress: 0 });
+            try {
+              const started = await helper.startNativePngExport({ exportID, elements, files, options: {
+                exportEmbedScene: embedScene, withBackground, exportWithDarkMode: theme === "dark",
+                exportScale: scale, viewBackgroundColor: background, allowLargeScene: message.payload.allowLargeScene === true,
+              }});
+              if (!started?.accepted || started.exportID !== exportID) throw new Error(started?.code ?? "PNG export was rejected.");
+              reply({ exportID });
+            } catch (error) {
+              nativePngExports.delete(exportID);
+              helper.cancelNativePngExport?.(exportID);
+              helper.releaseNativePngExport?.(exportID);
+              throw error;
+            }
+            break;
+          }
+          let renderScale = scale;
+          const maxPreview = message.payload.previewMaxDimension;
+          if (format === "png" && Number.isSafeInteger(maxPreview) && maxPreview > 0 && maxPreview <= 1024) {
+            const bounds = helper._getCommonBounds?.(elements);
+            const longest = bounds && Math.max(bounds[2] - bounds[0], bounds[3] - bounds[1]);
+            if (!Number.isFinite(longest) || longest < 0) throw new Error("Cannot measure the export preview.");
+            renderScale = Math.min(1, maxPreview / (longest + 32));
+          }
           const result = format === "svg"
             ? await helper.exportElementsToSvg(elements, files, embedScene, withBackground, theme === "dark", 1, background)
             : await helper.exportElementsToBlob(elements, files, { exportEmbedScene: embedScene,
-              withBackground, exportWithDarkMode: theme === "dark", exportScale: scale,
+              withBackground, exportWithDarkMode: theme === "dark", exportScale: renderScale,
               viewBackgroundColor: background, mimeType: "image/png" });
           assertExportContext();
           const content = format === "svg" ? result?.svg : result?.blobData;

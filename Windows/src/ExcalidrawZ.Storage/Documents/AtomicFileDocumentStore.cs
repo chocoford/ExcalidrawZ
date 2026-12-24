@@ -16,6 +16,10 @@ public sealed class AtomicFileDocumentStore : IAtomicDocumentStore
         CancellationToken cancellationToken = default) =>
         StageAndWriteAsync(destinationPath, content, expectedVersion: null, createOnly: false, cancellationToken);
 
+    public static Task WriteGeneratedAsync(string destinationPath, Func<Stream, CancellationToken, Task> generate,
+        CancellationToken cancellationToken = default) => StageAndWriteAsync(destinationPath,
+            (stream, token) => new ValueTask(generate(stream, token)), expectedVersion: null, createOnly: false, cancellationToken);
+
     internal static Task ReplaceExistingAsync(string destinationPath, ReadOnlyMemory<byte> content,
         string expectedVersion, CancellationToken cancellationToken) =>
         StageAndWriteAsync(destinationPath, content, expectedVersion, createOnly: false, cancellationToken);
@@ -40,7 +44,11 @@ public sealed class AtomicFileDocumentStore : IAtomicDocumentStore
         }
     }
 
-    private static async Task StageAndWriteAsync(string destinationPath, ReadOnlyMemory<byte> content,
+    private static Task StageAndWriteAsync(string destinationPath, ReadOnlyMemory<byte> content,
+        string? expectedVersion, bool createOnly, CancellationToken cancellationToken) =>
+        StageAndWriteAsync(destinationPath, (stream, token) => stream.WriteAsync(content, token), expectedVersion, createOnly, cancellationToken);
+
+    private static async Task StageAndWriteAsync(string destinationPath, Func<FileStream, CancellationToken, ValueTask> write,
         string? expectedVersion, bool createOnly, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
@@ -69,7 +77,7 @@ public sealed class AtomicFileDocumentStore : IAtomicDocumentStore
                 Share = FileShare.None,
             }))
             {
-                await stream.WriteAsync(content, cancellationToken);
+                await write(stream, cancellationToken);
                 await stream.FlushAsync(cancellationToken);
                 stream.Flush(flushToDisk: true);
             }

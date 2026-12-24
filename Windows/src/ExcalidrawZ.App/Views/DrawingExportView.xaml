@@ -105,6 +105,7 @@
                   <ComboBoxItem Content="1x" /><ComboBoxItem Content="2x" /><ComboBoxItem Content="3x" />
                 </ComboBox>
               </Grid>
+              <TextBlock x:Name="PngDimensionsText" Visibility="Collapsed" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
             </StackPanel>
           </StackPanel>
         </StackPanel>
@@ -179,6 +180,14 @@
           <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon FontSize="14" Glyph="&#xE74E;" /><TextBlock x:Name="SaveLabel" x:Uid="ExportSave" /></StackPanel>
         </Button>
       </StackPanel>
+      <Grid x:Name="NativePngProgressPanel" Grid.ColumnSpan="2" Margin="0,16,0,0" ColumnDefinitions="*,Auto"
+        ColumnSpacing="12" Visibility="Collapsed">
+        <StackPanel Spacing="6" VerticalAlignment="Center">
+          <TextBlock x:Name="NativePngProgressText" TextWrapping="Wrap" />
+          <ProgressBar x:Name="NativePngProgressBar" Maximum="100" />
+        </StackPanel>
+        <Button x:Name="CancelPngExportButton" Grid.Column="1" Click="CancelPngExport_Click" VerticalAlignment="Center" />
+      </Grid>
     </Grid>
   </Grid>
 </UserControl>

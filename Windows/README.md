@@ -41,10 +41,10 @@ second checkout of `excalidraw-core`. Each build mirrors the complete bundle
 into `CanvasContent` and validates the JavaScript and CSS entry assets, so
 incremental builds cannot mix files from different Excalidraw versions.
 
-The macOS 3.0.1 release bundles core `2026-11-30T05:05:03Z-b25c05669`.
-If the shared resources are missing, extract only
-`ExcalidrawZ.app/Contents/Resources/excalidraw-latest` from the
-[3.0.1 release](https://github.com/chocoford/ExcalidrawZ/releases/tag/v3.0.1)
+Large PNG export uses the native tiled PNG support in the shared canvas bundle.
+If the shared resources are missing, extract
+`ExcalidrawZ.app/Contents/Resources/excalidraw-latest` from a [macOS release](https://github.com/chocoford/ExcalidrawZ/releases)
+that includes large PNG export (3.1.2 or later)
 and place it in the shared resource directory. The same directory can be
 passed directly to `Build-Canvas.ps1 -SourcePath`.
 

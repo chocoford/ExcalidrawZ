@@ -172,7 +172,7 @@
     <Error
       Condition="!Exists('$(CanvasPublishSourceRoot)\index.html')"
       Text="The Windows canvas bundle is missing. Run Windows\scripts\Build-Canvas.ps1 first." />
-    <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(CanvasPublishValidationScript)&quot; -RootPath &quot;$(CanvasPublishSourceRoot)&quot;" />
+    <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(CanvasPublishValidationScript)&quot; -RootPath &quot;$(CanvasPublishSourceRoot)&quot; -RequireNativePng" />
     <ItemGroup>
       <CanvasPublishFile Include="$(CanvasPublishSourceRoot)\**\*" />
     </ItemGroup>
@@ -183,7 +183,7 @@
       DestinationFiles="@(CanvasPublishFile->'$(CanvasPublishRoot)\%(RecursiveDir)%(Filename)%(Extension)')"
       SkipUnchangedFiles="false" />
     <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\..\scripts\Enable-CanvasLocales.ps1&quot; -RootPath &quot;$(CanvasPublishRoot)&quot;" />
-    <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(CanvasPublishValidationScript)&quot; -RootPath &quot;$(CanvasPublishRoot)&quot;" />
+    <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(CanvasPublishValidationScript)&quot; -RootPath &quot;$(CanvasPublishRoot)&quot; -RequireNativePng" />
     <Copy SourceFiles="$(MSBuildProjectDirectory)\..\..\..\ExcalidrawZ\Resources\MathRendering\mathjax-svg-3.2.2.js;$(MSBuildProjectDirectory)\..\..\..\ExcalidrawZ\Resources\MathRendering\mathjax-svg-3.2.2.LICENSE.txt"
           DestinationFolder="$(CanvasPublishRoot)\native" />
     <Copy SourceFiles="$(MSBuildProjectDirectory)\..\..\..\ExcalidrawZ\Resources\MathRendering\function-plot-1.25.4.js;$(MSBuildProjectDirectory)\..\..\..\ExcalidrawZ\Resources\MathRendering\function-plot-1.25.4.LICENSE;$(MSBuildProjectDirectory)\..\ExcalidrawZ.Canvas\Hosting\math-renderer.js"

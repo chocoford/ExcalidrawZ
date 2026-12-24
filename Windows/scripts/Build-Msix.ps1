@@ -12,6 +12,10 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $windowsRoot = Split-Path -Parent $PSScriptRoot
+if ($PublishDirectory) {
+    $published = (Resolve-Path -LiteralPath $PublishDirectory).Path
+    & (Join-Path $PSScriptRoot 'Test-CanvasBundle.ps1') -RootPath (Join-Path $published 'CanvasContent') -RequireNativePng
+}
 if (-not $OutputDirectory) { $OutputDirectory = Join-Path $windowsRoot '.build/packages' }
 $null = New-Item -ItemType Directory -Path $OutputDirectory -Force
 $OutputDirectory = (Resolve-Path -LiteralPath $OutputDirectory).Path
@@ -20,7 +24,6 @@ $null = New-Item -ItemType Directory -Path $staging
 $staging = (Resolve-Path -LiteralPath $staging).Path
 $payload = Join-Path $staging 'payload'
 if ($PublishDirectory) {
-    $published = (Resolve-Path -LiteralPath $PublishDirectory).Path
     if (-not (Test-Path -LiteralPath (Join-Path $published 'coreclr.dll')) -or
         -not (Test-Path -LiteralPath (Join-Path $published 'Microsoft.UI.Xaml.dll'))) {
         throw 'Supply a self-contained publish directory containing .NET and Windows App SDK runtimes.'

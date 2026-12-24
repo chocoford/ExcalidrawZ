@@ -1134,6 +1134,9 @@ Windows 暫不支援 MCP 服務。</value></data>
   <data name="NSaved_c5d062f" xml:space="preserve"><value>已儲存 {0:N0}</value></data>
   <data name="Name_dcd1d52" xml:space="preserve"><value>名稱</value></data>
   <data name="NarrowMargins" xml:space="preserve"><value>窄（6.35 毫米）</value></data>
+  <data name="NativePngDimensions" xml:space="preserve"><value>{0:N0} × {1:N0} px</value></data>
+  <data name="NativePngExportIncomplete" xml:space="preserve"><value>PNG 匯出不完整。</value></data>
+  <data name="NativePngExportTimedOut" xml:space="preserve"><value>PNG 匯出逾時。</value></data>
   <data name="NewConversation_396c946" xml:space="preserve"><value>新增對話</value></data>
   <data name="NewDrawing" xml:space="preserve"><value>新繪圖</value></data>
   <data name="NewFile" xml:space="preserve"><value>新繪圖</value></data>
@@ -1810,4 +1813,5 @@ Excalidraw 的原生 Windows 工作區。</value></data>
   <data name="ZoomIn_0e47f09" xml:space="preserve"><value>放大</value></data>
   <data name="ZoomOut_bc7b631" xml:space="preserve"><value>縮小</value></data>
   <data name="Zoom_509c517" xml:space="preserve"><value>縮放</value></data>
+  <data name="exportImagePNGTooLarge" xml:space="preserve"><value>{0} × {1} 像素的 PNG 超出匯出限制。請降低倍率或縮小選取範圍。</value></data>
 </root>

@@ -29,6 +29,7 @@ try {
         & (Join-Path $PSScriptRoot 'Publish-ReleasePayload.ps1') -Version $Version -Architecture $Architecture `
             -Destination $publish -ReleaseConfig $ReleaseConfig
     }
+    & (Join-Path $PSScriptRoot 'Test-CanvasBundle.ps1') -RootPath (Join-Path $publish 'CanvasContent') -RequireNativePng
     $configPath = Join-Path $publish 'Config/Secrets.json'
     if ((Test-Path -LiteralPath $configPath) -and
         (Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json -AsHashtable).Contains('AI_ACCESS_TOKEN')) {

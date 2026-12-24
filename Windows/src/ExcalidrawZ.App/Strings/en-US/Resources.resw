@@ -1134,6 +1134,9 @@ MCP services are not available on Windows yet.</value></data>
   <data name="NSaved_c5d062f" xml:space="preserve"><value>{0:N0} saved</value></data>
   <data name="Name_dcd1d52" xml:space="preserve"><value>Name</value></data>
   <data name="NarrowMargins" xml:space="preserve"><value>Narrow (6.35 mm)</value></data>
+  <data name="NativePngDimensions" xml:space="preserve"><value>{0:N0} × {1:N0} px</value></data>
+  <data name="NativePngExportIncomplete" xml:space="preserve"><value>The PNG export is incomplete.</value></data>
+  <data name="NativePngExportTimedOut" xml:space="preserve"><value>The PNG export timed out.</value></data>
   <data name="NewConversation_396c946" xml:space="preserve"><value>New conversation</value></data>
   <data name="NewDrawing" xml:space="preserve"><value>New drawing</value></data>
   <data name="NewFile" xml:space="preserve"><value>New file</value></data>
@@ -1810,4 +1813,5 @@ A native Windows workspace for Excalidraw.</value></data>
   <data name="ZoomIn_0e47f09" xml:space="preserve"><value>Zoom in</value></data>
   <data name="ZoomOut_bc7b631" xml:space="preserve"><value>Zoom out</value></data>
   <data name="Zoom_509c517" xml:space="preserve"><value>Zoom</value></data>
+  <data name="exportImagePNGTooLarge" xml:space="preserve"><value>A PNG of {0} × {1} pixels exceeds the export limit. Try a lower scale or a smaller selection.</value></data>
 </root>
