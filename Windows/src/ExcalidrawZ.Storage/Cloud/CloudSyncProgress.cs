@@ -18,9 +18,11 @@ public sealed class CloudSyncStateTracker
     private readonly Dictionary<string, long> checkedVersions = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, CloudSyncProgress>? folderStatuses;
     private CloudSyncProgress summary = new(CloudSyncPhase.Queued, Direction: CloudSyncDirection.Download);
+    private CloudSyncProgress? warning;
     private bool hasSynced;
 
     public CloudSyncProgress Summary { get { lock (gate) return summary; } }
+    public CloudSyncProgress? Warning { get { lock (gate) return warning; } }
     public bool HasSynced { get { lock (gate) return hasSynced; } }
 
     public bool Report(CloudSyncProgress update)
@@ -28,6 +30,7 @@ public sealed class CloudSyncStateTracker
         lock (gate)
         {
             bool changed = false;
+            if (update.Phase == CloudSyncPhase.Failed) warning = update;
             if (update.RelativePath is { } relative)
             {
                 string path = Normalize(relative);
@@ -60,15 +63,30 @@ public sealed class CloudSyncStateTracker
         }
     }
 
+    public void FinishDrawingCheck(string relativePath, CloudSyncPhase phase, string? message = null)
+    {
+        lock (gate)
+        {
+            string path = Normalize(relativePath);
+            if (!items.TryGetValue(path, out var current) || current.Phase != CloudSyncPhase.Downloading) return;
+            var next = phase == CloudSyncPhase.Synced && localVersions.GetValueOrDefault(path) > checkedVersions.GetValueOrDefault(path)
+                ? new CloudSyncProgress(CloudSyncPhase.Queued, path, Direction: CloudSyncDirection.Upload) : new(phase, path, message);
+            SetItem(path, next);
+            if (summary == current) summary = warning ?? next;
+        }
+    }
+
     public void Complete(CloudSyncResult result)
     {
         lock (gate)
         {
             hasSynced = true;
+            warning = result.HasBlockedMoves
+                ? warning is { Phase: CloudSyncPhase.Failed } ? warning : new(CloudSyncPhase.Failed, Message: "A cloud move is pending because its source or destination changed.")
+                : null;
             summary = result.Conflicts.Count > 0
                 ? new(CloudSyncPhase.Conflict, Message: "Choose a local or cloud version to resolve conflicting drawings.")
-                : result.HasBlockedMoves ? new(CloudSyncPhase.Failed, Message: "A cloud move is pending because its source or destination changed.")
-                : items.Values.FirstOrDefault(item => item.Phase == CloudSyncPhase.Queued)
+                : warning ?? items.Values.FirstOrDefault(item => item.Phase == CloudSyncPhase.Queued)
                     ?? new(CloudSyncPhase.Synced);
         }
     }
@@ -80,6 +98,7 @@ public sealed class CloudSyncStateTracker
             if (summary.RelativePath is { } path && summary.IsActive)
                 SetItem(Normalize(path), new(offline ? CloudSyncPhase.Offline : CloudSyncPhase.Failed, path, message));
             summary = new(offline ? CloudSyncPhase.Offline : CloudSyncPhase.Failed, Message: message);
+            if (!offline || warning is null) warning = summary;
         }
     }
 

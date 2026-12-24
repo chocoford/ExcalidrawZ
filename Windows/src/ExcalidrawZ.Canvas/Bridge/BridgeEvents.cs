@@ -35,6 +35,9 @@ public static class BridgeEvents
     public const string InsertContent = "canvas.insertContent";
 
     public const string OpenDocument = "document.open";
+    public const string PauseForCloudRefresh = "document.pauseForCloudRefresh";
+    public const string CloudRefreshPaused = "document.cloudRefreshPaused";
+    public const string ResumeAfterCloudRefresh = "document.resumeAfterCloudRefresh";
     public const string RequestSnapshot = "document.requestSnapshot";
     public const string RequestPreview = "document.requestPreview";
     public const string RequestExport = "document.requestExport";

@@ -82,6 +82,8 @@ public sealed partial class CloudWorkspaceSynchronizer
     {
         if (choice is not CloudConflictChoice.Local and not CloudConflictChoice.Remote) throw new ArgumentOutOfRangeException(nameof(choice));
         await gate.WaitAsync(token).ConfigureAwait(false);
+        try { await drawingCommitGate.WaitAsync(token).ConfigureAwait(false); }
+        catch { gate.Release(); throw; }
         try
         {
             var records = await ReadConflictsAsync(token).ConfigureAwait(false);
@@ -96,6 +98,7 @@ public sealed partial class CloudWorkspaceSynchronizer
             byte[]? remoteBytes = currentRemote is null ? null : await provider.DownloadAsync(currentRemote, token).ConfigureAwait(false);
             if ((remoteBytes is null ? null : Hash(remoteBytes)) != snapshot.RemoteHash) throw new CloudConflictException();
             if (localWriteGate is not null) await localWriteGate.WaitAsync(token).ConfigureAwait(false);
+            bool holdsLocalWriteGate = localWriteGate is not null;
             try
             {
                 var current = await ReadCachedDrawingAsync(path, token).ConfigureAwait(false);
@@ -105,6 +108,14 @@ public sealed partial class CloudWorkspaceSynchronizer
                 if (selected is not null) ValidateDrawing(selected);
                 if (choice == CloudConflictChoice.Local)
                 {
+                    // The local choice submits these bytes without replacing the cache.
+                    // Any newer save remains on disk and is compared with this upload on the next pass.
+                    if (holdsLocalWriteGate)
+                    {
+                        localWriteGate!.Release();
+                        holdsLocalWriteGate = false;
+                    }
+                    InvalidateRemoteIndex();
                     if (selected is null) { if (currentRemote is not null) await provider.DeleteAsync(currentRemote, token).ConfigureAwait(false); selectedRemote = null; }
                     else
                     {
@@ -140,8 +151,8 @@ public sealed partial class CloudWorkspaceSynchronizer
                 string directory = ContainedStoragePath.Resolve(statePath + ".conflicts", snapshot.Conflict.Id.ToString("N"));
                 if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
             }
-            finally { localWriteGate?.Release(); }
+            finally { if (holdsLocalWriteGate) localWriteGate!.Release(); }
         }
-        finally { gate.Release(); }
+        finally { drawingCommitGate.Release(); gate.Release(); }
     }
 }

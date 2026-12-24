@@ -34,7 +34,7 @@ public sealed partial class MainWindow
         PageTransitionDirection direction = PageTransitionDirection.Automatic, bool expandSidebarFolder = true,
         bool useIndexedContents = false)
     {
-        if (isDisposed) return;
+        if (isDisposed || isSavingDrawingDeparture || isApplyingCloudRefresh) return;
         string fullPath = Path.GetFullPath(path);
         long generation = ++linkedFolderNavigationGeneration;
         try
@@ -51,8 +51,10 @@ public sealed partial class MainWindow
             }
             if (isDisposed || generation != linkedFolderNavigationGeneration) return;
             ViewModel.StatusText = AppText.Format("Opening_17e2087", Path.GetFileName(fullPath));
-            bool refreshAfterReturn = useIndexedContents && linkedFolderEntries.ContainsKey(fullPath) &&
-                !unavailableLinkedFolders.ContainsKey(fullPath) && Directory.Exists(fullPath);
+            bool canUseIndex = useIndexedContents && linkedFolderEntries.ContainsKey(fullPath) &&
+                !unavailableLinkedFolders.ContainsKey(fullPath);
+            bool isKnownCloudFolder = CloudSessionForPath(fullPath) is not null && FindLinkedFolderNavigationItem(fullPath) is not null;
+            bool refreshAfterReturn = (canUseIndex || isKnownCloudFolder) && Directory.Exists(fullPath);
             if (!refreshAfterReturn)
             {
                 Stack<string> ancestors = new();
@@ -71,6 +73,10 @@ public sealed partial class MainWindow
                 if (isDisposed || generation != linkedFolderNavigationGeneration) return;
             }
             if (FindLinkedFolderRoot(fullPath) is null) return;
+            if (CloudSessionForPath(fullPath) is { } cloud)
+            {
+                cloud.NextWorkspaceSync = DateTimeOffset.MinValue;
+            }
             SetActiveGroup(fullPath);
             if (expandSidebarFolder && FindLinkedFolderNavigationItem(fullPath) is { } item) item.IsExpanded = true;
             await ShowFileReturnPageAsync(MainPage.FileHome, direction);
@@ -125,6 +131,7 @@ public sealed partial class MainWindow
     {
         IReadOnlyList<DrawingBrowserEntry> entries = await DrawingFileBrowser.ReadFolderAsync(path, linkedFolderReads.Token);
         if (isDisposed || isClosingAfterFlush || FindLinkedFolderRoot(path) is null) return;
+        entries = CombineCloudCatalog(path, entries);
         linkedFolderEntries.TryGetValue(path, out IReadOnlyList<DrawingBrowserEntry>? previous);
         bool wasUnavailable = unavailableLinkedFolders.Remove(path);
         if (previous?.SequenceEqual(entries) == true)
@@ -148,9 +155,9 @@ public sealed partial class MainWindow
             SidebarDocumentItem? document = ViewModel.RecentDocuments.FirstOrDefault(document =>
                 string.Equals(document.Path, entry.Path, StringComparison.OrdinalIgnoreCase));
             if (document is null)
-                ViewModel.RecentDocuments.Add(SidebarDocumentItem.FromPath(entry.Path, GetDocumentDisplayLocation(entry.Path), entry.ModifiedAt));
-            else if (previous?.FirstOrDefault(old => string.Equals(old.Path, entry.Path, StringComparison.OrdinalIgnoreCase))
-                is { } old && old.ModifiedAt != entry.ModifiedAt) document.RefreshFromFolderScan(entry.ModifiedAt);
+                ViewModel.RecentDocuments.Add(SidebarDocumentItem.FromPath(entry.Path, GetDocumentDisplayLocation(entry.Path),
+                    entry.ModifiedAt, isCloudPlaceholder: entry.IsCloudPlaceholder));
+            else document.RefreshFromFolderScan(entry.ModifiedAt, entry.IsCloudPlaceholder);
         }
         RefreshLinkedFolderNavigationItems();
         if (string.Equals(path, activeGroupPath, StringComparison.OrdinalIgnoreCase)) SetActiveGroup(path);
@@ -237,10 +244,19 @@ public sealed partial class MainWindow
         catch (Exception exception) { if (!isDisposed) ViewModel.StatusText = AppText.Format("CouldnTRead_274dab7", folder.DisplayName, exception.Message); }
     }
 
-    private void RetryCloudFolder_Click(object sender, RoutedEventArgs args)
+    private async void RetryCloudFolder_Click(object sender, RoutedEventArgs args)
     {
-        if (!isTemporaryFileHome && CloudSessionForPath(activeGroupPath) is { Running.IsCompleted: true } session)
+        if (isTemporaryFileHome || CloudSessionForPath(activeGroupPath) is not { Running.IsCompleted: true } session) return;
+        if (session.NeedsAuthorization)
+        {
+            FileHomeCloudRetryButton.Flyout?.Hide();
+            await RunCloudActionAsync(() => ConnectCloudStorageAsync(session.Connection.Provider, session.Connection));
+        }
+        else
+        {
             session.Running = SyncCloudSessionAsync(session);
+            QueueCloudStatusRefresh();
+        }
     }
 
     private async Task RemoveLinkedFolderAsync(SidebarLinkedFolderItem root)

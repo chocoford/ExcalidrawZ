@@ -78,6 +78,61 @@ test('Freehand auto-close is advertised only by an editor with the core setter',
   assert.deepEqual(changes, [false, true]);
 });
 
+test('Autosave waits for pointer and text activity while a forced save can still snapshot', async () => {
+  let time = 0, snapshots = 0;
+  const h = await harness({
+    getCurrentFileSnapshot: async () => { snapshots++; return { elements: [], files: {}, revision: 1 }; },
+  }, { performance: { now: () => time } });
+  const pointerTarget = new TestElement();
+  pointerTarget.matches = selector => selector === 'canvas.excalidraw__canvas.interactive';
+  const textTarget = new TestElement(true);
+  textTarget.matches = selector => selector === 'textarea.excalidraw-wysiwyg';
+  textTarget.isConnected = true;
+  const request = async (streamId, deferWhileDrawing) => {
+    h.send('document.requestSnapshot', { fileId: 'file-a', streamId, includeFiles: true, deferWhileDrawing });
+    await h.settle();
+  };
+  h.listeners.pointerdown({ target: pointerTarget, button: 0, pointerId: 7 });
+  await request('drawing', true);
+  await request('forced', false);
+  h.listeners.pointercancel({ pointerId: 7 });
+  time = 299;
+  await request('settling', true);
+  time = 300;
+  await request('idle', true);
+  h.listeners.compositionstart({ target: textTarget });
+  time = 2000;
+  await request('composing', true);
+  h.listeners.compositionend({ target: textTarget });
+  time = 3001;
+  await request('text-settled', true);
+  assert.equal(snapshots, 3);
+  assert.deepEqual(h.posts.filter(post => post.event === 'document.snapshotStreamFailed')
+    .map(post => [post.payload.streamId, post.payload.code]),
+  [['drawing', 'autosaveDeferred'], ['settling', 'autosaveDeferred'], ['composing', 'autosaveDeferred']]);
+});
+
+test('A cloud refresh reserves idle canvas input and only its matching release unlocks it', async () => {
+  let now = 0;
+  const canvas = new TestElement();
+  canvas.matches = selector => selector === 'canvas.excalidraw__canvas.interactive';
+  const h = await harness({}, { performance: { now: () => now } });
+  const pause = async pauseId => {
+    const id = h.send('document.pauseForCloudRefresh', { fileId: 'file-a', pauseId });
+    await h.settle();
+    return h.posts.find(post => post.correlationId === id)?.payload.paused;
+  };
+  h.listeners.pointerdown({ target: canvas, pointerId: 3, button: 0 });
+  assert.equal(await pause('busy'), false);
+  h.listeners.pointerup({ pointerId: 3 });
+  now = 301;
+  assert.equal(await pause('cloud-1'), true);
+  h.send('document.resumeAfterCloudRefresh', { pauseId: 'old' });
+  assert.equal(await pause('cloud-2'), false);
+  h.send('document.resumeAfterCloudRefresh', { pauseId: 'cloud-1' });
+  assert.equal(await pause('cloud-2'), true);
+});
+
 test('Native drawing drops prevent the core default and release their bytes on cancellation', async () => {
   const h = await harness({}, { setTimeout() {}, btoa });
   const payload = Buffer.from('abc');

@@ -44,7 +44,11 @@ public sealed partial class MainWindow : Window, IDisposable
     private string? currentDocumentPath
     {
         get => activeCanvasSession.DocumentPath;
-        set => activeCanvasSession.DocumentPath = value;
+        set
+        {
+            activeCanvasSession.DocumentPath = value;
+            UpdateCloudEditorPath();
+        }
     }
     private string activeGroupPath;
     private string? startupDocumentPath;
@@ -268,6 +272,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
+        if (args.PropertyName == nameof(MainWindowViewModel.IsDirty)) cloudEditorIsDirty = ViewModel.IsDirty;
         if (args.PropertyName is nameof(MainWindowViewModel.IsDirty) or nameof(MainWindowViewModel.DocumentName)) QueueCloudStatusRefresh();
         if (args.PropertyName is nameof(MainWindowViewModel.WindowTitle))
         {
@@ -358,7 +363,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private async Task CloseWindowAfterSavingAsync(Action? beforeClose = null)
     {
-        if (isDisposed || isClosingAfterFlush) return;
+        if (isDisposed || isClosingAfterFlush || isSavingDrawingDeparture || isApplyingCloudRefresh) return;
         isClosingAfterFlush = true;
         bool presentationWasEnabled = CanvasPresentationPanel.IsEnabled;
         CanvasPresentationPanel.IsEnabled = false;
@@ -398,7 +403,7 @@ public sealed partial class MainWindow : Window, IDisposable
         await automaticRelockTask;
         cloudConflictCancellation?.Cancel();
         if (cloudConflictIdle is { } idle) await idle.Task;
-        bool drawingSaved = await FlushCanvasSessionsAsync();
+        bool drawingSaved = await WithDrawingDepartureFeedbackAsync(FlushCanvasSessionsAsync);
         bool presentationSaved = await FlushPresentationSettingsAsync();
         bool foldersSaved = await FlushLinkedFolderCatalogAsync();
         await preferencesService.FlushAsync();

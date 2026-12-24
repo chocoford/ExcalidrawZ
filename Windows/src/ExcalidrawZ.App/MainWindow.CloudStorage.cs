@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using ExcalidrawZ.App.ViewModels;
 using ExcalidrawZ.App.Views;
@@ -17,6 +18,11 @@ public sealed partial class MainWindow
     private readonly HttpClient cloudHttp = new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(60) };
     private readonly List<CloudConnection> cloudConnections = [];
     private readonly Dictionary<string, CloudSyncSession> cloudSyncSessions = [];
+    private readonly CloudDownloadSlots cloudDownloadSlots = new();
+    private volatile string? cloudEditorPath;
+    private volatile string? openingCloudEditorPath;
+    private volatile bool cloudEditorIsDirty;
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> cloudTokenRefreshGates = new(StringComparer.Ordinal);
     private DispatcherQueueTimer? cloudTimer;
     private bool cloudConnectionsLoaded;
     private Action? refreshCloudAccounts;
@@ -41,13 +47,27 @@ public sealed partial class MainWindow
 
     private sealed class CloudSyncSession(CloudConnection connection, CloudWorkspaceSynchronizer synchronizer) : IDisposable
     {
+        private volatile string? preferredFolder;
+        public volatile string? RequestedDrawing;
+        public TaskCompletionSource? DrawingReady { get; set; }
+        public Dictionary<string, Task<bool>> RequestedDownloads { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public volatile IReadOnlyList<string> RecentDrawings = Array.Empty<string>();
+        public IReadOnlyDictionary<string, IReadOnlyList<DrawingBrowserEntry>>? RemoteCatalog { get; set; }
+        public HashSet<string> SuppressedCatalogEntries { get; } = new(StringComparer.OrdinalIgnoreCase);
         public CloudConnection Connection { get; } = connection;
         public CloudWorkspaceSynchronizer Synchronizer { get; } = synchronizer;
         public CancellationTokenSource Cancellation { get; } = new();
         public Task Running { get; set; } = Task.CompletedTask;
+        public Task DrawingCheck { get; set; } = Task.CompletedTask;
+        public DateTimeOffset NextWorkspaceSync { get; set; }
+        public DateTimeOffset NextDrawingCheck { get; set; }
+        public string? LastCheckedDrawing { get; set; }
+        public string? PendingDrawingReload { get; set; }
         public int Failures { get; set; }
         public DateTimeOffset NextAttempt { get; set; }
         public CloudSyncStateTracker State { get; } = new();
+        public string? PreferredFolder { get => preferredFolder; set => preferredFolder = value; }
+        public bool NeedsAuthorization { get; set; }
         public IReadOnlyList<CloudPendingConflict> PendingConflicts { get; set; } = [];
         public HashSet<Guid> NotifiedConflicts { get; } = [];
         public void Dispose() { Cancellation.Dispose(); Synchronizer.Dispose(); }
@@ -100,15 +120,27 @@ public sealed partial class MainWindow
 
     private async Task<string> CloudAccessTokenAsync(CloudConnection connection, CancellationToken token)
     {
-        string saved = CloudCredential(connection.Id) ?? throw new UnauthorizedAccessException(AppText.Get("ReconnectThisCloudAccount_c9f5709"));
-        var tokens = JsonSerializer.Deserialize<CloudTokens>(saved) ?? throw new UnauthorizedAccessException(AppText.Get("ReconnectThisCloudAccount_c9f5709"));
-        CloudTokens current = await ResolveCloudTokenAsync(connection.Provider, tokens, token);
-        if (current != tokens && string.Equals(CloudCredential(connection.Id), saved, StringComparison.Ordinal))
+        CloudTokens Read(out string saved)
         {
-            token.ThrowIfCancellationRequested();
-            SaveCloudCredential(connection.Id, JsonSerializer.Serialize(current));
+            saved = CloudCredential(connection.Id) ?? throw new UnauthorizedAccessException(AppText.Get("ReconnectThisCloudAccount_c9f5709"));
+            return JsonSerializer.Deserialize<CloudTokens>(saved) ?? throw new UnauthorizedAccessException(AppText.Get("ReconnectThisCloudAccount_c9f5709"));
         }
-        return current.AccessToken;
+        CloudTokens tokens = Read(out _);
+        if (tokens.ExpiresAt > DateTimeOffset.UtcNow.AddMinutes(1) && !string.IsNullOrWhiteSpace(tokens.ProviderAccountId)) return tokens.AccessToken;
+        var gate = cloudTokenRefreshGates.GetOrAdd(connection.Id, _ => new(1, 1));
+        await gate.WaitAsync(token);
+        try
+        {
+            tokens = Read(out string saved);
+            CloudTokens current = await ResolveCloudTokenAsync(connection.Provider, tokens, token);
+            if (current != tokens && string.Equals(CloudCredential(connection.Id), saved, StringComparison.Ordinal))
+            {
+                token.ThrowIfCancellationRequested();
+                SaveCloudCredential(connection.Id, JsonSerializer.Serialize(current));
+            }
+            return current.AccessToken;
+        }
+        finally { gate.Release(); }
     }
 
     private async Task<CloudTokens> ResolveCloudTokenAsync(string provider, CloudTokens tokens, CancellationToken token)
@@ -133,7 +165,7 @@ public sealed partial class MainWindow
     {
         string? saved = CloudCredential(connection.Id);
         CloudTokens? original = saved is null ? null : JsonSerializer.Deserialize<CloudTokens>(saved);
-        if (original is not null && string.IsNullOrWhiteSpace(original.ProviderAccountId))
+        if (string.IsNullOrWhiteSpace(connection.ProviderAccountId) && original is not null && string.IsNullOrWhiteSpace(original.ProviderAccountId))
         {
             try
             {
@@ -146,8 +178,11 @@ public sealed partial class MainWindow
                 throw new IOException(AppText.Get("CloudOriginalAccountUnavailable"), exception);
             }
         }
-        if (original is null) throw new IOException(AppText.Get("CloudOriginalAccountUnavailable"));
-        CloudTokens replacement = original.AcceptReconnect(authorized)
+        string? accountId = connection.ProviderAccountId ?? original?.ProviderAccountId;
+        if (string.IsNullOrWhiteSpace(accountId)) throw new IOException(AppText.Get("CloudOriginalAccountUnavailable"));
+        CloudTokens baseline = original?.ProviderAccountId == accountId && original is not null
+            ? original : authorized with { ProviderAccountId = accountId, RefreshToken = null };
+        CloudTokens replacement = baseline.AcceptReconnect(authorized)
             ?? throw new UnauthorizedAccessException(AppText.Format("CloudReconnectSameAccount", CloudProviderName(connection.Provider)));
 
         // A running refresh must finish before we replace credentials for this cache.
@@ -205,7 +240,7 @@ public sealed partial class MainWindow
                 await ReconnectCloudAccountAsync(reconnect, authorized, authorizationLifetime.Token);
                 return;
             }
-            connection = new(id, providerName, title, "root");
+            connection = new(id, providerName, title, "root", ProviderAccountId: authorized.ProviderAccountId);
             Task<string> AccessToken(CancellationToken _) => Task.FromResult(tokens.AccessToken);
             pickerProvider = providerName == "onedrive"
                 ? new OneDriveProvider(cloudHttp, AccessToken)
@@ -232,9 +267,10 @@ public sealed partial class MainWindow
         await CloudCatalog.SaveAsync(cloudConnections.Append(connection));
         cloudConnections.Add(connection);
         StartCloudConnection(connection);
-        await OpenLinkedFolderAsync(Path.Combine(CloudDataPath, connection.Id, "drawings"));
+        Task opening = OpenLinkedFolderAsync(Path.Combine(CloudDataPath, connection.Id, "drawings"));
         if (cloudSyncSessions.TryGetValue(connection.Id, out var session) && session.Running.IsCompleted)
             session.Running = SyncCloudSessionAsync(session);
+        await opening;
     }
 
     private async Task<(string Id, string Name)?> PickCloudFolderAsync(CloudFolderPickerView picker, string rootId, string name)
@@ -316,7 +352,7 @@ public sealed partial class MainWindow
         {
             CloudWorkspaceSynchronizer sync = new(ProviderFor(connection), connection.RootId, cache,
                 Path.Combine(CloudDataPath, connection.Id, "sync.json"), new AtomicFileDocumentStore(),
-                documentSaveGate, documentTransitionGate, OnCloudCacheRelocatedAsync);
+                documentSaveGate, documentTransitionGate, OnCloudCacheRelocatedAsync, cloudDownloadSlots);
             cloudSyncSessions[connection.Id] = new(connection, sync);
             cloudTimer ??= CreateCloudTimer(); cloudTimer.Start();
             QueueCloudStatusRefresh();
@@ -326,8 +362,20 @@ public sealed partial class MainWindow
 
     private DispatcherQueueTimer CreateCloudTimer()
     {
-        var timer = DispatcherQueue.CreateTimer(); timer.Interval = TimeSpan.FromSeconds(5);
-        timer.Tick += (_, _) => { foreach (var session in cloudSyncSessions.Values.ToArray()) if (session.Running.IsCompleted && session.NextAttempt <= DateTimeOffset.UtcNow) session.Running = SyncCloudSessionAsync(session); };
+        var timer = DispatcherQueue.CreateTimer(); timer.Interval = TimeSpan.FromSeconds(2);
+        timer.Tick += (_, _) =>
+        {
+            var now = DateTimeOffset.UtcNow;
+            foreach (var session in cloudSyncSessions.Values.ToArray())
+            {
+                if (session.NextAttempt > now) continue;
+                if (session.Running.IsCompleted && session.NextWorkspaceSync <= now) session.Running = SyncCloudSessionAsync(session);
+                if (session.DrawingCheck.IsCompleted && currentPage == MainPage.Canvas && currentCollaborationRoom is null &&
+                    currentDocumentPath is { } path && IsPathInside(path, session.Synchronizer.CacheRoot) &&
+                    (session.LastCheckedDrawing != path || session.NextDrawingCheck <= now))
+                    session.DrawingCheck = CheckActiveCloudDrawingAsync(session, path);
+            }
+        };
         return timer;
     }
 
@@ -342,6 +390,7 @@ public sealed partial class MainWindow
     private async Task SyncCloudSessionAsync(CloudSyncSession session)
     {
         if (isDisposed || session.Cancellation.IsCancellationRequested) return;
+        session.NextWorkspaceSync = DateTimeOffset.UtcNow.AddSeconds(20);
         try
         {
             string? activePath = currentDocumentPath;
@@ -353,11 +402,27 @@ public sealed partial class MainWindow
                 openIntentGeneration == documentOpenIntentGeneration &&
                 openGeneration == documentOpenRequestGeneration && navigationGeneration == linkedFolderNavigationGeneration &&
                 string.Equals(activePath, currentDocumentPath, StringComparison.OrdinalIgnoreCase) &&
-                activeFileOpenTransition is null && pendingDocumentLoad is null && !cloudConflictSheetOpen;
+                activeFileOpenTransition is null && pendingDocumentLoad is null && !cloudConflictSheetOpen &&
+                exportDialog is null && !isInsertDialogOpen;
 
-            if (activePath is not null && IsPathInside(activePath, session.Synchronizer.CacheRoot) && ViewModel.IsDirty && !await FlushCurrentDocumentAsync()) return;
-            CloudSyncResult result = await session.Synchronizer.SyncAsync(new CloudProgress(update =>
-            { if (session.State.Report(update)) QueueCloudStatusRefresh(); }), session.Cancellation.Token);
+            string cacheRoot = session.Synchronizer.CacheRoot;
+            var options = new CloudSyncOptions(path =>
+            {
+                QueueCloudCacheAddition(path);
+                if (session.RequestedDrawing is not null)
+                    DispatcherQueue.TryEnqueue(() => CompleteCloudDrawingRequest(session, path));
+            }, () => session.PreferredFolder, () => session.RequestedDrawing,
+                catalog => DispatcherQueue.TryEnqueue(() => _ = PublishCloudCatalogAsync(session, catalog)),
+                relative =>
+                {
+                    string path = Path.Combine(cacheRoot, relative.Replace('/', Path.DirectorySeparatorChar));
+                    return string.Equals(path, cloudEditorPath, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(path, openingCloudEditorPath, StringComparison.OrdinalIgnoreCase);
+                }, () => session.RecentDrawings);
+            CloudSyncResult result = await session.Synchronizer.SyncWithOptionsAsync(options, new CloudProgress(update =>
+            {
+                if (session.State.Report(update)) QueueCloudStatusRefresh();
+            }), session.Cancellation.Token);
             if (isDisposed || session.Cancellation.IsCancellationRequested) return;
             if (activePath is not null && result.Relocations is { } relocations)
                 foreach (CloudCacheRelocation relocation in relocations)
@@ -365,13 +430,8 @@ public sealed partial class MainWindow
             session.PendingConflicts = await session.Synchronizer.ListConflictsAsync(session.Cancellation.Token);
             if (result.Conflicts.Count > 0) ViewModel.StatusText = AppText.Format("CloudDrawingsNeedAVersion_745fc0e", result.Conflicts.Count);
             await RefreshCloudCacheIndexAsync(session, result);
-            if (activePath is not null && IsPathInside(activePath, session.Synchronizer.CacheRoot) && IsStillViewingDrawing() &&
-                documentTransitionGate.CurrentCount != 0 && File.Exists(activePath) && !ViewModel.IsDirty &&
-                (await DocumentFileAccess.ReadAsync(activePath, session.Cancellation.Token)).Version != currentDocumentDiskVersion &&
-                IsStillViewingDrawing() && !ViewModel.IsDirty)
-                await OpenDocumentAsync(activePath, forceReload: true, backgroundCloudRefresh: true);
             unavailableLinkedFolders.Remove(session.Synchronizer.CacheRoot); RefreshLinkedFolderAvailability();
-            session.Failures = 0; session.NextAttempt = DateTimeOffset.MinValue;
+            session.Failures = 0; session.NextAttempt = DateTimeOffset.MinValue; session.NeedsAuthorization = false;
             session.State.Complete(result with { Conflicts = session.PendingConflicts.Select(item => item.RelativePath).ToArray() });
             if (activePath is not null && IsStillViewingDrawing() && !isInsertDialogOpen && exportDialog is null &&
                 Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(RootGrid.XamlRoot).Count == 0)
@@ -390,18 +450,29 @@ public sealed partial class MainWindow
         catch (Exception exception)
         {
             session.Failures = Math.Min(6, session.Failures + 1); session.NextAttempt = DateTimeOffset.UtcNow.AddSeconds(Math.Min(300, 5 * Math.Pow(2, session.Failures)));
+            if (exception is CloudRateLimitedException { RetryAt: { } retryAt } && retryAt > session.NextAttempt)
+                session.NextAttempt = retryAt;
+            session.NeedsAuthorization = (session.Connection.Provider is "onedrive" or "dropbox") &&
+                (exception is UnauthorizedAccessException or OAuthProviderException { ErrorCode: "invalid_grant" or "invalid_token" });
+            if (session.NeedsAuthorization) session.NextAttempt = DateTimeOffset.MaxValue;
             session.State.Fail(exception.Message, exception is HttpRequestException { StatusCode: null } && !HasInternetConnection());
             if (!isDisposed) { unavailableLinkedFolders[session.Synchronizer.CacheRoot] = exception.Message; RefreshLinkedFolderAvailability(); }
         }
-        finally { QueueCloudStatusRefresh(); }
+        finally { session.DrawingReady?.TrySetResult(); QueueCloudStatusRefresh(); }
     }
 
     private async Task StopCloudConnectionAsync(string id)
     {
         if (!cloudSyncSessions.Remove(id, out var session)) return;
-        session.Cancellation.Cancel(); await session.Running; session.Dispose();
+        session.Cancellation.Cancel();
+        await Task.WhenAll(session.RequestedDownloads.Values.Cast<Task>().Append(session.Running).Append(session.DrawingCheck))
+            .ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        session.Dispose();
         QueueCloudStatusRefresh();
     }
+
+    private void UpdateCloudEditorPath() => cloudEditorPath =
+        currentPage == MainPage.Canvas && currentCollaborationRoom is null ? currentDocumentPath : null;
     private void RemoveCloudCredential(string id)
     {
         try { recoveryVault.Remove(recoveryVault.Retrieve(CloudVaultResource, id)); }

@@ -154,6 +154,7 @@ public sealed class SidebarDocumentItem : ObservableObject
     private string displayLocation;
     private string modifiedText;
     private DateTime modifiedAtUtc;
+    private bool isCloudPlaceholder;
     private CloudSyncProgress? cloudStatus;
     private string displayName;
     private string path;
@@ -178,6 +179,12 @@ public sealed class SidebarDocumentItem : ObservableObject
     public void UpdateLibraryLocation(string newPath, string name, Guid? id)
     { LibraryId = id; Path = newPath; DisplayName = name; }
     public CloudSyncProgress? CloudStatus { get => cloudStatus; set => SetProperty(ref cloudStatus, value); }
+    public bool IsCloudPlaceholder
+    {
+        get => isCloudPlaceholder;
+        private set { if (SetProperty(ref isCloudPlaceholder, value)) OnPropertyChanged(nameof(ModifiedText)); }
+    }
+    public DateTime ModifiedAtUtc => modifiedAtUtc;
 
     public string DisplayLocation
     {
@@ -187,7 +194,7 @@ public sealed class SidebarDocumentItem : ObservableObject
 
     public string ModifiedText
     {
-        get => modifiedText;
+        get => IsCloudPlaceholder && modifiedAtUtc == DateTime.MinValue ? AppText.Get("CloudStorage_9644abb") : modifiedText;
         private set => SetProperty(ref modifiedText, value);
     }
 
@@ -223,9 +230,9 @@ public sealed class SidebarDocumentItem : ObservableObject
     }
 
     public static SidebarDocumentItem FromPath(string path, string? displayLocation = null, DateTime? modifiedAt = null,
-        string? displayName = null)
+        string? displayName = null, bool isCloudPlaceholder = false)
     {
-        DateTime modified = modifiedAt?.ToUniversalTime() ?? File.GetLastWriteTimeUtc(path);
+        DateTime modified = modifiedAt == DateTime.MinValue ? DateTime.MinValue : modifiedAt?.ToUniversalTime() ?? File.GetLastWriteTimeUtc(path);
         string? fallbackLocation = System.IO.Path.GetFileName(
             System.IO.Path.GetDirectoryName(path));
         return new SidebarDocumentItem(
@@ -234,7 +241,7 @@ public sealed class SidebarDocumentItem : ObservableObject
             !string.IsNullOrWhiteSpace(displayLocation)
                 ? displayLocation
                 : string.IsNullOrWhiteSpace(fallbackLocation) ? "/" : fallbackLocation,
-            modified);
+            modified) { IsCloudPlaceholder = isCloudPlaceholder };
     }
 
     public void SetDisplayLocation(string value)
@@ -261,8 +268,11 @@ public sealed class SidebarDocumentItem : ObservableObject
     public void RefreshAfterSave(bool invalidateCover = true) =>
         UpdateModifiedTime(File.GetLastWriteTimeUtc(Path), invalidateCover);
 
-    internal void RefreshFromFolderScan(DateTime modified)
+    internal void RefreshFromFolderScan(DateTime modified, bool placeholder = false)
     {
+        bool materializationChanged = IsCloudPlaceholder != placeholder;
+        IsCloudPlaceholder = placeholder;
+        if (materializationChanged && modified == modifiedAtUtc) InvalidateCover();
         if (modified != modifiedAtUtc) UpdateModifiedTime(modified, invalidateCover: true);
     }
 

@@ -19,13 +19,22 @@ public sealed class WebDavProvider : ICloudStorageProvider
         authorization = Convert.ToBase64String(Encoding.UTF8.GetBytes(username + ":" + password));
     }
 
-    public async Task<IReadOnlyList<CloudItem>> ListAsync(string folderId, CancellationToken token = default)
+    public Task<IReadOnlyList<CloudItem>> ListAsync(string folderId, CancellationToken token = default) =>
+        ReadItemsAsync(Resolve(folderId), children: true, token);
+
+    public async Task<CloudItem?> FindDrawingAsync(string folderId, CloudItem drawing, CancellationToken token = default)
     {
-        Uri uri = Resolve(folderId);
+        var items = await ReadItemsAsync(Resolve(drawing.Id), children: false, token).ConfigureAwait(false);
+        return items.FirstOrDefault(item => !item.IsFolder && item.Id == drawing.Id && item.Name == drawing.Name);
+    }
+
+    private async Task<IReadOnlyList<CloudItem>> ReadItemsAsync(Uri uri, bool children, CancellationToken token)
+    {
         using var request = Request(new HttpMethod("PROPFIND"), uri);
-        request.Headers.Add("Depth", "1");
-        request.Content = new StringContent("<d:propfind xmlns:d=\"DAV:\"><d:prop><d:displayname/><d:resourcetype/><d:getetag/><d:getcontentlength/></d:prop></d:propfind>", Encoding.UTF8, "application/xml");
+        request.Headers.Add("Depth", children ? "1" : "0");
+        request.Content = new StringContent("<d:propfind xmlns:d=\"DAV:\"><d:prop><d:displayname/><d:resourcetype/><d:getetag/><d:getcontentlength/><d:getlastmodified/></d:prop></d:propfind>", Encoding.UTF8, "application/xml");
         using var response = await client.SendAsync(request, token);
+        if (!children && response.StatusCode == System.Net.HttpStatusCode.NotFound) return [];
         await CloudResponse.EnsureSuccessAsync(response, token);
         using var stream = await response.Content.ReadAsStreamAsync(token);
         using var reader = System.Xml.XmlReader.Create(stream, new System.Xml.XmlReaderSettings { DtdProcessing = System.Xml.DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = 16 * 1024 * 1024 });
@@ -36,14 +45,17 @@ public sealed class WebDavProvider : ICloudStorageProvider
             string? href = item.Element(dav + "href")?.Value;
             if (href is null) continue;
             Uri child = Resolve(new Uri(uri, href).AbsoluteUri);
-            if (child.AbsolutePath.TrimEnd('/') == uri.AbsolutePath.TrimEnd('/')) continue;
+            if ((child.AbsolutePath.TrimEnd('/') == uri.AbsolutePath.TrimEnd('/')) == children) continue;
             var prop = item.Elements(dav + "propstat").FirstOrDefault(element => element.Element(dav + "status")?.Value.Contains(" 200 ", StringComparison.Ordinal) == true)?.Element(dav + "prop");
             if (prop is null) continue;
             string name = Uri.UnescapeDataString(child.Segments.Last().TrimEnd('/'));
             CloudResponse.Name(name);
             bool folder = prop.Element(dav + "resourcetype")?.Element(dav + "collection") is not null;
             long.TryParse(prop.Element(dav + "getcontentlength")?.Value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out long size);
-            items.Add(new(child.AbsoluteUri, name, folder, prop.Element(dav + "getetag")?.Value, size));
+            DateTime? modified = DateTimeOffset.TryParse(prop.Element(dav + "getlastmodified")?.Value,
+                System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var parsed)
+                ? parsed.UtcDateTime : null;
+            items.Add(new(child.AbsoluteUri, name, folder, prop.Element(dav + "getetag")?.Value, size, modified));
         }
         return items;
     }

@@ -1,10 +1,11 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 
 namespace ExcalidrawZ.Storage.Cloud;
 
-public sealed class OneDriveProvider(HttpClient client, Func<CancellationToken, Task<string>> accessToken) : ICloudStorageProvider
+public sealed class OneDriveProvider(HttpClient client, Func<CancellationToken, Task<string>> accessToken) : ICloudStorageProvider, ICloudChangeFeed
 {
     private const string Api = "https://graph.microsoft.com/v1.0";
     private static string ItemPath(string id) => id == "root" ? "/me/drive/root" : "/me/drive/items/" + CloudResponse.Segment(id);
@@ -29,7 +30,7 @@ public sealed class OneDriveProvider(HttpClient client, Func<CancellationToken, 
 
     public async Task<IReadOnlyList<CloudItem>> ListAsync(string folderId, CancellationToken token = default)
     {
-        string? url = Api + ItemPath(folderId) + "/children?$select=id,name,folder,eTag,size&$top=200";
+        string? url = Api + ItemPath(folderId) + "/children?$select=id,name,folder,eTag,size,lastModifiedDateTime&$top=200";
         List<CloudItem> items = [];
         while (url is not null)
         {
@@ -43,6 +44,65 @@ public sealed class OneDriveProvider(HttpClient client, Func<CancellationToken, 
             url = json.RootElement.TryGetProperty("@odata.nextLink", out var next) ? next.GetString() : null;
         }
         return items;
+    }
+
+    public async Task<CloudItem?> FindDrawingAsync(string folderId, CloudItem drawing, CancellationToken token = default)
+    {
+        if (folderId == "root") return (await ListAsync(folderId, token)).FirstOrDefault(item => item.Id == drawing.Id && item.Name == drawing.Name && !item.IsFolder);
+        using var request = await RequestAsync(HttpMethod.Get,
+            Api + ItemPath(drawing.Id) + "?$select=id,name,folder,eTag,size,lastModifiedDateTime,parentReference", token);
+        using var response = await client.SendAsync(request, token);
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        await CloudResponse.EnsureSuccessAsync(response, token);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token));
+        var item = Read(json.RootElement);
+        return item.Id == drawing.Id && item.Name == drawing.Name && !item.IsFolder &&
+            json.RootElement.GetProperty("parentReference").GetProperty("id").GetString() == folderId ? item : null;
+    }
+
+    async Task<string> ICloudChangeFeed.ResolveRootKeyAsync(string rootId, CancellationToken token)
+    {
+        if (rootId != "root") return rootId;
+        using var request = await RequestAsync(HttpMethod.Get, Api + ItemPath(rootId) + "?$select=id", token);
+        using var response = await client.SendAsync(request, token);
+        await CloudResponse.EnsureSuccessAsync(response, token);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token));
+        return CloudResponse.ReadAccountId(json.RootElement, "id");
+    }
+
+    async Task<CloudChangePage> ICloudChangeFeed.ReadChangesAsync(string rootId, string? cursor, CancellationToken token)
+    {
+        string url = cursor ?? Api + ItemPath(rootId) + "/delta";
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != "https" || uri.IdnHost != "graph.microsoft.com" ||
+            !uri.IsDefaultPort || uri.UserInfo.Length > 0)
+            throw new InvalidDataException("The cloud service returned an invalid continuation address.");
+        using var request = await RequestAsync(HttpMethod.Get, url, token);
+        using var response = await client.SendAsync(request, token);
+        if (response.StatusCode == HttpStatusCode.Gone) throw new CloudChangeCursorExpiredException();
+        if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed or HttpStatusCode.NotImplemented)
+            throw new CloudChangeFeedUnavailableException();
+        await CloudResponse.EnsureSuccessAsync(response, token);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token));
+        var root = json.RootElement;
+        var changes = new List<CloudIndexChange>();
+        foreach (var item in root.GetProperty("value").EnumerateArray())
+        {
+            string id = CloudResponse.ReadAccountId(item, "id");
+            if (item.TryGetProperty("deleted", out var deleted) && deleted.ValueKind != JsonValueKind.Null)
+                changes.Add(new(id, null));
+            else
+            {
+                if (!item.TryGetProperty("name", out _) ||
+                    !(item.TryGetProperty("file", out _) || item.TryGetProperty("folder", out _)))
+                    throw new InvalidDataException("Microsoft Graph returned an incomplete item in its change feed.");
+                string parent = item.TryGetProperty("parentReference", out var reference) && reference.TryGetProperty("id", out var value)
+                    ? value.GetString() ?? "" : "";
+                changes.Add(new(id, new(id, parent, Read(item))));
+            }
+        }
+        string? next = root.TryGetProperty("@odata.nextLink", out var nextLink) ? nextLink.GetString() : null;
+        string? completed = root.TryGetProperty("@odata.deltaLink", out var deltaLink) ? deltaLink.GetString() : null;
+        return new(changes, next ?? completed ?? throw new InvalidDataException("Microsoft Graph did not return a change cursor."), next is not null);
     }
 
     public Task<byte[]> DownloadAsync(CloudItem item, CancellationToken token = default) =>
@@ -111,5 +171,5 @@ public sealed class OneDriveProvider(HttpClient client, Func<CancellationToken, 
     }
     private static CloudItem Read(JsonElement item) => new(item.GetProperty("id").GetString()!, CloudResponse.Name(item.GetProperty("name").GetString()!),
         item.TryGetProperty("folder", out _), item.TryGetProperty("eTag", out var version) ? version.GetString() : null,
-        item.TryGetProperty("size", out var size) ? size.GetInt64() : 0);
+        item.TryGetProperty("size", out var size) ? size.GetInt64() : 0, CloudResponse.ModifiedAtUtc(item, "lastModifiedDateTime"));
 }

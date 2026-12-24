@@ -1,6 +1,6 @@
 namespace ExcalidrawZ.Storage.Documents;
 
-public sealed record DrawingBrowserEntry(string Name, string Path, bool IsDirectory, DateTime ModifiedAt);
+public sealed record DrawingBrowserEntry(string Name, string Path, bool IsDirectory, DateTime ModifiedAt, bool IsCloudPlaceholder = false);
 
 /// <summary>Reads one folder at a time without changing the application's active library location.</summary>
 public static class DrawingFileBrowser

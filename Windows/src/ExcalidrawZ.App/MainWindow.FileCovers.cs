@@ -106,7 +106,7 @@ public sealed partial class MainWindow
                 activeFileCover.Generation == fileCoverGeneration &&
                 activeFileCover.Revision == document.CoverRevision &&
                 string.Equals(activeFileCover.Theme, theme, StringComparison.Ordinal);
-            if (IsEditingFileCover(document.Path) || document.HasCurrentLockedCover || document.CoverTheme == theme ||
+            if (document.IsCloudPlaceholder || IsEditingFileCover(document.Path) || document.HasCurrentLockedCover || document.CoverTheme == theme ||
                 isActiveRequest ||
                 !queuedFileCoverPaths.Add(document.Path))
             {

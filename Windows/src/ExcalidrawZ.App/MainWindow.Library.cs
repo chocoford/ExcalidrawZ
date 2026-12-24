@@ -33,6 +33,7 @@ public sealed partial class MainWindow
         MenuFlyout flyout = new();
         flyout.Items.Add(MenuItem(AppText.Get("Open_ed077f3"), "\uE8A7", async () =>
             await OpenDocumentFromItemAsync(document)));
+        if (document.IsCloudPlaceholder) return flyout;
         flyout.Items.Add(MenuItem(AppText.Get("Rename_3064d79"), "\uE70F", async () =>
             await RenameDocumentAsync(document)));
         flyout.Items.Add(MenuItem(AppText.Get("Duplicate_02cdaab"), "\uE8C8", async () =>
@@ -367,6 +368,7 @@ public sealed partial class MainWindow
                     var cloudMove = CloudSessionForPath(sourcePath) ?? throw new IOException(AppText.Get("ReconnectCloudStorageBeforeRenaming_35d03ac"));
                     destination = Path.Combine(Path.GetDirectoryName(sourcePath)!, name + Path.GetExtension(sourcePath));
                     await cloudMove.Synchronizer.MoveLocalAsync(sourcePath, destination, token);
+                    SuppressCloudCatalogEntry(cloudMove, sourcePath);
                 }
                 else destination = libraryWorkspace.IsInLibrary(sourcePath)
                     ? libraryWorkspace.RenameFile(sourcePath, name) : RenameExternalFile(sourcePath, name);
@@ -466,6 +468,7 @@ public sealed partial class MainWindow
                         if (wasActive && !string.Equals(documentSyncSession.LoadedPath, sourcePath, StringComparison.OrdinalIgnoreCase))
                             throw new IOException(AppText.Get("TheActiveDrawingChangedBefore_f3ecc96"));
                         await cloudMove.Synchronizer.MoveLocalAsync(sourcePath, destination);
+                        SuppressCloudCatalogEntry(cloudMove, sourcePath);
                         if (wasActive) { RelocateRetainedDocument(sourcePath, destination); editorRelocated = true; }
                     }
                     finally { if (wasActive) documentSaveGate.Release(); }
@@ -554,6 +557,7 @@ public sealed partial class MainWindow
                     try
                     {
                         await session.Synchronizer.DeleteLocalDrawingAsync(document.Path, Recycle, session.Cancellation.Token);
+                        SuppressCloudCatalogEntry(session, document.Path);
                         if (wasActive) ResetCurrentDocumentState();
                     }
                     finally { documentSaveGate.Release(); }

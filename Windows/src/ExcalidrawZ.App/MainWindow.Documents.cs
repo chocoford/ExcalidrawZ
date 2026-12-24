@@ -95,7 +95,7 @@ public sealed partial class MainWindow
 
     private async Task CreateNewFileAsync()
     {
-        if (isCreatingDocument)
+        if (isCreatingDocument || isSavingDrawingDeparture || isApplyingCloudRefresh)
         {
             return;
         }
@@ -103,7 +103,7 @@ public sealed partial class MainWindow
         isCreatingDocument = true;
         try
         {
-            if (!await FlushCurrentDocumentAsync(recoverMissing: true, allowDiscard: true))
+            if (!await FlushBeforeLeavingDrawingAsync())
             {
                 return;
             }
@@ -184,14 +184,19 @@ public sealed partial class MainWindow
 
     private async Task OpenDocumentAsync(
         string path,
-        FrameworkElement? transitionSource = null, bool forceReload = false, bool backgroundCloudRefresh = false)
+        FrameworkElement? transitionSource = null, bool forceReload = false, bool backgroundCloudRefresh = false,
+        bool ownsCloudRefreshTransition = false)
     {
-        if (isDisposed) return;
+        if (isDisposed || isSavingDrawingDeparture || isApplyingCloudRefresh && !ownsCloudRefreshTransition) return;
         string fullPath = Path.GetFullPath(path);
         if (!backgroundCloudRefresh)
         {
             long intentGeneration = ++documentOpenIntentGeneration;
+            long navigationAtIntent = linkedFolderNavigationGeneration;
             bool IsLatestIntent() => !isDisposed && intentGeneration == documentOpenIntentGeneration;
+            bool IsCurrentDownload() => IsLatestIntent() && navigationAtIntent == linkedFolderNavigationGeneration;
+            await WaitForCloudDrawingAsync(fullPath, IsCurrentDownload);
+            if (!IsCurrentDownload()) return;
             var review = await ReviewCloudConflictForPathAsync(fullPath, IsLatestIntent);
             if (!IsLatestIntent() || review == CloudConflictReview.Unresolved) return;
             if (review == CloudConflictReview.Resolved)
@@ -219,7 +224,7 @@ public sealed partial class MainWindow
 
         if (backgroundCloudRefresh)
         {
-            if (!await documentTransitionGate.WaitAsync(0)) return;
+            if (!ownsCloudRefreshTransition && !await documentTransitionGate.WaitAsync(0)) return;
         }
         else
         {
@@ -227,6 +232,7 @@ public sealed partial class MainWindow
             await documentTransitionGate.WaitAsync();
         }
         MainPage sourcePage = currentPage;
+        openingCloudEditorPath = fullPath;
         FileOpenTransition? fileOpenTransition = null;
         bool fileLoadStarted = false;
         try
@@ -278,17 +284,10 @@ public sealed partial class MainWindow
                 return;
             }
 
-            // Cover the old scene with this target's own preview before disk/save work begins.
-            fileOpenTransition = PrepareFileOpenTransition(fullPath, transitionSource);
-            ViewModel.StatusText = AppText.Format("Opening_17e2087", Path.GetFileNameWithoutExtension(fullPath));
-            if (!backgroundCloudRefresh) ShowPage(MainPage.Canvas);
-            StartFileOpenTransition(fileOpenTransition);
-
-            if (!backgroundCloudRefresh && !await FlushCurrentDocumentAsync(recoverMissing: true, allowDiscard: true) && IsCurrentRequest())
+            if (!backgroundCloudRefresh && !await FlushBeforeLeavingDrawingAsync() && IsCurrentRequest())
             {
                 if (IsSaveTargetStillMissing(activeCanvasSession))
                 {
-                    CancelFileOpenTransition(fileOpenTransition);
                     ShowPage(sourcePage);
                     SelectActiveDocumentNavigationItem();
                     return;
@@ -296,6 +295,10 @@ public sealed partial class MainWindow
                 throw new IOException(AppText.Get("TheCurrentDrawingCouldNot_4441509"));
             }
             if (!IsCurrentRequest()) return;
+            fileOpenTransition = PrepareFileOpenTransition(fullPath, transitionSource);
+            ViewModel.StatusText = AppText.Format("Opening_17e2087", Path.GetFileNameWithoutExtension(fullPath));
+            if (!backgroundCloudRefresh) ShowPage(MainPage.Canvas);
+            StartFileOpenTransition(fileOpenTransition);
             if (!backgroundCloudRefresh && sourcePage == MainPage.Canvas &&
                 (currentCollaborationRoom is not null || !string.Equals(currentDocumentPath, fullPath, StringComparison.OrdinalIgnoreCase)))
             {
@@ -426,7 +429,8 @@ public sealed partial class MainWindow
         {
             if (backgroundCloudRefresh && fileOpenTransition is not null && openGeneration == documentOpenRequestGeneration)
                 CancelFileOpenTransition(fileOpenTransition);
-            documentTransitionGate.Release();
+            openingCloudEditorPath = null;
+            if (!ownsCloudRefreshTransition) documentTransitionGate.Release();
         }
     }
 
@@ -501,13 +505,13 @@ public sealed partial class MainWindow
         {
             "name" => documents
                 .OrderBy(document => document.DisplayName, StringComparer.CurrentCultureIgnoreCase)
-                .ThenByDescending(document => File.GetLastWriteTimeUtc(document.Path)),
+                .ThenByDescending(document => document.ModifiedAtUtc),
             "rank" => documents
                 .OrderBy(document => preferencesService.GetFileRank(document.Path) ?? long.MaxValue)
-                .ThenByDescending(document => File.GetLastWriteTimeUtc(document.Path))
+                .ThenByDescending(document => document.ModifiedAtUtc)
                 .ThenBy(document => document.DisplayName, StringComparer.CurrentCultureIgnoreCase),
             _ => documents
-                .OrderByDescending(document => File.GetLastWriteTimeUtc(document.Path))
+                .OrderByDescending(document => document.ModifiedAtUtc)
                 .ThenBy(document => document.DisplayName, StringComparer.CurrentCultureIgnoreCase),
         };
     }

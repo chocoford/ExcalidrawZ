@@ -13,7 +13,7 @@ public sealed partial class MainWindow
     private MenuFlyoutSubItem? recentFilesMenu;
     private string? recentFilesMenuSignature;
 
-    private bool CanUseCanvasMenuCommands => !isDisposed && securityLockedDocumentPath is null && currentPage == MainPage.Canvas && ViewModel.IsCanvasReady &&
+    private bool CanUseCanvasMenuCommands => !isDisposed && !isApplyingCloudRefresh && securityLockedDocumentPath is null && currentPage == MainPage.Canvas && ViewModel.IsCanvasReady &&
         pendingDocumentLoad is null && activeFileOpenTransition is null && CurrentInsertContext is not null && !IsCollaborationLoading &&
         !isInsertDialogOpen && !historyActionRunning && exportDialog is null;
 

@@ -31,6 +31,61 @@ public sealed class CloudStorageTests
     }
 
     [TestMethod]
+    public async Task DropboxAndGoogleDriveCheckOneDrawingAndRejectADifferentParent()
+    {
+        using HttpClient http = new(new Handler(request =>
+        {
+            string body = request.RequestUri!.AbsolutePath switch
+            {
+                "/2/files/get_metadata" => """
+                    {".tag":"file","id":"id:drawing","name":"A.excalidraw","path_lower":"/a.excalidraw","rev":"r2","server_modified":"2026-12-23T10:00:00Z"}
+                    """,
+                "/drive/v3/files/drawing" => """
+                    {"id":"drawing","name":"A.excalidraw","parents":["folder"],"headRevisionId":"r2","modifiedTime":"2026-12-23T10:00:00Z"}
+                    """,
+                _ => throw new InvalidOperationException("The drawing check requested a folder listing.")
+            };
+            return new(HttpStatusCode.OK) { Content = new StringContent(body) };
+        }));
+        static Task<string> AccessToken(CancellationToken _) => Task.FromResult("fixture-access");
+        DropboxProvider dropbox = new(http, AccessToken);
+        var dropboxDrawing = await dropbox.FindDrawingAsync("root", new("id:drawing", "A.excalidraw", false, "r1"));
+        GoogleDriveProvider google = new(http, AccessToken);
+        var requestDrawing = new CloudItem("drawing", "A.excalidraw", false, "r1");
+        var googleDrawing = await google.FindDrawingAsync("folder", requestDrawing);
+        Assert.AreEqual("r2", dropboxDrawing?.Version);
+        Assert.AreEqual("r2", googleDrawing?.Version);
+        Assert.AreEqual(new DateTime(2026, 12, 23, 10, 0, 0, DateTimeKind.Utc), dropboxDrawing!.ModifiedAtUtc);
+        Assert.AreEqual(dropboxDrawing.ModifiedAtUtc, googleDrawing!.ModifiedAtUtc);
+        Assert.IsNull(await google.FindDrawingAsync("previous-folder", requestDrawing));
+    }
+
+    [TestMethod]
+    public async Task WebDavActiveDrawingUsesDepthZeroAndReadsTheModifiedDate()
+    {
+        const string url = "https://dav.invalid/drawings/A.excalidraw";
+        using HttpClient http = new(new Handler(request =>
+        {
+            Assert.AreEqual(url, request.RequestUri!.AbsoluteUri);
+            Assert.AreEqual("PROPFIND", request.Method.Method);
+            Assert.AreEqual("0", request.Headers.GetValues("Depth").Single());
+            return new(HttpStatusCode.MultiStatus)
+            {
+                Content = new StringContent("""
+                    <d:multistatus xmlns:d="DAV:"><d:response><d:href>/drawings/A.excalidraw</d:href><d:propstat>
+                    <d:status>HTTP/1.1 200 OK</d:status><d:prop><d:getetag>"r2"</d:getetag>
+                    <d:getlastmodified>Wed, 23 Dec 2026 10:00:00 GMT</d:getlastmodified></d:prop>
+                    </d:propstat></d:response></d:multistatus>
+                    """),
+            };
+        }));
+        WebDavProvider dav = new(http, new("https://dav.invalid/drawings/"), "fixture", "fixture");
+        var updated = await dav.FindDrawingAsync("", new(url, "A.excalidraw", false, "\"r1\""));
+        Assert.AreEqual("\"r2\"", updated?.Version);
+        Assert.AreEqual(new DateTime(2026, 12, 23, 10, 0, 0, DateTimeKind.Utc), updated!.ModifiedAtUtc);
+    }
+
+    [TestMethod]
     public void ReconnectKeepsTheCacheBoundToItsVerifiedAccount()
     {
         var original = new CloudTokens("old", "old-refresh", DateTimeOffset.UnixEpoch, "account-A");
@@ -84,6 +139,111 @@ public sealed class CloudStorageTests
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
             return 0;
         }
+    }
+
+    [TestMethod]
+    public async Task OneDriveResumesItsDeltaCursorAfterRestartAndPreservesAChildMovedOutOfADeletedFolder()
+    {
+        using TestDirectory directory = new();
+        string root = Path.Combine(directory.Path, "drawings"), index = Path.Combine(directory.Path, "state.json");
+        const string graph = "https://graph.microsoft.com/v1.0/me/drive/items/linked/delta";
+        int initialScans = 0, downloads = 0, cursorReads = 0;
+        using HttpClient client = new(new Handler(request =>
+        {
+            string url = request.RequestUri!.AbsoluteUri;
+            if (url.EndsWith("/items/drawing/content", StringComparison.Ordinal))
+            {
+                downloads++;
+                return new(HttpStatusCode.OK) { Content = new ByteArrayContent(Scene("drawing")) };
+            }
+            if (url == graph)
+            {
+                initialScans++;
+                return initialScans == 1
+                    ? Json("""
+                        {"value":[{"id":"folder","name":"Folder","folder":{},"parentReference":{"id":"linked"}},
+                                  {"id":"drawing","name":"Drawing.excalidraw","file":{},"eTag":"v1","parentReference":{"id":"folder"}}],
+                         "@odata.deltaLink":"https://graph.microsoft.com/v1.0/me/drive/items/linked/delta?token=1"}
+                        """)
+                    : Json("""
+                        {"value":[{"id":"drawing","name":"Drawing.excalidraw","file":{},"eTag":"v1","parentReference":{"id":"linked"}}],
+                         "@odata.deltaLink":"https://graph.microsoft.com/v1.0/me/drive/items/linked/delta?token=4"}
+                        """);
+            }
+            cursorReads++;
+            return url switch
+            {
+                graph + "?token=1" => Json("""
+                    {"value":[{"id":"folder","deleted":{}}],"@odata.nextLink":"https://graph.microsoft.com/v1.0/me/drive/items/linked/delta?token=2"}
+                    """),
+                graph + "?token=2" => Json("""
+                    {"value":[{"id":"drawing","name":"Drawing.excalidraw","file":{},"eTag":"v1","parentReference":{"id":"linked"}}],
+                     "@odata.deltaLink":"https://graph.microsoft.com/v1.0/me/drive/items/linked/delta?token=3"}
+                    """),
+                graph + "?token=3" => new(HttpStatusCode.Gone),
+                _ => throw new AssertFailedException($"Unexpected Graph request: {url}"),
+            };
+        }));
+        using (CloudWorkspaceSynchronizer first = NewSync())
+        {
+            Assert.AreEqual(1, (await first.SyncAsync()).Downloaded);
+            Assert.IsTrue(File.Exists(Path.Combine(root, "Folder", "Drawing.excalidraw")));
+        }
+        using var reopened = NewSync();
+        Assert.AreEqual(1, (await reopened.SyncAsync()).Relocations!.Count);
+        Assert.IsTrue(File.Exists(Path.Combine(root, "Drawing.excalidraw")));
+        Assert.IsFalse(Directory.Exists(Path.Combine(root, "Folder")));
+        Assert.AreEqual(1, initialScans);
+        Assert.AreEqual(0, (await reopened.SyncAsync()).Removed);
+        Assert.AreEqual(2, initialScans);
+        Assert.AreEqual(3, cursorReads);
+        Assert.AreEqual(1, downloads);
+
+        CloudWorkspaceSynchronizer NewSync() => new(new OneDriveProvider(client, _ => Task.FromResult("test-access")),
+            "linked", root, index, new AtomicFileDocumentStore());
+        static HttpResponseMessage Json(string content) => new(HttpStatusCode.OK) { Content = new StringContent(content) };
+    }
+
+    [TestMethod]
+    public async Task DropboxDeltaPreservesStableIdentityAcrossAPathTombstone()
+    {
+        using TestDirectory directory = new();
+        string root = Path.Combine(directory.Path, "drawings"), index = Path.Combine(directory.Path, "state.json");
+        int listings = 0, downloads = 0;
+        using HttpClient client = new(new Handler(request =>
+        {
+            switch (request.RequestUri!.AbsolutePath)
+            {
+                case "/2/files/get_metadata": return Json("""{"path_lower":"/linked"}""");
+                case "/2/files/list_folder":
+                    listings++;
+                    return Json("""
+                        {"entries":[{".tag":"file","id":"id:drawing","name":"Before.excalidraw","path_lower":"/linked/before.excalidraw","rev":"v1"}],
+                         "cursor":"first","has_more":false}
+                        """);
+                case "/2/files/list_folder/continue":
+                    return Json("""
+                        {"entries":[{".tag":"deleted","path_lower":"/linked/before.excalidraw"},
+                                    {".tag":"file","id":"id:drawing","name":"After.excalidraw","path_lower":"/linked/after.excalidraw","rev":"v1"}],
+                         "cursor":"next","has_more":false}
+                        """);
+                case "/2/files/download":
+                    downloads++;
+                    return new(HttpStatusCode.OK) { Content = new ByteArrayContent(Scene("drawing")) };
+                default: throw new AssertFailedException($"Unexpected Dropbox request: {request.RequestUri.AbsolutePath}");
+            }
+        }));
+        using (var initial = NewSync()) await initial.SyncAsync();
+        using var reopened = NewSync();
+        Assert.AreEqual(1, (await reopened.SyncAsync()).Relocations!.Count);
+        Assert.IsFalse(File.Exists(Path.Combine(root, "Before.excalidraw")));
+        Assert.IsTrue(File.Exists(Path.Combine(root, "After.excalidraw")));
+        Assert.AreEqual(1, listings);
+        Assert.AreEqual(1, downloads);
+
+        CloudWorkspaceSynchronizer NewSync() => new(new DropboxProvider(client, _ => Task.FromResult("test-access")),
+            "id:linked", root, index, new AtomicFileDocumentStore());
+        static HttpResponseMessage Json(string content) => new(HttpStatusCode.OK) { Content = new StringContent(content) };
     }
 
     [TestMethod]

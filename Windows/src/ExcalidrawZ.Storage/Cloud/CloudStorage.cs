@@ -4,7 +4,7 @@ using ExcalidrawZ.Domain.Documents;
 
 namespace ExcalidrawZ.Storage.Cloud;
 
-public sealed record CloudItem(string Id, string Name, bool IsFolder, string? Version, long Size = 0);
+public sealed record CloudItem(string Id, string Name, bool IsFolder, string? Version, long Size = 0, DateTime? ModifiedAtUtc = null);
 public sealed record CloudConnection(string Id, string Provider, string DisplayName, string RootId, string? ServerUrl = null,
     string? Username = null, string? ProviderAccountId = null)
 {
@@ -28,6 +28,10 @@ public sealed record CloudTokens(string AccessToken, string? RefreshToken, DateT
             : null;
 }
 public sealed class CloudConflictException() : IOException("The cloud drawing changed. Refresh before saving to keep both versions.");
+public sealed class CloudRateLimitedException(DateTimeOffset? retryAt) : IOException("The cloud provider is receiving too many requests. Try again later.")
+{
+    public DateTimeOffset? RetryAt { get; } = retryAt;
+}
 
 public interface ICloudStorageProvider
 {
@@ -35,6 +39,8 @@ public interface ICloudStorageProvider
     string RelocateDescendantId(string itemId, string originalFolderId, string renamedFolderId) => itemId;
 
     Task<IReadOnlyList<CloudItem>> ListAsync(string folderId, CancellationToken token = default);
+    async Task<CloudItem?> FindDrawingAsync(string folderId, CloudItem drawing, CancellationToken token = default) =>
+        (await ListAsync(folderId, token).ConfigureAwait(false)).FirstOrDefault(item => !item.IsFolder && item.Id == drawing.Id && item.Name == drawing.Name);
     Task<byte[]> DownloadAsync(CloudItem item, CancellationToken token = default);
     Task<CloudItem> UploadAsync(string folderId, string name, byte[] bytes, CloudItem? existing = null, CancellationToken token = default);
     Task<CloudItem> CreateFolderAsync(string folderId, string name, CancellationToken token = default);
@@ -63,14 +69,21 @@ public sealed class CloudConnectionStore(string path, IAtomicDocumentStore write
 
 internal static class CloudResponse
 {
+    internal static DateTime? ModifiedAtUtc(JsonElement item, string field) =>
+        item.TryGetProperty(field, out var value) && value.ValueKind == JsonValueKind.String && value.TryGetDateTimeOffset(out var date)
+            ? date.UtcDateTime : null;
+
     internal static string ReadAccountId(JsonElement response, string propertyName) =>
         response.TryGetProperty(propertyName, out JsonElement value) &&
         value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString())
             ? value.GetString()!
             : throw new InvalidDataException("The cloud service did not return an account identifier.");
 
-    internal static async Task<byte[]> DownloadAsync(TimeSpan timeout,
-        Func<CancellationToken, Task<byte[]>> transfer, CancellationToken token)
+    internal static Task<byte[]> DownloadAsync(TimeSpan timeout, Func<CancellationToken, Task<byte[]>> transfer, CancellationToken token) =>
+        WithDeadlineAsync(timeout, "The cloud drawing download timed out. Try again.", transfer, token);
+
+    internal static async Task<T> WithDeadlineAsync<T>(TimeSpan timeout, string message,
+        Func<CancellationToken, Task<T>> transfer, CancellationToken token)
     {
         if (timeout == Timeout.InfiniteTimeSpan) timeout = TimeSpan.FromSeconds(60);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -78,12 +91,17 @@ internal static class CloudResponse
         try { return await transfer(deadline.Token).ConfigureAwait(false); }
         catch (OperationCanceledException exception) when (!token.IsCancellationRequested && deadline.IsCancellationRequested)
         {
-            throw new TimeoutException("The cloud drawing download timed out. Try again.", exception);
+            throw new TimeoutException(message, exception);
         }
     }
 
     public static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken token)
     {
+        if (response.StatusCode == HttpStatusCode.TooManyRequests)
+        {
+            var retry = response.Headers.RetryAfter;
+            throw new CloudRateLimitedException(retry?.Date ?? (retry?.Delta is { } delay ? DateTimeOffset.UtcNow + delay : null));
+        }
         if (response.StatusCode is HttpStatusCode.PreconditionFailed or HttpStatusCode.Conflict) throw new CloudConflictException();
         if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
             throw new UnauthorizedAccessException("The cloud connection needs authorization or does not permit this operation.");

@@ -115,6 +115,7 @@ public sealed partial class MainWindow
             InvalidateCurrentDocumentCoverIfNeeded();
             CompleteActiveFileCover();
             activeCanvasSession = session;
+            UpdateCloudEditorPath();
             ResetFileHistorySession();
             ResetPresentationSession();
         }

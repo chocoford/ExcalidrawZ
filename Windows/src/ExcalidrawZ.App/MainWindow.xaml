@@ -783,7 +783,7 @@
           VerticalScrollBarVisibility="Auto"
           Visibility="Collapsed">
           <StackPanel Padding="48,42,48,56" Spacing="24">
-            <Grid ColumnDefinitions="*,Auto,Auto">
+            <Grid ColumnDefinitions="*,Auto">
               <BreadcrumbBar x:Name="FileHomeBreadcrumb"
                 VerticalAlignment="Center"
                 ItemClicked="FileHomeBreadcrumb_ItemClicked">
@@ -796,14 +796,9 @@
                   </DataTemplate>
                 </BreadcrumbBar.ItemTemplate>
               </BreadcrumbBar>
-              <Button x:Uid="MainWindow_FileHomeCloudRetryButton" x:Name="FileHomeCloudRetryButton"
-                Grid.Column="1" Margin="0,0,8,0" Visibility="Collapsed"
-                Click="RetryCloudFolder_Click" Style="{StaticResource SubtleButtonStyle}">
-                <FontIcon Glyph="&#xE72C;" />
-              </Button>
               <Button x:Uid="MainWindow_FileHomeMoreButton"
                 x:Name="FileHomeMoreButton"
-                Grid.Column="2"
+                Grid.Column="1"
                 Click="FileHomeMoreButton_Click"
                 Style="{StaticResource SubtleButtonStyle}">
                 <FontIcon Glyph="&#xE712;" />
@@ -834,6 +829,21 @@
                 </AppBarButton.Flyout>
               </AppBarButton>
               <AppBarButton Click="NewFolderButton_Click" Icon="NewFolder" x:Uid="FileHomeNewFolder" />
+              <AppBarButton x:Uid="MainWindow_FileHomeCloudRetryButton" x:Name="FileHomeCloudRetryButton"
+                IsCompact="True" Visibility="Collapsed">
+                <AppBarButton.Icon><FontIcon Glyph="&#xE7BA;" Foreground="{ThemeResource SystemFillColorCautionBrush}" /></AppBarButton.Icon>
+                <AppBarButton.Flyout>
+                  <Flyout>
+                    <StackPanel Spacing="12" MaxWidth="320">
+                      <TextBlock x:Name="FileHomeCloudWarningText" TextWrapping="Wrap" />
+                      <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Button x:Name="FileHomeCloudRetryAction" Click="RetryCloudFolder_Click" />
+                        <ProgressRing x:Name="FileHomeCloudRetryProgress" Width="16" Height="16" />
+                      </StackPanel>
+                    </StackPanel>
+                  </Flyout>
+                </AppBarButton.Flyout>
+              </AppBarButton>
             </CommandBar>
 
             <InfoBar x:Uid="MainWindow_FileHomeGoogleDriveAccess"
@@ -1247,6 +1257,16 @@
               <Grid x:Name="CanvasWorkspace">
                 <Grid x:Name="CanvasWebViews">
                   <controls:WebView2 x:Name="LocalCanvasWebView" />
+                </Grid>
+                <Grid x:Name="DrawingDepartureLayer" Canvas.ZIndex="10" Background="Transparent" Visibility="Collapsed">
+                  <Border HorizontalAlignment="Center" VerticalAlignment="Top" Margin="16" Padding="14,10"
+                    CornerRadius="8" Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                      <ProgressRing x:Name="DrawingDepartureRing" Width="16" Height="16" />
+                      <TextBlock x:Name="DrawingDepartureText" AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
+                  </Border>
                 </Grid>
                 <Border
                   x:Name="CanvasLibraryDropTarget"

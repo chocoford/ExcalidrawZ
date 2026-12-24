@@ -36,6 +36,7 @@ public sealed partial class MainWindow
     }
 
     private sealed record DocumentSnapshotPayload(byte[] Json, long? Revision);
+    private sealed class AutosaveDeferredException : Exception { }
     private sealed record PendingAppStateSave(DocumentSaveTarget Target, JsonElement AppState);
 
     private DocumentSyncSession documentSyncSession => activeCanvasSession.Sync;
@@ -185,6 +186,12 @@ public sealed partial class MainWindow
             return;
         }
 
+        if (message.Payload.TryGetProperty("code", out var code) && code.ValueKind == JsonValueKind.String &&
+            code.GetString() == "autosaveDeferred")
+        {
+            FailPendingSnapshot(pending, new AutosaveDeferredException());
+            return;
+        }
         string error = message.Payload.TryGetProperty("message", out JsonElement errorElement)
             ? errorElement.GetString() ?? "Snapshot stream failed."
             : "Snapshot stream failed.";
@@ -241,7 +248,7 @@ public sealed partial class MainWindow
     private async Task<bool> SaveCanvasDocumentAsync(
         CanvasSession session,
         PendingAppStateSave? appStateSave = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, bool deferWhileDrawing = false)
     {
         await documentSaveGate.WaitAsync(cancellationToken);
         DocumentSaveTarget? target = null;
@@ -277,10 +284,12 @@ public sealed partial class MainWindow
                 if (ReferenceEquals(activeCanvasSession, session))
                 {
                     CancelScheduledAppStateAutosave();
-                    ViewModel.StatusText = AppText.Get("Saving_23e3929");
+                    if (!deferWhileDrawing) ViewModel.StatusText = AppText.Get("Saving_23e3929");
                 }
                 lastSnapshotStartedAt = DateTimeOffset.UtcNow;
-                snapshot = await RequestDocumentSnapshotAsync(session, target);
+                snapshot = await RequestDocumentSnapshotAsync(session, target, deferWhileDrawing);
+                if (deferWhileDrawing && ReferenceEquals(activeCanvasSession, session))
+                    ViewModel.StatusText = AppText.Get("Saving_23e3929");
                 merged = baseDocument.WithSceneSnapshot(ExcalidrawDocument.Parse(Encoding.UTF8.GetString(snapshot.Json)).Root);
             }
             else
@@ -309,7 +318,8 @@ public sealed partial class MainWindow
             if (includesContent && session.Room is null) await RecordSavedFileHistoryAsync(target, baseDocument, merged);
             return isCurrentRevisionSaved;
         }
-        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        catch (Exception exception) when (exception is not AutosaveDeferredException &&
+            (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested))
         {
             RememberMissingSaveTarget(session, target, exception);
             if (!isDisposed && !cancellationToken.IsCancellationRequested && ReferenceEquals(activeCanvasSession, session) &&
@@ -376,7 +386,7 @@ public sealed partial class MainWindow
     }
 
     private static async Task<DocumentSnapshotPayload> RequestDocumentSnapshotAsync(
-        CanvasSession session, DocumentSaveTarget target)
+        CanvasSession session, DocumentSaveTarget target, bool deferWhileDrawing = false)
     {
         string streamId = Guid.NewGuid().ToString("D");
         BridgeMessage message = BridgeMessage.Create(
@@ -387,6 +397,7 @@ public sealed partial class MainWindow
                 streamId,
                 chunkSize = SnapshotChunkSize,
                 includeFiles = true,
+                deferWhileDrawing,
             });
         PendingDocumentSnapshot pending = new(target, message.MessageId, streamId);
         session.PendingSnapshot = pending;
@@ -405,7 +416,7 @@ public sealed partial class MainWindow
         }
     }
 
-    private void ScheduleDocumentAutosave()
+    private void ScheduleDocumentAutosave(TimeSpan? retryDelay = null)
     {
         if (isDisposed || activeCanvasSession.IsFaulted || autosaveTask is { IsCompleted: false } ||
             IsSaveTargetStillMissing(activeCanvasSession))
@@ -425,18 +436,20 @@ public sealed partial class MainWindow
 
         autosaveCancellation = new CancellationTokenSource();
         CancellationToken cancellationToken = autosaveCancellation.Token;
-        autosaveTask = RunScheduledAutosaveAsync(activeCanvasSession, delay, cancellationToken);
+        autosaveTask = RunScheduledAutosaveAsync(activeCanvasSession, retryDelay ?? delay, cancellationToken);
     }
 
     private async Task RunScheduledAutosaveAsync(CanvasSession session, TimeSpan delay, CancellationToken cancellationToken)
     {
+        TimeSpan? retryDelay = null;
         try
         {
             await Task.Delay(delay, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             // Navigation may cancel the timer, but a snapshot already in progress must finish.
-            await SaveCanvasDocumentAsync(session, cancellationToken: CancellationToken.None);
+            await SaveCanvasDocumentAsync(session, cancellationToken: CancellationToken.None, deferWhileDrawing: true);
         }
+        catch (AutosaveDeferredException) { retryDelay = TimeSpan.FromMilliseconds(300); }
         catch (OperationCanceledException)
         {
             return;
@@ -448,7 +461,7 @@ public sealed partial class MainWindow
             autosaveCancellation = null;
             if (documentSyncSession.IsDirty && !isDisposed)
             {
-                ScheduleDocumentAutosave();
+                ScheduleDocumentAutosave(retryDelay);
             }
         }
     }

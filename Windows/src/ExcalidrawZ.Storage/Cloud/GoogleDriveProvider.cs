@@ -15,7 +15,7 @@ public sealed class GoogleDriveProvider(HttpClient client, Func<CancellationToke
     public const string FolderMimeType = "application/vnd.google-apps.folder";
     private const string FilesUrl = "https://www.googleapis.com/drive/v3/files";
     private const string UploadUrl = "https://www.googleapis.com/upload/drive/v3/files";
-    private const string Fields = "id,name,mimeType,version,headRevisionId,sha256Checksum,md5Checksum,size,parents,trashed";
+    private const string Fields = "id,name,mimeType,version,headRevisionId,sha256Checksum,md5Checksum,size,parents,trashed,modifiedTime";
     private sealed record Metadata(CloudItem Item, string? ParentId, bool InTrash, EntityTagHeaderValue? ETag);
 
     public static bool IsItemId(string? id) => id is { Length: > 0 and <= 256 } &&
@@ -62,6 +62,18 @@ public sealed class GoogleDriveProvider(HttpClient client, Func<CancellationToke
                 throw new IOException("The Google Drive folder listing is too large or repeated.");
         } while (page is not null);
         return items;
+    }
+
+    public async Task<CloudItem?> FindDrawingAsync(string folderId, CloudItem drawing, CancellationToken token = default)
+    {
+        using var request = await RequestAsync(HttpMethod.Get, $"{FilesUrl}/{ItemId(drawing.Id)}?supportsAllDrives=true&fields={Fields}", token).ConfigureAwait(false);
+        using var response = await client.SendAsync(request, token).ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        await CloudResponse.EnsureSuccessAsync(response, token).ConfigureAwait(false);
+        using var json = await ReadJsonAsync(response, token).ConfigureAwait(false);
+        var metadata = ReadMetadata(json.RootElement);
+        return !metadata.InTrash && !metadata.Item.IsFolder && metadata.Item.Id == drawing.Id &&
+            metadata.Item.Name == drawing.Name && metadata.ParentId == folderId ? metadata.Item : null;
     }
 
     public Task<byte[]> DownloadAsync(CloudItem item, CancellationToken token = default) =>
@@ -190,7 +202,8 @@ public sealed class GoogleDriveProvider(HttpClient client, Func<CancellationToke
         string? parent = value.TryGetProperty("parents", out var parents) && parents.ValueKind == JsonValueKind.Array &&
             parents.GetArrayLength() > 0 ? parents[0].GetString() : null;
         bool trashed = value.TryGetProperty("trashed", out var flag) && flag.ValueKind == JsonValueKind.True;
-        return new(new(id, name, StringField(value, "mimeType") == FolderMimeType, version, size), parent, trashed, null);
+        return new(new(id, name, StringField(value, "mimeType") == FolderMimeType, version, size,
+            CloudResponse.ModifiedAtUtc(value, "modifiedTime")), parent, trashed, null);
     }
 
     private static string? StringField(JsonElement value, string property) =>

@@ -228,7 +228,7 @@ public sealed partial class MainWindow
 
     private async Task EnterCollaborationRoomAsync(CollaborationRoomItem room, string username, bool seedLocalDocument = false)
     {
-        if (isDisposed) return;
+        if (isDisposed || isSavingDrawingDeparture || isApplyingCloudRefresh) return;
         if (!localCanvasSession.IsReady && collaborationSessions.Count == 0)
         {
             CollaborationStatusBar.Title = AppText.Get("CanvasIsStillStarting_8f54223");
@@ -249,16 +249,12 @@ public sealed partial class MainWindow
             if (!await RequireRoomConnectionAccessAsync(room.RoomId)) return;
             bool canReuse = collaborationSessions.TryGetValue(room.RoomId, out session) &&
                 session.IsReady && !session.IsFaulted;
+            if (!activeCanvasSession.IsFaulted && !await WithDrawingDepartureFeedbackAsync(() => FlushCurrentDocumentAsync()))
+                return;
             if (!canReuse)
             {
                 loadingGeneration = ShowCollaborationLoading(room);
                 ShowPage(MainPage.Canvas);
-            }
-            if (!activeCanvasSession.IsFaulted && !await FlushCurrentDocumentAsync())
-            {
-                HideCollaborationLoading(loadingGeneration);
-                ShowPage(previousPage);
-                return;
             }
             if (previousPage == MainPage.Canvas && currentCollaborationRoom?.RoomId != room.RoomId)
             {

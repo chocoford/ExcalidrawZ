@@ -28,6 +28,7 @@ public sealed partial class MainWindow
         NavigationView sender,
         NavigationViewItemInvokedEventArgs args)
     {
+        if (isSavingDrawingDeparture || isApplyingCloudRefresh) { UpdateSidebarSelection(); return; }
         ++linkedFolderNavigationGeneration;
         if (args.IsSettingsInvoked)
         {
@@ -40,6 +41,7 @@ public sealed partial class MainWindow
 
     private async void SidebarNavigationItem_RowInvoked(object? sender, EventArgs args)
     {
+        if (isSavingDrawingDeparture || isApplyingCloudRefresh) { UpdateSidebarSelection(); return; }
         ++linkedFolderNavigationGeneration;
         await InvokeSidebarItemAsync(sender as NavigationViewItem);
     }
@@ -189,8 +191,9 @@ public sealed partial class MainWindow
 
     private async Task OpenSettingsAsync()
     {
+        if (isSavingDrawingDeparture || isApplyingCloudRefresh) return;
         if (currentPage == MainPage.Canvas &&
-            !await FlushCurrentDocumentAsync(recoverMissing: true, allowDiscard: true))
+            !await FlushBeforeLeavingDrawingAsync())
         {
             SelectActiveDocumentNavigationItem();
             return;
@@ -274,10 +277,11 @@ public sealed partial class MainWindow
 
     private async Task<bool> LeaveCanvasAsync()
     {
+        if (isSavingDrawingDeparture || isApplyingCloudRefresh) return false;
         long navigation = linkedFolderNavigationGeneration;
         long openIntent = documentOpenIntentGeneration;
         if (!await PrepareCanvasExitAsync() ||
-            !await FlushCurrentDocumentAsync(recoverMissing: true, allowDiscard: true) || isDisposed ||
+            !await FlushBeforeLeavingDrawingAsync() || isDisposed ||
             currentPage != MainPage.Canvas || navigation != linkedFolderNavigationGeneration ||
             openIntent != documentOpenIntentGeneration)
         {
@@ -318,6 +322,10 @@ public sealed partial class MainWindow
         if (page != MainPage.Canvas) HideCollaborationLoading();
         if (previousPage == MainPage.Canvas && page != MainPage.Canvas) InvalidateCurrentDocumentCoverIfNeeded();
         currentPage = page;
+        UpdateCloudEditorPath();
+        if (page == MainPage.Home && previousPage != MainPage.Home)
+            foreach (var session in cloudSyncSessions.Values) session.NextWorkspaceSync = DateTimeOffset.MinValue;
+        UpdateCloudBrowsePriority();
         if (page is not (MainPage.Canvas or MainPage.Settings) && isTrailingSidebarOpen)
         {
             CloseTrailingSidebar();

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using ExcalidrawZ.App.ViewModels;
 using ExcalidrawZ.App.Views;
 using ExcalidrawZ.Storage.Cloud;
@@ -12,6 +13,7 @@ namespace ExcalidrawZ.App;
 public sealed partial class MainWindow
 {
     private readonly Dictionary<string, CloudSyncStatusView> cloudAccountIndicators = [];
+    private readonly ConcurrentDictionary<string, byte> cloudCacheAdditions = new(StringComparer.OrdinalIgnoreCase);
     private DispatcherQueueTimer? cloudStatusTimer;
     private int cloudStatusRefreshPending;
     private bool cloudNetworkSubscribed;
@@ -26,8 +28,11 @@ public sealed partial class MainWindow
         var session = CloudSessionForPath(path);
         if (session is null) return null;
         string relative = Path.GetRelativePath(session.Synchronizer.CacheRoot, path);
-        return session.State.GetStatus(relative == "." ? "" : relative, isFolder,
+        var status = session.State.GetStatus(relative == "." ? "" : relative, isFolder,
             !isFolder && ViewModel.IsDirty && string.Equals(path, currentDocumentPath, StringComparison.OrdinalIgnoreCase));
+        if (!isFolder && status.Phase == CloudSyncPhase.Queued && !File.Exists(path))
+            status = status with { Direction = CloudSyncDirection.Download };
+        return status;
     }
 
     private void QueueCloudUpload(string path, bool isFolder = false)
@@ -36,6 +41,7 @@ public sealed partial class MainWindow
         if (session is null) return;
         string relative = Path.GetRelativePath(session.Synchronizer.CacheRoot, path);
         session.State.QueueUpload(relative == "." ? "" : relative, isFolder);
+        session.NextWorkspaceSync = DateTimeOffset.MinValue;
         QueueCloudStatusRefresh();
     }
 
@@ -51,11 +57,24 @@ public sealed partial class MainWindow
                 cloudStatusTimer.Tick += (_, _) =>
                 {
                     cloudStatusTimer.Stop(); Interlocked.Exchange(ref cloudStatusRefreshPending, 0);
-                    if (!isDisposed) RefreshCloudStatusPresentations();
+                    if (isDisposed) return;
+                    RefreshCloudStatusPresentations();
+                    if (cloudCacheAdditions.IsEmpty) return;
+                    foreach (string path in cloudCacheAdditions.Keys)
+                        if (cloudCacheAdditions.TryRemove(path, out _) && CloudSessionForPath(path) is not null)
+                            pendingLinkedFolderChanges.Add(path);
+                    _ = RefreshChangedLinkedFoldersAsync();
                 };
             }
             cloudStatusTimer.Start();
         })) Interlocked.Exchange(ref cloudStatusRefreshPending, 0);
+    }
+
+    private void QueueCloudCacheAddition(string path)
+    {
+        if (isDisposed) return;
+        cloudCacheAdditions.TryAdd(path, 0);
+        QueueCloudStatusRefresh();
     }
 
     private void RefreshCloudStatusPresentations()
@@ -68,10 +87,16 @@ public sealed partial class MainWindow
         foreach ((string id, var indicator) in cloudAccountIndicators)
             indicator.Status = cloudSyncSessions.TryGetValue(id, out var session) ? session.State.Summary : null;
         var active = isTemporaryFileHome ? null : CloudSessionForPath(activeGroupPath);
-        bool failed = active?.State.Summary.Phase == CloudSyncPhase.Failed;
+        var warning = active?.State.Warning;
+        bool failed = warning is not null;
+        bool retrying = failed && active?.Running.IsCompleted == false;
         FileHomeCloudRetryButton.Visibility = failed ? Visibility.Visible : Visibility.Collapsed;
+        FileHomeCloudWarningText.Text = warning?.Message ?? AppText.Get("CouldnTSyncThisCloud_677bef3");
+        FileHomeCloudRetryAction.Content = AppText.Get("Retry");
+        FileHomeCloudRetryAction.IsEnabled = !retrying;
+        FileHomeCloudRetryProgress.IsActive = retrying;
         FileHomeGoogleDriveAccess.Visibility = active?.Connection.Provider == "googledrive" ? Visibility.Visible : Visibility.Collapsed;
-        bool loading = active is not null && !active.State.HasSynced && !active.State.Summary.NeedsAttention &&
+        bool loading = active is not null && active.RemoteCatalog is null && !active.State.HasSynced && !active.State.Summary.NeedsAttention &&
             ViewModel.GroupFolders.Count == 0 && ViewModel.GroupDocuments.Count == 0;
         FileHomeLoadingRing.IsActive = loading;
         FileHomeLoadingRing.Visibility = loading ? Visibility.Visible : Visibility.Collapsed;
@@ -135,6 +160,7 @@ public sealed partial class MainWindow
         foreach (string path in paths)
         {
             if (isDisposed || session.Cancellation.IsCancellationRequested) return;
+            if (linkedFolderLoads.TryGetValue(path, out Task? pending)) await pending;
             if (Directory.Exists(path) && FindLinkedFolderRoot(path) is not null) await LoadLinkedFolderContentsAsync(path);
         }
         if (result.Relocations is { Count: > 0 } && !isDisposed)
@@ -160,7 +186,8 @@ public sealed partial class MainWindow
         DispatcherQueue.TryEnqueue(() =>
         {
             if (isDisposed) return;
-            foreach (var session in cloudSyncSessions.Values) session.NextAttempt = DateTimeOffset.MinValue;
+            foreach (var session in cloudSyncSessions.Values.Where(session => session.State.Summary.Phase == CloudSyncPhase.Offline))
+                session.NextAttempt = DateTimeOffset.MinValue;
         });
     }
 }

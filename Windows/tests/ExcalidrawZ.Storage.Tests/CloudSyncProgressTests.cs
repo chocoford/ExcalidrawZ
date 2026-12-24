@@ -73,9 +73,11 @@ public sealed class CloudSyncProgressTests
         Assert.AreEqual("No network connection", state.Summary.Message);
         state.Report(new(CloudSyncPhase.Checking, "drawing.excalidraw"));
         state.Report(new(CloudSyncPhase.Downloading, "drawing.excalidraw"));
+        Assert.AreEqual("No network connection", state.Warning?.Message);
         state.Report(new(CloudSyncPhase.Synced, "drawing.excalidraw")); state.Complete(NoChanges);
         Assert.AreEqual(CloudSyncPhase.Synced, state.GetStatus("drawing.excalidraw").Phase);
         Assert.IsNull(state.Summary.Message);
+        Assert.IsNull(state.Warning);
     }
 
     [TestMethod]
@@ -107,6 +109,163 @@ public sealed class CloudSyncProgressTests
         progress.Events.Clear();
         await sync.SyncAsync(progress);
         Assert.IsFalse(progress.Events.Any(item => item.Phase is CloudSyncPhase.Uploading or CloudSyncPhase.Downloading or CloudSyncPhase.Processing));
+    }
+
+    [TestMethod]
+    public async Task FirstSyncPublishesRootFolderAndDrawingBeforeNestedTransferFinishes()
+    {
+        using TestDirectory directory = new();
+        CloudTree cloud = new() { BlockedDownloadId = "Nested.excalidraw" };
+        cloud.AddFolder("folder1", "Subfolder", "root");
+        cloud.AddFile("Nested.excalidraw", Scene("nested"), "folder1");
+        cloud.AddFile("Root.excalidraw", Scene("root"));
+        using CloudWorkspaceSynchronizer sync = CreateSync(directory.Path, cloud);
+        string rootDrawing = Path.Combine(sync.CacheRoot, "Root.excalidraw");
+        string subfolder = Path.Combine(sync.CacheRoot, "Subfolder");
+        string nestedDrawing = Path.Combine(subfolder, "Nested.excalidraw");
+        List<string> additions = [];
+        TaskCompletionSource rootPublished = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        bool catalogPublished = false;
+        Task<CloudSyncResult> running = sync.SyncWithOptionsAsync(new(CacheAdded: path =>
+        {
+            additions.Add(path);
+            if (path == rootDrawing) rootPublished.TrySetResult();
+        }, CatalogReady: catalog =>
+        {
+            Assert.IsTrue(catalog[sync.CacheRoot].Single().IsCloudPlaceholder);
+            Assert.AreEqual(nestedDrawing, catalog[subfolder].Single().Path);
+            Assert.IsFalse(File.Exists(rootDrawing));
+            catalogPublished = true;
+        }), progress: null);
+        try
+        {
+            await rootPublished.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.IsTrue(catalogPublished);
+            Assert.IsTrue(Directory.Exists(subfolder));
+            Assert.IsTrue(File.Exists(rootDrawing));
+            Assert.IsFalse(File.Exists(nestedDrawing));
+            Assert.IsFalse(running.IsCompleted);
+        }
+        finally
+        {
+            cloud.TransferAllowed.TrySetResult();
+            await running;
+        }
+        CollectionAssert.AreEqual(new[] { subfolder, rootDrawing, nestedDrawing }, additions);
+    }
+
+    [TestMethod]
+    public async Task ActiveCheckUsesOneDrawingAndPreservesEditsWhenTheRemoteVersionAlsoChanges()
+    {
+        using TestDirectory directory = new();
+        CloudTree cloud = new();
+        cloud.AddFile("A.excalidraw", Scene("initial"));
+        cloud.AddFile("B.excalidraw", Scene("other"));
+        using CloudWorkspaceSynchronizer sync = CreateSync(directory.Path, cloud);
+        await sync.SyncAsync();
+        string file = Path.Combine(sync.CacheRoot, "A.excalidraw");
+        cloud.AddFile("A.excalidraw", Scene("updated"));
+        cloud.AddFile("B.excalidraw", Scene("other updated"));
+        Assert.AreEqual(ActiveCloudDrawingChange.None,
+            await sync.CheckActiveDrawingAsync(file, null, editorAllowsReplacement: () => false));
+        CollectionAssert.AreEqual(Scene("initial"), await File.ReadAllBytesAsync(file));
+        Assert.AreEqual(ActiveCloudDrawingChange.Downloaded, await sync.CheckActiveDrawingAsync(file, null));
+        CollectionAssert.AreEqual(Scene("updated"), await File.ReadAllBytesAsync(file));
+        CollectionAssert.AreEqual(Scene("other"), await File.ReadAllBytesAsync(Path.Combine(sync.CacheRoot, "B.excalidraw")));
+        await File.WriteAllBytesAsync(file, Scene("local edit"));
+        cloud.AddFile("A.excalidraw", Scene("remote edit"));
+        Assert.AreEqual(ActiveCloudDrawingChange.Conflict, await sync.CheckActiveDrawingAsync(file, null));
+        CollectionAssert.AreEqual(Scene("local edit"), await File.ReadAllBytesAsync(file));
+        Assert.AreEqual(1, (await sync.ListConflictsAsync()).Count);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task ActiveDrawingAndPriorityFilesCanFinishWhileBothBackgroundTransfersAreBlocked(bool fromHome)
+    {
+        using TestDirectory directory = new();
+        CloudTree cloud = new();
+        cloud.AddFile("Active.excalidraw", Scene("initial"));
+        using CloudWorkspaceSynchronizer sync = CreateSync(directory.Path, cloud);
+        await sync.SyncAsync();
+
+        cloud.BlockedDownloadPrefix = "Slow";
+        cloud.AddFile("Slow1.excalidraw", Scene("slow one"));
+        cloud.AddFile("Slow2.excalidraw", Scene("slow two"));
+        cloud.AddFile("Active.excalidraw", Scene("updated"));
+        cloud.AddFolder("visible", "Visible", "root");
+        cloud.AddFile("Visible.excalidraw", Scene("visible"), "visible");
+        cloud.AddFolder("other", "Other", "root");
+        cloud.AddFile("Requested.excalidraw", Scene("requested"), "other");
+        string activePath = Path.Combine(sync.CacheRoot, "Active.excalidraw");
+        string visiblePath = Path.Combine(sync.CacheRoot, "Visible", "Visible.excalidraw");
+        string requestedPath = Path.Combine(sync.CacheRoot, "Other", "Requested.excalidraw");
+        string? preferred = null;
+        IReadOnlyList<string> recentlyModified = [];
+        TaskCompletionSource visibleReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<CloudSyncResult> running = sync.SyncWithOptionsAsync(new(
+            CacheAdded: path => { if (path == visiblePath) visibleReady.TrySetResult(); },
+            PreferredFolder: () => Volatile.Read(ref preferred),
+            RecentDrawings: () => Volatile.Read(ref recentlyModified),
+            IsEditorDrawing: path => path == "Active.excalidraw"), progress: null);
+        var timeout = TimeSpan.FromSeconds(10);
+        try
+        {
+            await cloud.BothBackgroundDownloadsStarted.Task.WaitAsync(timeout);
+            Assert.AreEqual(ActiveCloudDrawingChange.Downloaded,
+                await sync.CheckActiveDrawingAsync(activePath, null).WaitAsync(timeout));
+            Assert.IsTrue(await sync.DownloadRequestedDrawingAsync(requestedPath, null).WaitAsync(timeout));
+            if (fromHome) Volatile.Write(ref recentlyModified, ["Visible/Visible.excalidraw"]);
+            else Volatile.Write(ref preferred, "Visible");
+            sync.NotifyDrawingPriorityChanged();
+            await visibleReady.Task.WaitAsync(timeout);
+            Assert.IsFalse(running.IsCompleted);
+            CollectionAssert.AreEqual(Scene("updated"), await File.ReadAllBytesAsync(activePath));
+            CollectionAssert.AreEqual(Scene("requested"), await File.ReadAllBytesAsync(requestedPath));
+            CollectionAssert.AreEqual(Scene("visible"), await File.ReadAllBytesAsync(visiblePath));
+            Assert.AreEqual(2, cloud.Downloads.Count(id => id == "Active.excalidraw"));
+        }
+        finally
+        {
+            cloud.TransferAllowed.TrySetResult();
+            await running;
+        }
+        Assert.AreEqual(ActiveCloudDrawingChange.None, await sync.CheckActiveDrawingAsync(activePath, null));
+    }
+
+    [TestMethod]
+    public async Task ActiveRefreshYieldsToAnEditorSaveAndCannotReplaceAFileChangedDuringPreparation()
+    {
+        using TestDirectory directory = new();
+        CloudTree cloud = new();
+        cloud.AddFile("A.excalidraw", Scene("initial"));
+        using SemaphoreSlim saveGate = new(1);
+        string root = Path.Combine(directory.Path, "drawings");
+        string path = Path.Combine(root, "A.excalidraw");
+        using CloudWorkspaceSynchronizer sync = new(cloud, "root", root, Path.Combine(directory.Path, "sync.json"),
+            new AtomicFileDocumentStore(), localWriteGate: saveGate);
+        await sync.SyncAsync();
+        cloud.AddFile("A.excalidraw", Scene("remote"));
+
+        await saveGate.WaitAsync();
+        try
+        {
+            Assert.AreEqual(ActiveCloudDrawingChange.None, await sync.CheckActiveDrawingAsync(path, null,
+                prepareReplacement: () => throw new InvalidOperationException("Paused the editor during a save."))
+                .WaitAsync(TimeSpan.FromSeconds(5)));
+        }
+        finally { saveGate.Release(); }
+        CollectionAssert.AreEqual(Scene("initial"), await File.ReadAllBytesAsync(path));
+
+        Assert.AreEqual(ActiveCloudDrawingChange.None, await sync.CheckActiveDrawingAsync(path, null,
+            prepareReplacement: async () =>
+            {
+                await File.WriteAllBytesAsync(path, Scene("another editor saved"));
+                return true;
+            }));
+        CollectionAssert.AreEqual(Scene("another editor saved"), await File.ReadAllBytesAsync(path));
+        Assert.AreEqual(ActiveCloudDrawingChange.Conflict, await sync.CheckActiveDrawingAsync(path, null));
     }
 
     [TestMethod]
@@ -169,6 +328,7 @@ public sealed class CloudSyncProgressTests
     {
         private readonly Dictionary<string, (string Parent, CloudItem Item, byte[] Data)> entries = [];
         public bool BlockDownload { get; set; }
+        public string? BlockedDownloadId { get; init; }
         public bool BlockUpload { get; set; }
         public bool DownloadFailure { get; init; }
         public TaskCompletionSource DownloadStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -176,14 +336,25 @@ public sealed class CloudSyncProgressTests
         public TaskCompletionSource TransferAllowed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public void AddFolder(string id, string name, string parent) => entries[id] = (parent, new(id, name, true, "v1"), []);
         public void Remove(string id) => entries.Remove(id);
-        public void AddFile(string name, byte[] data) => entries[name] = ("root", new(name, name, false, Guid.NewGuid().ToString()), data);
+        public string? BlockedDownloadPrefix;
+        public readonly System.Collections.Concurrent.ConcurrentQueue<string> Downloads = new();
+        public readonly TaskCompletionSource BothBackgroundDownloadsStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int blockedDownloads;
+
+        public void AddFile(string name, byte[] data, string parent = "root") => entries[name] = (parent, new(name, name, false, Guid.NewGuid().ToString()), data);
         public Task<IReadOnlyList<CloudItem>> ListAsync(string folderId, CancellationToken token = default)
             => Task.FromResult<IReadOnlyList<CloudItem>>(entries.Values.Where(entry => entry.Parent == folderId).Select(entry => entry.Item).ToArray());
         public async Task<byte[]> DownloadAsync(CloudItem item, CancellationToken token = default)
         {
+            Downloads.Enqueue(item.Id);
             DownloadStarted.TrySetResult();
             if (DownloadFailure) throw new IOException("Download failed");
-            if (BlockDownload) await TransferAllowed.Task.WaitAsync(token);
+            if (BlockedDownloadPrefix is { } prefix && item.Id.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                if (Interlocked.Increment(ref blockedDownloads) == 2) BothBackgroundDownloadsStarted.TrySetResult();
+                await TransferAllowed.Task.WaitAsync(token);
+            }
+            if (BlockDownload || item.Id == BlockedDownloadId) await TransferAllowed.Task.WaitAsync(token);
             return entries[item.Id].Data;
         }
         public async Task<CloudItem> UploadAsync(string folderId, string name, byte[] bytes, CloudItem? existing = null, CancellationToken token = default)

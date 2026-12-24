@@ -9,21 +9,52 @@ public sealed record CloudSyncEntry(CloudItem Remote, string LocalHash);
 public sealed record CloudWorkspaceState(Dictionary<string, CloudSyncEntry> Files, Dictionary<string, string> Folders);
 public sealed record CloudSyncResult(int Downloaded, int Uploaded, int Removed, IReadOnlyList<string> Conflicts,
     bool FoldersChanged = false, bool HasBlockedMoves = false, IReadOnlyList<CloudCacheRelocation>? Relocations = null);
+public sealed record CloudSyncOptions(Action<string>? CacheAdded = null, Func<string?>? PreferredFolder = null,
+    Func<string?>? RequestedDrawing = null, Action<IReadOnlyDictionary<string, IReadOnlyList<DrawingBrowserEntry>>>? CatalogReady = null,
+    Func<string, bool>? IsEditorDrawing = null, Func<IReadOnlyList<string>>? RecentDrawings = null);
 
 /// <summary>Version-aware synchronization of a connected folder's editable drawing cache.</summary>
 public sealed partial class CloudWorkspaceSynchronizer(ICloudStorageProvider provider, string rootId, string cacheRoot,
     string statePath, IAtomicDocumentStore writer, SemaphoreSlim? localWriteGate = null,
-    SemaphoreSlim? localTransitionGate = null, Func<CloudCacheRelocation, Task>? cacheRelocated = null) : IDisposable
+    SemaphoreSlim? localTransitionGate = null, Func<CloudCacheRelocation, Task>? cacheRelocated = null,
+    CloudDownloadSlots? downloadSlots = null) : IDisposable
 {
     private readonly SemaphoreSlim gate = new(1, 1);
-    public void Dispose() => gate.Dispose();
+    private readonly SemaphoreSlim drawingCommitGate = new(1, 1);
+    private readonly CloudDownloadSlots transfers = downloadSlots ?? new();
+    private TaskCompletionSource drawingPriorityChanged = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    // Only accessed under drawingCommitGate. Foreground commits update the same baseline as the bulk pass.
+    private CloudWorkspaceState? batchIndex;
+    private readonly HashSet<string> foregroundCommits = new(StringComparer.OrdinalIgnoreCase);
+    private volatile IReadOnlyDictionary<string, CloudCatalogDrawing>? catalogDrawings;
+    private sealed record CloudCatalogDrawing(CloudItem Item, string ParentId);
+
+    public void Dispose() { gate.Dispose(); drawingCommitGate.Dispose(); }
     public string CacheRoot => Path.GetFullPath(cacheRoot);
+
+    public void NotifyDrawingPriorityChanged()
+    {
+        Interlocked.Exchange(ref drawingPriorityChanged, new(TaskCreationOptions.RunContinuationsAsynchronously)).TrySetResult();
+        transfers.RefreshPriorities();
+    }
 
     public Task<CloudSyncResult> SyncAsync(CancellationToken token = default) => SyncAsync(null, token);
 
-    public async Task<CloudSyncResult> SyncAsync(IProgress<CloudSyncProgress>? progress, CancellationToken token = default)
+    public Task<CloudSyncResult> SyncAsync(IProgress<CloudSyncProgress>? progress, CancellationToken token = default) =>
+        SyncAsync(progress, null, token);
+
+    public Task<CloudSyncResult> SyncAsync(IProgress<CloudSyncProgress>? progress, Action<string>? cacheItemAdded,
+        CancellationToken token = default) => SyncAsync(progress, cacheItemAdded, null, token);
+
+    public Task<CloudSyncResult> SyncAsync(IProgress<CloudSyncProgress>? progress, Action<string>? cacheItemAdded,
+        Func<string?>? preferredFolder, CancellationToken token = default) => SyncWithOptionsAsync(new(cacheItemAdded, preferredFolder), progress, token);
+
+    public async Task<CloudSyncResult> SyncWithOptionsAsync(CloudSyncOptions options, IProgress<CloudSyncProgress>? progress,
+        CancellationToken token = default)
     {
         await gate.WaitAsync(token).ConfigureAwait(false);
+        try { await drawingCommitGate.WaitAsync(token).ConfigureAwait(false); }
+        catch { gate.Release(); throw; }
         Dictionary<string, CloudSyncEntry> state = [];
         Dictionary<string, string> previousFolders = [];
         Dictionary<string, string> folders = new(StringComparer.OrdinalIgnoreCase) { [""] = rootId };
@@ -46,8 +77,13 @@ public sealed partial class CloudWorkspaceSynchronizer(ICloudStorageProvider pro
             stateLoaded = true;
             await RecoverCacheRelocationAsync(state, previousFolders, relocations, token).ConfigureAwait(false);
             blockedMoves = await ReplayMovesAsync(state, previousFolders, progress, token).ConfigureAwait(false);
+            batchIndex = new(state, previousFolders);
             Dictionary<string, CloudItem> remote = new(StringComparer.OrdinalIgnoreCase);
-            await EnumerateRemoteAsync(rootId, "", remote, folders, token).ConfigureAwait(false);
+            await WhileWaitingForNetworkAsync(async () =>
+            {
+                await ReadRemoteTreeAsync(remote, folders, token).ConfigureAwait(false);
+                return true;
+            }).ConfigureAwait(false);
             remoteListComplete = true;
             if (provider.HasStableItemIds)
                 await ReconcileRemoteRelocationsAsync(state, previousFolders, remote, folders, blockedMoves,
@@ -63,23 +99,68 @@ public sealed partial class CloudWorkspaceSynchronizer(ICloudStorageProvider pro
                 foreach (string id in missingDeletions) deletions.Remove(id);
                 if (missingDeletions.Length > 0) await SaveDeletionsAsync(deletions, token).ConfigureAwait(false);
             }
+            // The caller publishes relocations together after reconciliation to keep its selection stable.
+            var reportAddition = relocations.Count == 0 ? options.CacheAdded : null;
             foreach (string folder in folders.Keys.Where(path => path.Length > 0 && !IsBlocked(path, blockedMoves)))
-                Directory.CreateDirectory(LocalPath(folder));
-
-            foreach ((string relative, CloudItem item) in remote)
             {
-                if (IsBlocked(relative, blockedMoves) || pendingConflictPaths.Contains(relative)) continue;
+                string path = LocalPath(folder);
+                if (Directory.Exists(path)) continue;
+                Directory.CreateDirectory(path);
+                reportAddition?.Invoke(path);
+            }
+
+            var visible = remote.Where(pair => !IsBlocked(pair.Key, blockedMoves) && !IsQueuedDeletion(pair.Key, pair.Value)).ToArray();
+            catalogDrawings = visible.ToDictionary(pair => pair.Key,
+                pair => new CloudCatalogDrawing(pair.Value, folders[Parent(pair.Key)]), StringComparer.OrdinalIgnoreCase);
+            if (options.CatalogReady is { } catalogReady)
+            {
+                catalogReady(visible.Select(pair => new DrawingBrowserEntry(Path.GetFileNameWithoutExtension(pair.Key), LocalPath(pair.Key),
+                    false, pair.Value.ModifiedAtUtc ?? DateTime.MinValue, IsCloudPlaceholder: true))
+                    .GroupBy(entry => Path.GetDirectoryName(entry.Path)!, StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(group => group.Key, group => (IReadOnlyList<DrawingBrowserEntry>)group.ToArray(), StringComparer.OrdinalIgnoreCase));
+            }
+
+            bool IsQueuedDeletion(string relative, CloudItem item) => remoteIds[item.Id].Count() == 1 &&
+                deletions.TryGetValue(item.Id, out var deletion) && item.Version is not null && item.Version == deletion.Version &&
+                (SamePath(deletion.RelativePath, relative) || provider.HasStableItemIds && state.GetValueOrDefault(relative)?.Remote.Id == item.Id) &&
+                !File.Exists(LocalPath(relative));
+
+            var startingFiles = new Dictionary<string, CloudSyncEntry>(state, StringComparer.OrdinalIgnoreCase);
+            var skipDownloads = remote.Where(pair => IsBlocked(pair.Key, blockedMoves) || IsQueuedDeletion(pair.Key, pair.Value))
+                .Select(pair => pair.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            bool IsEditorDrawing(string relative) => options.IsEditorDrawing?.Invoke(relative) == true;
+            CloudDownloadSlots.Priority PriorityFor(string relative) =>
+                options.RequestedDrawing?.Invoke() is { } requested && SamePath(requested, relative)
+                    ? CloudDownloadSlots.Priority.Requested
+                    : (options.PreferredFolder?.Invoke() is { } folder && SamePath(Parent(relative), folder)) ||
+                        options.RecentDrawings?.Invoke().Contains(relative, StringComparer.OrdinalIgnoreCase) == true
+                        ? CloudDownloadSlots.Priority.Visible : CloudDownloadSlots.Priority.Background;
+            bool CanPrefetch(string relative, CloudItem item) => !skipDownloads.Contains(relative) &&
+                !pendingConflictPaths.Contains(relative) && !IsEditorDrawing(relative) &&
+                (!startingFiles.TryGetValue(relative, out var cached) || cached.Remote.Id != item.Id || item.Version is null ||
+                    cached.Remote.Version != item.Version || !File.Exists(LocalPath(relative)));
+
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo? failedDownload = null;
+            string? failedRelative = null;
+            await using var workItems = DownloadAheadAsync(remote, options, CanPrefetch, PriorityFor, progress, token)
+                .GetAsyncEnumerator();
+            while (await WhileWaitingForNetworkAsync(() => workItems.MoveNextAsync().AsTask()).ConfigureAwait(false))
+            {
+                var work = workItems.Current;
+                var (relative, item) = work.Entry;
+                if (IsBlocked(relative, blockedMoves) || pendingConflictPaths.Contains(relative) || foregroundCommits.Contains(relative)) continue;
                 activeRelativePath = relative;
                 int conflictCount = conflicts.Count;
                 progress?.Report(new(CloudSyncPhase.Checking, relative));
                 string path = LocalPath(relative); state.TryGetValue(relative, out CloudSyncEntry? previous);
                 var attempt = uploads.Find(relative, item.Id, provider.HasStableItemIds && remoteIds[item.Id].Count() == 1);
+                bool remoteChanged = previous?.Remote.Id != item.Id || item.Version is null || item.Version != previous?.Remote.Version;
+                // The editor owns remote replacement. A normal upload or a pending acknowledgement can still run.
+                if ((remoteChanged || work.Download is not null) && attempt is null && IsEditorDrawing(relative) && File.Exists(path)) continue;
                 var cached = await ReadCachedDrawingAsync(path, token).ConfigureAwait(false);
                 byte[]? local = cached?.Content;
                 string? hash = cached?.Version.ToLowerInvariant();
                 bool localChanged = previous is not null && hash != previous.LocalHash;
-                bool sameRemoteItem = previous?.Remote.Id == item.Id;
-                bool remoteChanged = !sameRemoteItem || item.Version is null || item.Version != previous?.Remote.Version;
                 if (remoteIds[item.Id].Count() == 1 && deletions.TryGetValue(item.Id, out var deletion) &&
                     (SamePath(deletion.RelativePath, relative) || provider.HasStableItemIds && previous?.Remote.Id == item.Id))
                 {
@@ -93,9 +174,24 @@ public sealed partial class CloudWorkspaceSynchronizer(ICloudStorageProvider pro
                 }
                 if (remoteChanged || local is null || attempt is not null)
                 {
-                    progress?.Report(new(CloudSyncPhase.Downloading, relative));
-                    byte[] content = await provider.DownloadAsync(item, token).ConfigureAwait(false);
-                    ValidateDrawing(content);
+                    if (work.Download is null) progress?.Report(new(CloudSyncPhase.Downloading, relative));
+                    byte[] content;
+                    try
+                    {
+                        content = await WhileWaitingForNetworkAsync(() => work.Download ??
+                            transfers.DownloadAsync(provider, item, () => PriorityFor(relative), token)).ConfigureAwait(false);
+                        ValidateDrawing(content);
+                    }
+                    catch (Exception error) when (error is (IOException and not CloudRateLimitedException) or InvalidDataException or
+                        JsonException or ArgumentException or TimeoutException || error is HttpRequestException { StatusCode: not null })
+                    {
+                        failedDownload ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error);
+                        failedRelative ??= relative;
+                        progress?.Report(new(CloudSyncPhase.Failed, relative, error.Message));
+                        continue;
+                    }
+                    if (state.GetValueOrDefault(relative) != previous ||
+                        (IsEditorDrawing(relative) && File.Exists(path) && attempt is null)) continue;
                     string remoteHash = Hash(content);
                     bool confirmedUpload = attempt?.Matches(item, folders[Parent(relative)], previous, remoteHash) == true;
                     var remoteEntry = new CloudSyncEntry(item, remoteHash);
@@ -105,8 +201,9 @@ public sealed partial class CloudWorkspaceSynchronizer(ICloudStorageProvider pro
                         // Use the submitted bytes as the baseline before comparing newer local edits.
                         state[relative] = remoteEntry;
                     }
-                    var (editedLocal, conflict, wroteCache) = await ApplyDownloadedDrawingAsync(relative, content,
-                        remoteEntry, previous, hash, confirmedUpload, token).ConfigureAwait(false);
+                    var (editedLocal, conflict, wroteCache, deferred) = await ApplyDownloadedDrawingAsync(relative, content,
+                        remoteEntry, previous, hash, confirmedUpload, token, () => IsEditorDrawing(relative)).ConfigureAwait(false);
+                    if (deferred) continue;
                     uploads.Acknowledge(attempt?.RelativePath);
                     if (conflict)
                     {
@@ -115,7 +212,11 @@ public sealed partial class CloudWorkspaceSynchronizer(ICloudStorageProvider pro
                         continue;
                     }
                     state[relative] = remoteEntry;
-                    if (wroteCache) downloaded++;
+                    if (wroteCache)
+                    {
+                        downloaded++;
+                        if (cached is null) reportAddition?.Invoke(path);
+                    }
                     if (editedLocal is not null)
                     {
                         if (confirmedUpload)
@@ -130,28 +231,39 @@ public sealed partial class CloudWorkspaceSynchronizer(ICloudStorageProvider pro
                 else state[relative] = new(item, hash ?? previous!.LocalHash);
                 progress?.Report(new(conflicts.Count > conflictCount ? CloudSyncPhase.Conflict : CloudSyncPhase.Synced, relative));
             }
+            if (failedDownload is not null)
+            {
+                activeRelativePath = failedRelative;
+                failedDownload.Throw();
+            }
 
             foreach (string relative in state.Keys.Except(remote.Keys, StringComparer.OrdinalIgnoreCase).ToArray())
             {
-                if (IsBlocked(relative, blockedMoves) || pendingConflictPaths.Contains(relative)) continue;
-                if (!await provider.ConfirmMissingItemRemovedAsync(state[relative].Remote, token).ConfigureAwait(false))
+                if (IsBlocked(relative, blockedMoves) || pendingConflictPaths.Contains(relative) ||
+                    IsEditorDrawing(relative) || foregroundCommits.Contains(relative)) continue;
+                var missing = state[relative];
+                if (!await WhileWaitingForNetworkAsync(() => provider.ConfirmMissingItemRemovedAsync(missing.Remote, token)).ConfigureAwait(false))
                     continue;
+                if (state.GetValueOrDefault(relative) != missing || IsEditorDrawing(relative)) continue;
                 activeRelativePath = relative;
                 progress?.Report(new(CloudSyncPhase.Processing, relative));
                 if (localWriteGate is not null) await localWriteGate.WaitAsync(token).ConfigureAwait(false);
                 try
                 {
-                string path = LocalPath(relative);
-                if (await ReadCachedDrawingAsync(path, token).ConfigureAwait(false) is { } cached)
-                {
-                    if (cached.Version.Equals(state[relative].LocalHash, StringComparison.OrdinalIgnoreCase)) { File.Delete(path); removed++; }
-                    else
+                    if (IsEditorDrawing(relative)) continue;
+                    string path = LocalPath(relative);
+                    if (await ReadCachedDrawingAsync(path, token).ConfigureAwait(false) is { } cached)
                     {
-                        await RecordConflictAsync(relative, cached.Content, null, token).ConfigureAwait(false);
-                        conflicts.Add(relative); progress?.Report(new(CloudSyncPhase.Conflict, relative)); continue;
+                        if (cached.Version.Equals(missing.LocalHash, StringComparison.OrdinalIgnoreCase)) { File.Delete(path); removed++; }
+                        else
+                        {
+                            await RecordConflictAsync(relative, cached.Content, null, token).ConfigureAwait(false);
+                            conflicts.Add(relative);
+                            progress?.Report(new(CloudSyncPhase.Conflict, relative));
+                            continue;
+                        }
                     }
-                }
-                state.Remove(relative);
+                    state.Remove(relative);
                 }
                 finally { localWriteGate?.Release(); }
                 progress?.Report(new(CloudSyncPhase.Synced, relative));
@@ -169,7 +281,10 @@ public sealed partial class CloudWorkspaceSynchronizer(ICloudStorageProvider pro
                 if (folders.ContainsKey(relative) || IsBlocked(relative, blockedMoves)) continue;
                 activeRelativePath = relative;
                 progress?.Report(new(CloudSyncPhase.Processing, relative));
-                var created = await provider.CreateFolderAsync(folders[Parent(relative)], Path.GetFileName(directory), token).ConfigureAwait(false);
+                InvalidateRemoteIndex();
+                string parentId = folders[Parent(relative)];
+                var created = await WhileWaitingForNetworkAsync(() =>
+                    provider.CreateFolderAsync(parentId, Path.GetFileName(directory), token)).ConfigureAwait(false);
                 folders[relative] = created.Id;
                 progress?.Report(new(CloudSyncPhase.Synced, relative));
             }
@@ -202,19 +317,23 @@ public sealed partial class CloudWorkspaceSynchronizer(ICloudStorageProvider pro
             async Task ApplyExplicitDeletionAsync(string relative, CloudItem item)
             {
                 if (localWriteGate is not null) await localWriteGate.WaitAsync(token).ConfigureAwait(false);
-                try
-                {
-                    if (!File.Exists(LocalPath(relative)))
-                    {
-                        progress?.Report(new(CloudSyncPhase.Processing, relative));
-                        await provider.DeleteAsync(item, token).ConfigureAwait(false);
-                        state.Remove(relative);
-                        removed++;
-                        progress?.Report(new(CloudSyncPhase.Synced, relative));
-                    }
-                    await ClearDeletionAsync(item.Id).ConfigureAwait(false);
-                }
+                bool stillAbsent;
+                try { stillAbsent = !File.Exists(LocalPath(relative)); }
                 finally { localWriteGate?.Release(); }
+                if (stillAbsent)
+                {
+                    progress?.Report(new(CloudSyncPhase.Processing, relative));
+                    InvalidateRemoteIndex();
+                    await WhileWaitingForNetworkAsync(async () =>
+                    {
+                        await provider.DeleteAsync(item, token).ConfigureAwait(false);
+                        return true;
+                    }).ConfigureAwait(false);
+                    state.Remove(relative);
+                    removed++;
+                    progress?.Report(new(CloudSyncPhase.Synced, relative));
+                }
+                await ClearDeletionAsync(item.Id).ConfigureAwait(false);
             }
 
             async Task ClearDeletionAsync(string id)
@@ -239,7 +358,9 @@ public sealed partial class CloudWorkspaceSynchronizer(ICloudStorageProvider pro
                     .ConfigureAwait(false);
                 try
                 {
-                    var updated = await provider.UploadAsync(parent, item?.Name ?? Path.GetFileName(relative), bytes, item, token).ConfigureAwait(false);
+                    InvalidateRemoteIndex();
+                    var updated = await WhileWaitingForNetworkAsync(() =>
+                        provider.UploadAsync(parent, item?.Name ?? Path.GetFileName(relative), bytes, item, token)).ConfigureAwait(false);
                     state[relative] = new(updated, hash);
                     uploads.Acknowledge(relative);
                     return true;
@@ -275,36 +396,140 @@ public sealed partial class CloudWorkspaceSynchronizer(ICloudStorageProvider pro
                     if (uploadJournal is not null) await uploadJournal.RemoveAcknowledgedAsync().ConfigureAwait(false);
                 }
             }
-            finally { gate.Release(); }
+            finally
+            {
+                batchIndex = null;
+                foregroundCommits.Clear();
+                drawingCommitGate.Release();
+                gate.Release();
+            }
+        }
+
+        async Task<T> WhileWaitingForNetworkAsync<T>(Func<Task<T>> wait)
+        {
+            drawingCommitGate.Release();
+            try { return await wait().ConfigureAwait(false); }
+            finally { await drawingCommitGate.WaitAsync(CancellationToken.None).ConfigureAwait(false); }
         }
     }
 
-    private async Task<(byte[]? LocalEdit, bool Conflict, bool WroteCache)> ApplyDownloadedDrawingAsync(
-        string relative, byte[] content, CloudSyncEntry remote, CloudSyncEntry? previous,
-        string? localHashBeforeDownload, bool confirmedUpload, CancellationToken token)
+    private sealed record DownloadWork(KeyValuePair<string, CloudItem> Entry, Task<byte[]>? Download, bool WasBackground);
+
+    private async IAsyncEnumerable<DownloadWork> DownloadAheadAsync(Dictionary<string, CloudItem> remote, CloudSyncOptions options,
+        Func<string, CloudItem, bool> shouldDownload, Func<string, CloudDownloadSlots.Priority> priority, IProgress<CloudSyncProgress>? progress,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken token)
     {
-        if (localWriteGate is not null) await localWriteGate.WaitAsync(token).ConfigureAwait(false);
+        using var downloads = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var byFolder = remote.Keys.GroupBy(Parent, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => new Queue<string>(group), StringComparer.OrdinalIgnoreCase);
+        using var cursor = remote.Keys.OrderBy(path => Parent(path).Length != 0).GetEnumerator();
+        HashSet<string> dispatched = new(StringComparer.OrdinalIgnoreCase);
+        List<DownloadWork> pending = [];
+        try
+        {
+            while (true)
+            {
+                Task priorityChange = Volatile.Read(ref drawingPriorityChanged).Task;
+                string? requested = options.RequestedDrawing?.Invoke();
+                if (requested is not null) Stage(requested, background: false);
+                if (options.PreferredFolder?.Invoke() is { } folder && byFolder.TryGetValue(folder, out var visible))
+                    while (pending.Count < CloudDownloadSlots.MaximumConcurrentDownloads && visible.TryDequeue(out string? path))
+                        Stage(path, background: false);
+                if (options.RecentDrawings?.Invoke() is { } recents)
+                    foreach (string path in recents)
+                    {
+                        if (pending.Count == CloudDownloadSlots.MaximumConcurrentDownloads) break;
+                        Stage(path, background: false);
+                    }
+                int stagedBackground = pending.Count(work => work.WasBackground);
+                while (pending.Count < CloudDownloadSlots.MaximumConcurrentDownloads && stagedBackground < 2 && cursor.MoveNext())
+                {
+                    if (Stage(cursor.Current, background: true)) stagedBackground++;
+                }
+                if (pending.Count == 0) break;
+                var ready = pending.FirstOrDefault(work => work.Download is null || work.Download.IsCompleted);
+                if (ready is null)
+                {
+                    var completed = await Task.WhenAny(pending.Select(work => (Task)work.Download!).Append(priorityChange))
+                        .WaitAsync(token).ConfigureAwait(false);
+                    if (completed == priorityChange) continue;
+                    ready = pending.First(work => work.Download == completed);
+                }
+                // Keep the yielded task in the cleanup set until the consumer finishes applying it.
+                yield return ready;
+                pending.Remove(ready);
+            }
+        }
+        finally
+        {
+            await downloads.CancelAsync().ConfigureAwait(false);
+            try { await Task.WhenAll(pending.Select(work => work.Download).OfType<Task<byte[]>>()).ConfigureAwait(false); }
+            catch (Exception) { /* The consumer reports its own failure. Discard other staged transfers. */ }
+        }
+
+        bool Stage(string path, bool background)
+        {
+            if (pending.Count == CloudDownloadSlots.MaximumConcurrentDownloads ||
+                !remote.TryGetValue(path, out var item) || !dispatched.Add(path)) return false;
+            KeyValuePair<string, CloudItem> entry = new(path, item);
+            pending.Add(new(entry, shouldDownload(path, item) ? DownloadAsync(entry) : null, background));
+            return true;
+        }
+
+        async Task<byte[]> DownloadAsync(KeyValuePair<string, CloudItem> entry)
+        {
+            progress?.Report(new(CloudSyncPhase.Downloading, entry.Key));
+            return await transfers.DownloadAsync(provider, entry.Value, () => priority(entry.Key), downloads.Token).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<(byte[]? LocalEdit, bool Conflict, bool WroteCache, bool Deferred)> ApplyDownloadedDrawingAsync(
+        string relative, byte[] content, CloudSyncEntry remote, CloudSyncEntry? previous,
+        string? localHashBeforeDownload, bool confirmedUpload, CancellationToken token, Func<bool>? editorOwnsReplacement = null,
+        Func<Task<bool>>? prepareReplacement = null)
+    {
+        if (localWriteGate is not null)
+        {
+            if (prepareReplacement is null) await localWriteGate.WaitAsync(token).ConfigureAwait(false);
+            else if (!localWriteGate.Wait(0, token)) return (null, false, false, true);
+        }
         try
         {
             // Re-read under the write gate to include edits made during the download.
             string path = LocalPath(relative);
             var current = await ReadCachedDrawingAsync(path, token).ConfigureAwait(false);
             string? currentHash = current?.Version.ToLowerInvariant();
-            if (currentHash == remote.LocalHash) return (null, false, false);
+            if (currentHash == remote.LocalHash) return (null, false, false, false);
             if (current is not null)
             {
                 // Renaming a remote drawing can change its revision without changing its bytes.
                 if (confirmedUpload || previous is not null && remote.Remote.Id == previous.Remote.Id && remote.LocalHash == previous.LocalHash)
-                    return (current.Content, false, false);
+                    return (current.Content, false, false, false);
                 if (previous is null || localHashBeforeDownload != previous.LocalHash || currentHash != localHashBeforeDownload)
                 {
                     await RecordConflictAsync(relative, current.Content, content, token).ConfigureAwait(false);
-                    return (null, true, false);
+                    return (null, true, false, false);
                 }
+                if (editorOwnsReplacement?.Invoke() == true) return (null, false, false, true);
             }
 
-            await writer.WriteAsync(path, content, token).ConfigureAwait(false);
-            return (null, false, true);
+            if (prepareReplacement is not null && !await prepareReplacement().ConfigureAwait(false))
+                return (null, false, false, true);
+            if (editorOwnsReplacement?.Invoke() == true) return (null, false, false, true);
+
+            if (writer is AtomicFileDocumentStore)
+            {
+                try
+                {
+                    if (current is null) await AtomicFileDocumentStore.CreateNewAsync(path, content, token).ConfigureAwait(false);
+                    else await AtomicFileDocumentStore.ReplaceExistingAsync(path, content, current.Version, token).ConfigureAwait(false);
+                }
+                catch (IOException error) when (error is DocumentFileConflictException or FileNotFoundException or DirectoryNotFoundException ||
+                    current is null && (File.Exists(path) || Directory.Exists(path)))
+                { return (null, false, false, true); }
+            }
+            else await writer.WriteAsync(path, content, token).ConfigureAwait(false);
+            return (null, false, true, false);
         }
         finally { localWriteGate?.Release(); }
     }

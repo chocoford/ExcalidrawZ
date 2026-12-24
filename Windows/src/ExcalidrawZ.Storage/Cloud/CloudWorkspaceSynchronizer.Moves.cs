@@ -29,6 +29,11 @@ public sealed partial class CloudWorkspaceSynchronizer
         // that may in turn need that gate.
         if (!await gate.WaitAsync(0, token).ConfigureAwait(false))
             throw new IOException("Wait for the current cloud sync to finish, then try again.");
+        if (!drawingCommitGate.Wait(0))
+        {
+            gate.Release();
+            throw new IOException("Wait for the current cloud sync to finish, then try again.");
+        }
         try
         {
             if (File.Exists(CacheMoveJournal)) throw new IOException("Wait for the pending cloud relocation to finish first.");
@@ -61,7 +66,7 @@ public sealed partial class CloudWorkspaceSynchronizer
                 System.Diagnostics.Debug.WriteLine(error.Message);
             }
         }
-        finally { gate.Release(); }
+        finally { drawingCommitGate.Release(); gate.Release(); }
     }
 
     private string CacheRelativePath(string path, bool isFolder)
@@ -128,12 +133,14 @@ public sealed partial class CloudWorkspaceSynchronizer
                 if (move.IsFolder && folders.TryGetValue(move.Source, out string? originalFolderId))
                 {
                     progress?.Report(new(CloudSyncPhase.Processing, move.Destination));
+                    InvalidateRemoteIndex();
                     var folder = await RenameRemoteFolderAsync(move, originalFolderId, folders, token).ConfigureAwait(false);
                     RelocateCacheIndex(move, state, folders, originalFolderId, folder.Id);
                 }
                 else if (!move.IsFolder && state.TryGetValue(move.Source, out var previous))
                 {
                     progress?.Report(new(CloudSyncPhase.Processing, move.Destination));
+                    InvalidateRemoteIndex();
                     var item = await MoveRemoteDrawingAsync(move, previous, folders, token).ConfigureAwait(false);
                     state.Remove(move.Source);
                     // Remember the acknowledged move before making another request. A

@@ -31,6 +31,69 @@
   let isInsertingContent = false;
   let mathRuntimePromise;
   const snapshotRequests = new Map();
+  const drawingPointers = new Set();
+  let cloudRefreshPauseId = null;
+  const sceneChangingCommands = new Set([
+    "canvas.insertContent", "canvas.performCommand", "canvas.performKeyboardAction", "canvas.setPreferences", "canvas.applyOperations",
+  ]);
+  for (const eventName of ["pointerdown", "click", "keydown", "paste", "drop", "beforeinput"]) {
+    window.addEventListener(eventName, event => {
+      if (!cloudRefreshPauseId) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
+  }
+  let lastPointerEnd = -Infinity;
+  let lastDrawingEdit = -Infinity;
+  let composingDrawingText = null;
+  let watchedDrawingApi;
+  let stopWatchingDrawing;
+  if (!isScreenAnnotation) {
+    const isDrawingText = event => event.target instanceof Element && event.target.matches?.("textarea.excalidraw-wysiwyg");
+    const endPointer = event => {
+      if (drawingPointers.delete(event.pointerId)) lastPointerEnd = performance.now();
+    };
+    const endComposition = () => {
+      if (composingDrawingText) lastDrawingEdit = performance.now();
+      composingDrawingText = null;
+    };
+    const clearInput = () => {
+      if (drawingPointers.size) lastPointerEnd = performance.now();
+      drawingPointers.clear();
+      endComposition();
+    };
+    window.addEventListener("pointerdown", event => {
+      if (event.button === 0 && event.target instanceof Element && event.target.matches?.("canvas.excalidraw__canvas.interactive"))
+        drawingPointers.add(event.pointerId);
+    }, true);
+    window.addEventListener("pointerup", endPointer, true);
+    window.addEventListener("pointercancel", endPointer, true);
+    window.addEventListener("lostpointercapture", endPointer, true);
+    for (const eventName of ["beforeinput", "input"])
+      window.addEventListener(eventName, event => { if (isDrawingText(event)) lastDrawingEdit = performance.now(); }, true);
+    window.addEventListener("compositionstart", event => { if (isDrawingText(event)) composingDrawingText = event.target; }, true);
+    for (const eventName of ["compositionend", "focusout"])
+      window.addEventListener(eventName, event => { if (event.target === composingDrawingText) endComposition(); }, true);
+    window.addEventListener("blur", clearInput);
+    globalThis.document?.addEventListener?.("visibilitychange", () => { if (document.hidden) clearInput(); });
+  }
+  const watchAutosaveScene = helper => {
+    const api = helper?._api;
+    if (isScreenAnnotation || api === watchedDrawingApi) return;
+    stopWatchingDrawing?.();
+    watchedDrawingApi = api;
+    stopWatchingDrawing = api?._excalidrawZ?.onSceneUpdate?.(() => {
+      if (hasDocument && !isApplyingDocument) lastDrawingEdit = performance.now();
+    });
+  };
+  const isAutosaveInputBusy = helper => {
+    watchAutosaveScene(helper);
+    const now = performance.now();
+    const api = helper._api;
+    return drawingPointers.size > 0 || now - lastPointerEnd < 300 ||
+      composingDrawingText?.isConnected === true || now - lastDrawingEdit < 1000 ||
+      (api && !api.isDestroyed && api.getAppState?.()?.cursorButton === "down");
+  };
   const snapshotContextChanged = "The requested snapshot does not match the loaded document.";
   const ensureSnapshotContext = fileId => {
     if (isApplyingDocument || !hasDocument || fileId !== loadedFileId) throw new Error(snapshotContextChanged);
@@ -282,6 +345,7 @@
     }
 
     if (message.event === "onload") {
+      watchAutosaveScene(window.excalidrawZHelper);
       coreReady = true;
       post("canvas.ready", {
         runtime: "ExcalidrawZ-core",
@@ -389,6 +453,7 @@
         case "currentFileSaveStreamFailed":
           post("document.snapshotStreamFailed", {
             streamId,
+            code: data?.code,
             message: data?.message ?? data?.error ?? "Snapshot stream failed.",
           });
           snapshotRequests.delete(streamId);
@@ -799,7 +864,20 @@
     }
 
     try {
+      if (cloudRefreshPauseId && sceneChangingCommands.has(message.event))
+        throw new Error("The canvas is applying a cloud update.");
       switch (message.event) {
+        case "document.pauseForCloudRefresh": {
+          const { fileId, pauseId } = message.payload;
+          const paused = !cloudRefreshPauseId && typeof pauseId === "string" && !!pauseId &&
+            hasDocument && !isApplyingDocument && !isInsertingContent && fileId === loadedFileId && !isAutosaveInputBusy(helper);
+          if (paused) cloudRefreshPauseId = pauseId;
+          post("document.cloudRefreshPaused", { paused }, message.messageId);
+          break;
+        }
+        case "document.resumeAfterCloudRefresh":
+          if (cloudRefreshPauseId === message.payload.pauseId) cloudRefreshPauseId = null;
+          break;
         case "canvas.readNativeDrop": {
           const { id, offset, length } = message.payload;
           const drop = nativeDrop;
@@ -1337,14 +1415,20 @@
         }
 
         case "document.requestSnapshot": {
-          const { fileId, streamId, chunkSize, includeFiles } = message.payload;
+          const { fileId, streamId, chunkSize, includeFiles, deferWhileDrawing } = message.payload;
           ensureSnapshotContext(fileId);
+          const shouldDefer = () => {
+            if (!deferWhileDrawing || !isAutosaveInputBusy(helper)) return false;
+            post("document.snapshotStreamFailed", { streamId, code: "autosaveDeferred" });
+            return true;
+          };
+          if (shouldDefer()) break;
 
           if (typeof helper.requestCurrentFileSaveStream === "function") {
             const request = { fileId };
             snapshotRequests.set(streamId, request);
             try {
-              const acknowledgement = await helper.requestCurrentFileSaveStream({ streamId, chunkSize, includeFiles });
+              const acknowledgement = await helper.requestCurrentFileSaveStream({ streamId, chunkSize, includeFiles, deferWhileDrawing });
               // A completed or cancelled stream has already notified native.
               if (snapshotRequests.get(streamId) !== request) break;
               ensureSnapshotContext(fileId);
@@ -1357,6 +1441,7 @@
             snapshotRequests.delete(streamId);
           }
 
+          if (shouldDefer()) break;
           const snapshot = await helper.getCurrentFileSnapshot();
           ensureSnapshotContext(fileId);
           const document = {

@@ -127,6 +127,12 @@ public sealed partial class MainWindow
         fileHomeDraggedDocuments = selected.Contains(document)
             ? ViewModel.GroupDocuments.Where(selected.Contains).ToArray()
             : [document];
+        if (fileHomeDraggedDocuments.Any(item => item.IsCloudPlaceholder))
+        {
+            fileHomeDraggedDocuments = null;
+            args.Cancel = true;
+            return;
+        }
         args.AllowedOperations = DataPackageOperation.Move;
         args.Data.SetData(FileHomeDrawingDragFormat, FileHomeDrawingDragFormat);
     }

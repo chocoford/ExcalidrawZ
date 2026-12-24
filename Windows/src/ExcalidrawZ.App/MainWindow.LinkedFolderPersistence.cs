@@ -40,7 +40,7 @@ public sealed partial class MainWindow
             {
                 if (knownFiles.Add(file.Path))
                     ViewModel.RecentDocuments.Add(SidebarDocumentItem.FromPath(file.Path,
-                        GetDocumentDisplayLocation(file.Path), file.ModifiedAt));
+                        GetDocumentDisplayLocation(file.Path), file.ModifiedAt, isCloudPlaceholder: file.IsCloudPlaceholder));
             }
         }
         RefreshLinkedFolderNavigationItems();

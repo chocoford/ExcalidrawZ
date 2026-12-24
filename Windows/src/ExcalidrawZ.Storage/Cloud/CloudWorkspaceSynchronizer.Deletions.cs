@@ -12,6 +12,11 @@ public sealed partial class CloudWorkspaceSynchronizer
         string relative = CacheRelativePath(path, isFolder: false);
         if (!await gate.WaitAsync(0, token).ConfigureAwait(false))
             throw new IOException("Wait for the current cloud sync to finish, then try again.");
+        if (!drawingCommitGate.Wait(0))
+        {
+            gate.Release();
+            throw new IOException("Wait for the current cloud sync to finish, then try again.");
+        }
         try
         {
             if (!File.Exists(LocalPath(relative))) throw new FileNotFoundException("The drawing no longer exists.");
@@ -38,7 +43,7 @@ public sealed partial class CloudWorkspaceSynchronizer
                 throw;
             }
         }
-        finally { gate.Release(); }
+        finally { drawingCommitGate.Release(); gate.Release(); }
     }
 
     private async Task<Dictionary<string, PendingDeletion>> ReadDeletionsAsync(CancellationToken token)
