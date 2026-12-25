@@ -392,7 +392,10 @@ Windows release launcher. Enter the version, for example `1.0.1`. The launcher
 uses tag `v1.0.1`, displays the most recently generated GitHub output for that
 version under `Windows/.build/releases`, and displays the fixed
 `WebPage/public` directory. The script downloads and verifies every package's
-size and SHA-256 before writing the indexes under `public/downloads/windows`.
+size and SHA-256 and checks that the stable installers are downloadable before
+writing the indexes under `public/downloads/windows`. The website build uses
+those stable indexes to redirect `/downloads/windows/x64` and
+`/downloads/windows/arm64` to the current GitHub installers.
 It commits only those indexes in the local `WebPage` repository. Push the
 website's `main` branch to start the configured deployment.
 If an asset is replaced under the same tag and filename, the live index still

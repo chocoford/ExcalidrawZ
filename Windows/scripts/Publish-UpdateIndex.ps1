@@ -81,6 +81,12 @@ try {
         $full = @($feed.Assets | Where-Object Type -eq 'Full')
         if ($full.Count -ne 1) { throw "$($index.Name) must contain one full package." }
 
+        if ($channel -in 'win-x64', 'win-arm64') {
+            $installer = "ExcalidrawZ-$channel-Setup.exe"
+            Write-Host "Verifying GitHub download: $installer"
+            Invoke-WebRequest -Uri "$downloadBase/$installer" -Method Head -TimeoutSec 30 | Out-Null
+        }
+
         foreach ($asset in $feed.Assets) {
             $name = [string]$asset.FileName
             $expected = "ExcalidrawZ-$($asset.Version)-$channel-$($asset.Type.ToString().ToLowerInvariant()).nupkg"
