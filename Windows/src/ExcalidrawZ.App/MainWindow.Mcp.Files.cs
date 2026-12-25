@@ -8,7 +8,7 @@ public sealed partial class MainWindow
 {
     private string ResolveMcpFileId(string id)
     {
-        if (Guid.TryParse(id, out Guid key) && libraryCatalog.IsInitialized &&
+        if (ShowsMyFiles && Guid.TryParse(id, out Guid key) && libraryCatalog.IsInitialized &&
             libraryCatalog.Find(key) is { Kind: LibraryItemKind.File, State: LibraryItemState.Active } item)
             return ContainedStoragePath.Resolve(libraryRootPath, Path.GetRelativePath(libraryRootPath, item.Path));
         throw new ArgumentException("Choose an active drawing from list_files.");
@@ -16,7 +16,7 @@ public sealed partial class MainWindow
 
     private string ResolveMcpGroup(string id)
     {
-        if (Guid.TryParse(id, out Guid key) && libraryCatalog.IsInitialized &&
+        if (ShowsMyFiles && Guid.TryParse(id, out Guid key) && libraryCatalog.IsInitialized &&
             libraryCatalog.Find(key) is { Kind: LibraryItemKind.Group, State: LibraryItemState.Active, Role: not "root" } item)
             return ContainedStoragePath.Resolve(libraryRootPath, Path.GetRelativePath(libraryRootPath, item.Path));
         throw new ArgumentException("Choose a group from list_groups.");
@@ -79,6 +79,7 @@ public sealed partial class MainWindow
 
     private JsonObject ListMcpGroups()
     {
+        if (!ShowsMyFiles) return new() { ["groups"] = new JsonArray(), ["returned"] = 0 };
         if (!libraryCatalog.IsInitialized) throw new InvalidOperationException("My Files is unavailable.");
         var items = libraryCatalog.AllItems();
         var childCounts = items.ToLookup(item => item.ParentId);
@@ -95,6 +96,7 @@ public sealed partial class MainWindow
 
     private async Task<JsonObject> ListMcpFilesAsync(JsonObject args, CancellationToken token)
     {
+        if (!ShowsMyFiles) return new() { ["files"] = new JsonArray(), ["returned"] = 0 };
         if (!libraryCatalog.IsInitialized) throw new InvalidOperationException("My Files is unavailable.");
         bool includeTrash = args["include_trashed"]?.GetValue<bool>() ?? false;
         int limit = Math.Clamp(args["limit"]?.GetValue<int>() ?? 100, 1, 200);

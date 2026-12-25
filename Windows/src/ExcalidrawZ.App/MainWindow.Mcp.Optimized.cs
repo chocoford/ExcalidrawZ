@@ -161,14 +161,8 @@ public sealed partial class MainWindow
 
     private async Task<JsonObject> ApplyMcpViewAsync(string path, string context, string input, string? updateId, CancellationToken token)
     {
-        JsonObject files = [];
-        var (elements, camera) = await McpViewInput.ResolveAsync(input, async (id, cancellation) =>
-        {
-            var checkpoint = await ReadMcpCheckpointAsync(path, id, cancellation);
-            if (checkpoint?["files"] is JsonObject resources)
-                foreach (var (fileId, resource) in resources) files[fileId] = resource?.DeepClone();
-            return checkpoint?["elements"]?.AsArray();
-        }, token);
+        var (elements, camera, files) = await McpViewInput.ResolveAsync(input,
+            async (id, cancellation) => await ReadMcpCheckpointAsync(path, id, cancellation), token, includeCheckpointFiles: true);
         var referencedFiles = elements.Select(element => element?["fileId"]?.GetValue<string>()).OfType<string>().ToHashSet(StringComparer.Ordinal);
         foreach (string fileId in files.Select(item => item.Key).Where(key => !referencedFiles.Contains(key)).ToArray()) files.Remove(fileId);
         return await ApplyAiOperationsAsync(path, context,
@@ -181,6 +175,7 @@ public sealed partial class MainWindow
 
     private async Task<JsonObject> CreateMcpDrawingAsync(JsonObject args, bool local, CancellationToken token)
     {
+        if (!local && !ShowsMyFiles) throw new InvalidOperationException(AppText.Get("myFilesHiddenError"));
         string? id = args[local ? "local_folder_id" : "group_id"]?.GetValue<string>();
         string target = local ? ResolveMcpLocalFolder(id ?? throw new ArgumentException("Missing local_folder_id."))
             : id is null ? defaultGroupPath : ResolveMcpGroup(id);

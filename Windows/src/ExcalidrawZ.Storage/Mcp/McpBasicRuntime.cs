@@ -115,13 +115,9 @@ public sealed class McpBasicRuntime(string directory, IAtomicDocumentStore write
                 JsonObject? camera;
                 try
                 {
-                    (resolved, camera) = await McpViewInput.ResolveAsync(input, async (id, cancellation) =>
-                    {
-                        JsonNode? stored = await ReadCheckpointAsync(id, cancellation).ConfigureAwait(false);
-                        return stored is JsonArray array ? array : stored?["elements"]?.AsArray();
-                    }, token).ConfigureAwait(false);
+                    (resolved, camera, _) = await McpViewInput.ResolveAsync(input, ReadCheckpointAsync, token).ConfigureAwait(false);
                 }
-                catch (FileNotFoundException exception) { return Text(exception.Message, true); }
+                catch (Exception exception) when (exception is FileNotFoundException or ArgumentException) { return Text(exception.Message, true); }
                 McpPublishedDiagram published = await publish(resolved, camera, token).ConfigureAwait(false);
                 await writer.WriteAsync(CheckpointPath(published.CheckpointId), Encoding.UTF8.GetBytes(published.Scene.ToJsonString()), token).ConfigureAwait(false);
                 JsonObject result = Text($"Diagram displayed. Checkpoint id: \"{published.CheckpointId}\". Use restoreCheckpoint with this id before adding or deleting elements.");

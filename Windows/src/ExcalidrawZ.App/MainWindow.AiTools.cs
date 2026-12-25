@@ -29,7 +29,7 @@ public sealed partial class MainWindow
             : Path.GetFullPath(path);
 
     private bool IsAutomationFileAllowed(string path) =>
-        !preferencesService.Preferences.AutomationExcludedDrawings.Contains(AutomationDrawingKey(path));
+        IsDrawingVisible(path) && !preferencesService.Preferences.AutomationExcludedDrawings.Contains(AutomationDrawingKey(path));
 
     private void TransferAutomationFileAccess(string previousKey, string destination)
     {
@@ -152,7 +152,13 @@ public sealed partial class MainWindow
             if (!files) throw new UnauthorizedAccessException(AppText.Get("EnableFileAccessFirst_a239ed4"));
             JsonArray entries = [];
             IEnumerable<string> linkedRoots = linkedFolderNavigationItems.Values.Select(item => item.DataContext).OfType<SidebarLinkedFolderItem>().Select(folder => folder.Path).Distinct(StringComparer.OrdinalIgnoreCase);
-            IEnumerable<string> roots = name == "list_groups" ? [libraryRootPath] : name == "list_all_files" ? linkedRoots.Prepend(libraryRootPath) : linkedRoots;
+            IEnumerable<string> roots = name switch
+            {
+                "list_groups" when ShowsMyFiles => [libraryRootPath],
+                "list_groups" => [],
+                "list_all_files" when ShowsMyFiles => linkedRoots.Prepend(libraryRootPath),
+                _ => linkedRoots,
+            };
             if (arguments["folder_id"]?.GetValue<string>() is { } folderId)
             {
                 string folder = aiFileIds.GetValueOrDefault(folderId) ?? throw new ArgumentException("Unknown folder identifier.");
@@ -397,32 +403,7 @@ public sealed partial class MainWindow
                     ? currentDocumentDiskVersion ?? throw new IOException(AppText.Get("TheCurrentDrawingHasNo_69d2e60"))
                     : confirmedVersion;
                 CheckTarget();
-                FileHistoryRestorer restorer = new(fileHistoryStore, documentStore);
-                try { await restorer.RestoreAsync(path, restored, expectedVersion, active ? ReloadAsync : null, token); }
-                catch (FileHistoryRestoreException exception)
-                {
-                    if (!isDisposed && active && IsActive())
-                    {
-                        if (!exception.OriginalRestored)
-                        {
-                            ResetCurrentDocumentState();
-                            ShowPage(MainPage.FileHome);
-                        }
-                        else
-                        {
-                            ResetFileHistorySession();
-                            RefreshCanvasDrawingSettingsFromDocument();
-                            RefreshDocumentAfterSave(path);
-                        }
-                    }
-                    throw;
-                }
-                if (active)
-                {
-                    ResetFileHistorySession();
-                    RefreshCanvasDrawingSettingsFromDocument();
-                }
-                RefreshDocumentAfterSave(path);
+                await ApplyFileCheckpointAsync(path, restored, expectedVersion, active ? activeCanvasSession : null, token);
 
                 try
                 {
@@ -441,14 +422,5 @@ public sealed partial class MainWindow
             finally { documentSaveGate.Release(); }
         }
         finally { documentTransitionGate.Release(); }
-
-        async Task ReloadAsync(ExcalidrawDocument document, string version)
-        {
-            if (!IsActive()) return;
-            await LoadDocumentIntoCanvasAsync(path, document);
-            if (!IsActive()) return;
-            activeCanvasSession.SetDocumentBaseline(document, version);
-            ViewModel.IsDirty = false;
-        }
     }
 }

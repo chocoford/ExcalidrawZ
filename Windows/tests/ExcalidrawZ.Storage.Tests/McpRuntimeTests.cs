@@ -38,6 +38,19 @@ public sealed class McpRuntimeTests
     }
 
     [TestMethod]
+    public async Task ResolvedViewHasAnAggregateCheckpointBudget()
+    {
+        JsonArray checkpoint = new(new JsonObject { ["type"] = "text", ["text"] = new string('a', 2_000_000) });
+        const string restore = "{\"type\":\"restoreCheckpoint\",\"id\":\"drawing\"}";
+        Task<JsonNode?> Read(string _, CancellationToken __) => Task.FromResult<JsonNode?>(checkpoint);
+
+        var (elements, _, _) = await McpViewInput.ResolveAsync($"[{restore},{restore}]", Read, CancellationToken.None);
+        Assert.HasCount(2, elements);
+        await Assert.ThrowsExactlyAsync<ArgumentException>(
+            () => McpViewInput.ResolveAsync($"[{restore},{restore},{restore}]", Read, CancellationToken.None));
+    }
+
+    [TestMethod]
     public async Task CheckpointIdsAreOpaqueAndCannotEscapeTheirDirectory()
     {
         using TestDirectory directory = new();

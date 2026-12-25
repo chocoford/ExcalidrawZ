@@ -79,6 +79,7 @@ public sealed partial class MainWindow
         token.ThrowIfCancellationRequested();
         AuxiliaryCanvasWindow window = new(AppText.Get("McpDiagram"), async document =>
         {
+            if (!ShowsMyFiles) throw new InvalidOperationException(AppText.Get("myFilesHiddenError"));
             var created = await defaultLibraryDocuments.CreateFromDocumentAsync(document, defaultGroupPath);
             LoadDefaultLibraryDocuments(); ViewModel.StatusText = AppText.Format("McpSavedToMyFiles", created.DisplayName);
         });
