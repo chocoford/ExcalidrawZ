@@ -21,6 +21,8 @@ if ($ResultPath) {
     [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 }
 if (!$PSBoundParameters.ContainsKey('Version')) { $Version = & (Join-Path $PSScriptRoot 'Get-ReleaseVersion.ps1') }
+if (!$PSBoundParameters.ContainsKey('ReleaseConfig')) { $ReleaseConfig = Get-DefaultReleaseConfig }
+if (!$ReleaseConfig) { Write-Warning 'No release configuration was selected. OneDrive, Dropbox, and Google Drive will be unavailable in this build.' }
 $windowsRoot = Split-Path -Parent $PSScriptRoot
 $buildRoot = Join-Path $windowsRoot '.build'
 $github = $Target -in 'GitHub', 'Both'
@@ -144,6 +146,7 @@ function Copy-GitHubReleaseAssets {
     finally { $archive.Dispose() }
     $setupSources = 'GitHubSetup.cs', 'GitHubSetup.Installation.cs', 'GitHubSetup.Progress.cs', 'GitHubSetup.Msi.cs', 'GitHubSetup.Finish.cs', 'SetupFolderPicker.cs' |
         ForEach-Object { Join-Path $windowsRoot "packaging/$_" }
+    $setupSources += Join-Path $windowsRoot 'src/ExcalidrawZ.App/ShellPreview/PreviewProcessLifetime.cs'
     $setupReferences = 'WPF/WindowsBase.dll', 'WPF/PresentationCore.dll', 'WPF/PresentationFramework.dll', 'System.Xaml.dll', 'Microsoft.CSharp.dll' |
         ForEach-Object { "/reference:$(Join-Path $framework $_)" }
     $previousConsoleEncoding = [Console]::OutputEncoding

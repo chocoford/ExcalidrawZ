@@ -1,5 +1,12 @@
 $releaseVersionPattern = '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?\z'
 
+function Get-DefaultReleaseConfig {
+    param([switch]$IncludeMissing)
+
+    $config = Join-Path (Split-Path -Parent $PSScriptRoot) 'src/ExcalidrawZ.App/Config/Release.json'
+    if ($IncludeMissing -or (Test-Path -LiteralPath $config -PathType Leaf)) { return $config }
+}
+
 function Get-ReleaseDestination {
     param([string]$Root, [string]$Version, [ValidateRange(1, 65535)][int]$BuildNumber)
 

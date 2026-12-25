@@ -189,6 +189,7 @@ internal sealed class MachineDesktopUpdate(NamedPipeServerStream pipe, Process w
             applyRequested = true;
 
             await parent.WaitForExitAsync(token).WaitAsync(TimeSpan.FromSeconds(30), token).ConfigureAwait(false);
+            if (Environment.ProcessPath is { } executable) ShellPreview.PreviewProcessLifetime.Stop(executable);
             if (DesktopUpdateService.HasOtherRunningInstances())
                 throw new InvalidOperationException("Close the other ExcalidrawZ windows and try the update again.");
 

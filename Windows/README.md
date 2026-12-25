@@ -24,7 +24,9 @@ to generate GitHub installers or Microsoft Store packages.
 ## Debug in Visual Studio
 
 On Windows, install the .NET 10 SDK and the Visual Studio Windows application
-development workload. Prepare the shared canvas from the repository root:
+development workload. With a .NET 10 or later host, the solution can also use
+a compatible SDK installed in `Windows/.build/dotnet`. Prepare the shared
+canvas from the repository root:
 
 ```powershell
 .\Windows\scripts\Build-Canvas.ps1
@@ -291,6 +293,12 @@ unassigned extension gets the new document type. Packaged builds use manifest
 registration. Debug opens files passed from the IDE, the app, or the command line.
 Launching Release refreshes ExcalidrawZ associations left by older Debug builds.
 
+In File Explorer, enable the Preview pane with **Alt+P** and select an
+`.excalidraw` file. The preview fits the drawing to the pane and follows the
+canvas theme, then the app theme, then the Windows theme. Locked drawings show
+a lock without requesting credentials. The preview runs in a separate process
+and reads the stream supplied by Explorer.
+
 To register the standard Release build without opening a window, or verify the
 registration logic with a Debug build:
 
@@ -342,9 +350,15 @@ goes to `Windows/.build/releases/1.0.1.build-7` and gives the executable file ve
 files after packaging succeeds. Use `-OutputRoot`
 to choose a different parent and `-Architecture x64` or `-Architecture ARM64`
 for a single architecture.
-Pass `-ReleaseConfig` with the public deployment configuration to enable
-linked cloud drives and other hosted services. The build excludes the local
-development config and rejects development tokens.
+Open **配置云盘…** in the release window to view or edit OneDrive, Dropbox, and
+Google Drive. The home screen opens the default `src/ExcalidrawZ.App/Config/Release.json`.
+The button on a packaging screen opens the selected configuration and saves
+only its cloud fields. Google Drive's desktop client secret is masked by default.
+The release window fills in the default path automatically, and the command line
+loads the same file by default. Use the file picker or `-ReleaseConfig` to choose
+another configuration. Clearing the field builds without hosted service settings.
+Published settings come from the selected file. Development configuration stays
+separate, and the default release config is ignored by Git.
 
 ### GitHub Releases
 

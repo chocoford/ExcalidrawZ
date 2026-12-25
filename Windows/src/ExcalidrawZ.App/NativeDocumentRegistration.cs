@@ -13,6 +13,10 @@ internal static class NativeDocumentRegistration
     private static readonly string[] ImageExtensions = [".png", ".svg", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".ico", ".avif"];
     private const string Capabilities = @"Software\ExcalidrawZ\Capabilities";
     private const string Classes = @"Software\Classes\";
+    private const string PreviewSlot = @"\shellex\{8895B1C6-B41F-4C1C-A562-0D564250836F}";
+    private const string PreviewHandlers = @"Software\Microsoft\Windows\CurrentVersion\PreviewHandlers";
+    private const string SystemDrawingAssociation = @"SystemFileAssociations\.excalidraw";
+    private static string PreviewClassId => "{" + ShellPreview.ExplorerPreviewServer.ClassIdText + "}";
 
     internal static string? TryRegister()
     {
@@ -31,13 +35,16 @@ internal static class NativeDocumentRegistration
         bool unassigned = string.IsNullOrWhiteSpace(existing?.GetValue(null) as string) && choice is null;
         using RegistryKey? library = Registry.ClassesRoot.OpenSubKey(".excalidrawlib");
         using RegistryKey? libraryChoice = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.excalidrawlib\UserChoice");
+        using RegistryKey? existingPreview = Registry.ClassesRoot.OpenSubKey(SystemDrawingAssociation + PreviewSlot);
         bool changed = Register(Registry.CurrentUser, executable, unassigned,
-            string.IsNullOrWhiteSpace(library?.GetValue(null) as string) && libraryChoice is null);
+            string.IsNullOrWhiteSpace(library?.GetValue(null) as string) && libraryChoice is null,
+            registerPreviewFallback: string.IsNullOrWhiteSpace(existingPreview?.GetValue(null) as string));
         if (changed) NotifyShell();
         return changed;
     }
 
-    internal static bool Register(RegistryKey userRoot, string executablePath, bool registerUnassignedExtension, bool registerUnassignedLibrary = false)
+    internal static bool Register(RegistryKey userRoot, string executablePath, bool registerUnassignedExtension,
+        bool registerUnassignedLibrary = false, bool registerPreviewFallback = true)
     {
         string executable = Path.GetFullPath(executablePath);
         string icon = DocumentIcon(executable);
@@ -59,6 +66,19 @@ internal static class NativeDocumentRegistration
         Set(Classes + ProgId + @"\shell\open\command", "", command);
         Set(Classes + Extension + @"\OpenWithProgids", ProgId, "");
         if (registerUnassignedExtension) Set(Classes + Extension, "", ProgId);
+        string previewClass = Classes + @"CLSID\" + PreviewClassId;
+        Set(previewClass, "", ShellPreview.ExplorerPreviewServer.Name);
+        Set(previewClass + @"\LocalServer32", "", PreviewCommand(executable));
+        Set(previewClass + @"\LocalServer32", "ServerExecutable", executable);
+        Set(PreviewHandlers, PreviewClassId, ShellPreview.ExplorerPreviewServer.Name);
+        Set(Classes + ProgId + PreviewSlot, "", PreviewClassId);
+        // The extension fallback helps when the user chose another default app. Preserve any preview already registered there.
+        if (registerPreviewFallback)
+        {
+            using RegistryKey? preview = userRoot.OpenSubKey(Classes + SystemDrawingAssociation + PreviewSlot);
+            if (string.IsNullOrWhiteSpace(preview?.GetValue(null) as string))
+                Set(Classes + SystemDrawingAssociation + PreviewSlot, "", PreviewClassId);
+        }
         string application = Classes + @"Applications\" + Path.GetFileName(executable);
         Set(application, "FriendlyAppName", "ExcalidrawZ");
         // Explorer's manual "choose this .exe" flow can retain this alias as
@@ -105,6 +125,7 @@ internal static class NativeDocumentRegistration
         string command = OpenCommand(Path.GetFullPath(executablePath));
         using (RegistryKey? owner = userRoot.OpenSubKey(Classes + ProgId + @"\shell\open\command"))
             if (!string.Equals(owner?.GetValue(null) as string, command, StringComparison.OrdinalIgnoreCase)) return false;
+        UnregisterPreview(userRoot, Path.GetFullPath(executablePath));
         userRoot.DeleteSubKeyTree(Classes + ProgId, throwOnMissingSubKey: false);
         foreach (var (id, extensions) in new[] { (LibraryProgId, new[] { ".excalidrawlib" }), ("ExcalidrawZ.Image", ImageExtensions), ("excalidrawz", Array.Empty<string>()), ("excalidraw", Array.Empty<string>()) })
         {
@@ -129,6 +150,21 @@ internal static class NativeDocumentRegistration
         return true;
     }
 
+    private static void UnregisterPreview(RegistryKey userRoot, string executable)
+    {
+        string clsidPath = Classes + @"CLSID\" + PreviewClassId;
+        using (RegistryKey? server = userRoot.OpenSubKey(clsidPath + @"\LocalServer32"))
+            if (!string.Equals(server?.GetValue(null) as string, PreviewCommand(executable), StringComparison.OrdinalIgnoreCase)) return;
+        userRoot.DeleteSubKeyTree(clsidPath, throwOnMissingSubKey: false);
+        using (RegistryKey? handlers = userRoot.OpenSubKey(PreviewHandlers, writable: true))
+            handlers?.DeleteValue(PreviewClassId, throwOnMissingValue: false);
+        string keyPath = Classes + SystemDrawingAssociation + PreviewSlot;
+        using RegistryKey? preview = userRoot.OpenSubKey(keyPath, writable: true);
+        if (string.Equals(preview?.GetValue(null) as string, PreviewClassId, StringComparison.OrdinalIgnoreCase))
+            preview?.DeleteValue("", throwOnMissingValue: false);
+    }
+
+    private static string PreviewCommand(string executable) => $"\"{executable}\" {ShellPreview.ExplorerPreviewServer.Argument}";
     internal static string DocumentIcon(string executable) => Path.Combine(Path.GetDirectoryName(executable)!, "Assets", "FileTypes", "ExcalidrawDocument.ico");
     internal static string OpenCommand(string executable) => $"\"{executable}\" \"%1\"";
     internal static void NotifyShell() => SHChangeNotify(0x08000000, 0, 0, 0);

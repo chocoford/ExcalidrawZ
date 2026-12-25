@@ -137,6 +137,7 @@ namespace ExcalidrawZ.Packaging
         {
             string installedExe = Path.Combine(destination, "current", AppExecutable + ".exe");
             if (!File.Exists(installedExe)) return;
+            ExcalidrawZ.App.ShellPreview.PreviewProcessLifetime.Stop(installedExe);
 
             Process[] processes = Process.GetProcessesByName(AppExecutable);
             try

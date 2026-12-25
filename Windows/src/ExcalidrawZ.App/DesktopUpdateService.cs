@@ -204,6 +204,7 @@ internal sealed class DesktopUpdateService : IDisposable
             token.ThrowIfCancellationRequested();
             await closeAfterSaving(() =>
             {
+                if (Environment.ProcessPath is { } executable) ShellPreview.PreviewProcessLifetime.Stop(executable);
                 if (HasOtherRunningInstances(prepared?.WorkerId))
                     throw new InvalidOperationException(AppText.Get("DesktopUpdateCloseOtherWindows"));
                 if (prepared is not null) prepared.ApplyAfterExit();

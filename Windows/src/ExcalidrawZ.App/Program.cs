@@ -8,6 +8,16 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        if (Array.Exists(args, argument => argument.Equals(ShellPreview.ExplorerPreviewServer.Argument, StringComparison.OrdinalIgnoreCase)))
+        {
+            try { ShellPreview.ExplorerPreviewServer.Run(); }
+            catch (Exception error)
+            {
+                System.Diagnostics.Debug.WriteLine($"Explorer preview server: {error.Message}");
+                Environment.ExitCode = 1;
+            }
+            return;
+        }
         if (MachineDesktopUpdate.HandleStartup(args)) return;
 
         // Installer hooks must finish before any WinUI, storage or file activation work.
@@ -23,9 +33,12 @@ internal static class Program
     {
         try
         {
-            if (Environment.ProcessPath is { } executable &&
-                NativeDocumentRegistration.Unregister(Registry.CurrentUser, executable))
-                NativeDocumentRegistration.NotifyShell();
+            if (Environment.ProcessPath is { } executable)
+            {
+                ShellPreview.PreviewProcessLifetime.Stop(executable);
+                if (NativeDocumentRegistration.Unregister(Registry.CurrentUser, executable))
+                    NativeDocumentRegistration.NotifyShell();
+            }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {

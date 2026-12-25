@@ -10,6 +10,7 @@ $releaseScript = Join-Path $PSScriptRoot 'Release.ps1'
 $indexScript = Join-Path $PSScriptRoot 'Publish-UpdateIndex.ps1'
 $readVersion = Join-Path $PSScriptRoot 'Get-ReleaseVersion.ps1'
 . (Join-Path $PSScriptRoot 'Release-Output.ps1')
+. (Join-Path $PSScriptRoot 'Release-CloudConfigWindow.ps1')
 $buildNumberFile = Join-Path $buildRoot 'release-build-number.txt'
 $form = [Windows.Forms.Form]::new()
 $form.Text = 'ExcalidrawZ 发布'
@@ -61,7 +62,7 @@ $layout.Controls.Add($navigation, 0, $row)
 $layout.SetColumnSpan($navigation, 3)
 
 function Add-ReleaseField {
-    param([string]$Title, [string[]]$Choices, [string]$Picker)
+    param([string]$Title, [string[]]$Choices, [string]$Picker, [switch]$ConfigureCloud)
 
     $row = $layout.RowCount++
     [void]$layout.RowStyles.Add([Windows.Forms.RowStyle]::new('AutoSize'))
@@ -81,7 +82,7 @@ function Add-ReleaseField {
     $control.Anchor = 'Left,Right'
     $layout.Controls.Add($label, 0, $row)
     $layout.Controls.Add($control, 1, $row)
-    $button = $null
+    $actions = $null
     if ($Picker) {
         $button = [Windows.Forms.Button]::new()
         $button.Text = '浏览…'
@@ -104,10 +105,28 @@ function Add-ReleaseField {
             }
             finally { $dialog.Dispose() }
         })
-        $layout.Controls.Add($button, 2, $row)
+        $actions = $button
+        if ($ConfigureCloud) {
+            $edit = [Windows.Forms.Button]::new()
+            $edit.Text = '配置云盘…'
+            $edit.AutoSize = $true
+            $edit.Tag = $control
+            $edit.Add_Click({
+                param($sender, $eventArgs)
+                $saved = Show-ReleaseCloudConfiguration -Owner $form -Path $sender.Tag.Text.Trim()
+                if ($saved) { $sender.Tag.Text = $saved }
+            })
+            $actions = [Windows.Forms.FlowLayoutPanel]::new()
+            $actions.AutoSize = $true
+            $actions.AutoSizeMode = 'GrowAndShrink'
+            $actions.WrapContents = $false
+            $actions.Margin = [Windows.Forms.Padding]::new(0)
+            $actions.Controls.AddRange(@($edit, $button))
+        }
+        $layout.Controls.Add($actions, 2, $row)
     }
     else { $layout.SetColumnSpan($control, 2) }
-    return @{ Input = $control; Controls = @($label, $control) + @($button | Where-Object { $_ }) }
+    return @{ Input = $control; Controls = @($label, $control) + @($actions | Where-Object { $_ }) }
 }
 
 $version = Add-ReleaseField '本次版本'
@@ -121,7 +140,9 @@ if ((Test-Path -LiteralPath $buildNumberFile -PathType Leaf) -and
 }
 else { $buildNumber.Input.Text = '1' }
 $arch = Add-ReleaseField '架构' @('x64 和 ARM64', 'x64', 'ARM64')
-$config = Add-ReleaseField '发布配置（可选）' -Picker File
+$config = Add-ReleaseField '发布配置（可选）' -Picker File -ConfigureCloud
+$config.Input.Text = Get-DefaultReleaseConfig
+$config.Input.PlaceholderText = '未指定配置时，OAuth 云盘在此构建中不可用'
 $previous = Add-ReleaseField '上一版 GitHub 产物（可选）' -Picker Directory
 $identity = Add-ReleaseField 'Store 包标识'
 $publisher = Add-ReleaseField 'Store 发布者'
@@ -285,11 +306,20 @@ foreach ($task in $tasks.GetEnumerator()) {
     })
     $menu.Controls.Add($button)
 }
+$configureFromMenu = [Windows.Forms.Button]::new()
+$configureFromMenu.Text = '配置云盘…'
+$configureFromMenu.AutoSize = $true
+$configureFromMenu.MinimumSize = [Drawing.Size]::new(340, 42)
+$configureFromMenu.Margin = [Windows.Forms.Padding]::new(3, 12, 3, 3)
+$configureFromMenu.Add_Click({
+    $saved = Show-ReleaseCloudConfiguration -Owner $form
+    if ($saved) { $config.Input.Text = $saved }
+})
+$menu.Controls.Add($configureFromMenu)
 $openFromMenu = [Windows.Forms.Button]::new()
 $openFromMenu.Text = '浏览所有版本'
 $openFromMenu.AutoSize = $true
 $openFromMenu.MinimumSize = [Drawing.Size]::new(340, 42)
-$openFromMenu.Margin = [Windows.Forms.Padding]::new(3, 12, 3, 3)
 $openFromMenu.Add_Click({
     $null = New-Item -Path $releaseRoot -ItemType Directory -Force
     Open-ReleaseDirectory $releaseRoot
@@ -380,7 +410,7 @@ $build.Add_Click({
             $buildNumber.Input.Focus()
             return
         }
-        $options = @{ Version = $versionName; BuildNumber = [string]$number; Target = $state.Target; ReleaseConfig = $config.Input.Text }
+        $options = @{ Version = $versionName; BuildNumber = [string]$number; Target = $state.Target; ReleaseConfig = $config.Input.Text.Trim() }
         if ($arch.Input.SelectedIndex -ne 0) { $options.Architecture = $arch.Input.Text }
         if ($state.Target -ne 'Store') { $options.PreviousReleaseDirectory = $previous.Input.Text }
         if ($state.Target -ne 'GitHub') {
@@ -406,7 +436,7 @@ $build.Add_Click({
         $start.ArgumentList.Add($argument)
     }
     foreach ($option in $options.GetEnumerator()) {
-        if (!$option.Value) { continue }
+        if (!$option.Value -and $option.Key -ne 'ReleaseConfig') { continue }
         $start.ArgumentList.Add("-$($option.Key)")
         $start.ArgumentList.Add($option.Value)
     }

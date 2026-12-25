@@ -4,8 +4,10 @@
   xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
   xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
   xmlns:desktop7="http://schemas.microsoft.com/appx/manifest/desktop/windows10/7"
+  xmlns:desktop2="http://schemas.microsoft.com/appx/manifest/desktop/windows10/2"
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  IgnorableNamespaces="uap uap3 uap10 desktop7 rescap">
+  IgnorableNamespaces="uap uap3 uap10 desktop7 desktop2 com rescap">
   <Identity Name="ExcalidrawZ.Windows" Publisher="CN=ExcalidrawZ" Version="0.1.0.0" ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>ExcalidrawZ</DisplayName>
@@ -41,6 +43,13 @@
         BackgroundColor="transparent" Square150x150Logo="Assets\Package\Square150x150Logo.png"
         Square44x44Logo="Assets\Package\Square44x44Logo.png" />
       <Extensions>
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:ExeServer Executable="ExcalidrawZ.App.exe" Arguments="--explorer-preview" DisplayName="ExcalidrawZ Preview">
+              <com:Class Id="9a2d5b6e-164e-4310-a33c-8997028e8e57" DisplayName="ExcalidrawZ Preview" />
+            </com:ExeServer>
+          </com:ComServer>
+        </com:Extension>
         <uap:Extension Category="windows.fileTypeAssociation">
           <uap3:FileTypeAssociation Name="excalidraw" Parameters="&quot;%1&quot;" MultiSelectModel="Document">
             <uap:DisplayName>Excalidraw drawing</uap:DisplayName>
@@ -48,6 +57,7 @@
             <uap:SupportedFileTypes>
               <uap:FileType ContentType="application/vnd.excalidraw+json">.excalidraw</uap:FileType>
             </uap:SupportedFileTypes>
+            <desktop2:DesktopPreviewHandler Clsid="9a2d5b6e-164e-4310-a33c-8997028e8e57" EnableShareDenyNone="true" />
           </uap3:FileTypeAssociation>
         </uap:Extension>
         <uap:Extension Category="windows.fileTypeAssociation">
