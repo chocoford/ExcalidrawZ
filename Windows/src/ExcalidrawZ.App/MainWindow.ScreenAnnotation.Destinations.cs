@@ -16,6 +16,8 @@ public sealed partial class MainWindow
         options = options.Copy(); options.Normalize();
         options.ResolveManagedFiles(path => libraryCatalog.Find(path)?.Id,
             id => libraryCatalog.Find(id) is { State: LibraryItemState.Active } item ? item.Path : null);
+        if (!ShowsMyFiles && (options.Destination == "my-files" || options.FilePath is { } destination && !IsDrawingVisible(destination)))
+            options.Destination = "location";
         return options;
     }
 
@@ -23,7 +25,7 @@ public sealed partial class MainWindow
     {
         XamlRoot xamlRoot = window.AnnotationXamlRoot;
         CancellationToken token = window.AnnotationCancellation;
-        var entries = await DrawingFileBrowser.ReadFolderAsync(libraryRootPath, token);
+        var entries = ShowsMyFiles ? await DrawingFileBrowser.ReadFolderAsync(libraryRootPath, token) : [];
         var groups = entries.Where(entry => entry.IsDirectory)
             .OrderBy(entry => !string.Equals(entry.Path, defaultGroupPath, StringComparison.OrdinalIgnoreCase))
             .Select(entry => new DrawingBrowserLocation(GetGroupDisplayName(entry.Path), entry.Path)).ToArray();
@@ -53,6 +55,6 @@ public sealed partial class MainWindow
             selected = (await picker.PickSingleFileAsync())?.Path;
         }
         token.ThrowIfCancellationRequested();
-        return selected;
+        return selected is not null && IsDrawingVisible(selected) ? selected : null;
     }
 }

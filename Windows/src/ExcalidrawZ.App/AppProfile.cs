@@ -4,9 +4,11 @@ internal static class AppProfile
 {
 #if DEBUG
     internal const string Name = "ExcalidrawZ.Dev";
+    internal const string DisplayName = "ExcalidrawZ Debug";
     internal static bool IsDevelopment => true;
 #else
     internal const string Name = "ExcalidrawZ";
+    internal const string DisplayName = "ExcalidrawZ";
     internal static bool IsDevelopment => false;
 #endif
 

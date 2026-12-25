@@ -199,7 +199,7 @@ public sealed partial class MainWindow
     private static int PageDepth(MainPage page) => page switch
     {
         MainPage.Home or MainPage.Collaboration => 0,
-        MainPage.FileHome => 1,
+        MainPage.FileHome or MainPage.Trash => 1,
         MainPage.Canvas => 2,
         MainPage.Settings => 3,
         _ => 0,

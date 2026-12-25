@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 
 namespace ExcalidrawZ.App;
@@ -12,6 +13,7 @@ public sealed partial class MainWindow
         Grid header = new() { ColumnDefinitions = { new() { Width = new GridLength(1, GridUnitType.Star) }, new() { Width = GridLength.Auto } } };
         header.Children.Add(new TextBlock { Text = title, FontSize = 20, VerticalAlignment = VerticalAlignment.Center });
         Button close = new() { Content = new FontIcon { Glyph = "\uE711", FontSize = 12 }, Style = (Style)Application.Current.Resources["SubtleButtonStyle"] };
+        AutomationProperties.SetName(close, AppText.Get("Close"));
         close.Click += (_, _) => dialog.Hide(); Grid.SetColumn(close, 1); header.Children.Add(close); body.Children.Add(header); body.Children.Add(content);
         StackPanel footer = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8 };
         bool confirmed = false; Button cancel = new() { Content = AppText.Get("Cancel") }; cancel.Click += (_, _) => dialog.Hide();

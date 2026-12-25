@@ -12,6 +12,61 @@ namespace ExcalidrawZ.Storage.Tests;
 public sealed class LibraryCatalogTests
 {
     [TestMethod]
+    public async Task SeparateEditorsCanSaveMetadataForDifferentDrawings()
+    {
+        using TemporaryDirectory temp = new();
+        LibraryCatalog first = Create(temp.Path);
+        string firstPath = Drawing(Directory.CreateDirectory(Path.Combine(first.RootPath, "A")).FullName);
+        first.RegisterFile(firstPath);
+        LibraryCatalog second = new(first.RootPath, first.DatabasePath);
+        second.Initialize();
+        string secondPath = Drawing(Directory.CreateDirectory(Path.Combine(first.RootPath, "B")).FullName);
+        second.RegisterFile(secondPath);
+        const string firstFrame = "frame-a", secondFrame = "frame-b";
+        var drawing = ExcalidrawDocument.CreateEmpty();
+
+        string history = Path.Combine(temp.Path, "history");
+        PausedMetadataWriter historyWriter = new();
+        using FileHistoryStore firstHistory = new(history, historyWriter) { Catalog = first };
+        using FileHistoryStore secondHistory = new(history) { Catalog = second };
+        Task saveFirstHistory = firstHistory.RecordAsync(firstPath, drawing);
+        await historyWriter.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Task saveSecondHistory = secondHistory.RecordAsync(secondPath, drawing);
+        historyWriter.Resume.TrySetResult();
+        await Task.WhenAll(saveFirstHistory, saveSecondHistory);
+        Assert.HasCount(1, await firstHistory.LoadAsync(firstPath));
+        Assert.HasCount(1, await firstHistory.LoadAsync(secondPath));
+
+        string presentation = Path.Combine(temp.Path, "presentation.json");
+        PausedMetadataWriter presentationWriter = new();
+        using PresentationConfigurationStore firstPresentation = new(presentation, presentationWriter) { Catalog = first };
+        using PresentationConfigurationStore secondPresentation = new(presentation) { Catalog = second };
+        string firstKey = PresentationConfigurationStore.FileKey(firstPath);
+        string secondKey = PresentationConfigurationStore.FileKey(secondPath);
+        Task saveFirstPresentation = firstPresentation.SaveAsync(firstKey, new() { Pages = [new(firstFrame)] });
+        await presentationWriter.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Task saveSecondPresentation = secondPresentation.SaveAsync(secondKey, new() { Pages = [new(secondFrame)] });
+        presentationWriter.Resume.TrySetResult();
+        await Task.WhenAll(saveFirstPresentation, saveSecondPresentation);
+        Assert.AreEqual(firstFrame, (await firstPresentation.LoadAsync(firstKey)).Pages.Single().FrameId);
+        Assert.AreEqual(secondFrame, (await firstPresentation.LoadAsync(secondKey)).Pages.Single().FrameId);
+    }
+
+    private sealed class PausedMetadataWriter : IAtomicDocumentStore
+    {
+        private readonly AtomicFileDocumentStore writer = new();
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Resume { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task WriteAsync(string destinationPath, ReadOnlyMemory<byte> content, CancellationToken cancellationToken = default)
+        {
+            Started.TrySetResult();
+            await Resume.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
+            await writer.WriteAsync(destinationPath, content, cancellationToken);
+        }
+    }
+
+    [TestMethod]
     public void DeletedCardPreviewUsesRetainedBytesAndRejectsStaleOrUnknownEntries()
     {
         using TemporaryDirectory temp = new(); var catalog = Create(temp.Path);
@@ -149,6 +204,73 @@ public sealed class LibraryCatalogTests
         var removed = restarted.MoveToTrash(restored); restarted.DeleteFromTrash(removed.Id);
         Assert.HasCount(0, restarted.TrashItems()); Assert.HasCount(0, restarted.ReadMetadata("presentation"));
     }
+    [TestMethod]
+    public void DeletingGroupTrashesDrawingsIndividuallyAndRecoversToDefaultAfterRestart()
+    {
+        using TemporaryDirectory temp = new();
+        var catalog = Create(temp.Path);
+        string group = Directory.CreateDirectory(Path.Combine(catalog.RootPath, "Ideas")).FullName;
+        string nested = Directory.CreateDirectory(Path.Combine(group, "Nested")).FullName;
+        string topDrawing = Drawing(group);
+        string nestedDrawing = Drawing(nested);
+        Guid drawingId = catalog.RegisterFile(nestedDrawing).Id;
+        catalog.ReplaceMetadata("presentation", new Dictionary<string, byte[]> { [nestedDrawing] = "notes"u8.ToArray() });
+
+        catalog.DeleteGroupAndTrashDrawings(group);
+
+        Assert.IsFalse(Directory.Exists(group));
+        var restarted = new LibraryCatalog(catalog.RootPath, catalog.DatabasePath);
+        restarted.Initialize();
+        var entries = restarted.TrashItems();
+        Assert.HasCount(2, entries);
+        Assert.IsTrue(entries.All(entry => entry.Kind == LibraryItemKind.File));
+        string restored = restarted.RestoreFromTrash(entries.Single(entry => entry.OriginalPath == nestedDrawing).Id);
+        Assert.AreEqual(Path.Combine(catalog.RootPath, "default", Path.GetFileName(nestedDrawing)), restored);
+        Assert.AreEqual(drawingId, restarted.Find(restored)!.Id);
+        CollectionAssert.AreEqual("notes"u8.ToArray(), restarted.ReadMetadata("presentation").Single().Content);
+        Assert.AreEqual(topDrawing, restarted.TrashItems().Single().OriginalPath);
+        Assert.IsFalse(Directory.Exists(group));
+    }
+
+    [TestMethod]
+    public void RecoveringDrawingFollowsItsOriginalGroupAfterRename()
+    {
+        using TemporaryDirectory temp = new();
+        var catalog = Create(temp.Path);
+        string group = Directory.CreateDirectory(Path.Combine(catalog.RootPath, "Ideas")).FullName;
+        string drawing = Drawing(group);
+        Guid drawingId = catalog.RegisterFile(drawing).Id;
+        catalog.SetRanks(new Dictionary<string, long> { [drawing] = 5 });
+        var entry = catalog.MoveToTrash(drawing);
+        Assert.AreEqual(5L, catalog.TrashItems().Single().Rank);
+        string renamed = Path.Combine(catalog.RootPath, "Plans");
+        catalog.Move(group, renamed);
+
+        string restored = catalog.RestoreFromTrash(entry.Id);
+
+        Assert.AreEqual(Path.Combine(renamed, Path.GetFileName(drawing)), restored);
+        Assert.AreEqual(drawingId, catalog.Find(restored)!.Id);
+        Assert.IsFalse(Directory.Exists(group));
+    }
+
+    [TestMethod]
+    public void DeletingGroupPreservesUnrecognizedFilesAndLeavesDrawingsInPlace()
+    {
+        using TemporaryDirectory temp = new();
+        var catalog = Create(temp.Path);
+        string group = Directory.CreateDirectory(Path.Combine(catalog.RootPath, "Ideas")).FullName;
+        string drawing = Drawing(group);
+        catalog.RegisterFile(drawing);
+        string notes = Path.Combine(group, "notes.txt");
+        File.WriteAllText(notes, "keep");
+
+        Assert.ThrowsExactly<IOException>(() => catalog.DeleteGroupAndTrashDrawings(group));
+
+        Assert.IsTrue(File.Exists(drawing));
+        Assert.AreEqual("keep", File.ReadAllText(notes));
+        Assert.HasCount(0, catalog.TrashItems());
+    }
+
     [TestMethod]
     public void ImportKeepsBytesAndStableIdentitiesAcrossRestart()
     {

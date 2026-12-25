@@ -15,7 +15,7 @@ public sealed partial class MainWindow
 
     private async Task CreateFileFromClipboardAsync()
     {
-        if (isDisposed || isCreatingDocument) return;
+        if (isDisposed || isCreatingDocument || !CanCreateDrawingHere) return;
         isCreatingDocument = true;
         try
         {

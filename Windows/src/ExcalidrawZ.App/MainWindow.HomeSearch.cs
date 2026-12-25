@@ -36,18 +36,13 @@ public sealed partial class MainWindow
         }
         ViewModel.SearchDocuments(args.QueryText);
         SidebarDocumentItem? document = args.ChosenSuggestion as SidebarDocumentItem ?? ViewModel.HomeSearchResults.FirstOrDefault();
-        if (document is null || !ViewModel.RecentDocuments.Contains(document)) return;
+        if (document is null || !ViewModel.VisibleRecentDocuments.Contains(document)) return;
 
         isOpeningHomeSearchResult = true;
         sender.IsSuggestionListOpen = false;
         try
         {
-            await OpenDocumentAsync(document.Path);
-            sender.Text = string.Empty;
-        }
-        catch (Exception exception)
-        {
-            ViewModel.StatusText = AppText.Format("OpenFailed_e86bd5f", exception.Message);
+            if (await OpenDocumentFromItemAsync(document)) sender.Text = string.Empty;
         }
         finally
         {

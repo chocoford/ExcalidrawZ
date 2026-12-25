@@ -238,33 +238,7 @@ public sealed partial class MainWindow
                 if (isDisposed) throw new OperationCanceledException("The canvas is closed.");
                 transition = PrepareFileOpenTransition(target.Path, null, retainedPreview);
                 StartFileOpenTransition(transition);
-                try
-                {
-                    FileHistoryRestorer restorer = new(fileHistoryStore, documentStore);
-                    await restorer.RestoreAsync(target.Path, restored, expectedVersion, async (document, version) =>
-                    {
-                        await LoadDocumentIntoCanvasAsync(target.Path, document);
-                        activeCanvasSession.SetDocumentBaseline(document, version);
-                        ViewModel.IsDirty = false;
-                    });
-                }
-                catch (FileHistoryRestoreException exception)
-                {
-                    if (!exception.OriginalRestored)
-                    {
-                        ResetCurrentDocumentState();
-                        if (!isDisposed) ShowPage(MainPage.FileHome);
-                    }
-                    else
-                    {
-                        ResetFileHistorySession();
-                        if (!isDisposed) { RefreshCanvasDrawingSettingsFromDocument(); RefreshDocumentAfterSave(target.Path); }
-                    }
-                    throw;
-                }
-                ResetFileHistorySession();
-                RefreshCanvasDrawingSettingsFromDocument();
-                RefreshDocumentAfterSave(target.Path);
+                await ApplyFileCheckpointAsync(target.Path, restored, expectedVersion, activeCanvasSession);
                 await CompleteFileOpenTransitionAsync(transition);
                 string? checkpointError = null;
                 try { await fileHistoryStore.RecordAsync(target.Path, restored, FileCheckpointSource.RestorePost); }
@@ -292,6 +266,51 @@ public sealed partial class MainWindow
             UpdateWindowMenuState();
             documentTransitionGate.Release();
         }
+    }
+
+    // Callers own the document transition and save gates, along with their confirmation and history labels.
+    private async Task ApplyFileCheckpointAsync(string path, ExcalidrawDocument restored, string expectedVersion,
+        CanvasSession? session, CancellationToken token = default)
+    {
+        bool IsCurrentCanvas() => !isDisposed && session is not null && ReferenceEquals(activeCanvasSession, session) &&
+            string.Equals(path, session.DocumentPath, StringComparison.OrdinalIgnoreCase);
+
+        async Task ReloadCanvasAsync(ExcalidrawDocument document, string version)
+        {
+            if (!IsCurrentCanvas()) return;
+            await LoadDocumentIntoCanvasAsync(path, document);
+            if (!IsCurrentCanvas()) return;
+            session!.SetDocumentBaseline(document, version);
+            ViewModel.IsDirty = false;
+        }
+
+        void RefreshAfterRestore()
+        {
+            if (isDisposed) return;
+            if (IsCurrentCanvas())
+            {
+                ResetFileHistorySession();
+                RefreshCanvasDrawingSettingsFromDocument();
+            }
+            RefreshDocumentAfterSave(path);
+        }
+
+        FileHistoryRestorer restorer = new(fileHistoryStore, documentStore);
+        try { await restorer.RestoreAsync(path, restored, expectedVersion, session is null ? null : ReloadCanvasAsync, token); }
+        catch (FileHistoryRestoreException exception)
+        {
+            if (IsCurrentCanvas())
+            {
+                if (exception.OriginalRestored) RefreshAfterRestore();
+                else
+                {
+                    ResetCurrentDocumentState();
+                    ShowPage(MainPage.FileHome);
+                }
+            }
+            throw;
+        }
+        RefreshAfterRestore();
     }
 
     private async Task RelocateFileHistoryAsync(string oldPath, string newPath)

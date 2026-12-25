@@ -1,4 +1,5 @@
 using ExcalidrawZ.App.ViewModels;
+using ExcalidrawZ.App.Views;
 using ExcalidrawZ.Canvas.Bridge;
 using ExcalidrawZ.Canvas.Hosting;
 using ExcalidrawZ.Canvas.Synchronization;
@@ -20,6 +21,8 @@ public sealed partial class MainWindow
         public CollaborationRoomItem? Room { get; } = room;
         public DocumentSyncSession Sync { get; } = new();
         public string? DocumentPath { get; set; }
+        public LibraryTrashCard? DeletedDrawing { get; set; }
+        public string? PresentedPath => DeletedDrawing?.Document.Path ?? DocumentPath;
         public ExcalidrawDocument? DocumentBase { get; private set; }
         public string? DiskVersion { get; private set; }
         public string? DocumentProtectionId { get; set; }
@@ -85,6 +88,8 @@ public sealed partial class MainWindow
         {
             session.IsFaulted = true;
             session.IsReady = false;
+            if (!isDisposed && room is not null && IsRetainedRoomSession(session))
+                room.Status = CollaborationRoomStatus.Failed;
             session.PendingLoad?.Completion.TrySetException(new IOException(AppText.Get("TheCanvasProcessStopped_14fa010")));
             session.PendingSnapshot?.Completion.TrySetException(new IOException(AppText.Get("TheCanvasProcessStopped_14fa010")));
             if (!ReferenceEquals(activeCanvasSession, session)) return;
@@ -113,7 +118,7 @@ public sealed partial class MainWindow
             CancelScheduledAutosave();
             CancelScheduledAppStateAutosave();
             InvalidateCurrentDocumentCoverIfNeeded();
-            CompleteActiveFileCover();
+            CancelActiveFileCover();
             activeCanvasSession = session;
             UpdateCloudEditorPath();
             ResetFileHistorySession();
@@ -125,13 +130,15 @@ public sealed partial class MainWindow
             bool active = ReferenceEquals(surface, session);
             // Keep the WebView mounted (and the room connected) while it is hidden.
             surface.View.Opacity = active ? 1 : 0;
-            surface.View.IsHitTestVisible = active && session.IsReady && !IsCollaborationLoading && activeFileOpenTransition is null;
-            surface.View.IsTabStop = active;
+            surface.View.IsHitTestVisible = active && session.DeletedDrawing is null && session.IsReady &&
+                !IsCollaborationLoading && activeFileOpenTransition is null;
+            surface.View.IsTabStop = active && session.DeletedDrawing is null;
             Microsoft.UI.Xaml.Controls.Canvas.SetZIndex(surface.View, active ? 1 : 0);
         }
         ViewModel.IsCanvasReady = session.IsReady && !session.IsFaulted;
         ViewModel.IsDirty = session.Sync.IsDirty;
         ViewModel.DocumentName = session.Room?.Name ??
+            session.DeletedDrawing?.Document.DisplayName ??
             (session.DocumentPath is { } path ? Path.GetFileNameWithoutExtension(path) : AppText.Get("NoDocument"));
         SetActiveToolbarTool(session.Tool);
         ToolLockButton.IsChecked = session.ToolLocked;

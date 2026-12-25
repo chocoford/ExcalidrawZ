@@ -47,7 +47,7 @@ public sealed partial class MainWindow
             Text = AppText.Get("MoveTo_beb8194"),
             Icon = new FontIcon { Glyph = "\uE8DE" },
         };
-        AddGroupDestinations(moveMenu.Items, libraryRootPath, document);
+        if (ShowsMyFiles) AddGroupDestinations(moveMenu.Items, libraryRootPath, document);
         if (CloudSessionForPath(document.Path) is not null)
             moveMenu.Items.Insert(0, MenuItem(AppText.Get("WithinThisCloudFolder_3e055fb"), "\uE8B7", async () => await RunCloudActionAsync(() => MoveDrawingWithinCloudAsync(document))));
         moveMenu.IsEnabled = moveMenu.Items.Count > 0;
@@ -68,47 +68,58 @@ public sealed partial class MainWindow
 
     private void FileHomeMoreButton_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not FrameworkElement target)
+        if (currentPage != MainPage.FileHome || sender is not FrameworkElement target)
         {
             return;
         }
 
-        if (isTemporaryFileHome) { CreateTemporaryGroupMenu().ShowAt(target); return; }
+        if (isTemporaryFileHome) { CreateTemporaryGroupMenu(includeOpen: false).ShowAt(target); return; }
 
         string groupPath = Path.GetFullPath(activeGroupPath);
-        if (FindLinkedFolderRoot(groupPath) is not null && !libraryWorkspace.IsInLibrary(groupPath))
+        bool isLibraryFolder = libraryWorkspace.IsInLibrary(groupPath);
+        MenuFlyout flyout;
+        if (!isLibraryFolder && FindLinkedFolderRoot(groupPath) is { } root)
         {
-            CreateLinkedFolderContextFlyout(new SidebarLinkedFolderItem(Path.GetFileName(groupPath), groupPath))
-                .ShowAt(target);
-            return;
+            var folder = string.Equals(groupPath, root.Path, StringComparison.OrdinalIgnoreCase)
+                ? root : new SidebarLinkedFolderItem(Path.GetFileName(groupPath), groupPath);
+            flyout = CreateLinkedFolderContextFlyout(folder, fromToolbar: true);
         }
-        if (!Directory.Exists(groupPath) || !libraryWorkspace.IsInLibrary(groupPath))
+        else
         {
-            SetActiveGroup(defaultGroupPath);
-            groupPath = activeGroupPath;
+            if (!isLibraryFolder || !Directory.Exists(groupPath))
+            {
+                SetActiveGroup(defaultGroupPath);
+                groupPath = activeGroupPath;
+            }
+            flyout = CreateGroupContextFlyout(CreateSidebarGroup(groupPath), fromToolbar: true);
         }
 
-        CreateGroupContextFlyout(CreateSidebarGroup(groupPath), includeOpen: false)
-            .ShowAt(target);
+        if (CanCreateDrawingHere)
+        {
+            MenuFlyoutItem fromClipboard = MenuAction(AppText.Get("NewFileFromClipboard_f94206f"), CreateFileFromClipboardAsync);
+            fromClipboard.Icon = new FontIcon { Glyph = "\uE77F" };
+            flyout.Items.Insert(0, fromClipboard);
+        }
+        flyout.ShowAt(target);
     }
 
     private MenuFlyout CreateGroupContextFlyout(
         SidebarGroupItem group,
-        bool includeOpen = true)
+        bool fromToolbar = false)
     {
         MenuFlyout flyout = new();
-        if (includeOpen)
+        if (!fromToolbar)
         {
             flyout.Items.Add(MenuItem(AppText.Get("Open_ed077f3"), "\uE8A7", () => OpenGroup(group.Path)));
+            flyout.Items.Add(MenuItem(AppText.Get("NewFile"), "\uE70F", async () =>
+            {
+                SetActiveGroup(group.Path);
+                await CreateNewFileAsync();
+            }));
+            flyout.Items.Add(MenuItem(AppText.Get("CreateSubgroup_6159318"), "\uE8F4", async () =>
+                await ShowCreateGroupDialogAsync(group.Path)));
         }
 
-        flyout.Items.Add(MenuItem(AppText.Get("NewFile"), "\uE70F", async () =>
-        {
-            SetActiveGroup(group.Path);
-            await CreateNewFileAsync();
-        }));
-        flyout.Items.Add(MenuItem(AppText.Get("CreateSubgroup_6159318"), "\uE8F4", async () =>
-            await ShowCreateGroupDialogAsync(group.Path)));
         flyout.Items.Add(CreateImportMenu(group.Path, group.Path));
         flyout.Items.Add(new MenuFlyoutSeparator());
 
@@ -136,21 +147,24 @@ public sealed partial class MainWindow
         return flyout;
     }
 
-    private MenuFlyout CreateLinkedFolderContextFlyout(SidebarLinkedFolderItem folder, bool isRoot = false)
+    private MenuFlyout CreateLinkedFolderContextFlyout(SidebarLinkedFolderItem folder, bool isRoot = false, bool fromToolbar = false)
     {
         MenuFlyout flyout = new();
-        flyout.Items.Add(MenuItem(AppText.Get("Open_ed077f3"), "\uE8A7", async () => await OpenLinkedFolderAsync(folder.Path)));
-        flyout.Items.Add(MenuItem(AppText.Get("NewFile"), "\uE70F", async () =>
+        if (!fromToolbar)
         {
-            if (!Directory.Exists(folder.Path))
+            flyout.Items.Add(MenuItem(AppText.Get("Open_ed077f3"), "\uE8A7", async () => await OpenLinkedFolderAsync(folder.Path)));
+            flyout.Items.Add(MenuItem(AppText.Get("NewFile"), "\uE70F", async () =>
             {
-                await ShowErrorDialogAsync(AppText.Get("CouldnTCreateTheFile_4f66685"), AppText.Get("TheLocalFolderIsUnavailable_f610945"));
-                return;
-            }
-            SetActiveGroup(folder.Path);
-            await CreateNewFileAsync();
-        }));
-        flyout.Items.Add(MenuItem(AppText.Get("NewFolder"), "\uE8F4", async () => await ShowCreateGroupDialogAsync(folder.Path)));
+                if (!Directory.Exists(folder.Path))
+                {
+                    await ShowErrorDialogAsync(AppText.Get("CouldnTCreateTheFile_4f66685"), AppText.Get("TheLocalFolderIsUnavailable_f610945"));
+                    return;
+                }
+                SetActiveGroup(folder.Path);
+                await CreateNewFileAsync();
+            }));
+            flyout.Items.Add(MenuItem(AppText.Get("NewFolder"), "\uE8F4", async () => await ShowCreateGroupDialogAsync(folder.Path)));
+        }
         flyout.Items.Add(CreateImportMenu(folder.Path, folder.Path));
         flyout.Items.Add(new MenuFlyoutSeparator());
         flyout.Items.Add(MenuItem(AppText.Get("OpenInFileExplorer_0957afc"), "\uE8A7", () =>
@@ -196,6 +210,7 @@ public sealed partial class MainWindow
 
     private async Task ShowCreateGroupDialogAsync(string parentPath)
     {
+        if (!IsDrawingVisible(parentPath)) return;
         bool isLocal = !libraryWorkspace.IsInLibrary(parentPath);
         string suggestedName = GetAvailableGroupName(parentPath);
         string? name = await ShowNameDialogAsync(
@@ -231,18 +246,9 @@ public sealed partial class MainWindow
         }
     }
 
-    private async void ImportFilesButton_Click(object sender, RoutedEventArgs e)
-    {
-        await ImportFilesAsync(activeGroupPath);
-    }
-
-    private async void ImportFolderButton_Click(object sender, RoutedEventArgs e)
-    {
-        await ImportFolderAsync(activeGroupPath);
-    }
-
     private async Task ImportFilesAsync(string destinationGroupPath)
     {
+        if (!IsDrawingVisible(destinationGroupPath)) return;
         try
         {
             FileOpenPicker picker = new()
@@ -288,6 +294,7 @@ public sealed partial class MainWindow
 
     private async Task ImportFolderAsync(string destinationParentPath)
     {
+        if (!IsDrawingVisible(destinationParentPath)) return;
         try
         {
             FolderPicker picker = new()
@@ -526,10 +533,9 @@ public sealed partial class MainWindow
     {
         bool managed = libraryWorkspace.IsInLibrary(document.Path);
         bool cloud = IsPathInside(document.Path, CloudDataPath);
-        string explanation = AppText.Format(managed ? "DeleteManagedDrawingExplanation"
-            : cloud ? "DeleteCloudDrawingExplanation" : "DeleteLocalDrawingExplanation", document.DisplayName);
-        if (!await ConfirmDestructiveActionAsync(
-            AppText.Get("DeleteFile_37c5b89"), explanation, AppText.Get("Delete_e2d0a54")))
+        if (!managed && !await ConfirmDestructiveActionAsync(AppText.Get("DeleteFile_37c5b89"),
+            AppText.Format(cloud ? "DeleteCloudDrawingExplanation" : "DeleteLocalDrawingExplanation", document.DisplayName),
+            AppText.Get("Delete_e2d0a54")))
         {
             return;
         }
@@ -578,7 +584,8 @@ public sealed partial class MainWindow
                 if (!cloud) ResetCurrentDocumentState();
                 ShowPage(MainPage.FileHome);
             }
-            ViewModel.StatusText = AppText.Format("MovedTo_2359ac2", document.DisplayName) + (managed ? AppText.Get("RecentlyDeleted") : AppText.Get("RecycleBin_fa56abc"));
+            ViewModel.StatusText = managed ? AppText.Format("MovedToRecentlyDeleted_4644633", document.DisplayName)
+                : AppText.Format("MovedTo_2359ac2", document.DisplayName) + AppText.Get("RecycleBin_fa56abc");
         }
         catch (Exception exception)
         {
@@ -671,34 +678,52 @@ public sealed partial class MainWindow
         if (group.IsDefault || string.Equals(Path.GetFullPath(group.Path), defaultGroupPath, StringComparison.OrdinalIgnoreCase)) return;
         if (!await ConfirmDestructiveActionAsync(
             AppText.Format("AreYouSureToDelete_09dcf7c", group.DisplayName),
-            AppText.Format("AndEverythingInsideItCan_8d539ff", group.DisplayName), AppText.Get("Delete_e2d0a54")))
+            AppText.Get("DeleteGroupDrawingsExplanation"), AppText.Get("Delete_e2d0a54")))
         {
             return;
         }
 
         try
         {
-            bool containsActiveDocument = CurrentDocumentRelativeTo(group.Path) is not null;
-            if (containsActiveDocument && !await FlushCurrentDocumentAsync())
-            {
-                return;
-            }
-            if (!await FlushPresentationSettingsAsync()) return;
-            libraryCatalog.MoveToTrash(group.Path);
-            ViewModel.RemoveRecentDocumentsUnder(group.Path);
-            if (containsActiveDocument)
-            {
-                ResetCurrentDocumentState();
-            }
-            activeGroupPath = defaultGroupPath;
-            RefreshRecentDocumentNavigationItems();
-            ShowPage(MainPage.FileHome);
-            ViewModel.StatusText = AppText.Format("MovedToRecentlyDeleted_4644633", group.DisplayName);
+            string? openDrawing = CurrentDocumentRelativeTo(group.Path) is null ? null : currentDocumentPath;
+            if (openDrawing is not null &&
+                (!await PrepareCanvasExitAsync() || !await FlushCurrentDocumentAsync())) return;
+            if (!await FlushPresentationSettingsAsync() || isDisposed ||
+                (CurrentDocumentRelativeTo(group.Path) is not null && currentDocumentPath != openDrawing)) return;
+            try { libraryCatalog.DeleteGroupAndTrashDrawings(group.Path); }
+            finally { RefreshAfterDeletingGroup(group.Path, openDrawing); }
+            ViewModel.StatusText = AppText.Get("DeleteGroupCompleted");
         }
         catch (Exception exception)
         {
-            await ShowErrorDialogAsync(AppText.Get("CouldnTDeleteTheGroup_89573c4"), exception.Message);
+            if (!isDisposed) await ShowErrorDialogAsync(AppText.Get("CouldnTDeleteTheGroup_89573c4"), exception.Message);
         }
+    }
+
+    private void RefreshAfterDeletingGroup(string deletedGroup, string? openDrawing)
+    {
+        bool drawingWasDeleted = openDrawing is not null && openDrawing == currentDocumentPath && !File.Exists(openDrawing);
+        if (drawingWasDeleted) ResetCurrentDocumentState();
+
+        bool groupWasDeleted = IsPathInside(activeGroupPath, deletedGroup) && !Directory.Exists(activeGroupPath);
+        MainPage destination = MainPage.FileHome;
+        if (groupWasDeleted)
+        {
+            string parent = Path.GetDirectoryName(deletedGroup)!;
+            if (string.Equals(parent, libraryRootPath, StringComparison.OrdinalIgnoreCase))
+            {
+                activeGroupPath = defaultGroupPath;
+                destination = MainPage.Home;
+            }
+            else activeGroupPath = parent;
+        }
+
+        LoadDefaultLibraryDocuments();
+        if (currentPage == MainPage.Trash) RefreshTrash();
+        if ((currentPage == MainPage.Canvas && drawingWasDeleted) || (currentPage == MainPage.FileHome && groupWasDeleted))
+            ShowPage(destination, PageTransitionDirection.Backward);
+        if (currentPage == MainPage.Settings && drawingWasDeleted && settingsReturnPage == MainPage.Canvas)
+            settingsReturnPage = destination;
     }
 
     private void OpenGroup(string groupPath)
@@ -825,6 +850,7 @@ public sealed partial class MainWindow
         CancelScheduledAutosave();
         CancelScheduledAppStateAutosave();
         activeCanvasSession.ResetDocumentSync();
+        activeCanvasSession.DeletedDrawing = null;
         currentDocumentPath = null;
         activeCanvasSession.DocumentProtectionId = null;
         ResetFileHistorySession();

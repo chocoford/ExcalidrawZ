@@ -14,8 +14,9 @@ public sealed partial class MainWindow
     private ContentDialog? pdfInsertDialog;
     private ContentDialog? mathInsertDialog;
 
-    private string? CurrentInsertContext => documentSyncSession.LoadedFileId ??
-        (currentCollaborationRoom is { } room ? $"room:{room.RoomId}" : null);
+    private string? CurrentInsertContext => CurrentDeletedDrawing is null
+        ? documentSyncSession.LoadedFileId ?? (currentCollaborationRoom is { } room ? $"room:{room.RoomId}" : null)
+        : null;
 
     private async Task InsertContentAsync(string contextId, JsonObject payload, CancellationToken cancellationToken = default)
     {

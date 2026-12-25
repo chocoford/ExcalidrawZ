@@ -243,6 +243,7 @@
   <data name="CanvasExport.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Exportar o desenho</value></data>
   <data name="CanvasExport.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Exportar (Ctrl+Shift+S)</value></data>
   <data name="CanvasIsStillStarting_8f54223" xml:space="preserve"><value>O Canvas ainda está começando</value></data>
+  <data name="CanvasLibrariesChangedInAnotherWindow" xml:space="preserve"><value>As bibliotecas foram alteradas em outra janela. Verifique a lista atualizada e tente novamente.</value></data>
   <data name="CanvasLocale" xml:space="preserve"><value>pt-BR</value></data>
   <data name="CanvasPreferences_0e8cf26" xml:space="preserve"><value>Preferências do Canvas</value></data>
   <data name="CanvasShapeProperties_dffa055" xml:space="preserve"><value>Propriedades do quadro e das formas</value></data>
@@ -371,6 +372,7 @@
   <data name="CollaborationNavigation.Content" xml:space="preserve"><value>Colaboração</value></data>
   <data name="CollaborationRoomJoined" xml:space="preserve"><value>Participando</value></data>
   <data name="CollaborationRoomOwner" xml:space="preserve"><value>Proprietário</value></data>
+  <data name="CollaborationRoomReady" xml:space="preserve"><value>Sala pronta</value></data>
   <data name="ComingSoonYourFilesAre_b8a1a74" xml:space="preserve"><value>Em breve. Os seus ficheiros estão armazenados neste dispositivo.</value></data>
   <data name="ComingSoon_4f7d640" xml:space="preserve"><value>Em Breve</value></data>
   <data name="CompareStarterProAndMax_ffc802e" xml:space="preserve"><value>Compare os planos Starter, Pro e Max.</value></data>
@@ -491,6 +493,8 @@
   <data name="DeleteConversation_44801fe" xml:space="preserve"><value>Excluir a conversa?</value></data>
   <data name="DeleteConversation_f60b953" xml:space="preserve"><value>Excluir a conversa</value></data>
   <data name="DeleteFile_37c5b89" xml:space="preserve"><value>Excluir Arquivo</value></data>
+  <data name="DeleteGroupCompleted" xml:space="preserve"><value>Grupo apagado</value></data>
+  <data name="DeleteGroupDrawingsExplanation" xml:space="preserve"><value>Os desenhos deste grupo e dos seus subgrupos podem ser recuperados individualmente em «Apagados recentemente».</value></data>
   <data name="DeleteItemsPermanently_a1a08f1" xml:space="preserve"><value>Excluir {0} itens permanentemente</value></data>
   <data name="DeleteItemsPermanently_e5fe5a0" xml:space="preserve"><value>Excluir {0} itens permanentemente?</value></data>
   <data name="DeleteLocalDrawingExplanation" xml:space="preserve"><value>{0} pode ser restaurado a partir da Lixeira Windows.</value></data>
@@ -605,6 +609,8 @@
   <data name="ExcalidrawZAI_ee5f8ab" xml:space="preserve"><value>ExcalidrawZ AI</value></data>
   <data name="ExcalidrawZ_05ea93a" xml:space="preserve"><value> — ExcalidrawZ</value></data>
   <data name="Exit" xml:space="preserve"><value>Fechar ExcalidrawZ</value></data>
+  <data name="ExplorerPreviewEmptyDrawing" xml:space="preserve"><value>Desenho vazio</value></data>
+  <data name="ExplorerPreviewLargeDrawing" xml:space="preserve"><value>Este desenho é grande demais para visualizar.</value></data>
   <data name="Export" xml:space="preserve"><value>Exportar</value></data>
   <data name="ExportADrawingFile_c8929fa" xml:space="preserve"><value>Exportar para ficheiro</value></data>
   <data name="ExportAPDF_7fc443b" xml:space="preserve"><value>Exportar para PDF sem perdas</value></data>
@@ -691,15 +697,14 @@
   <data name="FileHistoryPanel_EmptyText.Text" xml:space="preserve"><value>Ainda não há checkpoints</value></data>
   <data name="FileHistoryRegularCheckpoint" xml:space="preserve"><value>Ponto de controle comum</value></data>
   <data name="FileHistoryRestoreCheckpoint" xml:space="preserve"><value>Ponto de controle de restauração</value></data>
-  <data name="FileHomeChooseFiles.Text" xml:space="preserve"><value>Escolha os arquivos…</value></data>
-  <data name="FileHomeChooseFolder.Text" xml:space="preserve"><value>Escolha uma pasta…</value></data>
   <data name="FileHomeFolderLabel" xml:space="preserve"><value>Pasta</value></data>
-  <data name="FileHomeImport.Label" xml:space="preserve"><value>Importar</value></data>
   <data name="FileHomeItemView_1.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Este arquivo está bloqueado.</value></data>
   <data name="FileHomeItemView_2.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Desbloqueado temporariamente</value></data>
   <data name="FileHomeItemView_2.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Desbloqueado temporariamente</value></data>
-  <data name="FileHomeNewFile.Label" xml:space="preserve"><value>Novo desenho</value></data>
-  <data name="FileHomeNewFolder.Label" xml:space="preserve"><value>Nova pasta</value></data>
+  <data name="FileHomeNewFile.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Novo desenho</value></data>
+  <data name="FileHomeNewFile.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Novo desenho</value></data>
+  <data name="FileHomeNewFolder.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Nova pasta</value></data>
+  <data name="FileHomeNewFolder.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Nova pasta</value></data>
   <data name="FileHomeSingleItem" xml:space="preserve"><value>1 item</value></data>
   <data name="FileLibraryAndCovers_ae71835" xml:space="preserve"><value>Biblioteca de arquivos e capas</value></data>
   <data name="FileLocation_f9862ff" xml:space="preserve"><value>Localização do ficheiro</value></data>
@@ -882,7 +887,6 @@
   <data name="LibraryImportView_SelectAllBox.Content" xml:space="preserve"><value>Selecionar tudo</value></data>
   <data name="LibraryLoadFailed_ae9320a" xml:space="preserve"><value>Falha ao carregar a biblioteca: {0}</value></data>
   <data name="LibraryOptions_d7cd251" xml:space="preserve"><value>Opções...</value></data>
-  <data name="LibraryTrashView_1.Text" xml:space="preserve"><value>Apagados recentemente</value></data>
   <data name="LibraryTrashView_2.Text" xml:space="preserve"><value>Nenhum arquivo excluído recentemente.</value></data>
   <data name="LibraryTrashView_DeleteMenuItem.Text" xml:space="preserve"><value>Excluir permanentemente</value></data>
   <data name="LibraryTrashView_EmptyMenuItem.Text" xml:space="preserve"><value>Esvaziar</value></data>
@@ -1024,6 +1028,8 @@ Os serviços de MCP ainda não estão disponíveis em Windows.</value></data>
   <data name="MainWindow_MoreToolsButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Mais ferramentas</value></data>
   <data name="MainWindow_PresentationStartHeaderButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Iniciar Apresentação</value></data>
   <data name="MainWindow_PresentationStartHeaderButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Iniciar Apresentação</value></data>
+  <data name="MainWindow_TemporaryFileHomeMoreButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Mais opções</value></data>
+  <data name="MainWindow_TemporaryFileHomeMoreButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Mais opções</value></data>
   <data name="MainWindow_TipModalCloseButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Fechar</value></data>
   <data name="MainWindow_TitleBarBackButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Voltar</value></data>
   <data name="MainWindow_TitleBarBackButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Voltar (Alt+Left)</value></data>
@@ -1682,6 +1688,8 @@ Os serviços de MCP ainda não estão disponíveis em Windows.</value></data>
   <data name="ToolbarOrder_e2386f6" xml:space="preserve"><value>Barra de Ferramentas</value></data>
   <data name="TransitionDuration_e17611b" xml:space="preserve"><value>Duração</value></data>
   <data name="Transparent_aac7e89" xml:space="preserve"><value>Transparente</value></data>
+  <data name="TrashDrawingRecoverMessage" xml:space="preserve"><value>Para editar este arquivo, você precisará recuperá-lo.</value></data>
+  <data name="TrashDrawingRecoverTitle" xml:space="preserve"><value>O arquivo foi excluído e não pode ser editado.</value></data>
   <data name="TreeStructure_4a7fa41" xml:space="preserve"><value>Estrutura em árvore</value></data>
   <data name="TryAgain_d8b8392" xml:space="preserve"><value>Tentar novamente</value></data>
   <data name="TryEnteringTheRoomAgain_127fe21" xml:space="preserve"><value>Tente entrar na sala novamente quando a tela estiver pronta.</value></data>
@@ -1814,4 +1822,12 @@ Um espaço de trabalho Windows nativo para Excalidraw.</value></data>
   <data name="ZoomOut_bc7b631" xml:space="preserve"><value>Diminuir zoom</value></data>
   <data name="Zoom_509c517" xml:space="preserve"><value>Zoom</value></data>
   <data name="exportImagePNGTooLarge" xml:space="preserve"><value>Um PNG de {0} × {1} pixels excede o limite de exportação. Tente uma escala menor ou uma seleção menor.</value></data>
+  <data name="librariesImportAmbiguousMessage" xml:space="preserve"><value>Uma biblioteca existente não pôde ser identificada de forma única. Você pode importar os itens selecionados como novas bibliotecas.</value></data>
+  <data name="librariesImportAmbiguousTitle" xml:space="preserve"><value>A correspondência da biblioteca é ambígua</value></data>
+  <data name="librariesImportCreateNew" xml:space="preserve"><value>Importar como Novo</value></data>
+  <data name="librariesImportUpdateExisting" xml:space="preserve"><value>Atualizar Existente</value></data>
+  <data name="librariesImportUpdateMultipleTitle" xml:space="preserve"><value>Atualizar bibliotecas existentes?</value></data>
+  <data name="myFilesHiddenError" xml:space="preserve"><value>Abra uma pasta no Armazenamento Vinculado para criar ou importar um desenho.</value></data>
+  <data name="settingsGeneralShowMyFiles" xml:space="preserve"><value>Mostrar Meus Arquivos</value></data>
+  <data name="settingsGeneralShowMyFilesHint" xml:space="preserve"><value>Mostrar Meus Arquivos na barra lateral, desenhos visitados recentemente e busca. Com isso desativado, crie ou importe desenhos em uma pasta do Armazenamento Vinculado.</value></data>
 </root>

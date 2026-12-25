@@ -55,6 +55,7 @@ public sealed partial class MainWindow
             if (isDisposed) return;
             AuxiliaryCanvasWindow window = new("Screen annotation", async document =>
             {
+                if (!ShowsMyFiles) throw new InvalidOperationException(AppText.Get("myFilesHiddenError"));
                 var created = await defaultLibraryDocuments.CreateFromDocumentAsync(document, defaultGroupPath);
                 LoadDefaultLibraryDocuments(); ViewModel.StatusText = AppText.Get("SavedScreenAnnotationToMy_63ee082") + created.DisplayName;
             }, CanvasKeyboardShortcuts.GetScreenAnnotationTools(preferencesService.Preferences.ToolOrder));

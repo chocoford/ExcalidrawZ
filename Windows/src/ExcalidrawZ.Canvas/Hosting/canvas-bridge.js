@@ -23,6 +23,7 @@
   }
   let coreReady = false;
   let hasDocument = false;
+  let readOnlyDocument = false;
   let isApplyingDocument = false;
   let shouldHandleKeyboard = true;
   let documentMetadata = {};
@@ -419,7 +420,7 @@
       return;
     }
 
-    if (message.event === "onStateChanged" && (hasDocument || canvasContextId()?.startsWith("room:")) && !isApplyingDocument) {
+    if (message.event === "onStateChanged" && !readOnlyDocument && (hasDocument || canvasContextId()?.startsWith("room:")) && !isApplyingDocument) {
       const state = message.data?.data;
       if (state?.dirty || state?.contentDirty || state?.appStateDirty) {
         post("document.changed", {
@@ -1442,6 +1443,7 @@
           // A failed load may have already replaced elements. Release the old save identity
           // now and publish the new identity only once the target scene has painted.
           hasDocument = false;
+          readOnlyDocument = message.payload.readOnly === true;
           loadedFileId = null;
           documentMetadata = {};
           for (const streamId of snapshotRequests.keys()) {

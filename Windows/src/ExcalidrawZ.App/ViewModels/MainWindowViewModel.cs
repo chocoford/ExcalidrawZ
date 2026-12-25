@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Text.Json.Serialization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using ExcalidrawZ.Canvas.Synchronization;
@@ -16,10 +17,12 @@ public sealed class MainWindowViewModel : ObservableObject
     private bool isCanvasReady;
     private bool isDirty;
     private readonly DocumentSearchResults<SidebarDocumentItem> homeSearch;
+    private readonly DocumentSearchResults<SidebarDocumentItem> visibleRecents;
 
     public MainWindowViewModel()
     {
         homeSearch = new(RecentDocuments, document => document.DisplayName, document => document.Path);
+        visibleRecents = new(RecentDocuments, document => document.DisplayName, document => document.Path);
     }
 
     public string DocumentName
@@ -59,12 +62,19 @@ public sealed class MainWindowViewModel : ObservableObject
     }
 
     public string WindowTitle => IsDirty
-        ? $"{DocumentName} * — ExcalidrawZ"
-        : $"{DocumentName} — ExcalidrawZ";
+        ? $"{DocumentName} * — {AppProfile.DisplayName}"
+        : $"{DocumentName} — {AppProfile.DisplayName}";
 
     public ObservableCollection<SidebarDocumentItem> RecentDocuments { get; } = [];
 
     public ObservableCollection<SidebarDocumentItem> HomeSearchResults => homeSearch.Items;
+    public ObservableCollection<SidebarDocumentItem> VisibleRecentDocuments => visibleRecents.Items;
+
+    public void SetDocumentVisibility(Func<SidebarDocumentItem, bool> predicate)
+    {
+        homeSearch.SetFilter(predicate);
+        visibleRecents.SetFilter(predicate);
+    }
 
     public ObservableCollection<SidebarDocumentItem> GroupDocuments { get; } = [];
     public ObservableCollection<HomeFolderItem> GroupFolders { get; } = [];
@@ -84,7 +94,7 @@ public sealed class MainWindowViewModel : ObservableObject
             }
             int index = RecentDocuments.IndexOf(existing);
             if (index > 0) RecentDocuments.Move(index, 0);
-            else homeSearch.UpdateQuery(homeSearch.Query);
+            else { homeSearch.UpdateQuery(homeSearch.Query); visibleRecents.UpdateQuery(null); }
             return;
         }
 
@@ -130,15 +140,33 @@ public sealed class MainWindowViewModel : ObservableObject
     }
 }
 
+public enum CollaborationRoomStatus { None, Idle, Loading, Ready, Failed }
+
 public sealed record CollaborationRoomItem(
     string Name,
     string RoomId,
     string InvitationUrl,
     bool IsOwner,
     DateTimeOffset UpdatedAt,
-    string? LocalDocumentPath = null)
+    string? LocalDocumentPath = null) : INotifyPropertyChanged
 {
+    private CollaborationRoomStatus status = CollaborationRoomStatus.Idle;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
     public string RoleText => AppText.Get(IsOwner ? "CollaborationRoomOwner" : "CollaborationRoomJoined");
+
+    [JsonIgnore]
+    public CollaborationRoomStatus Status
+    {
+        get => status;
+        set
+        {
+            if (status == value) return;
+            status = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Status)));
+        }
+    }
 
     [JsonIgnore]
     public SidebarDocumentItem? PreviewDocument { get; set; }

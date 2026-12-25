@@ -1,3 +1,4 @@
+using System.Text.Json;
 using ExcalidrawZ.Domain.Libraries;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -106,10 +107,15 @@ public sealed class CanvasLibraryPanel : UserControl
 
     public void SetLibraries(IReadOnlyList<CanvasLibrary> value)
     {
+        var previous = libraries.ToDictionary(library => library.Id);
+        HashSet<Guid> revised = value.Where(library => previous.TryGetValue(library.Id, out var old) &&
+            !JsonElement.DeepEquals(old.Document.Root, library.Document.Root)).Select(library => library.Id).ToHashSet();
         libraries = value;
-        HashSet<string> keys = Items.Select(item => item.Key).ToHashSet(StringComparer.Ordinal);
+        var items = Items.ToArray();
+        HashSet<string> keys = items.Select(item => item.Key).ToHashSet(StringComparer.Ordinal);
         selected.RemoveWhere(key => !keys.Contains(key));
         foreach (string key in previews.Keys.Where(key => !keys.Contains(key)).ToArray()) previews.Remove(key);
+        foreach (var item in items.Where(item => revised.Contains(item.Collection.Id))) previews.Remove(item.Key);
         if (libraries.Count == 0) selectionMode = false;
         Rebuild();
     }

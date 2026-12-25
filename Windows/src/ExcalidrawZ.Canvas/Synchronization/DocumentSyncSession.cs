@@ -4,7 +4,8 @@ public sealed record DocumentLoadRequest(
     string FileId,
     string MessageId,
     long Generation,
-    string Path);
+    string Path,
+    bool IsReadOnly = false);
 
 public sealed record DocumentSaveTarget(
     string FileId,
@@ -28,6 +29,7 @@ public sealed class DocumentSyncSession
     private long changeSequence;
     private bool isDirty;
     private bool isContentDirty;
+    private bool isReadOnly;
 
     public string? LoadedFileId
     {
@@ -74,7 +76,7 @@ public sealed class DocumentSyncSession
         }
     }
 
-    public DocumentLoadRequest BeginLoad(string fileId, string messageId, string? path = null)
+    public DocumentLoadRequest BeginLoad(string fileId, string messageId, string? path = null, bool readOnly = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fileId);
         ArgumentException.ThrowIfNullOrWhiteSpace(messageId);
@@ -83,7 +85,7 @@ public sealed class DocumentSyncSession
         lock (gate)
         {
             generation++;
-            pendingLoad = new DocumentLoadRequest(fileId, messageId, generation, path ?? fileId);
+            pendingLoad = new DocumentLoadRequest(fileId, messageId, generation, path ?? fileId, readOnly);
             return pendingLoad;
         }
     }
@@ -101,6 +103,7 @@ public sealed class DocumentSyncSession
 
             loadedFileId = pendingLoad.FileId;
             loadedPath = pendingLoad.Path;
+            isReadOnly = pendingLoad.IsReadOnly;
             pendingLoad = null;
             latestRevision = null;
             changeSequence = 0;
@@ -126,7 +129,7 @@ public sealed class DocumentSyncSession
     {
         lock (gate)
         {
-            if (pendingLoad is not null ||
+            if (isReadOnly || pendingLoad is not null ||
                 loadedFileId is null ||
                 !string.Equals(loadedFileId, fileId, StringComparison.OrdinalIgnoreCase))
             {
@@ -148,7 +151,7 @@ public sealed class DocumentSyncSession
     {
         lock (gate)
         {
-            if (pendingLoad is not null || loadedFileId is null || path is null ||
+            if (isReadOnly || pendingLoad is not null || loadedFileId is null || path is null ||
                 !string.Equals(loadedPath, path, StringComparison.OrdinalIgnoreCase))
             {
                 return null;
@@ -169,7 +172,7 @@ public sealed class DocumentSyncSession
         ArgumentException.ThrowIfNullOrWhiteSpace(destination);
         lock (gate)
         {
-            if (pendingLoad is not null || loadedFileId is null ||
+            if (isReadOnly || pendingLoad is not null || loadedFileId is null ||
                 !string.Equals(loadedPath, previousPath, StringComparison.OrdinalIgnoreCase)) return false;
             generation++;
             loadedPath = destination;
@@ -250,11 +253,12 @@ public sealed class DocumentSyncSession
         changeSequence = 0;
         isDirty = false;
         isContentDirty = false;
+        isReadOnly = false;
     }
 
     private bool CanPersistLocked(DocumentSaveTarget target)
     {
-        return pendingLoad is null &&
+        return !isReadOnly && pendingLoad is null &&
             generation == target.Generation &&
             string.Equals(loadedFileId, target.FileId, StringComparison.OrdinalIgnoreCase) &&
             string.Equals(loadedPath, target.Path, StringComparison.OrdinalIgnoreCase);

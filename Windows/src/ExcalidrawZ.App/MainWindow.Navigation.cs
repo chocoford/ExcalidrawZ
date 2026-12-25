@@ -1,4 +1,5 @@
 using ExcalidrawZ.App.ViewModels;
+using ExcalidrawZ.App.Views;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -49,6 +50,11 @@ public sealed partial class MainWindow
     private async Task InvokeSidebarItemAsync(NavigationViewItem? item, object? invokedItem = null)
     {
         if (ReferenceEquals(item, TrashNavigationItem)) { await ShowLibraryTrashAsync(); return; }
+        if (item?.Tag is LibraryTrashCard deleted)
+        {
+            await RunMenuActionAsync(AppText.Get("RecentlyDeleted"), () => OpenTrashDrawingAsync(deleted.Item.Id));
+            return;
+        }
         FrameworkElement? invokedContainer = item;
         SidebarDocumentItem? document =
             item?.Tag as SidebarDocumentItem ??
@@ -246,6 +252,13 @@ public sealed partial class MainWindow
     private async Task NavigateBackFromCanvasAsync()
     {
         if (!await LeaveCanvasAsync()) return;
+        if (CurrentDeletedDrawing is not null ||
+            startupDocumentPath is { } pendingPath && IsPathInside(pendingPath, libraryCatalog.TrashPath))
+        {
+            startupDocumentPath = null;
+            await ShowFileReturnPageAsync(trashPage.Cards.Count == 0 ? MainPage.Home : MainPage.Trash);
+            return;
+        }
         if (currentCollaborationRoom is not null)
         {
             startupDocumentPath = null;
@@ -255,6 +268,7 @@ public sealed partial class MainWindow
         }
         if (currentDocumentPath is { } path)
         {
+            if (!IsDrawingVisible(path)) { await ShowFileReturnPageAsync(MainPage.Home); return; }
             if (temporaryDocuments.Contains(path))
             {
                 PrepareTemporaryFileHome();
@@ -270,6 +284,11 @@ public sealed partial class MainWindow
                 await OpenLinkedFolderAsync(Path.GetDirectoryName(path)!, flushCanvas: false, useIndexedContents: true);
                 return;
             }
+        }
+        if (!ShowsMyFiles && libraryWorkspace.IsInLibrary(activeGroupPath))
+        {
+            await ShowFileReturnPageAsync(MainPage.Home);
+            return;
         }
         ViewModel.StatusText = GetGroupDisplayName(activeGroupPath);
         await ShowFileReturnPageAsync(MainPage.FileHome);
@@ -322,10 +341,12 @@ public sealed partial class MainWindow
         if (page != MainPage.Canvas) HideCollaborationLoading();
         if (previousPage == MainPage.Canvas && page != MainPage.Canvas) InvalidateCurrentDocumentCoverIfNeeded();
         currentPage = page;
+        UpdateTrashDrawingInputGuard();
         UpdateCloudEditorPath();
         if (page == MainPage.Home && previousPage != MainPage.Home)
             foreach (var session in cloudSyncSessions.Values) session.NextWorkspaceSync = DateTimeOffset.MinValue;
         UpdateCloudBrowsePriority();
+        UpdateDrawingCreationVisibility();
         if (page is not (MainPage.Canvas or MainPage.Settings) && isTrailingSidebarOpen)
         {
             CloseTrailingSidebar();
@@ -388,6 +409,8 @@ public sealed partial class MainWindow
                 activeGroupPath,
                 out NavigationViewItem? groupItem) => groupItem,
             MainPage.FileHome => MyFilesHeader,
+            MainPage.Canvas when canvasPath is not null && TrashCardForPath(canvasPath) is { } deleted =>
+                trashNavigationRows.GetValueOrDefault(deleted.Item.Id) ?? TrashNavigationItem,
             // Preparing the first canvas does not activate the default working directory.
             MainPage.Canvas when canvasPath is null && currentCollaborationRoom is null => HomeNavigationItem,
             MainPage.Canvas when canvasPath is not null &&

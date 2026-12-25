@@ -77,6 +77,11 @@ public sealed partial class MainWindow
 
     private void ToggleTrailingSidebar(TrailingSidebarTab tab)
     {
+        if (RequestRecoveryForCanvasDrawing())
+        {
+            UpdateTrailingSidebarPresentation();
+            return;
+        }
         bool wasSearchVisible = isTrailingSidebarOpen &&
             activeTrailingSidebarTab == TrailingSidebarTab.Search;
         if (isTrailingSidebarOpen && activeTrailingSidebarTab == tab)

@@ -16,6 +16,7 @@ namespace ExcalidrawZ.App.Views;
 public sealed partial class LibraryImportView : UserControl
 {
     private LibraryImportSelection selection = new([]);
+    private Dictionary<Guid, CanvasLibrary> sources = [];
     private IReadOnlyList<LibraryImportGroup> groups = [];
     private readonly CollectionViewSource source;
     private readonly Queue<LibraryImportItem> previewQueue = [];
@@ -40,6 +41,7 @@ public sealed partial class LibraryImportView : UserControl
     public void SetLibraries(IReadOnlyList<CanvasLibrary> libraries, string canvasTheme)
     {
         isDownloading = false;
+        sources = libraries.ToDictionary(library => library.Id);
         selection = new(libraries);
         groups = libraries.Select(library => new LibraryImportGroup(library, canvasTheme)).ToArray();
         previewQueue.Clear();
@@ -98,7 +100,8 @@ public sealed partial class LibraryImportView : UserControl
     private static string FormatBytes(long bytes) => bytes >= 1024 * 1024
         ? $"{bytes / (1024d * 1024):0.0} MB" : bytes >= 1024 ? $"{bytes / 1024d:0} KB" : $"{bytes} B";
 
-    public IReadOnlyList<CanvasLibrary> SelectedLibraries => selection.GetSelectedLibraries();
+    public IReadOnlyList<CanvasLibraryImport> SelectedImports => selection.GetSelectedLibraries()
+        .Select(library => new CanvasLibraryImport(sources[library.Id], library)).ToArray();
     public LibraryImportItem? TakePreview() => previewQueue.TryDequeue(out var item) ? item : null;
 
     private void RefreshSelection()

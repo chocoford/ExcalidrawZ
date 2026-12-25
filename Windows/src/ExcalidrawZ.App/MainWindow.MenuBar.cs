@@ -20,7 +20,7 @@ public sealed partial class MainWindow
     private void InitializeWindowMenu()
     {
         MenuBarItem file = AddMenu(Get("MenuFile"), "F");
-        file.Items.Add(MenuAction(Get("NewDrawing"), CreateNewFileAsync, "Ctrl+N"));
+        file.Items.Add(MenuAction(Get("NewDrawing"), CreateNewFileAsync, "Ctrl+N", () => CanCreateDrawingHere));
         file.Items.Add(MenuAction(Get("Open"), PickAndOpenDocumentAsync, "Ctrl+O"));
         recentFilesMenu = new() { Text = Get("OpenRecent") }; file.Items.Add(recentFilesMenu);
         file.Items.Add(new MenuFlyoutSeparator());
@@ -95,7 +95,7 @@ public sealed partial class MainWindow
         UpdateViewerBinding();
         foreach (var (item, enabled) in windowMenuBindings) item.IsEnabled = enabled();
         if (recentFilesMenu is null) return;
-        var documents = ViewModel.RecentDocuments.Take(10).ToArray();
+        var documents = ViewModel.VisibleRecentDocuments.Take(10).ToArray();
         string signature = string.Join('\n', documents.Select(document => document.Path));
         if (recentFilesMenuSignature == signature) return;
         recentFilesMenuSignature = signature;
@@ -134,7 +134,7 @@ public sealed partial class MainWindow
     {
         ContentDialog dialog = new()
         {
-            XamlRoot = RootGrid.XamlRoot, RequestedTheme = RootGrid.ActualTheme, Title = "ExcalidrawZ",
+            XamlRoot = RootGrid.XamlRoot, RequestedTheme = RootGrid.ActualTheme, Title = AppProfile.DisplayName,
             Content = AppText.Format("VersionANativeWindowsWorkspace_ce85e33", typeof(MainWindow).Assembly.GetName().Version?.ToString(3)), CloseButtonText = AppText.Get("Close"),
         };
         await dialog.ShowAsync();

@@ -253,6 +253,7 @@ public sealed partial class MainWindow
                 return;
             if (!canReuse)
             {
+                room.Status = CollaborationRoomStatus.Loading;
                 loadingGeneration = ShowCollaborationLoading(room);
                 ShowPage(MainPage.Canvas);
             }
@@ -292,7 +293,7 @@ public sealed partial class MainWindow
 
             ViewModel.StatusText = AppText.Format("Joining_5a2b16b", room.Name);
             await session!.Host.InitializeRoomAsync(Path.Combine(AppContext.BaseDirectory, "CanvasContent"), room.RoomId, username);
-            if (isDisposed) return;
+            if (isDisposed || session.IsFaulted) return;
             // Seed a copied drawing only for its initial creation, never on reconnect/reentry.
             if (seedLocalDocument && room.LocalDocumentPath is { Length: > 0 } path && File.Exists(path))
             {
@@ -303,10 +304,12 @@ public sealed partial class MainWindow
                 session.DocumentPath = path;
                 session.SetDocumentBaseline(document, content.Version);
             }
+            if (isDisposed || session.IsFaulted) return;
             ActivateCanvasSession(session);
             RefreshCanvasDrawingSettingsFromDocument();
             MarkCollaborationPreviewDirty(session);
             HideCollaborationLoading(loadingGeneration);
+            room.Status = CollaborationRoomStatus.Ready;
             ViewModel.StatusText = room.Name;
             if (currentPage == MainPage.Canvas) session.View.Focus(FocusState.Programmatic);
             QueueMissingFileCovers();
@@ -316,6 +319,8 @@ public sealed partial class MainWindow
         {
             if (isDisposed) return;
             HideCollaborationLoading(loadingGeneration);
+            if (loadingGeneration is not null || session is not null && IsRetainedRoomSession(session))
+                room.Status = CollaborationRoomStatus.Failed;
             if (session is not null && collaborationSessions.GetValueOrDefault(room.RoomId) == session)
             {
                 collaborationSessions.Remove(room.RoomId);
@@ -346,6 +351,7 @@ public sealed partial class MainWindow
                 await CacheCollaborationPreviewAsync(session);
             }
             collaborationSessions.Remove(room.RoomId);
+            room.Status = CollaborationRoomStatus.Idle;
             if (ReferenceEquals(activeCanvasSession, session))
             {
                 HideCollaborationLoading();

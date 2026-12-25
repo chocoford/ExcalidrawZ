@@ -26,7 +26,7 @@ public sealed partial class MainWindow
             .ThenBy(group => Path.GetFileName(group.Path), StringComparer.CurrentCultureIgnoreCase)
             .Select(group => CreateGroupNavigationItem(group, existingGroups, documentsByFolder)).ToArray();
         UpdateNavigationItems(MyFilesHeader.MenuItems, [.. groups, TrashNavigationItem]);
-        UpdateTrashNavigationItem();
+        RefreshTrash();
 
         if (groupNavigationItems.Count == 0) MyFilesHeader.IsExpanded = false;
         RefreshLinkedFolderNavigationItems();
@@ -159,7 +159,7 @@ public sealed partial class MainWindow
             libraryCatalog.IsInitialized ? libraryCatalog.Find(fullPath)?.Id : null);
     }
 
-    private NavigationViewItem CreateDocumentNavigationItem(SidebarDocumentItem document)
+    private NavigationViewItem CreateDocumentNavigationItem(SidebarDocumentItem document, LibraryTrashCard? deleted = null)
     {
         Grid dragSurface = new()
         {
@@ -182,13 +182,13 @@ public sealed partial class MainWindow
         Grid.SetColumn(label, 1);
         dragSurface.Children.Add(label);
         dragSurface.Children.Add(new ContentPresenter { Content = SidebarDrawingIcon.Create(document), VerticalAlignment = VerticalAlignment.Center });
-        BindDocumentCloudStatus(dragSurface, document);
+        if (deleted is null) BindDocumentCloudStatus(dragSurface, document);
         NavigationViewItem item = new()
         {
             Content = dragSurface,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             DataContext = document,
-            Tag = document,
+            Tag = (object?)deleted ?? document,
         };
         void ProbeOnLoad(object sender, RoutedEventArgs args)
         {
@@ -197,8 +197,12 @@ public sealed partial class MainWindow
         }
         item.Loaded += ProbeOnLoad;
         ToolTipService.SetToolTip(item, document.DisplayLocation);
-        item.ContextFlyout = CreateDocumentContextFlyout(document);
-        ConfigureDocumentNavigationDrag(item, dragSurface);
+        if (deleted is null)
+        {
+            item.ContextFlyout = CreateDocumentContextFlyout(document);
+            ConfigureDocumentNavigationDrag(item, dragSurface);
+        }
+        else item.ContextFlyout = CreateTrashDocumentMenu(deleted.Item);
         return item;
     }
 
@@ -207,9 +211,16 @@ public sealed partial class MainWindow
         long navigationGeneration = linkedFolderNavigationGeneration;
         bool IsCurrent() => !isDisposed && currentPage == MainPage.Canvas && currentCollaborationRoom is null &&
             openGeneration == documentOpenRequestGeneration && navigationGeneration == linkedFolderNavigationGeneration &&
-            string.Equals(currentDocumentPath, path, StringComparison.OrdinalIgnoreCase);
+            string.Equals(PresentedDrawingPath, path, StringComparison.OrdinalIgnoreCase);
         if (!IsCurrent()) return;
 
+        if (CurrentDeletedDrawing is not null)
+        {
+            MyFilesHeader.IsExpanded = true;
+            TrashNavigationItem.IsExpanded = true;
+            SelectActiveDocumentNavigationItem(reveal: true);
+            return;
+        }
         if (temporaryDocuments.Contains(path)) isTemporaryFileHome = true;
         else SetActiveGroup(Path.GetDirectoryName(path) ?? defaultGroupPath);
         try
@@ -243,12 +254,14 @@ public sealed partial class MainWindow
     // Keep the requested drawing selected while the editor still holds the previous drawing for saving.
     private string? SidebarCanvasDocumentPath =>
         activeFileOpenTransition is { } opening && opening.OpenGeneration == documentOpenRequestGeneration
-            ? opening.FileId : startupDocumentPath ?? currentDocumentPath;
+            ? opening.FileId : startupDocumentPath ?? PresentedDrawingPath;
 
     private void SelectActiveDocumentNavigationItem(bool reveal = false)
     {
         if (currentPage != MainPage.Canvas || SidebarCanvasDocumentPath is not { } path) return;
-        NavigationViewItem? item = documentNavigationItems.GetValueOrDefault(path);
+        NavigationViewItem? item = TrashCardForPath(path) is { } deleted
+            ? trashNavigationRows.GetValueOrDefault(deleted.Item.Id) ?? TrashNavigationItem
+            : documentNavigationItems.GetValueOrDefault(path);
         // The folders-only sidebar deliberately omits file rows; highlight the containing folder.
         if (reveal && item is null && Path.GetDirectoryName(path) is { } parent)
             item = groupNavigationItems.GetValueOrDefault(parent) ?? FindLinkedFolderNavigationItem(parent);

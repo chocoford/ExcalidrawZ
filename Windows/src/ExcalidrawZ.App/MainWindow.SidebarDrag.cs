@@ -70,12 +70,7 @@ public sealed partial class MainWindow
         isOpeningSidebarDocument = true;
         try
         {
-            await OpenDocumentAsync(document.Path);
-        }
-        catch (Exception exception)
-        {
-            ViewModel.StatusText = AppText.Format("OpenFailed_e86bd5f", exception.Message);
-            await ShowErrorDialogAsync(AppText.Get("CouldnTOpenTheDrawing_6505004"), exception.Message);
+            await OpenDocumentFromItemAsync(document);
         }
         finally
         {

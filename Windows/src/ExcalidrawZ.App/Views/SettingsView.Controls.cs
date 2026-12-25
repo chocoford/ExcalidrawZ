@@ -138,6 +138,9 @@ public sealed partial class SettingsView
         Row(help, AppText.Get("FeatureTips_fad197a"), AppText.Get("ShowContextualTipsWhileWorking_537c821"), tipActions);
         BuildUpdateSettings();
         var library = Section(AppText.Get("MyFiles_a1acced"));
+        ToggleSwitch showMyFiles = new() { IsOn = Preferences.ShowMyFiles };
+        showMyFiles.Toggled += (_, _) => { Preferences.ShowMyFiles = showMyFiles.IsOn; SavePreferences(); };
+        Row(library, AppText.Get("settingsGeneralShowMyFiles"), AppText.Get("settingsGeneralShowMyFilesHint"), showMyFiles);
         StackPanel syncControls = new() { Orientation = Orientation.Horizontal, Spacing = 8 }; syncControls.Children.Add(DisabledToggle());
         syncControls.Children.Add(Command(AppText.Get("ChooseProvider_c95521b"), () => CloudSyncRequested?.Invoke(this, EventArgs.Empty), "\uE753"));
         Row(library, AppText.Get("CloudSync_b656469"), AppText.Get("ComingSoonYourFilesAre_b8a1a74"), syncControls);

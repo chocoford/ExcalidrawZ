@@ -99,21 +99,23 @@ public sealed partial class MainWindow
                 ? new Image { Source = preview, MaxHeight = Math.Max(80, Math.Min(220, RootGrid.XamlRoot.Size.Height - 250)), Stretch = Stretch.Uniform }
                 : new TextBlock { Text = AppText.Get("PreviewUnavailable_b99fa6c"), TextWrapping = TextWrapping.Wrap });
             string? target = currentCollaborationRoom is null ? currentDocumentPath : null;
+            string? importFolder = ShowsMyFiles ? defaultGroupPath : CanCreateDrawingHere ? activeGroupPath : null;
             body.Children.Add(new TextBlock { Text = target is not null
                 ? AppText.Format("ImportANewDrawingOr_79dd30b", Path.GetFileNameWithoutExtension(target))
                 : AppText.Get("ImportThisDrawingToMy_6c7a2fe"), TextWrapping = TextWrapping.Wrap });
-            dialog.PrimaryButtonText = AppText.Get("ImportAsNewDrawing_54822b8");
+            dialog.PrimaryButtonText = importFolder is null ? string.Empty : AppText.Get("ImportAsNewDrawing_54822b8");
             if (target is not null) dialog.SecondaryButtonText = AppText.Get("ReplaceCurrentDrawing_e1f6030");
             DialogButtonRoles.Apply(dialog);
             isDrawingReady = true;
             var action = await display;
             if (!IsCurrent() || token.IsCancellationRequested) return;
-            if (action == ContentDialogResult.Primary)
+            if (action == ContentDialogResult.Primary && importFolder is not null && IsDrawingVisible(importFolder))
             {
                 if (!await FlushCurrentDocumentAsync() || !IsCurrent()) return;
                 var created = await defaultLibraryDocuments.CreateNamedDocumentAsync(drawing,
-                    Path.GetFileNameWithoutExtension(fileName), cancellationToken: token);
-                LoadDefaultLibraryDocuments();
+                    Path.GetFileNameWithoutExtension(fileName), importFolder, token);
+                if (libraryWorkspace.IsInLibrary(importFolder)) LoadDefaultLibraryDocuments();
+                else { QueueCloudUpload(created.Path); await RefreshLinkedDocumentFolderAsync(created.Path); }
                 if (IsCurrent()) await OpenDocumentAsync(created.Path);
             }
             else if (action == ContentDialogResult.Secondary && target is not null)

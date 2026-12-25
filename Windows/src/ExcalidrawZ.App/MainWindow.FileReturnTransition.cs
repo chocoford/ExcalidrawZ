@@ -29,17 +29,8 @@ public sealed partial class MainWindow
         }
 
         CollaborationRoomItem? room = currentCollaborationRoom;
-        string? path = currentDocumentPath;
-        SidebarDocumentItem? document = room?.PreviewDocument ?? ViewModel.RecentDocuments.FirstOrDefault(
-            candidate => string.Equals(candidate.Path, path, StringComparison.OrdinalIgnoreCase));
-        ListViewBase? list = page switch
-        {
-            MainPage.Home when room is null => HomeRecentDocumentsList,
-            MainPage.FileHome when room is null => FileHomeDocumentsGrid,
-            MainPage.Collaboration => CollaborationRoomsList,
-            _ => null,
-        };
-        object? item = page == MainPage.Collaboration ? room : document;
+        string? path = PresentedDrawingPath;
+        var (list, item, document) = FindFilePageCard(page, path, room);
         long navigation = linkedFolderNavigationGeneration;
         long openIntent = documentOpenIntentGeneration;
         long access = unlockGeneration;
@@ -49,13 +40,13 @@ public sealed partial class MainWindow
         ImageSource? viewportCover = locked ? null : await CacheCurrentFileViewportAsync();
         if (isDisposed || currentPage != MainPage.Canvas || navigation != linkedFolderNavigationGeneration ||
             openIntent != documentOpenIntentGeneration || room != currentCollaborationRoom ||
-            !string.Equals(path, currentDocumentPath, StringComparison.OrdinalIgnoreCase)) return;
+            !string.Equals(path, PresentedDrawingPath, StringComparison.OrdinalIgnoreCase)) return;
 
         FileReturnTransition? transition = null;
         if (list is not null && item is not null && list.Items.Contains(item) && AreSystemAnimationsEnabled() &&
             (locked || ViewModel.IsCanvasReady && activeFileOpenTransition is null))
         {
-            Rect viewport = FileReturnBounds(CanvasWorkspace);
+            Rect viewport = FileTransitionBounds(CanvasWorkspace);
             ImageSource? preview = locked ? null : viewportCover ?? document?.CoverImage;
             if (viewport.Width > 0 && viewport.Height > 0 && (locked || preview is not null && access == unlockGeneration))
                 transition = new(list, item, viewport, preview, locked);
@@ -65,23 +56,8 @@ public sealed partial class MainWindow
 
     private void StartFileReturnTransition(FileReturnTransition transition)
     {
-        PagesHost.UpdateLayout();
-        if (transition.List.ContainerFromItem(transition.Item) is null)
-        {
-            transition.List.ScrollIntoView(transition.Item);
-            PagesHost.UpdateLayout();
-        }
-        if (FindFileReturnCover(transition.List.ContainerFromItem(transition.Item)) is not { } cover) return;
-
-        Rect destination = FileReturnBounds(cover);
-        if (!IsFileReturnDestinationVisible(destination))
-        {
-            cover.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false });
-            PagesHost.UpdateLayout();
-            destination = FileReturnBounds(cover);
-            if (!IsFileReturnDestinationVisible(destination)) return;
-        }
-
+        if (RevealFileCardCover(transition.List, transition.Item) is not { } cover) return;
+        Rect destination = FileTransitionBounds(cover);
         activeFileReturn = (cover, transition.Viewport, destination);
         FileReturnPreview.Source = transition.Preview;
         FileReturnLockIcon.Visibility = transition.Locked ? Visibility.Visible : Visibility.Collapsed;
@@ -92,20 +68,47 @@ public sealed partial class MainWindow
         CompositionTarget.Rendering += FileReturn_Rendering;
     }
 
-    private Rect FileReturnBounds(FrameworkElement element) => element.TransformToVisual(PagesHost)
+    private FrameworkElement? RevealFileCardCover(ListViewBase list, object item)
+    {
+        PagesHost.UpdateLayout();
+        if (list.ContainerFromItem(item) is null)
+        {
+            list.ScrollIntoView(item);
+            PagesHost.UpdateLayout();
+        }
+        if (FindFileCardCover(list.ContainerFromItem(item)) is not { } cover) return null;
+
+        if (!IsFileCardVisible(cover, list))
+        {
+            cover.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false });
+            PagesHost.UpdateLayout();
+            if (!IsFileCardVisible(cover, list)) return null;
+        }
+        return cover;
+    }
+
+    private Rect FileTransitionBounds(FrameworkElement element) => element.TransformToVisual(PagesHost)
         .TransformBounds(new Rect(0, 0, element.ActualWidth, element.ActualHeight));
 
-    private bool IsFileReturnDestinationVisible(Rect bounds) => bounds.Width > 0 && bounds.Height > 0 &&
+    private bool IsFileCardVisible(Rect bounds) => bounds.Width > 0 && bounds.Height > 0 &&
         bounds.Left >= -1 && bounds.Top >= -1 &&
         bounds.Right <= PagesHost.ActualWidth + 1 && bounds.Bottom <= PagesHost.ActualHeight + 1;
 
-    private static FrameworkElement? FindFileReturnCover(DependencyObject? container)
+    private bool IsFileCardVisible(FrameworkElement cover, ListViewBase list)
+    {
+        Rect bounds = FileTransitionBounds(cover);
+        Rect viewport = FileTransitionBounds(list);
+        return IsFileCardVisible(bounds) && bounds.Left >= viewport.Left - 1 && bounds.Top >= viewport.Top - 1 &&
+            bounds.Right <= viewport.Right + 1 && bounds.Bottom <= viewport.Bottom + 1;
+    }
+
+    private static FrameworkElement? FindFileCardCover(DependencyObject? container)
     {
         if (container is FileHomeItemView card) return card.TransitionSource;
         if (container is null) return null;
         for (int index = 0; index < VisualTreeHelper.GetChildrenCount(container); index++)
         {
-            if (FindFileReturnCover(VisualTreeHelper.GetChild(container, index)) is { } cover) return cover;
+            if (FindFileCardCover(VisualTreeHelper.GetChild(container, index)) is { } cover) return cover;
         }
         return null;
     }
@@ -114,7 +117,7 @@ public sealed partial class MainWindow
     {
         if (activeFileReturn is not { } transition) return;
         double progress = fileReturnClock.Elapsed.TotalMilliseconds / FileReturnDuration.TotalMilliseconds;
-        if (progress >= 1 || !transition.Cover.IsLoaded || FileReturnBounds(transition.Cover) != transition.Destination)
+        if (progress >= 1 || !transition.Cover.IsLoaded || FileTransitionBounds(transition.Cover) != transition.Destination)
         {
             StopFileReturnTransition();
             return;

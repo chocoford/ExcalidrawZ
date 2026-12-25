@@ -243,6 +243,7 @@
   <data name="CanvasExport.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Çizimleri İhraç Et</value></data>
   <data name="CanvasExport.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Dışa Aktar (Ctrl+Shift+S)</value></data>
   <data name="CanvasIsStillStarting_8f54223" xml:space="preserve"><value>Canvas hala başlatılıyor</value></data>
+  <data name="CanvasLibrariesChangedInAnotherWindow" xml:space="preserve"><value>Kitaplıklar başka bir pencerede değiştirildi. Yenilenen listeyi kontrol edip tekrar deneyin.</value></data>
   <data name="CanvasLocale" xml:space="preserve"><value>tr-TR</value></data>
   <data name="CanvasPreferences_0e8cf26" xml:space="preserve"><value>Tuval Tercihleri</value></data>
   <data name="CanvasShapeProperties_dffa055" xml:space="preserve"><value>Tuval ve şekil özellikleri</value></data>
@@ -371,6 +372,7 @@
   <data name="CollaborationNavigation.Content" xml:space="preserve"><value>İşbirliği</value></data>
   <data name="CollaborationRoomJoined" xml:space="preserve"><value>Katılındı</value></data>
   <data name="CollaborationRoomOwner" xml:space="preserve"><value>Sahip</value></data>
+  <data name="CollaborationRoomReady" xml:space="preserve"><value>Oda hazır</value></data>
   <data name="ComingSoonYourFilesAre_b8a1a74" xml:space="preserve"><value>Yakında geliyor. Dosyalarınız bu cihazda saklanıyor.</value></data>
   <data name="ComingSoon_4f7d640" xml:space="preserve"><value>Çok Yakında</value></data>
   <data name="CompareStarterProAndMax_ffc802e" xml:space="preserve"><value>Starter, Pro ve Max planlarını karşılaştırın.</value></data>
@@ -491,6 +493,8 @@
   <data name="DeleteConversation_44801fe" xml:space="preserve"><value>Konuşmayı sil?</value></data>
   <data name="DeleteConversation_f60b953" xml:space="preserve"><value>Konuşmayı sil</value></data>
   <data name="DeleteFile_37c5b89" xml:space="preserve"><value>Dosyayı Sil</value></data>
+  <data name="DeleteGroupCompleted" xml:space="preserve"><value>Grup silindi</value></data>
+  <data name="DeleteGroupDrawingsExplanation" xml:space="preserve"><value>Bu grup ve alt gruplarındaki çizimler Son Silinenler&apos;den tek tek kurtarılabilir.</value></data>
   <data name="DeleteItemsPermanently_a1a08f1" xml:space="preserve"><value>{0} nesneyi kalıcı olarak sil</value></data>
   <data name="DeleteItemsPermanently_e5fe5a0" xml:space="preserve"><value>{0} öğeyi kalıcı olarak silmek ister misiniz?</value></data>
   <data name="DeleteLocalDrawingExplanation" xml:space="preserve"><value>{0}, Windows Geri Dönüşüm Kutusundan geri getirilebilir.</value></data>
@@ -605,6 +609,8 @@
   <data name="ExcalidrawZAI_ee5f8ab" xml:space="preserve"><value>ExcalidrawZ AI</value></data>
   <data name="ExcalidrawZ_05ea93a" xml:space="preserve"><value> — ExcalidrawZ</value></data>
   <data name="Exit" xml:space="preserve"><value>ExcalidrawZ&apos;i Kapat</value></data>
+  <data name="ExplorerPreviewEmptyDrawing" xml:space="preserve"><value>Boş çizim</value></data>
+  <data name="ExplorerPreviewLargeDrawing" xml:space="preserve"><value>Bu çizim önizleme için çok büyük.</value></data>
   <data name="Export" xml:space="preserve"><value>Dışa Aktar</value></data>
   <data name="ExportADrawingFile_c8929fa" xml:space="preserve"><value>Dosyaya dışa aktar</value></data>
   <data name="ExportAPDF_7fc443b" xml:space="preserve"><value>Kayıpsız PDF olarak dışa aktar</value></data>
@@ -691,15 +697,14 @@
   <data name="FileHistoryPanel_EmptyText.Text" xml:space="preserve"><value>Henüz kontrol noktası yok</value></data>
   <data name="FileHistoryRegularCheckpoint" xml:space="preserve"><value>Normal kontrol noktası</value></data>
   <data name="FileHistoryRestoreCheckpoint" xml:space="preserve"><value>Geri yükleme kontrol noktası</value></data>
-  <data name="FileHomeChooseFiles.Text" xml:space="preserve"><value>Dosyaları Seç...</value></data>
-  <data name="FileHomeChooseFolder.Text" xml:space="preserve"><value>Dizini Seç…</value></data>
   <data name="FileHomeFolderLabel" xml:space="preserve"><value>Klasör</value></data>
-  <data name="FileHomeImport.Label" xml:space="preserve"><value>İçe Aktar</value></data>
   <data name="FileHomeItemView_1.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Bu dosya kilitli.</value></data>
   <data name="FileHomeItemView_2.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Geçici olarak kilidi açılmış</value></data>
   <data name="FileHomeItemView_2.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Geçici olarak kilidi açılmış</value></data>
-  <data name="FileHomeNewFile.Label" xml:space="preserve"><value>Yeni çizim</value></data>
-  <data name="FileHomeNewFolder.Label" xml:space="preserve"><value>Yeni Klasör</value></data>
+  <data name="FileHomeNewFile.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Yeni çizim</value></data>
+  <data name="FileHomeNewFile.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Yeni çizim</value></data>
+  <data name="FileHomeNewFolder.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Yeni Klasör</value></data>
+  <data name="FileHomeNewFolder.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Yeni Klasör</value></data>
   <data name="FileHomeSingleItem" xml:space="preserve"><value>1 öğe</value></data>
   <data name="FileLibraryAndCovers_ae71835" xml:space="preserve"><value>Dosya kütüphanesi ve kapaklar</value></data>
   <data name="FileLocation_f9862ff" xml:space="preserve"><value>Dosya konumları</value></data>
@@ -882,7 +887,6 @@
   <data name="LibraryImportView_SelectAllBox.Content" xml:space="preserve"><value>Hepsini Seç</value></data>
   <data name="LibraryLoadFailed_ae9320a" xml:space="preserve"><value>Kütüphane yüklemede hata: {0}</value></data>
   <data name="LibraryOptions_d7cd251" xml:space="preserve"><value>Seçenekler...</value></data>
-  <data name="LibraryTrashView_1.Text" xml:space="preserve"><value>Son Silinenler</value></data>
   <data name="LibraryTrashView_2.Text" xml:space="preserve"><value>Son olarak silinmiş dosyalar yok.</value></data>
   <data name="LibraryTrashView_DeleteMenuItem.Text" xml:space="preserve"><value>Kalıcı olarak sil</value></data>
   <data name="LibraryTrashView_EmptyMenuItem.Text" xml:space="preserve"><value>Boşalt</value></data>
@@ -1024,6 +1028,8 @@ MCP hizmetleri Windows&apos;da henüz mevcut değil.</value></data>
   <data name="MainWindow_MoreToolsButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Daha fazla araç</value></data>
   <data name="MainWindow_PresentationStartHeaderButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Sunumu Başlat</value></data>
   <data name="MainWindow_PresentationStartHeaderButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Sunumu Başlat</value></data>
+  <data name="MainWindow_TemporaryFileHomeMoreButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Daha fazla seçenek</value></data>
+  <data name="MainWindow_TemporaryFileHomeMoreButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Daha fazla seçenek</value></data>
   <data name="MainWindow_TipModalCloseButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Kapat</value></data>
   <data name="MainWindow_TitleBarBackButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Geri</value></data>
   <data name="MainWindow_TitleBarBackButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Geri (Alt+Left)</value></data>
@@ -1682,6 +1688,8 @@ Etiketler ekle ve ilişkileri açıkla.</value></data>
   <data name="ToolbarOrder_e2386f6" xml:space="preserve"><value>Araç Çubuğu</value></data>
   <data name="TransitionDuration_e17611b" xml:space="preserve"><value>Süre</value></data>
   <data name="Transparent_aac7e89" xml:space="preserve"><value>Şeffaf</value></data>
+  <data name="TrashDrawingRecoverMessage" xml:space="preserve"><value>Bu dosyayı düzenlemek için, onu geri yüklemeniz gerekecek.</value></data>
+  <data name="TrashDrawingRecoverTitle" xml:space="preserve"><value>Dosya silindi ve düzenlenemez.</value></data>
   <data name="TreeStructure_4a7fa41" xml:space="preserve"><value>Ağaç yapısı</value></data>
   <data name="TryAgain_d8b8392" xml:space="preserve"><value>Yeniden dene</value></data>
   <data name="TryEnteringTheRoomAgain_127fe21" xml:space="preserve"><value>Tuval hazır olduğunda odaya tekrar girmeye çalış.</value></data>
@@ -1814,4 +1822,12 @@ Excalidraw için bir yerli Windows çalışma alanı.</value></data>
   <data name="ZoomOut_bc7b631" xml:space="preserve"><value>Uzaklaştır</value></data>
   <data name="Zoom_509c517" xml:space="preserve"><value>Zoom</value></data>
   <data name="exportImagePNGTooLarge" xml:space="preserve"><value>{0} × {1} piksel boyutundaki bir PNG, dışa aktarım limitini aşıyor. Daha düşük bir ölçek veya daha küçük bir seçim deneyin.</value></data>
+  <data name="librariesImportAmbiguousMessage" xml:space="preserve"><value>Mevcut bir kütüphane benzersiz olarak tanımlanamadı. Seçilen öğeleri yeni kütüphaneler olarak içe aktarabilirsiniz.</value></data>
+  <data name="librariesImportAmbiguousTitle" xml:space="preserve"><value>Kütüphane eşleşmesi belirsiz</value></data>
+  <data name="librariesImportCreateNew" xml:space="preserve"><value>Yeni Olarak İçe Aktar</value></data>
+  <data name="librariesImportUpdateExisting" xml:space="preserve"><value>Mevcut Olanı Güncelle</value></data>
+  <data name="librariesImportUpdateMultipleTitle" xml:space="preserve"><value>Mevcut kütüphaneleri güncelleyelim mi?</value></data>
+  <data name="myFilesHiddenError" xml:space="preserve"><value>Çizim oluşturmak veya içe aktarmak için Bağlı Depolama&apos;da bir klasör açın.</value></data>
+  <data name="settingsGeneralShowMyFiles" xml:space="preserve"><value>Dosyalarımı Göster</value></data>
+  <data name="settingsGeneralShowMyFilesHint" xml:space="preserve"><value>Yan menüde Dosyalarımı, son ziyaret edilen çizimleri ve aramaları gösterin. Bu kapalı olduğunda, Bağlı Depolama klasöründe çizim oluşturun veya içe aktarın.</value></data>
 </root>

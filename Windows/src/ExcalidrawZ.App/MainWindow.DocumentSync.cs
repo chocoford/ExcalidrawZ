@@ -248,8 +248,10 @@ public sealed partial class MainWindow
     private async Task<bool> SaveCanvasDocumentAsync(
         CanvasSession session,
         PendingAppStateSave? appStateSave = null,
-        CancellationToken cancellationToken = default, bool deferWhileDrawing = false)
+        bool deferWhileDrawing = false,
+        CancellationToken cancellationToken = default)
     {
+        if (session.DeletedDrawing is not null) return true;
         await documentSaveGate.WaitAsync(cancellationToken);
         DocumentSaveTarget? target = null;
         try
@@ -360,14 +362,16 @@ public sealed partial class MainWindow
         if (isDisposed || canvasHost is null) throw new OperationCanceledException("The canvas is closed.");
         // Keep the editor session distinct from its path, which can be renamed or reused by another file.
         string fileId = Guid.NewGuid().ToString("D");
+        bool readOnly = session.DeletedDrawing is not null;
         BridgeMessage message = BridgeMessage.Create(BridgeEvents.OpenDocument, new
         {
             document = document.Root,
             fileName = Path.GetFileName(path),
             fileId,
+            readOnly,
         });
         CancelScheduledAppStateAutosave();
-        var request = session.Sync.BeginLoad(fileId, message.MessageId, path);
+        var request = session.Sync.BeginLoad(fileId, message.MessageId, path, readOnly);
         PendingDocumentLoad pending = new(request.FileId, request.MessageId,
             new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
         session.PendingLoad = pending;
@@ -447,7 +451,7 @@ public sealed partial class MainWindow
             await Task.Delay(delay, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             // Navigation may cancel the timer, but a snapshot already in progress must finish.
-            await SaveCanvasDocumentAsync(session, cancellationToken: CancellationToken.None, deferWhileDrawing: true);
+            await SaveCanvasDocumentAsync(session, deferWhileDrawing: true, cancellationToken: CancellationToken.None);
         }
         catch (AutosaveDeferredException) { retryDelay = TimeSpan.FromMilliseconds(300); }
         catch (OperationCanceledException)
@@ -492,7 +496,7 @@ public sealed partial class MainWindow
         try
         {
             await Task.Delay(AppStateAutosaveDelay, cancellation.Token);
-            await SaveCanvasDocumentAsync(session, pending, cancellation.Token);
+            await SaveCanvasDocumentAsync(session, pending, cancellationToken: cancellation.Token);
         }
         catch (OperationCanceledException)
         {

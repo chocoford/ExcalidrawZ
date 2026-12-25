@@ -11,7 +11,6 @@ using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
 using Windows.Storage.Pickers;
-using Windows.Storage.Streams;
 
 namespace ExcalidrawZ.App;
 
@@ -159,10 +158,19 @@ public sealed partial class MainWindow
 
     private async Task CommitCanvasLibrariesAsync(IReadOnlyList<CanvasLibrary> value)
     {
-        await canvasLibraryStore.SaveAsync(value);
+        if (!await canvasLibraryStore.TrySaveAsync(canvasLibraries, value))
+        {
+            ApplyCanvasLibraries(canvasLibraryStore.Load());
+            throw new IOException(AppText.Get("CanvasLibrariesChangedInAnotherWindow"));
+        }
+        ApplyCanvasLibraries(value);
+    }
+
+    private void ApplyCanvasLibraries(IReadOnlyList<CanvasLibrary> value)
+    {
         canvasLibraries = value;
         if (isDisposed) return;
-        failedLibraryPreviews.Clear();
+        CancelLibraryPreviewRequests();
         CanvasLibrariesPanel.SetLibraries(value);
         UpdateCanvasLibraryHeader();
     }
@@ -296,9 +304,29 @@ public sealed partial class MainWindow
             importLibraryCancellation = null;
         }
         if (!accepted || isDisposed || canCommit?.Invoke() == false) return;
-        var selected = content.SelectedLibraries;
-        await CommitCanvasLibrariesAsync(CanvasLibraryStore.Merge(canvasLibraries, selected));
-        ViewModel.StatusText = AppText.Format("ImportedLibraryItems_3a770d2", selected.Sum(library => library.Document.Items.Count));
+        var selected = content.SelectedImports;
+        var existing = canvasLibraryStore.Load();
+        var plan = CanvasLibraryStore.PlanImport(existing, selected);
+        Guid[] updates = plan.Imports.Where(import => import.ReplacementId.HasValue)
+            .Select(import => import.ReplacementId!.Value).ToArray();
+        if (updates.Length > 0 || plan.Ambiguous)
+        {
+            ContentDialog confirmation = new()
+            {
+                XamlRoot = RootGrid.XamlRoot, RequestedTheme = RootGrid.ActualTheme,
+                Title = AppText.Get(updates.Length == 0 ? "librariesImportAmbiguousTitle" : "librariesImportUpdateMultipleTitle"),
+                Content = updates.Length == 0 ? AppText.Get("librariesImportAmbiguousMessage") : string.Join(Environment.NewLine,
+                    existing.Where(library => updates.Contains(library.Id)).Select(library => library.Name)),
+                PrimaryButtonText = AppText.Get("librariesImportCreateNew"),
+                SecondaryButtonText = updates.Length > 0 ? AppText.Get("librariesImportUpdateExisting") : string.Empty,
+                CloseButtonText = AppText.Get("Cancel"), DefaultButton = ContentDialogButton.Primary,
+            };
+            var choice = await confirmation.ShowAsync();
+            if (choice == ContentDialogResult.None || isDisposed || canCommit?.Invoke() == false) return;
+            if (choice == ContentDialogResult.Secondary) selected = plan.Imports;
+        }
+        ApplyCanvasLibraries(await canvasLibraryStore.UpdateAsync(current => CanvasLibraryStore.ApplyImport(current, selected)));
+        ViewModel.StatusText = AppText.Format("ImportedLibraryItems_3a770d2", selected.Sum(import => import.Selection.Document.Items.Count));
     }
 
     private async Task ExportCanvasLibraryAsync(CanvasLibrary library)
@@ -481,36 +509,18 @@ public sealed partial class MainWindow
         return await CreateCanvasDocumentPreviewAsync(document, theme, fitToElements: true, decodeWidth: 160, token);
     }
 
-    private async Task<BitmapImage> CreateCanvasDocumentPreviewAsync(JsonElement document, string theme, bool fitToElements,
-        int decodeWidth, CancellationToken token, bool thumbnailViewport = false)
+    private void RefreshLibraryTheme()
     {
-        token.ThrowIfCancellationRequested();
-        if (isDisposed || canvasHost is null || !ViewModel.IsCanvasReady) throw new InvalidOperationException(AppText.Get("TheCanvasPreviewRendererIs_98488a5"));
-        var message = BridgeMessage.Create(BridgeEvents.RequestPreview, new
-        {
-            document, theme, fitToElements, maxViewportEdge = thumbnailViewport ? (int?)decodeWidth : null,
-        });
-        JsonElement preview = await canvasHost.Client.RequestAsync(message, BridgeEvents.DocumentPreview, TimeSpan.FromSeconds(20), token);
-        byte[] bytes = Convert.FromBase64String(preview.GetProperty("blobData").GetString()!);
-        using InMemoryRandomAccessStream stream = new();
-        using (DataWriter writer = new(stream.GetOutputStreamAt(0)))
-        { writer.WriteBytes(bytes); await writer.StoreAsync(); writer.DetachStream(); }
-        stream.Seek(0);
-        BitmapImage image = new();
-        if (thumbnailViewport) ConfigureCoverDecodeSize(image, preview, decodeWidth);
-        else image.DecodePixelWidth = decodeWidth;
-        await image.SetSourceAsync(stream);
-        token.ThrowIfCancellationRequested();
-        return image;
+        CancelLibraryPreviewRequests();
+        CanvasLibrariesPanel.SetTheme(GetEffectiveTheme());
+        QueueLibraryPreviews();
     }
 
-    private void RefreshLibraryTheme()
+    private void CancelLibraryPreviewRequests()
     {
         libraryPreviewCancellation.Cancel();
         libraryPreviewCancellation.Dispose();
         libraryPreviewCancellation = new();
         failedLibraryPreviews.Clear();
-        CanvasLibrariesPanel.SetTheme(GetEffectiveTheme());
-        QueueLibraryPreviews();
     }
 }

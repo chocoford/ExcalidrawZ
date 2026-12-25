@@ -8,6 +8,7 @@ namespace ExcalidrawZ.App.Views;
 public sealed partial class CloudFolderPickerView : UserControl, IDisposable
 {
     private readonly Func<string, CancellationToken, Task<IReadOnlyList<CloudItem>>> listFolders;
+    private readonly Func<string, bool> selectable;
     private readonly Stack<(string Id, string Name)> ancestors = new();
     private readonly CancellationTokenSource cancellation = new();
     private string folderId = "root", folderName = "Root";
@@ -17,9 +18,10 @@ public sealed partial class CloudFolderPickerView : UserControl, IDisposable
 
     public CloudFolderPickerView(ICloudStorageProvider provider) : this(provider.ListAsync) { }
 
-    internal CloudFolderPickerView(Func<string, CancellationToken, Task<IReadOnlyList<CloudItem>>> listFolders)
+    internal CloudFolderPickerView(Func<string, CancellationToken, Task<IReadOnlyList<CloudItem>>> listFolders, Func<string, bool>? selectable = null)
     {
         this.listFolders = listFolders;
+        this.selectable = selectable ?? (_ => true);
         InitializeComponent();
     }
 
@@ -82,14 +84,14 @@ public sealed partial class CloudFolderPickerView : UserControl, IDisposable
         bool active = !busy && !cancellation.IsCancellationRequested;
         FolderList.IsEnabled = active;
         BackButton.IsEnabled = active && ancestors.Count > 0;
-        SelectButton.IsEnabled = active && hasLoaded;
+        SelectButton.IsEnabled = active && hasLoaded && selectable(folderId);
         LoadingRing.IsActive = busy;
         LoadingRing.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void Select_Click(object sender, RoutedEventArgs args)
     {
-        if (!busy && !disposed && hasLoaded && !cancellation.IsCancellationRequested)
+        if (!busy && !disposed && hasLoaded && !cancellation.IsCancellationRequested && selectable(folderId))
             FolderSelected?.Invoke(this, (folderId, folderName));
     }
 

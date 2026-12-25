@@ -22,6 +22,20 @@ public sealed class DocumentSearchResultsTests
         new(documents, document => document.Name, document => document.Path);
 
     [TestMethod]
+    public void HiddenDrawingsStayOutOfRecentsAndSearchWithoutChangingTheSource()
+    {
+        ObservableCollection<Document> documents = new([Alpha, Beta]);
+        var search = Search(documents);
+        search.SetFilter(document => document == Beta);
+        CollectionAssert.AreEqual(BetaOnly, search.Items.ToArray());
+        search.UpdateQuery("Alpha");
+        Assert.AreEqual(0, search.Items.Count);
+        Assert.AreEqual(2, documents.Count);
+        search.SetFilter(_ => true);
+        CollectionAssert.AreEqual(AlphaOnly, search.Items.ToArray());
+    }
+
+    [TestMethod]
     public void SearchMatchesNamesIgnoringCaseAndSurroundingWhitespace()
     {
         DocumentSearchResults<Document> search = Search(new(AllDocuments));

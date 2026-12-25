@@ -60,18 +60,25 @@ public sealed partial class MainWindow
         }
     }
 
-    private async Task OpenDocumentFromItemAsync(
+    private async Task<bool> OpenDocumentFromItemAsync(
         SidebarDocumentItem document,
-        FrameworkElement? transitionSource = null)
+        FrameworkElement? transitionSource = null,
+        LibraryTrashCard? deletedDrawing = null)
     {
+        if (isDisposed) return false;
         try
         {
-            await OpenDocumentAsync(document.Path, transitionSource);
+            await OpenDocumentAsync(document.Path, transitionSource, deletedDrawing: deletedDrawing);
+            return true;
         }
         catch (Exception exception)
         {
-            ViewModel.StatusText = AppText.Format("OpenFailed_e86bd5f", exception.Message);
-            await ShowErrorDialogAsync(AppText.Get("CouldnTOpenTheDrawing_6505004"), exception.Message);
+            if (!isDisposed)
+            {
+                ViewModel.StatusText = AppText.Format("OpenFailed_e86bd5f", exception.Message);
+                await ShowErrorDialogAsync(AppText.Get("CouldnTOpenTheDrawing_6505004"), exception.Message);
+            }
+            return false;
         }
     }
 
@@ -95,39 +102,63 @@ public sealed partial class MainWindow
 
     private async Task CreateNewFileAsync()
     {
-        if (isCreatingDocument || isSavingDrawingDeparture || isApplyingCloudRefresh)
+        if (isDisposed || isCreatingDocument || isSavingDrawingDeparture || isApplyingCloudRefresh || !CanCreateDrawingHere)
         {
             return;
         }
 
+        bool fromFileHome = currentPage == MainPage.FileHome && !isTemporaryFileHome;
+        string destinationGroup = isTemporaryFileHome ? defaultGroupPath : activeGroupPath;
+        long navigation = linkedFolderNavigationGeneration;
+        long openIntent = documentOpenIntentGeneration;
+        bool IsCurrentCreation() => !isDisposed && !isClosingAfterFlush && navigation == linkedFolderNavigationGeneration &&
+            openIntent == documentOpenIntentGeneration && (!fromFileHome || currentPage == MainPage.FileHome && !isTemporaryFileHome &&
+                string.Equals(activeGroupPath, destinationGroup, StringComparison.OrdinalIgnoreCase));
+
         isCreatingDocument = true;
+        if (fromFileHome) SetFileHomeCreationProgress(true);
         try
         {
-            if (!await FlushBeforeLeavingDrawingAsync())
+            if (!await FlushBeforeLeavingDrawingAsync() || !IsCurrentCreation())
             {
                 return;
             }
             InvalidateCurrentDocumentCoverIfNeeded();
 
             ViewModel.StatusText = AppText.Get("CreatingNewFile_32827d3");
-            string destinationGroup = isTemporaryFileHome ? defaultGroupPath : activeGroupPath;
             _ = GetWorkspaceForPath(destinationGroup);
             CreatedLibraryDocument created = await defaultLibraryDocuments.CreateAsync(
                 destinationGroup,
                 initialAppState: preferencesService.Preferences.CreateInitialAppState());
+            if (isDisposed) return;
             await RefreshLinkedDocumentFolderAsync(created.Path);
+            if (isDisposed) return;
+
+            AddOrPromoteRecentDocument(created.Path);
+            FrameworkElement? source = null;
+            if (fromFileHome && localCanvasSession.IsReady && IsCurrentCreation())
+            {
+                SetActiveGroup(destinationGroup);
+                source = await PrepareNewFileCardAsync(created.Path);
+            }
+            if (!IsCurrentCreation())
+            {
+                // The drawing was saved, but a newer navigation owns the editor.
+                if (!isDisposed && !isClosingAfterFlush) RefreshRecentDocumentNavigationItems();
+                return;
+            }
 
             if (localCanvasSession.IsReady)
             {
-                await OpenDocumentAsync(created.Path);
-                ViewModel.StatusText = AppText.Get("NewFile");
+                await OpenDocumentAsync(created.Path, source);
+                if (currentPage == MainPage.Canvas && string.Equals(currentDocumentPath, created.Path, StringComparison.OrdinalIgnoreCase))
+                    ViewModel.StatusText = AppText.Get("NewFile");
             }
             else
             {
                 startupDocumentPath = created.Path;
                 currentDocumentPath = created.Path;
                 ViewModel.DocumentName = created.DisplayName;
-                AddOrPromoteRecentDocument(created.Path);
                 RefreshRecentDocumentNavigationItems();
                 ViewModel.IsDirty = false;
                 ViewModel.StatusText = AppText.Get("PreparingCanvas_9fd535c");
@@ -137,12 +168,21 @@ public sealed partial class MainWindow
         }
         catch (Exception exception)
         {
-            ViewModel.StatusText = AppText.Format("NewFileFailed_cba3682", exception.Message);
+            if (!isDisposed) ViewModel.StatusText = AppText.Format("NewFileFailed_cba3682", exception.Message);
         }
         finally
         {
             isCreatingDocument = false;
+            if (fromFileHome && !isDisposed) SetFileHomeCreationProgress(false);
         }
+    }
+
+    private void SetFileHomeCreationProgress(bool active)
+    {
+        FileHomeNewFileButton.IsEnabled = !active;
+        FileHomeNewFileIcon.Visibility = active ? Visibility.Collapsed : Visibility.Visible;
+        FileHomeNewFileProgress.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+        FileHomeNewFileProgress.IsActive = active;
     }
 
     private async void NewFolderButton_Click(object sender, RoutedEventArgs e)
@@ -185,24 +225,35 @@ public sealed partial class MainWindow
     private async Task OpenDocumentAsync(
         string path,
         FrameworkElement? transitionSource = null, bool forceReload = false, bool backgroundCloudRefresh = false,
-        bool ownsCloudRefreshTransition = false)
+        bool ownsCloudRefreshTransition = false, LibraryTrashCard? deletedDrawing = null)
     {
         if (isDisposed || isSavingDrawingDeparture || isApplyingCloudRefresh && !ownsCloudRefreshTransition) return;
         string fullPath = Path.GetFullPath(path);
+        if (!IsDrawingVisible(fullPath)) return;
+        if (deletedDrawing is not null)
+        {
+            if (!ShowsMyFiles) return;
+            fullPath = libraryCatalog.TrashContentPath(deletedDrawing.Item.Id);
+        }
+        else if (IsPathInside(fullPath, libraryCatalog.TrashPath)) return;
+        string displayName = deletedDrawing?.Document.DisplayName ?? Path.GetFileNameWithoutExtension(fullPath);
         if (!backgroundCloudRefresh)
         {
             long intentGeneration = ++documentOpenIntentGeneration;
             long navigationAtIntent = linkedFolderNavigationGeneration;
             bool IsLatestIntent() => !isDisposed && intentGeneration == documentOpenIntentGeneration;
             bool IsCurrentDownload() => IsLatestIntent() && navigationAtIntent == linkedFolderNavigationGeneration;
-            await WaitForCloudDrawingAsync(fullPath, IsCurrentDownload);
-            if (!IsCurrentDownload()) return;
-            var review = await ReviewCloudConflictForPathAsync(fullPath, IsLatestIntent);
-            if (!IsLatestIntent() || review == CloudConflictReview.Unresolved) return;
-            if (review == CloudConflictReview.Resolved)
+            if (deletedDrawing is null)
             {
-                if (!File.Exists(fullPath)) return;
-                forceReload = true;
+                await WaitForCloudDrawingAsync(fullPath, IsCurrentDownload);
+                if (!IsCurrentDownload()) return;
+                var review = await ReviewCloudConflictForPathAsync(fullPath, IsLatestIntent);
+                if (!IsLatestIntent() || review == CloudConflictReview.Unresolved) return;
+                if (review == CloudConflictReview.Resolved)
+                {
+                    if (!File.Exists(fullPath)) return;
+                    forceReload = true;
+                }
             }
         }
         forceReload |= administrationChangedDocuments.Remove(fullPath);
@@ -210,6 +261,7 @@ public sealed partial class MainWindow
         if (!backgroundCloudRefresh) ++linkedFolderNavigationGeneration;
         long navigationGeneration = linkedFolderNavigationGeneration;
         bool IsCurrentRequest() => !isDisposed && openGeneration == documentOpenRequestGeneration &&
+            (deletedDrawing is null || ShowsMyFiles) &&
             (!backgroundCloudRefresh || navigationGeneration == linkedFolderNavigationGeneration && currentPage == MainPage.Canvas);
 
         if (canvasHost is null || !localCanvasSession.IsReady)
@@ -217,6 +269,7 @@ public sealed partial class MainWindow
             if (backgroundCloudRefresh) return;
             if (canvasStartupFailed) throw new IOException(AppText.Get("TheCanvasCouldNotStart_ef35950"));
             startupDocumentPath = fullPath;
+            ViewModel.DocumentName = displayName;
             ShowFileOpenCover(fullPath);
             ShowPage(MainPage.Canvas);
             return;
@@ -232,14 +285,14 @@ public sealed partial class MainWindow
             await documentTransitionGate.WaitAsync();
         }
         MainPage sourcePage = currentPage;
-        openingCloudEditorPath = fullPath;
+        openingCloudEditorPath = deletedDrawing is null ? fullPath : null;
         FileOpenTransition? fileOpenTransition = null;
         bool fileLoadStarted = false;
         try
         {
             if (!IsCurrentRequest() || backgroundCloudRefresh && documentSyncSession.IsDirty) return;
             bool reuseLoadedDrawing = !forceReload && string.Equals(
-                currentDocumentPath,
+                PresentedDrawingPath,
                 fullPath,
                 StringComparison.OrdinalIgnoreCase) &&
                 string.Equals(
@@ -261,7 +314,7 @@ public sealed partial class MainWindow
                     if (activeFileOpenTransition is { } pending &&
                         string.Equals(pending.FileId, fullPath, StringComparison.OrdinalIgnoreCase))
                     {
-                        ViewModel.DocumentName = currentCollaborationRoom?.Name ?? Path.GetFileNameWithoutExtension(fullPath);
+                        ViewModel.DocumentName = currentCollaborationRoom?.Name ?? displayName;
                         fileOpenTransition = pending with { OpenGeneration = openGeneration };
                         activeFileOpenTransition = fileOpenTransition;
                         await CompleteFileOpenTransitionAsync(fileOpenTransition);
@@ -295,8 +348,10 @@ public sealed partial class MainWindow
                 throw new IOException(AppText.Get("TheCurrentDrawingCouldNot_4441509"));
             }
             if (!IsCurrentRequest()) return;
+            if (deletedDrawing is not null && currentPage == MainPage.Canvas && !await PrepareCanvasExitAsync()) return;
+            if (!IsCurrentRequest()) return;
             fileOpenTransition = PrepareFileOpenTransition(fullPath, transitionSource);
-            ViewModel.StatusText = AppText.Format("Opening_17e2087", Path.GetFileNameWithoutExtension(fullPath));
+            ViewModel.StatusText = AppText.Format("Opening_17e2087", displayName);
             if (!backgroundCloudRefresh) ShowPage(MainPage.Canvas);
             StartFileOpenTransition(fileOpenTransition);
             if (!backgroundCloudRefresh && sourcePage == MainPage.Canvas &&
@@ -345,12 +400,15 @@ public sealed partial class MainWindow
                 if (!unlock.Unlocked)
                 {
                     CancelFileOpenTransition(fileOpenTransition, restoreCanvas: false);
-                    await ShowLockedDrawingAsync(fullPath, unlock.Message);
-                    AddOrPromoteRecentDocument(fullPath);
-                    SetFileCoverAccess(fullPath, FileCoverAccess.Locked);
-                    if (temporaryDocuments.Contains(fullPath)) { isTemporaryFileHome = true; TemporaryFilesHeader.IsExpanded = true; }
-                    else SetActiveGroup(Path.GetDirectoryName(fullPath) ?? defaultGroupPath);
-                    RefreshRecentDocumentNavigationItems();
+                    await ShowLockedDrawingAsync(fullPath, unlock.Message, deletedDrawing);
+                    if (deletedDrawing is null)
+                    {
+                        AddOrPromoteRecentDocument(fullPath);
+                        SetFileCoverAccess(fullPath, FileCoverAccess.Locked);
+                        if (temporaryDocuments.Contains(fullPath)) { isTemporaryFileHome = true; TemporaryFilesHeader.IsExpanded = true; }
+                        else SetActiveGroup(Path.GetDirectoryName(fullPath) ?? defaultGroupPath);
+                        RefreshRecentDocumentNavigationItems();
+                    }
                     await RevealOpenedDocumentNavigationAsync(fullPath, openGeneration);
                     return;
                 }
@@ -362,11 +420,13 @@ public sealed partial class MainWindow
             ExcalidrawDocument document = ExcalidrawDocument.Parse(json);
             if (!IsCurrentRequest() || backgroundCloudRefresh && documentSyncSession.IsDirty) return;
             fileLoadStarted = true;
+            activeCanvasSession.DeletedDrawing = deletedDrawing;
+            if (deletedDrawing is not null) currentDocumentPath = null;
             await LoadDocumentIntoCanvasAsync(fullPath, document);
             if (protectedAccess is { } access) documentStore.EnsureReadAccess(fullPath, access);
 
-            currentDocumentPath = fullPath;
-            activeCanvasSession.SetDocumentBaseline(document, fileContent.Version);
+            currentDocumentPath = deletedDrawing is null ? fullPath : null;
+            activeCanvasSession.SetDocumentBaseline(document, deletedDrawing is null ? fileContent.Version : null);
             activeCanvasSession.DocumentProtectionId = fileContent.ProtectionId;
             CompleteSecurityOpen();
             ResetFileHistorySession();
@@ -377,17 +437,20 @@ public sealed partial class MainWindow
             if (!IsCurrentRequest()) return;
             if (currentCollaborationRoom is null)
             {
-                ViewModel.DocumentName = Path.GetFileNameWithoutExtension(fullPath);
-                AddOrPromoteRecentDocument(fullPath);
+                ViewModel.DocumentName = displayName;
+                if (deletedDrawing is null) AddOrPromoteRecentDocument(fullPath);
                 SetFileCoverAccess(fullPath, protectedAccess is not null ? FileCoverAccess.TemporarilyUnlocked : FileCoverAccess.Plaintext);
-                if (temporaryDocuments.Contains(fullPath))
+                if (deletedDrawing is null)
                 {
-                    isTemporaryFileHome = true;
-                    TemporaryFilesHeader.IsExpanded = true;
+                    if (temporaryDocuments.Contains(fullPath))
+                    {
+                        isTemporaryFileHome = true;
+                        TemporaryFilesHeader.IsExpanded = true;
+                    }
+                    else SetActiveGroup(Path.GetDirectoryName(fullPath) ?? defaultGroupPath);
+                    QueueMissingFileCovers();
+                    RefreshRecentDocumentNavigationItems();
                 }
-                else SetActiveGroup(Path.GetDirectoryName(fullPath) ?? defaultGroupPath);
-                QueueMissingFileCovers();
-                RefreshRecentDocumentNavigationItems();
             }
             else
             {
@@ -412,12 +475,14 @@ public sealed partial class MainWindow
                         // under the old file's save identity. The previous drawing was flushed before loading.
                         ResetCurrentDocumentState();
                         CanvasWebView.Opacity = 0;
-                        ShowPage(MainPage.FileHome);
+                        ShowPage(deletedDrawing is null ? MainPage.FileHome :
+                            trashPage.Cards.Count == 0 ? MainPage.Home : MainPage.Trash);
                     }
                     else
                     {
-                        if (currentDocumentPath is { } loadedPath)
-                            ViewModel.DocumentName = currentCollaborationRoom?.Name ?? Path.GetFileNameWithoutExtension(loadedPath);
+                        if (PresentedDrawingPath is { } loadedPath)
+                            ViewModel.DocumentName = currentCollaborationRoom?.Name ?? CurrentDeletedDrawing?.Document.DisplayName ??
+                                Path.GetFileNameWithoutExtension(loadedPath);
                         ShowPage(sourcePage);
                     }
                     SelectActiveDocumentNavigationItem();
@@ -436,7 +501,7 @@ public sealed partial class MainWindow
 
     private void UpdateEmptyStates()
     {
-        HomeRecentEmptyText.Visibility = ViewModel.RecentDocuments.Count == 0
+        HomeRecentEmptyText.Visibility = ViewModel.VisibleRecentDocuments.Count == 0
             ? Visibility.Visible
             : Visibility.Collapsed;
         FileHomeFoldersGrid.Visibility = ViewModel.GroupFolders.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -476,7 +541,7 @@ public sealed partial class MainWindow
     {
         bool wasTemporaryFileHome = isTemporaryFileHome;
         isTemporaryFileHome = false;
-        FileHomeCommandBar.Visibility = Visibility.Visible;
+        TemporaryFileHomeMoreButton.Visibility = Visibility.Collapsed;
         TemporaryFileHomeCommandBar.Visibility = Visibility.Collapsed;
         string fullPath = Path.GetFullPath(groupPath);
         if (!Directory.Exists(fullPath) || (!libraryWorkspace.IsInLibrary(fullPath) && FindLinkedFolderRoot(fullPath) is null))
@@ -487,6 +552,7 @@ public sealed partial class MainWindow
         if (wasTemporaryFileHome || !string.Equals(activeGroupPath, fullPath, StringComparison.OrdinalIgnoreCase))
             FileHomeDocumentsGrid.SelectedItems.Clear();
         activeGroupPath = fullPath;
+        UpdateDrawingCreationVisibility();
         UpdateFileHomeBreadcrumb();
         ViewModel.SetGroupDocuments(SortGroupDocuments(
             ViewModel.RecentDocuments.Where(document => string.Equals(
@@ -498,23 +564,10 @@ public sealed partial class MainWindow
         QueueCloudStatusRefresh();
     }
 
-    private IEnumerable<SidebarDocumentItem> SortGroupDocuments(
-        IEnumerable<SidebarDocumentItem> documents)
-    {
-        return preferencesService.Preferences.FileSortField switch
-        {
-            "name" => documents
-                .OrderBy(document => document.DisplayName, StringComparer.CurrentCultureIgnoreCase)
-                .ThenByDescending(document => document.ModifiedAtUtc),
-            "rank" => documents
-                .OrderBy(document => preferencesService.GetFileRank(document.Path) ?? long.MaxValue)
-                .ThenByDescending(document => document.ModifiedAtUtc)
-                .ThenBy(document => document.DisplayName, StringComparer.CurrentCultureIgnoreCase),
-            _ => documents
-                .OrderByDescending(document => document.ModifiedAtUtc)
-                .ThenBy(document => document.DisplayName, StringComparer.CurrentCultureIgnoreCase),
-        };
-    }
+    private IEnumerable<SidebarDocumentItem> SortGroupDocuments(IEnumerable<SidebarDocumentItem> documents) =>
+        DrawingFileOrder.Sort(documents, preferencesService.Preferences.FileSortField,
+            document => document.DisplayName, document => document.ModifiedAtUtc,
+            document => preferencesService.GetFileRank(document.Path));
 
     private void AddLinkedFolderNavigationItem(string displayName, string path)
     {

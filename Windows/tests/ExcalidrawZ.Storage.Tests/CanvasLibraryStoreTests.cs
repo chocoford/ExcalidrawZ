@@ -38,16 +38,36 @@ public sealed class CanvasLibraryStoreTests
     }
 
     [TestMethod]
-    public void RepeatedImportKeepsCollectionIdAndDeduplicatesItems()
+    public void ReimportCanReplaceTheMatchingLibraryOrCreateAnIndependentCopy()
     {
         var current = Library("UI", "button");
         var imported = Library("ui", "button", "window");
-        var merged = CanvasLibraryStore.Merge([current], [imported, imported]);
-        Assert.AreEqual(1, merged.Count);
-        Assert.AreEqual(current.Id, merged[0].Id);
-        Assert.AreEqual(2, merged[0].Document.Items.Count);
-        Assert.AreEqual("button", merged[0].Document.Items[0].Id);
-        Assert.AreEqual("window", merged[0].Document.Items[1].Id);
+        var input = new CanvasLibraryImport(imported, imported with { Document = imported.Document.WithItems([imported.Document.Items[1].Root]) });
+        var plan = CanvasLibraryStore.PlanImport([current], [input]);
+        Assert.AreEqual(current.Id, plan.Imports.Single().ReplacementId);
+        var updated = CanvasLibraryStore.ApplyImport([current], plan.Imports).Single();
+        Assert.AreEqual(current.Id, updated.Id);
+        Assert.AreEqual("window", updated.Document.Items.Single().Id);
+        var copies = CanvasLibraryStore.ApplyImport([current], [input]);
+        Assert.AreEqual(2, copies.Count);
+        Assert.AreNotEqual(copies[0].Id, copies[1].Id);
+        Assert.IsTrue(CanvasLibraryStore.PlanImport([current, Library("UI", "button")], [input]).Ambiguous);
+        Assert.ThrowsExactly<InvalidOperationException>(() => CanvasLibraryStore.ApplyImport([], plan.Imports));
+    }
+
+    [TestMethod]
+    public async Task ConcurrentImportsMergeAndAStaleEditDoesNotReplaceThem()
+    {
+        CanvasLibraryStore first = new(StorePath), second = new(StorePath);
+        var a = Library("UI", "button");
+        var b = Library("Charts", "bar");
+        var snapshot = first.Load();
+        await Task.WhenAll(first.UpdateAsync(libraries => CanvasLibraryStore.ApplyImport(libraries, [new(a, a)])),
+            second.UpdateAsync(libraries => CanvasLibraryStore.ApplyImport(libraries, [new(b, b)])));
+        Assert.IsFalse(await first.TrySaveAsync(snapshot, [a]));
+        var fresh = first.Load();
+        Assert.IsTrue(await first.TrySaveAsync(fresh, fresh.Where(library => library.Name != a.Name).ToArray()));
+        Assert.AreEqual(b.Name, second.Load().Single().Name);
     }
 
     [TestMethod]
@@ -59,7 +79,4 @@ public sealed class CanvasLibraryStoreTests
         Assert.AreEqual("invalid JSON", await File.ReadAllTextAsync(StorePath));
     }
 
-    [TestMethod]
-    public void DifferentNamedLibrariesStaySeparate() => Assert.AreEqual(2,
-        CanvasLibraryStore.Merge([Library("UI", "button")], [Library("Charts", "bar")]).Count);
 }

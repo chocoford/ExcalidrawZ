@@ -243,6 +243,7 @@
   <data name="CanvasExport.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>匯出繪圖</value></data>
   <data name="CanvasExport.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>匯出 (Ctrl+Shift+S)</value></data>
   <data name="CanvasIsStillStarting_8f54223" xml:space="preserve"><value>畫布仍在啟動</value></data>
+  <data name="CanvasLibrariesChangedInAnotherWindow" xml:space="preserve"><value>另一個視窗已修改素材庫。請查看更新後的列表並重試。</value></data>
   <data name="CanvasLocale" xml:space="preserve"><value>zh-TW</value></data>
   <data name="CanvasPreferences_0e8cf26" xml:space="preserve"><value>畫布偏好設定</value></data>
   <data name="CanvasShapeProperties_dffa055" xml:space="preserve"><value>畫布與形狀屬性</value></data>
@@ -371,6 +372,7 @@
   <data name="CollaborationNavigation.Content" xml:space="preserve"><value>協作</value></data>
   <data name="CollaborationRoomJoined" xml:space="preserve"><value>已加入</value></data>
   <data name="CollaborationRoomOwner" xml:space="preserve"><value>建立者</value></data>
+  <data name="CollaborationRoomReady" xml:space="preserve"><value>房間已就緒</value></data>
   <data name="ComingSoonYourFilesAre_b8a1a74" xml:space="preserve"><value>即將推出。檔案目前儲存在此裝置上。</value></data>
   <data name="ComingSoon_4f7d640" xml:space="preserve"><value>即將推出</value></data>
   <data name="CompareStarterProAndMax_ffc802e" xml:space="preserve"><value>比較 Starter、Pro 和 Max 方案。</value></data>
@@ -491,6 +493,8 @@
   <data name="DeleteConversation_44801fe" xml:space="preserve"><value>刪除對話？</value></data>
   <data name="DeleteConversation_f60b953" xml:space="preserve"><value>刪除對話</value></data>
   <data name="DeleteFile_37c5b89" xml:space="preserve"><value>刪除檔案</value></data>
+  <data name="DeleteGroupCompleted" xml:space="preserve"><value>已刪除資料夾</value></data>
+  <data name="DeleteGroupDrawingsExplanation" xml:space="preserve"><value>此資料夾及其子資料夾中的圖紙可從「最近刪除」個別復原。</value></data>
   <data name="DeleteItemsPermanently_a1a08f1" xml:space="preserve"><value>永久刪除 {0} 個專案</value></data>
   <data name="DeleteItemsPermanently_e5fe5a0" xml:space="preserve"><value>永久刪除 {0} 個專案？</value></data>
   <data name="DeleteLocalDrawingExplanation" xml:space="preserve"><value>可從 Windows 回收站還原 {0}。</value></data>
@@ -605,6 +609,8 @@
   <data name="ExcalidrawZAI_ee5f8ab" xml:space="preserve"><value>ExcalidrawZ AI</value></data>
   <data name="ExcalidrawZ_05ea93a" xml:space="preserve"><value> — ExcalidrawZ</value></data>
   <data name="Exit" xml:space="preserve"><value>關閉 ExcalidrawZ</value></data>
+  <data name="ExplorerPreviewEmptyDrawing" xml:space="preserve"><value>空白圖紙</value></data>
+  <data name="ExplorerPreviewLargeDrawing" xml:space="preserve"><value>圖紙過大，無法預覽。</value></data>
   <data name="Export" xml:space="preserve"><value>匯出</value></data>
   <data name="ExportADrawingFile_c8929fa" xml:space="preserve"><value>匯出為檔案</value></data>
   <data name="ExportAPDF_7fc443b" xml:space="preserve"><value>匯出為無損 PDF</value></data>
@@ -691,15 +697,14 @@
   <data name="FileHistoryPanel_EmptyText.Text" xml:space="preserve"><value>暫無歷史記錄</value></data>
   <data name="FileHistoryRegularCheckpoint" xml:space="preserve"><value>一般檢查點</value></data>
   <data name="FileHistoryRestoreCheckpoint" xml:space="preserve"><value>還原檢查點</value></data>
-  <data name="FileHomeChooseFiles.Text" xml:space="preserve"><value>選擇檔案…</value></data>
-  <data name="FileHomeChooseFolder.Text" xml:space="preserve"><value>選擇資料夾…</value></data>
   <data name="FileHomeFolderLabel" xml:space="preserve"><value>資料夾</value></data>
-  <data name="FileHomeImport.Label" xml:space="preserve"><value>導入</value></data>
   <data name="FileHomeItemView_1.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>此檔案已被鎖定。</value></data>
   <data name="FileHomeItemView_2.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>暫時解鎖</value></data>
   <data name="FileHomeItemView_2.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>暫時解鎖</value></data>
-  <data name="FileHomeNewFile.Label" xml:space="preserve"><value>新繪圖</value></data>
-  <data name="FileHomeNewFolder.Label" xml:space="preserve"><value>新資料夾</value></data>
+  <data name="FileHomeNewFile.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>新繪圖</value></data>
+  <data name="FileHomeNewFile.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>新繪圖</value></data>
+  <data name="FileHomeNewFolder.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>新資料夾</value></data>
+  <data name="FileHomeNewFolder.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>新資料夾</value></data>
   <data name="FileHomeSingleItem" xml:space="preserve"><value>1 個項目</value></data>
   <data name="FileLibraryAndCovers_ae71835" xml:space="preserve"><value>檔案庫和預覽圖</value></data>
   <data name="FileLocation_f9862ff" xml:space="preserve"><value>檔案位置</value></data>
@@ -882,7 +887,6 @@
   <data name="LibraryImportView_SelectAllBox.Content" xml:space="preserve"><value>全選</value></data>
   <data name="LibraryLoadFailed_ae9320a" xml:space="preserve"><value>素材庫載入失敗：{0}</value></data>
   <data name="LibraryOptions_d7cd251" xml:space="preserve"><value>選項...</value></data>
-  <data name="LibraryTrashView_1.Text" xml:space="preserve"><value>最近刪除</value></data>
   <data name="LibraryTrashView_2.Text" xml:space="preserve"><value>沒有最近刪除的檔案。</value></data>
   <data name="LibraryTrashView_DeleteMenuItem.Text" xml:space="preserve"><value>永久刪除</value></data>
   <data name="LibraryTrashView_EmptyMenuItem.Text" xml:space="preserve"><value>清空</value></data>
@@ -1024,6 +1028,8 @@ Windows 暫不支援 MCP 服務。</value></data>
   <data name="MainWindow_MoreToolsButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>更多工具</value></data>
   <data name="MainWindow_PresentationStartHeaderButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>開始展示</value></data>
   <data name="MainWindow_PresentationStartHeaderButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>開始展示</value></data>
+  <data name="MainWindow_TemporaryFileHomeMoreButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>更多選項</value></data>
+  <data name="MainWindow_TemporaryFileHomeMoreButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>更多選項</value></data>
   <data name="MainWindow_TipModalCloseButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>關閉</value></data>
   <data name="MainWindow_TitleBarBackButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>返回</value></data>
   <data name="MainWindow_TitleBarBackButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>返回 (Alt+Left)</value></data>
@@ -1682,6 +1688,8 @@ Windows 暫不支援 MCP 服務。</value></data>
   <data name="ToolbarOrder_e2386f6" xml:space="preserve"><value>工具欄</value></data>
   <data name="TransitionDuration_e17611b" xml:space="preserve"><value>持續時間</value></data>
   <data name="Transparent_aac7e89" xml:space="preserve"><value>透明</value></data>
+  <data name="TrashDrawingRecoverMessage" xml:space="preserve"><value>要編輯此檔案，您需要恢復它。</value></data>
+  <data name="TrashDrawingRecoverTitle" xml:space="preserve"><value>檔案已刪除，無法編輯。</value></data>
   <data name="TreeStructure_4a7fa41" xml:space="preserve"><value>樹狀結構</value></data>
   <data name="TryAgain_d8b8392" xml:space="preserve"><value>重試</value></data>
   <data name="TryEnteringTheRoomAgain_127fe21" xml:space="preserve"><value>畫布準備好後，請再試一次。</value></data>
@@ -1814,4 +1822,12 @@ Excalidraw 的原生 Windows 工作區。</value></data>
   <data name="ZoomOut_bc7b631" xml:space="preserve"><value>縮小</value></data>
   <data name="Zoom_509c517" xml:space="preserve"><value>縮放</value></data>
   <data name="exportImagePNGTooLarge" xml:space="preserve"><value>{0} × {1} 像素的 PNG 超出匯出限制。請降低倍率或縮小選取範圍。</value></data>
+  <data name="librariesImportAmbiguousMessage" xml:space="preserve"><value>無法確定唯一相符的現有資料庫。可以將選取的項目匯入為新資料庫。</value></data>
+  <data name="librariesImportAmbiguousTitle" xml:space="preserve"><value>無法確定相符的資料庫</value></data>
+  <data name="librariesImportCreateNew" xml:space="preserve"><value>匯入為新資料庫</value></data>
+  <data name="librariesImportUpdateExisting" xml:space="preserve"><value>更新現有資料庫</value></data>
+  <data name="librariesImportUpdateMultipleTitle" xml:space="preserve"><value>更新現有資料庫？</value></data>
+  <data name="myFilesHiddenError" xml:space="preserve"><value>請開啟「已連結儲存空間」中的資料夾，再新增或匯入繪圖。</value></data>
+  <data name="settingsGeneralShowMyFiles" xml:space="preserve"><value>顯示「我的檔案」</value></data>
+  <data name="settingsGeneralShowMyFilesHint" xml:space="preserve"><value>在側邊欄、最近瀏覽及搜尋中顯示「我的檔案」。關閉後，請在「已連結儲存空間」的資料夾中新增或匯入繪圖。</value></data>
 </root>

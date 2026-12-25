@@ -10,6 +10,19 @@ public sealed partial class MainWindow
     private string? appliedCanvasTheme;
     private string[] appliedToolOrder = [];
     private string? appliedFolderStructure;
+    private bool? appliedMyFilesVisibility;
+
+    private bool ShowsMyFiles => preferencesService.Preferences.ShowMyFiles;
+    private bool IsDrawingVisible(string path) => ShowsMyFiles || !libraryWorkspace.IsInLibrary(path);
+    private bool CanCreateDrawingHere => ShowsMyFiles || (currentPage is MainPage.FileHome or MainPage.Canvas &&
+        !isTemporaryFileHome && currentCollaborationRoom is null && FindLinkedFolderRoot(activeGroupPath) is not null);
+
+    private void UpdateDrawingCreationVisibility()
+    {
+        bool showsFolderToolbar = currentPage == MainPage.FileHome && !isTemporaryFileHome;
+        FileHomeToolbarActions.Visibility = showsFolderToolbar ? Visibility.Visible : Visibility.Collapsed;
+        SidebarNewDrawingButton.Visibility = !showsFolderToolbar && CanCreateDrawingHere ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     private void SettingsPage_PreferencesChanged(object? sender, EventArgs e)
     {
@@ -33,6 +46,23 @@ public sealed partial class MainWindow
 
     private void ApplySettings()
     {
+        if (appliedMyFilesVisibility != ShowsMyFiles)
+        {
+            appliedMyFilesVisibility = ShowsMyFiles;
+            MyFilesHeader.Visibility = ShowsMyFiles ? Visibility.Visible : Visibility.Collapsed;
+            ViewModel.SetDocumentVisibility(document => IsDrawingVisible(document.Path));
+            if (!ShowsMyFiles && currentPage == MainPage.Settings && (settingsReturnPage == MainPage.Trash ||
+                settingsReturnPage == MainPage.FileHome && !isTemporaryFileHome && libraryWorkspace.IsInLibrary(activeGroupPath) ||
+                settingsReturnPage == MainPage.Canvas && currentCollaborationRoom is null &&
+                (CurrentDeletedDrawing is not null || currentDocumentPath is { } drawing && !IsDrawingVisible(drawing))))
+                settingsReturnPage = MainPage.Home;
+            if (!ShowsMyFiles && (currentPage == MainPage.Trash || currentPage == MainPage.Canvas && CurrentDeletedDrawing is not null ||
+                currentPage == MainPage.FileHome && !isTemporaryFileHome &&
+                libraryWorkspace.IsInLibrary(activeGroupPath))) ShowPage(MainPage.Home);
+            UpdateDrawingCreationVisibility();
+            UpdateWindowMenuState();
+            UpdateEmptyStates();
+        }
         string folderStructure = preferencesService.Preferences.FolderStructure;
         if (folderStructure != appliedFolderStructure)
         {

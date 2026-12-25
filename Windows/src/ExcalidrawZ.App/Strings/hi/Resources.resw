@@ -243,6 +243,7 @@
   <data name="CanvasExport.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>रेखाचित्र निर्यात करें</value></data>
   <data name="CanvasExport.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>निर्यात करें (Ctrl+Shift+S)</value></data>
   <data name="CanvasIsStillStarting_8f54223" xml:space="preserve"><value>कैनवास अभी भी प्रारंभ हो रहा है</value></data>
+  <data name="CanvasLibrariesChangedInAnotherWindow" xml:space="preserve"><value>लाइब्रेरी में किसी दूसरी विंडो में बदलाव हुआ है। अपडेट की गई सूची देखें और फिर कोशिश करें।</value></data>
   <data name="CanvasLocale" xml:space="preserve"><value>hi-IN</value></data>
   <data name="CanvasPreferences_0e8cf26" xml:space="preserve"><value>कैनवास प्राथमिकताएँ</value></data>
   <data name="CanvasShapeProperties_dffa055" xml:space="preserve"><value>कैनवास और आकृति गुण</value></data>
@@ -371,6 +372,7 @@
   <data name="CollaborationNavigation.Content" xml:space="preserve"><value>सहयोग</value></data>
   <data name="CollaborationRoomJoined" xml:space="preserve"><value>शामिल हुए</value></data>
   <data name="CollaborationRoomOwner" xml:space="preserve"><value>स्वामी</value></data>
+  <data name="CollaborationRoomReady" xml:space="preserve"><value>कमरा तैयार है</value></data>
   <data name="ComingSoonYourFilesAre_b8a1a74" xml:space="preserve"><value>जल्द ही. आपकी फ़ाइलें इस उपकरण पर भंडारित हैं.</value></data>
   <data name="ComingSoon_4f7d640" xml:space="preserve"><value>जल्द आ रहा है</value></data>
   <data name="CompareStarterProAndMax_ffc802e" xml:space="preserve"><value>स्टार्टर, प्रो और मैक्स योजनाओं की तुलना करें।</value></data>
@@ -491,6 +493,8 @@
   <data name="DeleteConversation_44801fe" xml:space="preserve"><value>बातचीत मिटाएँ?</value></data>
   <data name="DeleteConversation_f60b953" xml:space="preserve"><value>बातचीत मिटाएँ</value></data>
   <data name="DeleteFile_37c5b89" xml:space="preserve"><value>फ़ाइल हटाएँ</value></data>
+  <data name="DeleteGroupCompleted" xml:space="preserve"><value>समूह हटा दिया गया</value></data>
+  <data name="DeleteGroupDrawingsExplanation" xml:space="preserve"><value>इस समूह और इसके उपसमूहों के चित्रों को «हाल ही में हटाए गए» से अलग-अलग वापस लाया जा सकता है।</value></data>
   <data name="DeleteItemsPermanently_a1a08f1" xml:space="preserve"><value>{0} वस्तुओं को स्थायी रूप से मिटाएँ</value></data>
   <data name="DeleteItemsPermanently_e5fe5a0" xml:space="preserve"><value>{0} वस्तुओं को स्थायी रूप से मिटाएँ?</value></data>
   <data name="DeleteLocalDrawingExplanation" xml:space="preserve"><value>{0} को Windows रीसाइक्लिंग बिन से बहाल किया जा सकता है।</value></data>
@@ -605,6 +609,8 @@
   <data name="ExcalidrawZAI_ee5f8ab" xml:space="preserve"><value>ExcalidrawZ AI</value></data>
   <data name="ExcalidrawZ_05ea93a" xml:space="preserve"><value> — ExcalidrawZ</value></data>
   <data name="Exit" xml:space="preserve"><value>ExcalidrawZ बंद करें</value></data>
+  <data name="ExplorerPreviewEmptyDrawing" xml:space="preserve"><value>खाली चित्र</value></data>
+  <data name="ExplorerPreviewLargeDrawing" xml:space="preserve"><value>यह चित्र पूर्वावलोकन के लिए बहुत बड़ा है।</value></data>
   <data name="Export" xml:space="preserve"><value>निर्यात करें</value></data>
   <data name="ExportADrawingFile_c8929fa" xml:space="preserve"><value>फ़ाइल के रूप में निर्यात</value></data>
   <data name="ExportAPDF_7fc443b" xml:space="preserve"><value>लॉसलेस PDF के रूप में निर्यात</value></data>
@@ -691,15 +697,14 @@
   <data name="FileHistoryPanel_EmptyText.Text" xml:space="preserve"><value>अभी तक कोई चेकपॉइंट नहीं</value></data>
   <data name="FileHistoryRegularCheckpoint" xml:space="preserve"><value>सामान्य चेकपॉइंट</value></data>
   <data name="FileHistoryRestoreCheckpoint" xml:space="preserve"><value>पुनर्स्थापना चेकपॉइंट</value></data>
-  <data name="FileHomeChooseFiles.Text" xml:space="preserve"><value>फ़ाइलें चुनें...</value></data>
-  <data name="FileHomeChooseFolder.Text" xml:space="preserve"><value>फ़ोल्डर चुनें...</value></data>
   <data name="FileHomeFolderLabel" xml:space="preserve"><value>फ़ोल्डर</value></data>
-  <data name="FileHomeImport.Label" xml:space="preserve"><value>आयात करें</value></data>
   <data name="FileHomeItemView_1.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>यह फ़ाइल लॉक्ड है।</value></data>
   <data name="FileHomeItemView_2.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>अस्थायी रूप से अनलॉक किया गया</value></data>
   <data name="FileHomeItemView_2.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>अस्थायी रूप से अनलॉक किया गया</value></data>
-  <data name="FileHomeNewFile.Label" xml:space="preserve"><value>नया चित्रण</value></data>
-  <data name="FileHomeNewFolder.Label" xml:space="preserve"><value>नया फ़ोल्डर</value></data>
+  <data name="FileHomeNewFile.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>नया चित्रण</value></data>
+  <data name="FileHomeNewFile.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>नया चित्रण</value></data>
+  <data name="FileHomeNewFolder.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>नया फ़ोल्डर</value></data>
+  <data name="FileHomeNewFolder.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>नया फ़ोल्डर</value></data>
   <data name="FileHomeSingleItem" xml:space="preserve"><value>1 आइटम</value></data>
   <data name="FileLibraryAndCovers_ae71835" xml:space="preserve"><value>फ़ाइल लाइब्रेरी तथा आवरण</value></data>
   <data name="FileLocation_f9862ff" xml:space="preserve"><value>फ़ाइल स्थान</value></data>
@@ -882,7 +887,6 @@
   <data name="LibraryImportView_SelectAllBox.Content" xml:space="preserve"><value>सभी चुनें</value></data>
   <data name="LibraryLoadFailed_ae9320a" xml:space="preserve"><value>लाइब्रेरी लोड करने में असफल: {0}</value></data>
   <data name="LibraryOptions_d7cd251" xml:space="preserve"><value>विकल्प...</value></data>
-  <data name="LibraryTrashView_1.Text" xml:space="preserve"><value>हाल ही में हटाए गए</value></data>
   <data name="LibraryTrashView_2.Text" xml:space="preserve"><value>कोई हाल ही में मिटाई गई फ़ाइलें नहीं.</value></data>
   <data name="LibraryTrashView_DeleteMenuItem.Text" xml:space="preserve"><value>स्थायी रूप से हटाएं</value></data>
   <data name="LibraryTrashView_EmptyMenuItem.Text" xml:space="preserve"><value>खाली करें</value></data>
@@ -1024,6 +1028,8 @@ MCP सेवाएं Windows पर अभी उपलब्ध नहीं 
   <data name="MainWindow_MoreToolsButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>अधिक उपकरण</value></data>
   <data name="MainWindow_PresentationStartHeaderButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>प्रस्तुति शुरू करें</value></data>
   <data name="MainWindow_PresentationStartHeaderButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>प्रस्तुति शुरू करें</value></data>
+  <data name="MainWindow_TemporaryFileHomeMoreButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>और विकल्प</value></data>
+  <data name="MainWindow_TemporaryFileHomeMoreButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>और विकल्प</value></data>
   <data name="MainWindow_TipModalCloseButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>बंद करें</value></data>
   <data name="MainWindow_TitleBarBackButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>पीछे</value></data>
   <data name="MainWindow_TitleBarBackButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>पीछे (Alt+Left)</value></data>
@@ -1682,6 +1688,8 @@ MCP सेवाएं Windows पर अभी उपलब्ध नहीं 
   <data name="ToolbarOrder_e2386f6" xml:space="preserve"><value>टूलबार</value></data>
   <data name="TransitionDuration_e17611b" xml:space="preserve"><value>अवधि</value></data>
   <data name="Transparent_aac7e89" xml:space="preserve"><value>पारदर्शक</value></data>
+  <data name="TrashDrawingRecoverMessage" xml:space="preserve"><value>इस फ़ाइल को संपादित करने के लिए, आपको इसे पुनर्प्राप्त करना होगा।</value></data>
+  <data name="TrashDrawingRecoverTitle" xml:space="preserve"><value>फ़ाइल हटा दी गई है और इसे संपादित नहीं किया जा सकता।</value></data>
   <data name="TreeStructure_4a7fa41" xml:space="preserve"><value>पेड़ संरचना</value></data>
   <data name="TryAgain_d8b8392" xml:space="preserve"><value>पुनः प्रयास</value></data>
   <data name="TryEnteringTheRoomAgain_127fe21" xml:space="preserve"><value>जब यह कक्ष भर जाता है तो कक्ष को फिर से भरा जाता है।</value></data>
@@ -1814,4 +1822,12 @@ Excalidraw के लिए एक मूल Windows कार्यक्षे
   <data name="ZoomOut_bc7b631" xml:space="preserve"><value>छोटा करें</value></data>
   <data name="Zoom_509c517" xml:space="preserve"><value>जूम</value></data>
   <data name="exportImagePNGTooLarge" xml:space="preserve"><value>{0} × {1} पिक्सल का PNG निर्यात सीमा से अधिक है। एक छोटी माप या चयन का प्रयास करें।</value></data>
+  <data name="librariesImportAmbiguousMessage" xml:space="preserve"><value>एक मौजूदा पुस्तकालय को अद्वितीय रूप से पहचाना नहीं जा सका। आप चयनित वस्तुओं को नए पुस्तकालय के रूप में आयात कर सकते हैं।</value></data>
+  <data name="librariesImportAmbiguousTitle" xml:space="preserve"><value>पुस्तकालय मिलान अस्पष्ट है</value></data>
+  <data name="librariesImportCreateNew" xml:space="preserve"><value>नए के रूप में आयात करें</value></data>
+  <data name="librariesImportUpdateExisting" xml:space="preserve"><value>मौजूदा अपडेट करें</value></data>
+  <data name="librariesImportUpdateMultipleTitle" xml:space="preserve"><value>क्या मौजूदा पुस्तकालयों को अपडेट करें?</value></data>
+  <data name="myFilesHiddenError" xml:space="preserve"><value>कृपया ड्राइंग बनाने या आयात करने के लिए Linked Storage में एक फ़ोल्डर खोलें।</value></data>
+  <data name="settingsGeneralShowMyFiles" xml:space="preserve"><value>मेरे फ़ाइलें दिखाएँ</value></data>
+  <data name="settingsGeneralShowMyFilesHint" xml:space="preserve"><value>साइडबार में मेरे फ़ाइलें, हाल ही में देखी गई ड्राइंग, और खोज में दिखाएँ। जब यह बंद हो, ड्राइंग बनाने या आयात करने के लिए Linked Storage फ़ोल्डर में जाएँ।</value></data>
 </root>

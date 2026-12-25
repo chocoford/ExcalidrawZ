@@ -1,5 +1,6 @@
 using ExcalidrawZ.App.ViewModels;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -26,6 +27,25 @@ public sealed partial class MainWindow
     private long documentOpenRequestGeneration;
     private FileOpenTransition? activeFileOpenTransition;
 
+    private async Task<FrameworkElement?> PrepareNewFileCardAsync(string path)
+    {
+        if (!AreSystemAnimationsEnabled() || ViewModel.GroupDocuments.FirstOrDefault(item =>
+            string.Equals(item.Path, path, StringComparison.OrdinalIgnoreCase)) is not { } document) return null;
+
+        _ = RevealFileCardCover(FileHomeDocumentsGrid, document);
+        // Let the new card reach the compositor before capturing its connected animation source.
+        TaskCompletionSource rendered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnRendering(object? sender, object args) => rendered.TrySetResult();
+        CompositionTarget.Rendering += OnRendering;
+        try { await rendered.Task.WaitAsync(TimeSpan.FromMilliseconds(150)); }
+        catch (TimeoutException) { return null; }
+        finally { CompositionTarget.Rendering -= OnRendering; }
+
+        return !isDisposed && currentPage == MainPage.FileHome &&
+            FindFileCardCover(FileHomeDocumentsGrid.ContainerFromItem(document)) is { IsLoaded: true } cover &&
+            IsFileCardVisible(FileTransitionBounds(cover)) ? cover : null;
+    }
+
     private FileOpenTransition? PrepareFileOpenTransition(
         string path,
         FrameworkElement? source,
@@ -34,6 +54,7 @@ public sealed partial class MainWindow
         StopFileReturnTransition();
         CancelFileOpenTransition(activeFileOpenTransition, restoreCanvas: false);
         bool animationsEnabled = AreSystemAnimationsEnabled();
+        if (animationsEnabled && source is not { IsLoaded: true }) source = FindFileOpenCardSource(path);
 
         ShowFileOpenCover(path, retainedCanvasPreview);
 
@@ -65,11 +86,43 @@ public sealed partial class MainWindow
         return transition;
     }
 
+    private FrameworkElement? FindFileOpenCardSource(string path)
+    {
+        var (list, item, _) = FindFilePageCard(currentPage, path);
+        if (list is not { IsLoaded: true, Visibility: Visibility.Visible } || item is null) return null;
+
+        if (FindFileCardCover(list.ContainerFromItem(item)) is { IsLoaded: true } cover && IsFileCardVisible(cover, list))
+            return cover;
+
+        return RevealFileCardCover(list, item);
+    }
+
+    private (ListViewBase? List, object? Item, SidebarDocumentItem? Document) FindFilePageCard(
+        MainPage page, string? path, CollaborationRoomItem? room = null)
+    {
+        if (page == MainPage.Collaboration) return (CollaborationRoomsList, room, room?.PreviewDocument);
+        if (path is null || room is not null) return default;
+        if (page == MainPage.Trash)
+        {
+            var deleted = TrashCardForPath(path);
+            return (trashPage.DrawingGrid, deleted, deleted?.Document);
+        }
+        ListViewBase? list = page switch
+        {
+            MainPage.Home => HomeRecentDocumentsList,
+            MainPage.FileHome => FileHomeDocumentsGrid,
+            _ => null,
+        };
+        var document = list?.Items.OfType<SidebarDocumentItem>().FirstOrDefault(candidate =>
+            string.Equals(candidate.Path, path, StringComparison.OrdinalIgnoreCase));
+        return (list, document, document);
+    }
+
     private void ShowFileOpenCover(string path, ImageSource? retainedCanvasPreview = null)
     {
-        SidebarDocumentItem? document = ViewModel.RecentDocuments.FirstOrDefault(
+        SidebarDocumentItem? document = TrashCardForPath(path)?.Document ?? ViewModel.RecentDocuments.FirstOrDefault(
             item => string.Equals(item.Path, path, StringComparison.OrdinalIgnoreCase));
-        bool previewMatchesTarget = string.Equals(currentDocumentPath, path, StringComparison.OrdinalIgnoreCase) &&
+        bool previewMatchesTarget = string.Equals(PresentedDrawingPath, path, StringComparison.OrdinalIgnoreCase) &&
             string.Equals(documentSyncSession.LoadedPath, path, StringComparison.OrdinalIgnoreCase);
         SetFileOpenCoverDisplay(previewMatchesTarget ? retainedCanvasPreview ?? document?.CoverImage : document?.CoverImage,
             document?.CoverAccess == FileCoverAccess.Locked);
@@ -80,6 +133,7 @@ public sealed partial class MainWindow
         // Keep WebView composition active under the cover so document.loaded acknowledges an actual paint.
         CanvasWebView.Opacity = 1;
         CanvasWebView.IsHitTestVisible = false;
+        CanvasWebView.IsTabStop = false;
         CanvasToolbar.Opacity = 0;
         CanvasToolbar.IsHitTestVisible = false;
     }
@@ -124,7 +178,7 @@ public sealed partial class MainWindow
             }
         }
 
-        // Sidebar and picker opens have no on-screen cover geometry to connect from.
+        // Keep the preview visible if the current page has no matching card to animate from.
         FileOpenTransitionSurface.Opacity = 1;
         CanvasToolbar.Opacity = 1;
     }
@@ -161,7 +215,9 @@ public sealed partial class MainWindow
         FileOpenTransitionCover.Source = null;
         FileOpenLoadingRing.IsActive = false;
         activeFileOpenTransition = null;
-        CanvasWebView.IsHitTestVisible = true;
+        CanvasWebView.IsHitTestVisible = CurrentDeletedDrawing is null;
+        CanvasWebView.IsTabStop = CurrentDeletedDrawing is null;
+        UpdateTrashDrawingInputGuard();
         CanvasToolbar.IsHitTestVisible = true;
         UpdateWindowMenuState();
     }
@@ -191,7 +247,8 @@ public sealed partial class MainWindow
         if (restoreCanvas)
         {
             CanvasWebView.Opacity = 1;
-            CanvasWebView.IsHitTestVisible = true;
+            CanvasWebView.IsHitTestVisible = CurrentDeletedDrawing is null;
+            CanvasWebView.IsTabStop = CurrentDeletedDrawing is null;
             CanvasToolbar.Opacity = 1;
             CanvasToolbar.IsHitTestVisible = ViewModel.IsCanvasReady;
         }
@@ -220,7 +277,7 @@ public sealed partial class MainWindow
     private async Task<ImageSource?> CaptureCurrentCanvasPreviewAsync()
     {
         if (canvasHost is null || currentPage != MainPage.Canvas ||
-            (currentDocumentPath is null && currentCollaborationRoom is null) || CanvasWebView.Opacity == 0)
+            (PresentedDrawingPath is null && currentCollaborationRoom is null) || CanvasWebView.Opacity == 0)
         {
             return null;
         }

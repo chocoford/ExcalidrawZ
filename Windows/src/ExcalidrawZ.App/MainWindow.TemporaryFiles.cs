@@ -110,19 +110,23 @@ public sealed partial class MainWindow
     private void UpdateTemporaryFileHome()
     {
         UpdateFileHomeBreadcrumb();
-        FileHomeCommandBar.Visibility = Visibility.Collapsed;
+        TemporaryFileHomeMoreButton.Visibility = Visibility.Visible;
         TemporaryFileHomeCommandBar.Visibility = Visibility.Visible;
         FileHomeCloudRetryButton.Visibility = Visibility.Collapsed;
+        UpdateDrawingCreationVisibility();
         ViewModel.GroupFolders.Clear();
         ViewModel.SetGroupDocuments(ViewModel.RecentDocuments.Where(document => temporaryDocuments.Contains(document.Path)));
         UpdateEmptyStates(); QueueCloudStatusRefresh();
     }
 
-    private MenuFlyout CreateTemporaryGroupMenu()
+    private MenuFlyout CreateTemporaryGroupMenu(bool includeOpen = true)
     {
         MenuFlyout menu = new();
-        menu.Items.Add(TemporaryMenuAction(AppText.Get("OpenFile_0527d4d"), "\uE8A7", PickAndOpenDocumentAsync));
-        menu.Items.Add(new MenuFlyoutSeparator());
+        if (includeOpen)
+        {
+            menu.Items.Add(TemporaryMenuAction(AppText.Get("OpenFile_0527d4d"), "\uE8A7", PickAndOpenDocumentAsync));
+            menu.Items.Add(new MenuFlyoutSeparator());
+        }
         menu.Items.Add(TemporaryMenuAction(AppText.Get("CloseAll_5d1552a"), "\uE711", () => CloseTemporaryDocumentsAsync(temporaryDocuments.Paths.ToArray())));
         return menu;
     }
@@ -131,7 +135,8 @@ public sealed partial class MainWindow
     {
         MenuFlyout menu = new();
         menu.Items.Add(TemporaryMenuAction(AppText.Get("Open_ed077f3"), "\uE8A7", () => OpenDocumentFromItemAsync(document)));
-        menu.Items.Add(TemporaryMenuAction(AppText.Get("SaveToMyFiles_8a42ecf"), "\uE8B7", () => SaveTemporaryDocumentToLibraryAsync(document)));
+        menu.Items.Add(TemporaryMenuAction(AppText.Get(ShowsMyFiles ? "SaveToMyFiles_8a42ecf" : "MoveTo_beb8194"), "\uE8B7",
+            () => SaveTemporaryDocumentToLibraryAsync(document)));
         menu.Items.Add(MenuItem(AppText.Get("ShowInFileExplorer_b390c3c"), "\uE8B7", () => RevealInFileExplorer(document.Path)));
         menu.Items.Add(CreateAutomationFileAccessMenu(document));
         menu.Items.Add(new MenuFlyoutSeparator());
@@ -149,6 +154,8 @@ public sealed partial class MainWindow
     {
         if (isDisposed) return;
         string source = document.Path;
+        string? folder = ShowsMyFiles ? defaultGroupPath : await PickLinkedDrawingDestinationAsync();
+        if (folder is null || !IsDrawingVisible(folder)) return;
         string? destinationToOpen = null;
         var token = securityAccessCancellation.Token;
         await documentTransitionGate.WaitAsync(token);
@@ -165,9 +172,13 @@ public sealed partial class MainWindow
             string? diskVersion = session.DiskVersion;
             string presentationKey = PresentationConfigurationStore.FileKey(source);
             var presentation = editedPresentationConfigurations.GetValueOrDefault(presentationKey);
-            string destination = (await libraryWorkspace.ImportAsync([source], defaultGroupPath, token)).Single();
+            string destination = (await GetWorkspaceForPath(folder).ImportAsync([source], folder, token)).Single();
             if (isDisposed) return;
             AddOrPromoteRecentDocument(destination);
+            if (!libraryWorkspace.IsInLibrary(destination))
+            {
+                await RefreshLinkedDocumentFolderAsync(destination);
+            }
             try { await presentationStore.CopyAsync(source, destination, token); }
             finally { if (!isDisposed) RefreshRecentDocumentNavigationItems(); }
             if (isDisposed) return;
@@ -179,7 +190,7 @@ public sealed partial class MainWindow
             bool presentationChanged = !ReferenceEquals(editedPresentationConfigurations.GetValueOrDefault(presentationKey), presentation);
             if (drawingChanged || presentationChanged)
             {
-                ViewModel.StatusText = AppText.Get("SavedToMyFiles_74c1118");
+                ViewModel.StatusText = AppText.Get(libraryWorkspace.IsInLibrary(destination) ? "SavedToMyFiles_74c1118" : "Saved");
                 return;
             }
 
@@ -189,7 +200,7 @@ public sealed partial class MainWindow
             if (wasVisible) destinationToOpen = destination;
             else if (wasTemporaryHome && temporaryDocuments.Paths.Count == 0)
             {
-                SetActiveGroup(defaultGroupPath);
+                SetActiveGroup(folder);
                 ShowPage(MainPage.FileHome);
             }
         }

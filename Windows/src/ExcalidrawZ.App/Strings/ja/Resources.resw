@@ -243,6 +243,7 @@
   <data name="CanvasExport.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>図面をエクスポート</value></data>
   <data name="CanvasExport.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>エクスポート (Ctrl+Shift+S)</value></data>
   <data name="CanvasIsStillStarting_8f54223" xml:space="preserve"><value>Canvas はまだ起動中です</value></data>
+  <data name="CanvasLibrariesChangedInAnotherWindow" xml:space="preserve"><value>別のウィンドウでライブラリが変更されました。更新された一覧を確認してから、もう一度お試しください。</value></data>
   <data name="CanvasLocale" xml:space="preserve"><value>ja-JP</value></data>
   <data name="CanvasPreferences_0e8cf26" xml:space="preserve"><value>キャンバス環境設定</value></data>
   <data name="CanvasShapeProperties_dffa055" xml:space="preserve"><value>キャンバスと図形のプロパティ</value></data>
@@ -371,6 +372,7 @@
   <data name="CollaborationNavigation.Content" xml:space="preserve"><value>コラボレーション</value></data>
   <data name="CollaborationRoomJoined" xml:space="preserve"><value>参加済み</value></data>
   <data name="CollaborationRoomOwner" xml:space="preserve"><value>オーナー</value></data>
+  <data name="CollaborationRoomReady" xml:space="preserve"><value>ルームの準備完了</value></data>
   <data name="ComingSoonYourFilesAre_b8a1a74" xml:space="preserve"><value>すぐに来る あなたのファイルはこのデバイスに保存されています。</value></data>
   <data name="ComingSoon_4f7d640" xml:space="preserve"><value>近日公開</value></data>
   <data name="CompareStarterProAndMax_ffc802e" xml:space="preserve"><value>スタートアップ、プロ、マックスプランを比較。</value></data>
@@ -491,6 +493,8 @@
   <data name="DeleteConversation_44801fe" xml:space="preserve"><value>会話を削除しますか？</value></data>
   <data name="DeleteConversation_f60b953" xml:space="preserve"><value>会話を削除</value></data>
   <data name="DeleteFile_37c5b89" xml:space="preserve"><value>ファイルを削除</value></data>
+  <data name="DeleteGroupCompleted" xml:space="preserve"><value>グループを削除しました</value></data>
+  <data name="DeleteGroupDrawingsExplanation" xml:space="preserve"><value>このグループとそのサブグループ内の図面は、「最近削除した項目」から個別に復元できます。</value></data>
   <data name="DeleteItemsPermanently_a1a08f1" xml:space="preserve"><value>{0} 件のアイテムを永久に削除</value></data>
   <data name="DeleteItemsPermanently_e5fe5a0" xml:space="preserve"><value>{0} 件のアイテムを永久に削除しますか？</value></data>
   <data name="DeleteLocalDrawingExplanation" xml:space="preserve"><value>{0}は、Windows回収箱から復元できます。</value></data>
@@ -605,6 +609,8 @@
   <data name="ExcalidrawZAI_ee5f8ab" xml:space="preserve"><value>ExcalidrawZ AI こんにちは。</value></data>
   <data name="ExcalidrawZ_05ea93a" xml:space="preserve"><value> — ExcalidrawZ</value></data>
   <data name="Exit" xml:space="preserve"><value>ExcalidrawZを閉じる</value></data>
+  <data name="ExplorerPreviewEmptyDrawing" xml:space="preserve"><value>空の図面</value></data>
+  <data name="ExplorerPreviewLargeDrawing" xml:space="preserve"><value>図面が大きすぎるため、プレビューできません。</value></data>
   <data name="Export" xml:space="preserve"><value>エクスポート</value></data>
   <data name="ExportADrawingFile_c8929fa" xml:space="preserve"><value>ファイルにエクスポート</value></data>
   <data name="ExportAPDF_7fc443b" xml:space="preserve"><value>ロスレスPDFにエクスポート</value></data>
@@ -691,15 +697,14 @@
   <data name="FileHistoryPanel_EmptyText.Text" xml:space="preserve"><value>チェックポイントはまだありません</value></data>
   <data name="FileHistoryRegularCheckpoint" xml:space="preserve"><value>通常のチェックポイント</value></data>
   <data name="FileHistoryRestoreCheckpoint" xml:space="preserve"><value>復元チェックポイント</value></data>
-  <data name="FileHomeChooseFiles.Text" xml:space="preserve"><value>ファイルを選択...</value></data>
-  <data name="FileHomeChooseFolder.Text" xml:space="preserve"><value>フォルダを選択...</value></data>
   <data name="FileHomeFolderLabel" xml:space="preserve"><value>フォルダー</value></data>
-  <data name="FileHomeImport.Label" xml:space="preserve"><value>インポート</value></data>
   <data name="FileHomeItemView_1.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>このファイルはロックされています。</value></data>
   <data name="FileHomeItemView_2.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>一時的に解除されました</value></data>
   <data name="FileHomeItemView_2.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>一時的に解除されました</value></data>
-  <data name="FileHomeNewFile.Label" xml:space="preserve"><value>新しい描画</value></data>
-  <data name="FileHomeNewFolder.Label" xml:space="preserve"><value>新しいフォルダ</value></data>
+  <data name="FileHomeNewFile.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>新しい描画</value></data>
+  <data name="FileHomeNewFile.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>新しい描画</value></data>
+  <data name="FileHomeNewFolder.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>新しいフォルダ</value></data>
+  <data name="FileHomeNewFolder.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>新しいフォルダ</value></data>
   <data name="FileHomeSingleItem" xml:space="preserve"><value>1 項目</value></data>
   <data name="FileLibraryAndCovers_ae71835" xml:space="preserve"><value>ファイルライブラリとカバー</value></data>
   <data name="FileLocation_f9862ff" xml:space="preserve"><value>ファイルの場所</value></data>
@@ -882,7 +887,6 @@
   <data name="LibraryImportView_SelectAllBox.Content" xml:space="preserve"><value>すべて選択</value></data>
   <data name="LibraryLoadFailed_ae9320a" xml:space="preserve"><value>ライブラリの読み込みに失敗しました: {0}</value></data>
   <data name="LibraryOptions_d7cd251" xml:space="preserve"><value>オプション...</value></data>
-  <data name="LibraryTrashView_1.Text" xml:space="preserve"><value>最近削除した項目</value></data>
   <data name="LibraryTrashView_2.Text" xml:space="preserve"><value>最近削除されたファイルはありません。</value></data>
   <data name="LibraryTrashView_DeleteMenuItem.Text" xml:space="preserve"><value>完全に削除</value></data>
   <data name="LibraryTrashView_EmptyMenuItem.Text" xml:space="preserve"><value>空にする</value></data>
@@ -1024,6 +1028,8 @@ MCPサービスはWindowsではまだ利用できません。</value></data>
   <data name="MainWindow_MoreToolsButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>さらにツール</value></data>
   <data name="MainWindow_PresentationStartHeaderButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>プレゼンテーションを開始</value></data>
   <data name="MainWindow_PresentationStartHeaderButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>プレゼンテーションを開始</value></data>
+  <data name="MainWindow_TemporaryFileHomeMoreButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>その他のオプション</value></data>
+  <data name="MainWindow_TemporaryFileHomeMoreButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>その他のオプション</value></data>
   <data name="MainWindow_TipModalCloseButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>閉じる</value></data>
   <data name="MainWindow_TitleBarBackButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>戻る</value></data>
   <data name="MainWindow_TitleBarBackButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>戻る (Alt+Left)</value></data>
@@ -1682,6 +1688,8 @@ MCPサービスはWindowsではまだ利用できません。</value></data>
   <data name="ToolbarOrder_e2386f6" xml:space="preserve"><value>ツールバー</value></data>
   <data name="TransitionDuration_e17611b" xml:space="preserve"><value>持続時間</value></data>
   <data name="Transparent_aac7e89" xml:space="preserve"><value>透明</value></data>
+  <data name="TrashDrawingRecoverMessage" xml:space="preserve"><value>このファイルを編集するには、復元する必要があります。</value></data>
+  <data name="TrashDrawingRecoverTitle" xml:space="preserve"><value>ファイルは削除されており、編集できません。</value></data>
   <data name="TreeStructure_4a7fa41" xml:space="preserve"><value>ツリー構造</value></data>
   <data name="TryAgain_d8b8392" xml:space="preserve"><value>再試行</value></data>
   <data name="TryEnteringTheRoomAgain_127fe21" xml:space="preserve"><value>キャンバスが完成したら、もう一度部屋に入ってみてください。</value></data>
@@ -1814,4 +1822,12 @@ Excalidraw のためのネイティブ Windows ワークスペース。</value><
   <data name="ZoomOut_bc7b631" xml:space="preserve"><value>縮小</value></data>
   <data name="Zoom_509c517" xml:space="preserve"><value>ズーム</value></data>
   <data name="exportImagePNGTooLarge" xml:space="preserve"><value>{0} × {1} ピクセルの PNG はエクスポート制限を超えています。より小さなスケールまたはより小さな選択をお試しください。</value></data>
+  <data name="librariesImportAmbiguousMessage" xml:space="preserve"><value>既存のライブラリを一意に特定できませんでした。選択したアイテムを新しいライブラリとしてインポートできます。</value></data>
+  <data name="librariesImportAmbiguousTitle" xml:space="preserve"><value>ライブラリの一致が曖昧です</value></data>
+  <data name="librariesImportCreateNew" xml:space="preserve"><value>新規インポート</value></data>
+  <data name="librariesImportUpdateExisting" xml:space="preserve"><value>既存の更新</value></data>
+  <data name="librariesImportUpdateMultipleTitle" xml:space="preserve"><value>既存のライブラリを更新しますか？</value></data>
+  <data name="myFilesHiddenError" xml:space="preserve"><value>リンクストレージ内のフォルダーを開いて、図面を作成またはインポートします。</value></data>
+  <data name="settingsGeneralShowMyFiles" xml:space="preserve"><value>マイファイルを表示する</value></data>
+  <data name="settingsGeneralShowMyFilesHint" xml:space="preserve"><value>サイドバー、最近訪れた図面、および検索でマイファイルを表示します。これをオフにすると、リンクストレージフォルダー内で図面を作成またはインポートします。</value></data>
 </root>

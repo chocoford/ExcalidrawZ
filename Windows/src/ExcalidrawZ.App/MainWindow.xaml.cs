@@ -89,6 +89,7 @@ public sealed partial class MainWindow : Window, IDisposable
         defaultLibraryDocuments = new DefaultLibraryDocumentService(documentStore, defaultGroupPath, libraryCatalog);
         libraryWorkspace = new LibraryWorkspaceService(libraryRootPath, libraryCatalog);
         InitializeComponent();
+        DebugBuildLabel.Visibility = AppProfile.IsDevelopment ? Visibility.Visible : Visibility.Collapsed;
         sidebarPageSelection = new(ShellNavigationView, SettingsButton);
         activeCanvasSession = localCanvasSession = CreateCanvasSession(LocalCanvasWebView);
         InitializeDesktopUpdates();
@@ -141,7 +142,7 @@ public sealed partial class MainWindow : Window, IDisposable
             AppWindow.SetIcon(appIconPath);
         }
         AppWindow.Resize(new SizeInt32(1280, 820));
-        Title = ViewModel.WindowTitle;
+        Title = AppProfile.DisplayName;
 
         MyFilesHeader.ContextFlyout = CreateLibraryHeaderContextFlyout();
         LinkedStorageHeader.ContextFlyout = CreateLinkedStorageAddFlyout();
@@ -149,6 +150,7 @@ public sealed partial class MainWindow : Window, IDisposable
         LinkedStorageEmptyAddButton.Flyout = CreateLinkedStorageAddFlyout(Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.Bottom);
         UpdateSidebarSelection();
         InitializeLockedContentSession();
+        InitializeFileHomeCards();
         InitializeLibraryTrash();
         InitializeViewerPeer();
     }
@@ -195,7 +197,7 @@ public sealed partial class MainWindow : Window, IDisposable
         StopSidebarReorderAnimations();
         StopTrailingSidebarAnimation();
         StopFileReturnTransition();
-        CompleteActiveFileCover();
+        CancelActiveFileCover();
         _ = SettingsViewControl.DisposeAsync().AsTask();
         SettingsViewControl.SubscriptionPlansRequested -= SettingsView_SubscriptionPlansRequested;
         preferencesService.Changed -= SettingsPage_PreferencesChanged;

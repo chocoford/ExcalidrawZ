@@ -7,6 +7,34 @@ namespace ExcalidrawZ.Canvas.Tests;
 public sealed class DocumentSyncSessionTests
 {
     [TestMethod]
+    public void ReadOnlySceneUsesNormalLoadIdentityWithoutAcceptingChangesOrSaves()
+    {
+        DocumentSyncSession session = new();
+        session.BeginLoad("first", "open-first", "first.excalidraw");
+        Assert.IsTrue(session.TryConfirmLoad("open-first", "first"));
+        DocumentSaveTarget previousTarget = session.CaptureSaveTarget("first.excalidraw")!;
+
+        session.BeginLoad("deleted", "open-deleted", "retained.excalidraw", readOnly: true);
+        Assert.IsTrue(session.TryConfirmLoad("open-deleted", "deleted"));
+
+        Assert.AreEqual("retained.excalidraw", session.LoadedPath);
+        Assert.AreEqual("deleted", session.LoadedFileId);
+        Assert.IsFalse(session.MarkChanged("deleted", 1));
+        Assert.IsFalse(session.MarkChanged("deleted", 2, contentDirty: false));
+        Assert.IsFalse(session.IsDirty);
+        Assert.IsNull(session.CaptureSaveTarget("retained.excalidraw"));
+        Assert.IsFalse(session.CanPersist(previousTarget));
+        Assert.IsFalse(session.TryRelocate("retained.excalidraw", "restored.excalidraw"));
+
+        session.BeginLoad("restored", "open-restored", "restored.excalidraw");
+        Assert.IsTrue(session.TryConfirmLoad("open-restored", "restored"));
+        Assert.IsFalse(session.MarkChanged("deleted", 3));
+        Assert.IsTrue(session.MarkChanged("restored", 1));
+        DocumentSaveTarget restoredTarget = session.CaptureSaveTarget("restored.excalidraw")!;
+        Assert.IsTrue(session.MarkCommitted(restoredTarget, snapshotRevision: 1));
+    }
+
+    [TestMethod]
     public void RenameKeepsTheLoadedSceneIdentityAndDirtyRevisionWhileChangingItsSavePath()
     {
         DocumentSyncSession session = new();

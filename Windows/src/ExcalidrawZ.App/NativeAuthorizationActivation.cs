@@ -30,7 +30,7 @@ internal static class NativeAuthorizationActivation
         // Registration is per-user and does not require elevation. MSIX builds
         // must declare these same schemes in the package manifest instead.
         if (HasPackageIdentity()) return;
-        ActivationRegistrationManager.RegisterForProtocolActivation(callback.Scheme, executable + ",0", "ExcalidrawZ", executable);
+        ActivationRegistrationManager.RegisterForProtocolActivation(callback.Scheme, executable + ",0", AppProfile.DisplayName, executable);
     }
 
     public static string? RegisterConfiguredCallbacks()

@@ -7,6 +7,7 @@ public sealed class DocumentSearchResults<TDocument> where TDocument : class
     private readonly ObservableCollection<TDocument> documents;
     private readonly Func<TDocument, string> getName;
     private readonly Func<TDocument, string> getPath;
+    private Func<TDocument, bool>? filter;
 
     public DocumentSearchResults(ObservableCollection<TDocument> documents,
         Func<TDocument, string> getName, Func<TDocument, string> getPath)
@@ -27,11 +28,17 @@ public sealed class DocumentSearchResults<TDocument> where TDocument : class
         Refresh();
     }
 
+    public void SetFilter(Func<TDocument, bool> predicate)
+    {
+        filter = predicate;
+        Refresh();
+    }
+
     private void Refresh()
     {
-        List<TDocument> matches = documents.Where(document => Query.Length == 0 ||
+        List<TDocument> matches = documents.Where(document => (filter?.Invoke(document) ?? true) && (Query.Length == 0 ||
             getName(document).Contains(Query, StringComparison.CurrentCultureIgnoreCase) ||
-            getPath(document).Contains(Query, StringComparison.CurrentCultureIgnoreCase)).ToList();
+            getPath(document).Contains(Query, StringComparison.CurrentCultureIgnoreCase))).ToList();
 
         // Preserve unchanged result rows instead of resetting their containers on every keystroke.
         for (int index = 0; index < matches.Count; index++)

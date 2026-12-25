@@ -243,6 +243,7 @@
   <data name="CanvasExport.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>그림 내보내기</value></data>
   <data name="CanvasExport.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>내보내기 (Ctrl+Shift+S)</value></data>
   <data name="CanvasIsStillStarting_8f54223" xml:space="preserve"><value>캔버스가 아직 시작되지 않았습니다</value></data>
+  <data name="CanvasLibrariesChangedInAnotherWindow" xml:space="preserve"><value>다른 창에서 라이브러리가 변경되었습니다. 새로 고친 목록을 확인한 후 다시 시도하세요.</value></data>
   <data name="CanvasLocale" xml:space="preserve"><value>ko-KR</value></data>
   <data name="CanvasPreferences_0e8cf26" xml:space="preserve"><value>캔버스 환경 설정</value></data>
   <data name="CanvasShapeProperties_dffa055" xml:space="preserve"><value>캔버스 및 도형 속성</value></data>
@@ -371,6 +372,7 @@
   <data name="CollaborationNavigation.Content" xml:space="preserve"><value>협업</value></data>
   <data name="CollaborationRoomJoined" xml:space="preserve"><value>참여 중</value></data>
   <data name="CollaborationRoomOwner" xml:space="preserve"><value>소유자</value></data>
+  <data name="CollaborationRoomReady" xml:space="preserve"><value>방 준비 완료</value></data>
   <data name="ComingSoonYourFilesAre_b8a1a74" xml:space="preserve"><value>곧 올게요 파일이 이 장치에 저장됩니다.</value></data>
   <data name="ComingSoon_4f7d640" xml:space="preserve"><value>곧 출시됩니다</value></data>
   <data name="CompareStarterProAndMax_ffc802e" xml:space="preserve"><value>Starter, Pro 및 Max 플랜을 비교해 보세요.</value></data>
@@ -491,6 +493,8 @@
   <data name="DeleteConversation_44801fe" xml:space="preserve"><value>대화를 삭제하시겠습니까?</value></data>
   <data name="DeleteConversation_f60b953" xml:space="preserve"><value>대화 삭제</value></data>
   <data name="DeleteFile_37c5b89" xml:space="preserve"><value>파일 삭제</value></data>
+  <data name="DeleteGroupCompleted" xml:space="preserve"><value>그룹이 삭제됨</value></data>
+  <data name="DeleteGroupDrawingsExplanation" xml:space="preserve"><value>이 그룹과 하위 그룹의 그림은 ‘최근 삭제됨’에서 개별적으로 복구할 수 있습니다.</value></data>
   <data name="DeleteItemsPermanently_a1a08f1" xml:space="preserve"><value>{0} 개 항목을 영구적으로 삭제</value></data>
   <data name="DeleteItemsPermanently_e5fe5a0" xml:space="preserve"><value>{0} 항목을 영구적으로 삭제하시겠습니까?</value></data>
   <data name="DeleteLocalDrawingExplanation" xml:space="preserve"><value>{0}은 Windows 휴지통에서 복원 할 수 있습니다.</value></data>
@@ -605,6 +609,8 @@
   <data name="ExcalidrawZAI_ee5f8ab" xml:space="preserve"><value>ExcalidrawZ AI 네, 맞습니다.</value></data>
   <data name="ExcalidrawZ_05ea93a" xml:space="preserve"><value> — ExcalidrawZ</value></data>
   <data name="Exit" xml:space="preserve"><value>ExcalidrawZ 닫기</value></data>
+  <data name="ExplorerPreviewEmptyDrawing" xml:space="preserve"><value>빈 그림</value></data>
+  <data name="ExplorerPreviewLargeDrawing" xml:space="preserve"><value>그림이 너무 커서 미리 볼 수 없습니다.</value></data>
   <data name="Export" xml:space="preserve"><value>내보내기</value></data>
   <data name="ExportADrawingFile_c8929fa" xml:space="preserve"><value>파일로 내보내기</value></data>
   <data name="ExportAPDF_7fc443b" xml:space="preserve"><value>손실 없는 PDF로 내보내기</value></data>
@@ -691,15 +697,14 @@
   <data name="FileHistoryPanel_EmptyText.Text" xml:space="preserve"><value>아직 체크포인트가 없습니다</value></data>
   <data name="FileHistoryRegularCheckpoint" xml:space="preserve"><value>일반 체크포인트</value></data>
   <data name="FileHistoryRestoreCheckpoint" xml:space="preserve"><value>복원 체크포인트</value></data>
-  <data name="FileHomeChooseFiles.Text" xml:space="preserve"><value>파일 선택...</value></data>
-  <data name="FileHomeChooseFolder.Text" xml:space="preserve"><value>폴더 선택...</value></data>
   <data name="FileHomeFolderLabel" xml:space="preserve"><value>폴더</value></data>
-  <data name="FileHomeImport.Label" xml:space="preserve"><value>가져오기</value></data>
   <data name="FileHomeItemView_1.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>이 파일은 잠겨 있습니다.</value></data>
   <data name="FileHomeItemView_2.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>일시적으로 잠금 해제됨</value></data>
   <data name="FileHomeItemView_2.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>일시적으로 잠금 해제됨</value></data>
-  <data name="FileHomeNewFile.Label" xml:space="preserve"><value>새로 그리기</value></data>
-  <data name="FileHomeNewFolder.Label" xml:space="preserve"><value>새 폴더</value></data>
+  <data name="FileHomeNewFile.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>새로 그리기</value></data>
+  <data name="FileHomeNewFile.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>새로 그리기</value></data>
+  <data name="FileHomeNewFolder.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>새 폴더</value></data>
+  <data name="FileHomeNewFolder.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>새 폴더</value></data>
   <data name="FileHomeSingleItem" xml:space="preserve"><value>항목 1개</value></data>
   <data name="FileLibraryAndCovers_ae71835" xml:space="preserve"><value>파일 라이브러리 및 커버</value></data>
   <data name="FileLocation_f9862ff" xml:space="preserve"><value>파일 위치</value></data>
@@ -882,7 +887,6 @@
   <data name="LibraryImportView_SelectAllBox.Content" xml:space="preserve"><value>모두 선택</value></data>
   <data name="LibraryLoadFailed_ae9320a" xml:space="preserve"><value>라이브러리 로드 실패: {0}</value></data>
   <data name="LibraryOptions_d7cd251" xml:space="preserve"><value>옵션...</value></data>
-  <data name="LibraryTrashView_1.Text" xml:space="preserve"><value>최근 삭제됨</value></data>
   <data name="LibraryTrashView_2.Text" xml:space="preserve"><value>최근에 삭제한 파일이 없습니다.</value></data>
   <data name="LibraryTrashView_DeleteMenuItem.Text" xml:space="preserve"><value>영구 삭제</value></data>
   <data name="LibraryTrashView_EmptyMenuItem.Text" xml:space="preserve"><value>비우기</value></data>
@@ -1024,6 +1028,8 @@ MCP 서비스는 Windows에서 아직 사용할 수 없습니다.</value></data>
   <data name="MainWindow_MoreToolsButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>추가 도구</value></data>
   <data name="MainWindow_PresentationStartHeaderButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>발표 시작</value></data>
   <data name="MainWindow_PresentationStartHeaderButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>발표 시작</value></data>
+  <data name="MainWindow_TemporaryFileHomeMoreButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>옵션 더 보기</value></data>
+  <data name="MainWindow_TemporaryFileHomeMoreButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>옵션 더 보기</value></data>
   <data name="MainWindow_TipModalCloseButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>닫기</value></data>
   <data name="MainWindow_TitleBarBackButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>뒤로</value></data>
   <data name="MainWindow_TitleBarBackButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>뒤로 (Alt+Left)</value></data>
@@ -1682,6 +1688,8 @@ MCP 서비스는 Windows에서 아직 사용할 수 없습니다.</value></data>
   <data name="ToolbarOrder_e2386f6" xml:space="preserve"><value>툴바</value></data>
   <data name="TransitionDuration_e17611b" xml:space="preserve"><value>지속 시간</value></data>
   <data name="Transparent_aac7e89" xml:space="preserve"><value>투명</value></data>
+  <data name="TrashDrawingRecoverMessage" xml:space="preserve"><value>이 파일을 편집하려면 복원해야 합니다.</value></data>
+  <data name="TrashDrawingRecoverTitle" xml:space="preserve"><value>파일이 삭제되어 편집할 수 없습니다.</value></data>
   <data name="TreeStructure_4a7fa41" xml:space="preserve"><value>트리 구조</value></data>
   <data name="TryAgain_d8b8392" xml:space="preserve"><value>다시 시도</value></data>
   <data name="TryEnteringTheRoomAgain_127fe21" xml:space="preserve"><value>캔버스가 준비되면 방에 다시 들어가 보세요.</value></data>
@@ -1814,4 +1822,12 @@ Excalidraw에 대한 기본 Windows 작업 공간.</value></data>
   <data name="ZoomOut_bc7b631" xml:space="preserve"><value>축소</value></data>
   <data name="Zoom_509c517" xml:space="preserve"><value>줌</value></data>
   <data name="exportImagePNGTooLarge" xml:space="preserve"><value>{0} × {1} 픽셀의 PNG가 내보내기 제한을 초과했습니다. 더 낮은 배율이나 더 작은 선택을 시도해 보세요.</value></data>
+  <data name="librariesImportAmbiguousMessage" xml:space="preserve"><value>기존 라이브러리를 고유하게 식별할 수 없습니다. 선택된 항목을 새 라이브러리로 가져올 수 있습니다.</value></data>
+  <data name="librariesImportAmbiguousTitle" xml:space="preserve"><value>라이브러리 일치를 찾을 수 없습니다</value></data>
+  <data name="librariesImportCreateNew" xml:space="preserve"><value>새로 가져오기</value></data>
+  <data name="librariesImportUpdateExisting" xml:space="preserve"><value>기존 업데이트</value></data>
+  <data name="librariesImportUpdateMultipleTitle" xml:space="preserve"><value>기존 라이브러리를 업데이트하시겠습니까?</value></data>
+  <data name="myFilesHiddenError" xml:space="preserve"><value>Linked Storage에서 폴더를 열어 도면을 만들거나 가져오세요.</value></data>
+  <data name="settingsGeneralShowMyFiles" xml:space="preserve"><value>내 파일 표시</value></data>
+  <data name="settingsGeneralShowMyFilesHint" xml:space="preserve"><value>사이드바, 최근 방문한 도면 및 검색에서 내 파일을 표시합니다. 이 옵션을 끄면 Linked Storage 폴더에서 도면을 만들거나 가져올 수 있습니다.</value></data>
 </root>

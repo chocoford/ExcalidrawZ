@@ -29,8 +29,7 @@ public sealed partial class MainWindow
     private readonly HashSet<string> queuedFileCoverPaths = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim sidebarLockProbes = new(2, 2);
     private FileCoverRequest? activeFileCover;
-    private string? activeFileCoverCorrelationId;
-    private CancellationTokenSource? activeFileCoverTimeout;
+    private CancellationTokenSource? activeFileCoverCancellation;
     private bool isPreparingFileCover;
     private bool currentDocumentCoverNeedsRefresh;
     private int fileCoverGeneration;
@@ -44,8 +43,10 @@ public sealed partial class MainWindow
         string? path = session.DocumentPath;
         DocumentSaveTarget? target = session.Sync.CaptureSaveTarget(path);
         CollaborationRoomItem? room = session.Room;
-        string? contextId = room is null ? target?.FileId : session.Sync.LoadedFileId ?? $"room:{room.RoomId}";
-        SidebarDocumentItem? document = room?.PreviewDocument ?? ViewModel.RecentDocuments.FirstOrDefault(
+        var deletedDrawing = session.DeletedDrawing;
+        string? contextId = room is null ? deletedDrawing is null ? target?.FileId : session.Sync.LoadedFileId
+            : session.Sync.LoadedFileId ?? $"room:{room.RoomId}";
+        SidebarDocumentItem? document = deletedDrawing?.Document ?? room?.PreviewDocument ?? ViewModel.RecentDocuments.FirstOrDefault(
             item => string.Equals(item.Path, path, StringComparison.OrdinalIgnoreCase));
         if (contextId is null || document is null || document.CoverAccess == FileCoverAccess.Locked) return null;
 
@@ -60,6 +61,7 @@ public sealed partial class MainWindow
             FileCoverImage? cover = await RequestCurrentFileViewportAsync(session.Host.Client, contextId,
                 request.Theme, securityAccessCancellation.Token);
             if (cover is null || !IsFileCoverCurrent(request) ||
+                (deletedDrawing is not null && (session.DeletedDrawing != deletedDrawing || session.Sync.LoadedFileId != contextId)) ||
                 (target is not null && !session.Sync.CanPersist(target)) ||
                 roomRevision != session.PreviewRevision || request.Theme != GetEffectiveTheme() ||
                 !document.TrySetCover(cover.Image, request.Theme, request.Revision, supersedePendingRenders: true)) return null;
@@ -93,6 +95,7 @@ public sealed partial class MainWindow
         if (resetForTheme)
         {
             fileCoverGeneration++;
+            CancelActiveFileCover();
             pendingFileCovers.Clear();
             queuedFileCoverPaths.Clear();
         }
@@ -197,21 +200,11 @@ public sealed partial class MainWindow
                         continue;
                     }
                     ExcalidrawDocument document = ExcalidrawDocument.Parse(System.Text.Encoding.UTF8.GetString(content.Content));
-                    BridgeMessage message = BridgeMessage.Create(
-                        BridgeEvents.RequestPreview,
-                        new
-                        {
-                            document = document.Root,
-                            theme = request.Theme,
-                            maxViewportEdge = FileCoverMaxPixelSize,
-                        });
-
-                    activeFileCover = request;
-                    activeFileCoverCorrelationId = message.MessageId;
-                    activeFileCoverTimeout = new();
-                    _ = ExpireFileCoverAsync(message.MessageId, activeFileCoverTimeout.Token);
-                    canvasHost!.Send(message);
-                    return;
+                    try { await RenderQueuedFileCoverAsync(request, document.Root); }
+                    catch (OperationCanceledException) when (IsFileCoverCurrent(request))
+                    {
+                        waitingForCanvas.Add(request);
+                    }
                 }
                 catch (Exception error) when (error is LockedDocumentException ||
                     error is InvalidDataException && documentStore.IsKnownProtected(source))
@@ -221,7 +214,6 @@ public sealed partial class MainWindow
                 }
                 catch (Exception)
                 {
-                    if (ReferenceEquals(activeFileCover, request)) CompleteActiveFileCover();
                     // A malformed or unavailable file should not block the remaining previews.
                 }
             }
@@ -310,40 +302,49 @@ public sealed partial class MainWindow
         }
     }
 
-    private async Task HandleFileCoverAsync(BridgeMessage message)
+    private async Task RenderQueuedFileCoverAsync(FileCoverRequest request, JsonElement document)
     {
-        if (message.CorrelationId is null ||
-            !string.Equals(
-                message.CorrelationId,
-                activeFileCoverCorrelationId,
-                StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        FileCoverRequest? request = activeFileCover;
-        CompleteActiveFileCover();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(securityAccessCancellation.Token);
+        activeFileCover = request;
+        activeFileCoverCancellation = cancellation;
         try
         {
-            if (request is null || !IsFileCoverCurrent(request))
-            {
-                return;
-            }
-
-            FileCoverImage? cover = await DecodeFileCoverAsync(message.Payload);
+            FileCoverImage? cover = await RenderSavedScenePreviewAsync(canvasHost!.Client, document, request.Theme,
+                fitToElements: false, FileCoverMaxPixelSize, thumbnailViewport: true, BridgeRequestTimeout, cancellation.Token);
             if (cover is not null && TryPublishFileCover(request, cover.Image) &&
                 request.Document.CoverAccess == FileCoverAccess.Plaintext &&
                 request.DiskKey is { } diskKey && request.DiskVersion is { } version)
                 _ = fileCoverDiskCache.StoreAsync(diskKey, request.Path, request.Theme, version, cover.Png);
         }
-        catch (Exception)
-        {
-            // Keep the previous complete cover when a replacement cannot be decoded.
-        }
         finally
         {
-            TryStartNextFileCover();
+            activeFileCover = null;
+            activeFileCoverCancellation = null;
         }
+    }
+
+    private async Task<BitmapImage> CreateCanvasDocumentPreviewAsync(JsonElement document, string theme, bool fitToElements,
+        int decodeWidth, CancellationToken token, bool thumbnailViewport = false)
+    {
+        token.ThrowIfCancellationRequested();
+        if (isDisposed || canvasHost is null || !ViewModel.IsCanvasReady)
+            throw new InvalidOperationException(AppText.Get("TheCanvasPreviewRendererIs_98488a5"));
+        var preview = await RenderSavedScenePreviewAsync(canvasHost.Client, document, theme, fitToElements,
+            decodeWidth, thumbnailViewport, TimeSpan.FromSeconds(20), token);
+        return preview?.Image ?? throw new IOException(AppText.Get("PreviewUnavailable_b99fa6c"));
+    }
+
+    private static async Task<FileCoverImage?> RenderSavedScenePreviewAsync(CanvasClient client, JsonElement document,
+        string theme, bool fitToElements, int decodeSize, bool thumbnailViewport, TimeSpan timeout, CancellationToken token)
+    {
+        var message = BridgeMessage.Create(BridgeEvents.RequestPreview, new
+        {
+            document, theme, fitToElements, maxViewportEdge = thumbnailViewport ? (int?)decodeSize : null,
+        });
+        var payload = await client.RequestAsync(message, BridgeEvents.DocumentPreview, timeout, token);
+        var cover = await DecodeFileCoverAsync(payload, decodeSize, limitLongestEdge: thumbnailViewport);
+        token.ThrowIfCancellationRequested();
+        return cover;
     }
 
     private bool TryPublishFileCover(FileCoverRequest request, BitmapImage image)
@@ -365,15 +366,17 @@ public sealed partial class MainWindow
         catch (Exception) { return null; }
     }
 
-    private static async Task<FileCoverImage?> DecodeFileCoverAsync(JsonElement payload)
+    private static async Task<FileCoverImage?> DecodeFileCoverAsync(JsonElement payload,
+        int decodeSize = FileCoverMaxPixelSize, bool limitLongestEdge = true)
     {
         string? blobData = payload.TryGetProperty("blobData", out var data) ? data.GetString() : null;
         if (string.IsNullOrWhiteSpace(blobData)) return null;
         byte[] png = Convert.FromBase64String(blobData);
-        return new(await DecodeFileCoverAsync(png, payload), png);
+        return new(await DecodeFileCoverAsync(png, payload, decodeSize, limitLongestEdge), png);
     }
 
-    private static async Task<BitmapImage> DecodeFileCoverAsync(byte[] png, JsonElement? payload = null)
+    private static async Task<BitmapImage> DecodeFileCoverAsync(byte[] png, JsonElement? payload = null,
+        int decodeSize = FileCoverMaxPixelSize, bool limitLongestEdge = true)
     {
         using InMemoryRandomAccessStream stream = new();
         using (DataWriter writer = new(stream.GetOutputStreamAt(0)))
@@ -384,45 +387,13 @@ public sealed partial class MainWindow
         }
         stream.Seek(0);
         BitmapImage image = new();
-        if (payload is { } dimensions) ConfigureCoverDecodeSize(image, dimensions);
+        if (!limitLongestEdge) image.DecodePixelWidth = decodeSize;
+        else if (payload is { } dimensions) ConfigureCoverDecodeSize(image, dimensions, decodeSize);
         await image.SetSourceAsync(stream);
         return image;
     }
 
-    private bool HandleFileCoverError(string? correlationId)
-    {
-        if (correlationId is null ||
-            !string.Equals(
-                correlationId,
-                activeFileCoverCorrelationId,
-                StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        CompleteActiveFileCover();
-        TryStartNextFileCover();
-        return true;
-    }
-
-    private void CompleteActiveFileCover()
-    {
-        activeFileCoverTimeout?.Cancel();
-        activeFileCoverTimeout?.Dispose();
-        activeFileCoverTimeout = null;
-        activeFileCover = null;
-        activeFileCoverCorrelationId = null;
-    }
-
-    private async Task ExpireFileCoverAsync(string correlationId, CancellationToken cancellationToken)
-    {
-        try { await Task.Delay(BridgeRequestTimeout, cancellationToken); }
-        catch (OperationCanceledException) { return; }
-
-        if (!string.Equals(correlationId, activeFileCoverCorrelationId, StringComparison.Ordinal)) return;
-        CompleteActiveFileCover();
-        TryStartNextFileCover();
-    }
+    private void CancelActiveFileCover() => activeFileCoverCancellation?.Cancel();
 
     private bool IsFileCoverCurrent(FileCoverRequest request) => !isDisposed &&
         request.Path == request.Document.Path &&

@@ -1,3 +1,4 @@
+using ExcalidrawZ.App.Views;
 using ExcalidrawZ.Canvas.Bridge;
 using ExcalidrawZ.Domain.Documents;
 using ExcalidrawZ.Storage.Documents;
@@ -103,12 +104,13 @@ public sealed partial class MainWindow
             }
         }
         // Cover the scene synchronously, before awaiting saves or a busy document transition.
-        if (currentDocumentPath is { } path && IsProtectedDrawing(path))
+        if (PresentedDrawingPath is { } path && IsProtectedDrawing(path))
         {
             exportCancellation?.Cancel(); exportDialog?.Hide(); cloudConflictCancellation?.Cancel();
             securityLockedDocumentPath = path;
             lockedContentSurface!.Visibility = Visibility.Visible;
             CanvasWebViews.Opacity = 0; CanvasWebViews.IsHitTestVisible = false;
+            UpdateTrashDrawingInputGuard();
             ViewModel.IsCanvasReady = false; StopViewerTracking();
             UpdateViewerBinding();
             _ = RefreshLockedDrawingAvailabilityAsync(path);
@@ -138,13 +140,18 @@ public sealed partial class MainWindow
         catch (Exception error) { lockedContentMessage!.Text = error.Message; }
     }
 
-    private async Task ShowLockedDrawingAsync(string path, string? message)
+    private async Task ShowLockedDrawingAsync(string path, string? message, LibraryTrashCard? deletedDrawing)
     {
         if (isDisposed) return;
-        ResetCurrentDocumentState(); currentDocumentPath = path; securityLockedDocumentPath = path;
-        ViewModel.DocumentName = Path.GetFileNameWithoutExtension(path); ViewModel.IsCanvasReady = false;
+        ResetCurrentDocumentState();
+        activeCanvasSession.DeletedDrawing = deletedDrawing;
+        currentDocumentPath = deletedDrawing is null ? path : null;
+        securityLockedDocumentPath = path;
+        ViewModel.DocumentName = deletedDrawing?.Document.DisplayName ?? Path.GetFileNameWithoutExtension(path);
+        ViewModel.IsCanvasReady = false;
         lockedContentSurface!.Visibility = Visibility.Visible; CanvasWebViews.Opacity = 0; CanvasWebViews.IsHitTestVisible = false;
         CanvasToolbar.IsHitTestVisible = false; StopViewerTracking(); UpdateViewerBinding();
+        UpdateTrashDrawingInputGuard();
         SelectActiveDocumentNavigationItem(reveal: true);
         var availability = await SystemUnlockAvailabilityAsync();
         if (isDisposed || securityLockedDocumentPath != path) return;
@@ -180,7 +187,7 @@ public sealed partial class MainWindow
                     }
                 }
             }
-            if (IsCurrent()) await OpenDocumentAsync(path, forceReload: true);
+            if (IsCurrent()) await OpenDocumentAsync(path, forceReload: true, deletedDrawing: CurrentDeletedDrawing);
         }
         finally
         {
@@ -199,6 +206,8 @@ public sealed partial class MainWindow
         securityLockedDocumentPath = null; resumeLockedDrawing = false;
         if (lockedContentSurface is not null) lockedContentSurface.Visibility = Visibility.Collapsed;
         CanvasWebViews.Opacity = 1; CanvasWebViews.IsHitTestVisible = true;
+        UpdateTrashDrawingInputGuard();
+        if (activeCanvasSession is { IsReady: true, IsFaulted: false }) ViewModel.IsCanvasReady = true;
         unlockSession.NoteActivity();
     }
 
@@ -210,11 +219,11 @@ public sealed partial class MainWindow
             await documentTransitionGate.WaitAsync();
             try
             {
-                if ((!automatic || currentDocumentPath is { } currentPath && IsProtectedDrawing(currentPath)) &&
+                if ((!automatic || PresentedDrawingPath is { } currentPath && IsProtectedDrawing(currentPath)) &&
                     (!await FlushCurrentDocumentAsync() || !await FlushPresentationSettingsAsync()))
                     throw new IOException(AppText.Get("ChangesCouldNotBeSaved_83d0bab"));
                 CanvasSession local = localCanvasSession;
-                if (local.DocumentPath is { } path && IsProtectedDrawing(path))
+                if (local.PresentedPath is { } path && IsProtectedDrawing(path))
                 {
                     bool selected = ReferenceEquals(activeCanvasSession, local);
                     local.ResetDocumentSync();
@@ -225,6 +234,7 @@ public sealed partial class MainWindow
                         lockedContentSurface!.Visibility = Visibility.Visible;
                         CanvasWebViews.Opacity = 0; CanvasWebViews.IsHitTestVisible = false;
                         ViewModel.IsDirty = false; ViewModel.IsCanvasReady = false;
+                        UpdateTrashDrawingInputGuard();
                         StopViewerTracking();
                     }
                     else local.DocumentPath = null;

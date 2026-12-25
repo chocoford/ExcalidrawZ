@@ -52,6 +52,7 @@ public sealed partial class MainWindow
                 }
                 return;
             case BridgeEvents.DocumentChanged:
+                if (session.DeletedDrawing is not null) return;
                 HandleDocumentChanged(message, session);
                 if (ReferenceEquals(activeCanvasSession, session)) HandlePresentationCanvasChange(message);
                 return;
@@ -107,11 +108,12 @@ public sealed partial class MainWindow
                 if (startupDocumentPath is not null)
                 {
                     string documentPath = startupDocumentPath;
+                    var deletedDrawing = TrashCardForPath(documentPath);
                     startupDocumentPath = null;
 
                     try
                     {
-                        await OpenDocumentAsync(documentPath);
+                        await OpenDocumentAsync(documentPath, deletedDrawing: deletedDrawing);
                     }
                     catch (Exception exception)
                     {
@@ -125,10 +127,6 @@ public sealed partial class MainWindow
                 QueueMissingFileCovers();
                 if (ReferenceEquals(session, localCanvasSession))
                     _ = RunMenuActionAsync(AppText.Get("WhatsNewMenu"), ShowStartupWhatsNewAsync);
-                break;
-
-            case BridgeEvents.DocumentPreview:
-                await HandleFileCoverAsync(message);
                 break;
 
             case BridgeEvents.ToolChanged:
@@ -186,11 +184,6 @@ public sealed partial class MainWindow
                 break;
 
             case BridgeEvents.BridgeError:
-                if (HandleFileCoverError(message.CorrelationId))
-                {
-                    break;
-                }
-
                 string error = message.Payload.TryGetProperty("message", out JsonElement errorMessage)
                     ? errorMessage.GetString() ?? "Canvas reported an error"
                     : "Canvas reported an error";
@@ -221,6 +214,11 @@ public sealed partial class MainWindow
 
     private void ActivateCanvasTool(string tool)
     {
+        if (RequestRecoveryForCanvasDrawing())
+        {
+            SetActiveToolbarTool(activeToolbarTool);
+            return;
+        }
         if (canvasHost is null || !ViewModel.IsCanvasReady)
         {
             return;
@@ -239,7 +237,7 @@ public sealed partial class MainWindow
 
     private void HandleCanvasKeyboardAction(string key)
     {
-        if (canvasHost is null || !ViewModel.IsCanvasReady)
+        if (CurrentDeletedDrawing is not null || canvasHost is null || !ViewModel.IsCanvasReady)
         {
             return;
         }
@@ -266,6 +264,11 @@ public sealed partial class MainWindow
 
     private void ToolLockButton_Click(object sender, RoutedEventArgs e)
     {
+        if (RequestRecoveryForCanvasDrawing())
+        {
+            ToolLockButton.IsChecked = activeCanvasSession.ToolLocked;
+            return;
+        }
         if (canvasHost is null || !ViewModel.IsCanvasReady)
         {
             return;

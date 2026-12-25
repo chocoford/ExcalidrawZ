@@ -3,13 +3,52 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
   <x:Double x:Key="HomeCardWidth">228</x:Double>
-  <x:Double x:Key="HomeCardHeight">156</x:Double>
+  <x:Double x:Key="HomeCardMinHeight">156</x:Double>
   <x:Double x:Key="HomeCardPreviewHeight">106</x:Double>
   <Thickness x:Key="HomeCardTextPadding">10,5</Thickness>
+  <Thickness x:Key="HomeShelfInset">48,0</Thickness>
+  <Thickness x:Key="HomeShelfContentPadding">48,0,48,12</Thickness>
+  <Thickness x:Key="FileHomePagePadding">48,42,48,56</Thickness>
+
+  <Style x:Key="FileHomePageContentStyle" TargetType="StackPanel">
+    <Setter Property="Padding" Value="{StaticResource FileHomePagePadding}" />
+    <Setter Property="Spacing" Value="24" />
+  </Style>
+
+  <DataTemplate x:Key="FileHomeBreadcrumbItemTemplate">
+    <TextBlock FontSize="24" FontWeight="SemiBold" Text="{Binding}" TextTrimming="CharacterEllipsis" />
+  </DataTemplate>
+
+  <Style x:Key="FileHomeBreadcrumbStyle" TargetType="BreadcrumbBar">
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="ItemTemplate" Value="{StaticResource FileHomeBreadcrumbItemTemplate}" />
+  </Style>
+
+  <ItemsPanelTemplate x:Key="FileHomeCardItemsPanel">
+    <ItemsWrapGrid ItemWidth="240" Orientation="Horizontal" />
+  </ItemsPanelTemplate>
+
+  <Style x:Key="FileHomeCardContainerStyle" TargetType="GridViewItem" BasedOn="{StaticResource DefaultGridViewItemStyle}">
+    <Setter Property="Margin" Value="0,0,12,12" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Stretch" />
+  </Style>
+
+  <Style x:Key="FileHomeHeaderButtonStyle" TargetType="Button" BasedOn="{StaticResource SubtleButtonStyle}">
+    <Setter Property="Width" Value="36" />
+    <Setter Property="Height" Value="32" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
 
   <Style x:Key="HomeTipCardButtonStyle" TargetType="Button">
     <Setter Property="Width" Value="{StaticResource HomeCardWidth}" />
-    <Setter Property="Height" Value="{StaticResource HomeCardHeight}" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="VerticalContentAlignment" Value="Stretch" />
@@ -56,6 +95,14 @@
         </ControlTemplate>
       </Setter.Value>
     </Setter>
+  </Style>
+
+  <Style x:Key="HomeTipDescriptionStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+    <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="MaxLines" Value="2" />
+    <Setter Property="MinHeight" Value="32" />
   </Style>
 
   <Style x:Key="TipHeroIconStyle" TargetType="FontIcon">

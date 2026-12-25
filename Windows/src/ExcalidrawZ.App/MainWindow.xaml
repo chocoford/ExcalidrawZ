@@ -51,6 +51,9 @@
             <TranslateTransform X="1" />
           </Image.RenderTransform>
         </Image>
+        <TextBlock x:Name="DebugBuildLabel" Text="Debug" Visibility="Collapsed"
+          Margin="0,0,8,0" VerticalAlignment="Center" FontSize="11" FontWeight="SemiBold"
+          Foreground="{ThemeResource TextFillColorSecondaryBrush}" IsHitTestVisible="False" />
       </StackPanel>
       <ScrollViewer x:Name="AppMenuHost" Grid.Column="1" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
         HorizontalScrollMode="Auto" VerticalScrollMode="Disabled" VerticalAlignment="Center" SizeChanged="AppMenuHost_SizeChanged">
@@ -325,7 +328,7 @@
 
       <controls:NavigationView.PaneHeader>
         <Grid Height="40" Padding="0,0,8,0">
-          <SplitButton x:Uid="MainWindow_3"
+          <SplitButton x:Uid="MainWindow_3" x:Name="SidebarNewDrawingButton"
             Height="32"
             HorizontalAlignment="Right"
             Click="NewFileSplitButton_Click">
@@ -403,10 +406,11 @@
             </Grid>
           </controls:NavigationViewItem.Content>
           <controls:NavigationViewItem.MenuItems>
-            <controls:NavigationViewItem
+            <views:SidebarNavigationItem
               x:Name="TrashNavigationItem"
               x:Uid="SidebarRecentlyDeleted"
               Icon="Delete"
+              RowInvoked="SidebarNavigationItem_RowInvoked"
               Visibility="Collapsed" />
           </controls:NavigationViewItem.MenuItems>
         </views:SidebarNavigationItem>
@@ -571,11 +575,11 @@
       <Grid x:Name="PagesHost" Background="Transparent">
         <ScrollViewer
           x:Name="HomePage"
+          HorizontalContentAlignment="Stretch"
           HorizontalScrollBarVisibility="Disabled"
           VerticalScrollBarVisibility="Auto">
           <StackPanel
-            MaxWidth="1320"
-            Padding="48,44,48,56"
+            Padding="0,44,0,56"
             HorizontalAlignment="Stretch"
             Spacing="32">
             <TextBlock
@@ -586,9 +590,10 @@
 
             <AutoSuggestBox
               x:Name="HomeSearchBox"
-              Width="560"
+              MaxWidth="560"
               Height="40"
-              HorizontalAlignment="Center"
+              Margin="{StaticResource HomeShelfInset}"
+              HorizontalAlignment="Stretch"
               x:Uid="HomeSearch"
               QueryIcon="Find"
               ItemsSource="{x:Bind ViewModel.HomeSearchResults, Mode=OneWay}"
@@ -614,18 +619,17 @@
             </AutoSuggestBox>
 
             <StackPanel Spacing="12">
-              <StackPanel Orientation="Horizontal" Spacing="8">
+              <StackPanel Orientation="Horizontal" Spacing="8" Margin="{StaticResource HomeShelfInset}">
                 <FontIcon FontSize="16" Glyph="&#xE823;" />
                 <TextBlock x:Uid="HomeRecentlyVisited" Style="{StaticResource BodyStrongTextBlockStyle}" />
               </StackPanel>
 
-              <Grid MinHeight="190">
+              <Grid>
                 <ListView
                   x:Name="HomeRecentDocumentsList"
-                  ItemsSource="{x:Bind ViewModel.RecentDocuments, Mode=OneWay}"
-                  Padding="0,0,0,12"
+                  ItemsSource="{x:Bind ViewModel.VisibleRecentDocuments, Mode=OneWay}"
+                  Padding="{StaticResource HomeShelfContentPadding}"
                   SelectionMode="None"
-                  ScrollViewer.CanContentRenderOutsideBounds="True"
                   ScrollViewer.HorizontalScrollBarVisibility="Auto"
                   ScrollViewer.HorizontalScrollMode="Enabled"
                   ScrollViewer.IsHorizontalRailEnabled="True"
@@ -663,6 +667,7 @@
                         ContextMenuRequested="FileHomeItemView_ContextMenuRequested"
                         Document="{Binding}"
                         Invoked="FileHomeItemView_Invoked"
+                        TrimSubtitleInMiddle="True"
                         Subtitle="{Binding DisplayLocation}" />
                     </DataTemplate>
                   </ListView.ItemTemplate>
@@ -670,6 +675,8 @@
 
                 <Border
                   x:Name="HomeRecentEmptyText"
+                  Margin="{StaticResource HomeShelfInset}"
+                  MinHeight="{StaticResource HomeCardMinHeight}"
                   Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                   BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                   BorderThickness="1"
@@ -686,18 +693,18 @@
             </StackPanel>
 
             <StackPanel Spacing="12">
-              <StackPanel Orientation="Horizontal" Spacing="8">
+              <StackPanel Orientation="Horizontal" Spacing="8" Margin="{StaticResource HomeShelfInset}">
                 <FontIcon FontSize="16" Glyph="&#xE82F;" />
                 <TextBlock x:Uid="HomeTips" Style="{StaticResource BodyStrongTextBlockStyle}" />
               </StackPanel>
 
               <ScrollViewer
-                CanContentRenderOutsideBounds="True"
                 HorizontalScrollBarVisibility="Auto"
                 HorizontalScrollMode="Enabled"
+                IsHorizontalRailEnabled="True"
                 VerticalScrollBarVisibility="Disabled"
                 VerticalScrollMode="Disabled">
-                <StackPanel Margin="0,0,0,12" Orientation="Horizontal" Spacing="10">
+                <StackPanel Padding="{StaticResource HomeShelfContentPadding}" Orientation="Horizontal" Spacing="10">
                   <Button
                     x:Uid="HomeWhatsNewButton"
                     Click="WhatsNewTip_Click"
@@ -711,7 +718,7 @@
                       </Grid>
                       <Grid Grid.Row="1" Padding="{StaticResource HomeCardTextPadding}" Background="{ThemeResource LayerFillColorAltBrush}" RowDefinitions="Auto,Auto">
                         <TextBlock x:Uid="HomeWhatsNewTitle" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
-                        <TextBlock x:Uid="HomeWhatsNewDescription" Grid.Row="1" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Uid="HomeWhatsNewDescription" Grid.Row="1" Style="{StaticResource HomeTipDescriptionStyle}" />
                       </Grid>
                     </Grid>
                   </Button>
@@ -725,7 +732,7 @@
                       </Grid>
                       <Grid Grid.Row="1" Padding="{StaticResource HomeCardTextPadding}" Background="{ThemeResource LayerFillColorAltBrush}" RowDefinitions="Auto,Auto">
                         <TextBlock x:Uid="HomeAiChatTitle" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
-                        <TextBlock x:Uid="HomeAiChatDescription" Grid.Row="1" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Uid="HomeAiChatDescription" Grid.Row="1" Style="{StaticResource HomeTipDescriptionStyle}" />
                       </Grid>
                     </Grid>
                   </Button>
@@ -739,7 +746,7 @@
                       </Grid>
                       <Grid Grid.Row="1" Padding="{StaticResource HomeCardTextPadding}" Background="{ThemeResource LayerFillColorAltBrush}" RowDefinitions="Auto,Auto">
                         <TextBlock x:Uid="HomeOrganizeFilesTitle" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
-                        <TextBlock x:Uid="HomeOrganizeFilesDescription" Grid.Row="1" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Uid="HomeOrganizeFilesDescription" Grid.Row="1" Style="{StaticResource HomeTipDescriptionStyle}" />
                       </Grid>
                     </Grid>
                   </Button>
@@ -753,7 +760,7 @@
                       </Grid>
                       <Grid Grid.Row="1" Padding="{StaticResource HomeCardTextPadding}" Background="{ThemeResource LayerFillColorAltBrush}" RowDefinitions="Auto,Auto">
                         <TextBlock x:Uid="HomeFileHistoryTitle" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
-                        <TextBlock x:Uid="HomeFileHistoryDescription" Grid.Row="1" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Uid="HomeFileHistoryDescription" Grid.Row="1" Style="{StaticResource HomeTipDescriptionStyle}" />
                       </Grid>
                     </Grid>
                   </Button>
@@ -767,7 +774,7 @@
                       </Grid>
                       <Grid Grid.Row="1" Padding="{StaticResource HomeCardTextPadding}" Background="{ThemeResource LayerFillColorAltBrush}" RowDefinitions="Auto,Auto">
                         <TextBlock x:Uid="HomeShareTitle" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
-                        <TextBlock x:Uid="HomeShareDescription" Grid.Row="1" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Uid="HomeShareDescription" Grid.Row="1" Style="{StaticResource HomeTipDescriptionStyle}" />
                       </Grid>
                     </Grid>
                   </Button>
@@ -779,72 +786,61 @@
 
         <ScrollViewer
           x:Name="FileHomePage"
+          Background="Transparent"
+          HorizontalContentAlignment="Stretch"
           HorizontalScrollBarVisibility="Disabled"
           VerticalScrollBarVisibility="Auto"
           Visibility="Collapsed">
-          <StackPanel Padding="48,42,48,56" Spacing="24">
-            <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Style="{StaticResource FileHomePageContentStyle}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
               <BreadcrumbBar x:Name="FileHomeBreadcrumb"
-                VerticalAlignment="Center"
+                Style="{StaticResource FileHomeBreadcrumbStyle}"
                 ItemClicked="FileHomeBreadcrumb_ItemClicked">
                 <BreadcrumbBar.Resources>
                   <StaticResource x:Key="BreadcrumbBarNormalForegroundBrush" ResourceKey="TextFillColorSecondaryBrush" />
                 </BreadcrumbBar.Resources>
-                <BreadcrumbBar.ItemTemplate>
-                  <DataTemplate>
-                    <TextBlock FontSize="24" FontWeight="SemiBold" Text="{Binding}" TextTrimming="CharacterEllipsis" />
-                  </DataTemplate>
-                </BreadcrumbBar.ItemTemplate>
               </BreadcrumbBar>
-              <Button x:Uid="MainWindow_FileHomeMoreButton"
-                x:Name="FileHomeMoreButton"
+              <StackPanel x:Name="FileHomeToolbarActions" Grid.Column="1" Orientation="Horizontal" Spacing="4"
+                VerticalAlignment="Center" HorizontalAlignment="Right" Visibility="Collapsed">
+                <Button x:Uid="FileHomeNewFile" x:Name="FileHomeNewFileButton" Click="NewFileButton_Click"
+                  Style="{StaticResource FileHomeHeaderButtonStyle}">
+                  <Grid Width="16" Height="16">
+                    <FontIcon x:Name="FileHomeNewFileIcon" FontSize="16" Glyph="&#xE70F;" />
+                    <ProgressRing x:Name="FileHomeNewFileProgress" Width="16" Height="16" Visibility="Collapsed" />
+                  </Grid>
+                </Button>
+                <Button x:Uid="FileHomeNewFolder" Click="NewFolderButton_Click" Style="{StaticResource FileHomeHeaderButtonStyle}">
+                  <FontIcon FontSize="16" Glyph="&#xE8F4;" />
+                </Button>
+                <Button x:Uid="MainWindow_FileHomeMoreButton" Click="FileHomeMoreButton_Click"
+                  Style="{StaticResource FileHomeHeaderButtonStyle}">
+                  <FontIcon FontSize="16" Glyph="&#xE712;" />
+                </Button>
+                <Button x:Uid="MainWindow_FileHomeCloudRetryButton" x:Name="FileHomeCloudRetryButton"
+                  Style="{StaticResource FileHomeHeaderButtonStyle}" Visibility="Collapsed">
+                  <FontIcon FontSize="16" Glyph="&#xE7BA;" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+                  <Button.Flyout>
+                    <Flyout>
+                      <StackPanel Spacing="12" MaxWidth="320">
+                        <TextBlock x:Name="FileHomeCloudWarningText" TextWrapping="Wrap" />
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                          <Button x:Name="FileHomeCloudRetryAction" Click="RetryCloudFolder_Click" />
+                          <ProgressRing x:Name="FileHomeCloudRetryProgress" Width="16" Height="16" />
+                        </StackPanel>
+                      </StackPanel>
+                    </Flyout>
+                  </Button.Flyout>
+                </Button>
+              </StackPanel>
+              <Button x:Uid="MainWindow_TemporaryFileHomeMoreButton"
+                x:Name="TemporaryFileHomeMoreButton"
                 Grid.Column="1"
                 Click="FileHomeMoreButton_Click"
-                Style="{StaticResource SubtleButtonStyle}">
-                <FontIcon Glyph="&#xE712;" />
+                Visibility="Collapsed"
+                Style="{StaticResource FileHomeHeaderButtonStyle}">
+                <FontIcon FontSize="16" Glyph="&#xE712;" />
               </Button>
             </Grid>
-
-            <CommandBar x:Name="FileHomeCommandBar" Background="Transparent" DefaultLabelPosition="Right">
-              <AppBarButton
-                Click="NewFileButton_Click"
-                Icon="Edit"
-                x:Uid="FileHomeNewFile" />
-              <AppBarButton
-                Icon="OpenFile"
-                x:Uid="FileHomeImport">
-                <AppBarButton.Flyout>
-                  <MenuFlyout>
-                    <MenuFlyoutItem Click="ImportFilesButton_Click" x:Uid="FileHomeChooseFiles">
-                      <MenuFlyoutItem.Icon>
-                        <FontIcon Glyph="&#xE8B5;" />
-                      </MenuFlyoutItem.Icon>
-                    </MenuFlyoutItem>
-                    <MenuFlyoutItem Click="ImportFolderButton_Click" x:Uid="FileHomeChooseFolder">
-                      <MenuFlyoutItem.Icon>
-                        <FontIcon Glyph="&#xE8B7;" />
-                      </MenuFlyoutItem.Icon>
-                    </MenuFlyoutItem>
-                  </MenuFlyout>
-                </AppBarButton.Flyout>
-              </AppBarButton>
-              <AppBarButton Click="NewFolderButton_Click" Icon="NewFolder" x:Uid="FileHomeNewFolder" />
-              <AppBarButton x:Uid="MainWindow_FileHomeCloudRetryButton" x:Name="FileHomeCloudRetryButton"
-                IsCompact="True" Visibility="Collapsed">
-                <AppBarButton.Icon><FontIcon Glyph="&#xE7BA;" Foreground="{ThemeResource SystemFillColorCautionBrush}" /></AppBarButton.Icon>
-                <AppBarButton.Flyout>
-                  <Flyout>
-                    <StackPanel Spacing="12" MaxWidth="320">
-                      <TextBlock x:Name="FileHomeCloudWarningText" TextWrapping="Wrap" />
-                      <StackPanel Orientation="Horizontal" Spacing="10">
-                        <Button x:Name="FileHomeCloudRetryAction" Click="RetryCloudFolder_Click" />
-                        <ProgressRing x:Name="FileHomeCloudRetryProgress" Width="16" Height="16" />
-                      </StackPanel>
-                    </StackPanel>
-                  </Flyout>
-                </AppBarButton.Flyout>
-              </AppBarButton>
-            </CommandBar>
 
             <InfoBar x:Uid="MainWindow_FileHomeGoogleDriveAccess"
               x:Name="FileHomeGoogleDriveAccess"
@@ -898,13 +894,12 @@
               </GridView.ItemTemplate>
             </GridView>
 
-            <Grid x:Name="FileHomeSelectionSurface" MinHeight="420" Background="Transparent"
-              PointerPressed="FileHomeSelection_PointerPressed" PointerMoved="FileHomeSelection_PointerMoved"
-              PointerReleased="FileHomeSelection_PointerReleased" PointerCaptureLost="FileHomeSelection_PointerCaptureLost">
-              <GridView
+            <Grid MinHeight="420" Background="Transparent">
+              <views:FileHomeCardGrid
                 x:Name="FileHomeDocumentsGrid"
                 ItemsSource="{x:Bind ViewModel.GroupDocuments, Mode=OneWay}"
-                SelectionMode="Multiple" IsMultiSelectCheckBoxEnabled="False">
+                ItemsPanel="{StaticResource FileHomeCardItemsPanel}"
+                CanDragItems="True" DragItemsStarting="FileHomeCards_DragItemsStarting" DragItemsCompleted="FileHomeCards_DragItemsCompleted">
                 <!-- The page itself owns Group navigation motion. Keeping this
                      collection explicitly empty prevents GridView from adding a
                      second, per-card entrance animation on top of that motion. -->
@@ -917,34 +912,17 @@
                   <SolidColorBrush x:Key="GridViewItemBackgroundPressed" Color="Transparent" />
                 </GridView.Resources>
                 <GridView.ItemContainerStyle>
-                  <Style
-                    BasedOn="{StaticResource DefaultGridViewItemStyle}"
-                    TargetType="GridViewItem">
-                    <Setter Property="Margin" Value="0" />
-                    <Setter Property="Padding" Value="0" />
-                    <Setter Property="MinHeight" Value="0" />
-                    <Setter Property="MinWidth" Value="0" />
-                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                    <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                  <Style TargetType="GridViewItem" BasedOn="{StaticResource FileHomeCardContainerStyle}">
+                    <Setter Property="AutomationProperties.Name" Value="{Binding DisplayName}" />
                   </Style>
                 </GridView.ItemContainerStyle>
-                <GridView.ItemsPanel>
-                  <ItemsPanelTemplate>
-                    <ItemsWrapGrid ItemHeight="168" ItemWidth="240" Orientation="Horizontal" />
-                  </ItemsPanelTemplate>
-                </GridView.ItemsPanel>
                 <GridView.ItemTemplate>
                   <DataTemplate>
-                    <views:FileHomeItemView
-                      Margin="0,0,12,12"
-                      ContextMenuRequested="FileHomeItemView_ContextMenuRequested"
-                      Document="{Binding}"
-                      Invoked="FileHomeGroupCard_Invoked"
-                      CanDrag="True" DragStarting="FileHomeCard_DragStarting" DropCompleted="FileHomeCard_DropCompleted"
+                    <views:FileHomeItemView Document="{Binding}" IsInteractive="False"
                       Subtitle="{Binding ModifiedText}" />
                   </DataTemplate>
                 </GridView.ItemTemplate>
-              </GridView>
+              </views:FileHomeCardGrid>
 
               <StackPanel
                 x:Name="FileHomeEmptyState"
@@ -957,11 +935,6 @@
                 <TextBlock x:Uid="MainWindow_FileHomeEmptyText" x:Name="FileHomeEmptyText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource BodyTextBlockStyle}"
                   MaxWidth="420" TextWrapping="Wrap" TextAlignment="Center" />
               </StackPanel>
-              <Canvas IsHitTestVisible="False">
-                <Border x:Name="FileHomeSelectionRectangle" Visibility="Collapsed"
-                  BorderThickness="1" BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
-                  Background="{ThemeResource AccentFillColorDefaultBrush}" Opacity="0.26" />
-              </Canvas>
             </Grid>
           </StackPanel>
         </ScrollViewer>
@@ -1212,29 +1185,19 @@
               <GridView
                 x:Name="CollaborationRoomsList"
                 ItemsSource="{x:Bind ViewModel.CollaborationRooms, Mode=OneWay}"
+                ItemsPanel="{StaticResource FileHomeCardItemsPanel}"
+                ItemContainerStyle="{StaticResource FileHomeCardContainerStyle}"
                 SelectionMode="None">
                 <GridView.ItemContainerTransitions><TransitionCollection /></GridView.ItemContainerTransitions>
                 <GridView.Resources>
                   <SolidColorBrush x:Key="GridViewItemBackgroundPointerOver" Color="Transparent" />
                   <SolidColorBrush x:Key="GridViewItemBackgroundPressed" Color="Transparent" />
                 </GridView.Resources>
-                <GridView.ItemContainerStyle>
-                  <Style BasedOn="{StaticResource DefaultGridViewItemStyle}" TargetType="GridViewItem">
-                    <Setter Property="Margin" Value="0" />
-                    <Setter Property="Padding" Value="0" />
-                    <Setter Property="MinHeight" Value="0" />
-                    <Setter Property="MinWidth" Value="0" />
-                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                    <Setter Property="VerticalContentAlignment" Value="Stretch" />
-                  </Style>
-                </GridView.ItemContainerStyle>
-                <GridView.ItemsPanel>
-                  <ItemsPanelTemplate><ItemsWrapGrid ItemHeight="168" ItemWidth="240" Orientation="Horizontal" /></ItemsPanelTemplate>
-                </GridView.ItemsPanel>
                 <GridView.ItemTemplate>
                   <DataTemplate>
-                    <views:FileHomeItemView Margin="0,0,12,12"
+                    <views:FileHomeItemView
                       Document="{Binding PreviewDocument}" Subtitle="{Binding RoleText}" PlaceholderGlyph="&#xE716;"
+                      RoomStatus="{Binding Status, Mode=OneWay}"
                       Invoked="CollaborationRoomItemView_Invoked"
                       ContextMenuRequested="CollaborationRoomItemView_ContextMenuRequested" />
                   </DataTemplate>

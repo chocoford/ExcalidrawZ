@@ -3,7 +3,7 @@ using Microsoft.Data.Sqlite;
 
 namespace ExcalidrawZ.Storage.Documents;
 
-public sealed record LibraryTrashItem(Guid Id, string Name, LibraryItemKind Kind, DateTimeOffset DeletedAt, string OriginalPath, bool IsPurging = false);
+public sealed record LibraryTrashItem(Guid Id, string Name, LibraryItemKind Kind, DateTimeOffset DeletedAt, string OriginalPath, bool IsPurging = false, long? Rank = null);
 
 public sealed partial class LibraryCatalog
 {
@@ -65,7 +65,7 @@ public sealed partial class LibraryCatalog
             RequireInitialized(); CheckPath(path);
             LibraryItem item = Find(path) ?? throw new FileNotFoundException("The library item no longer exists.", path);
             if (item.Role is not null) throw new InvalidOperationException("The built-in group cannot be moved to Trash.");
-            Guid id = Guid.NewGuid(); var entry = new LibraryTrashItem(id, item.Name, item.Kind, DateTimeOffset.UtcNow, item.Path);
+            Guid id = Guid.NewGuid(); var entry = new LibraryTrashItem(id, item.Name, item.Kind, DateTimeOffset.UtcNow, item.Path, Rank: item.Rank);
             string payload = TrashPayload(id); Directory.CreateDirectory(Path.GetDirectoryName(payload)!);
             using var connection = Open();
             using (var transaction = connection.BeginTransaction())
@@ -96,8 +96,10 @@ public sealed partial class LibraryCatalog
                 CommitTrashRestore(connection, entry, restored);
                 return restored;
             }
-            string destination = entry.OriginalPath, directory = Path.GetDirectoryName(destination)!;
+            string directory = entry.Kind == LibraryItemKind.File
+                ? TrashDrawingRecoveryDirectory(connection, entryId) : Path.GetDirectoryName(entry.OriginalPath)!;
             CheckPath(directory); Directory.CreateDirectory(directory);
+            string destination = Path.Combine(directory, Path.GetFileName(entry.OriginalPath));
             string stem = entry.Kind == LibraryItemKind.File ? Path.GetFileNameWithoutExtension(destination) : Path.GetFileName(destination);
             string extension = entry.Kind == LibraryItemKind.File ? Path.GetExtension(destination) : "";
             for (int n = 2; File.Exists(destination) || Directory.Exists(destination); n++) destination = Path.Combine(directory, $"{stem} (restored {n}){extension}");
@@ -105,6 +107,60 @@ public sealed partial class LibraryCatalog
             MoveBytes(entry.Kind, TrashPayload(entryId), destination);
             CommitTrashRestore(connection, entry, destination);
             return destination;
+        }
+    }
+
+    private string TrashDrawingRecoveryDirectory(SqliteConnection connection, Guid entryId)
+    {
+        string? parent = ScalarString(connection, """
+            SELECT parent.relative_path FROM trash_entries AS entry
+            JOIN library_items AS drawing ON drawing.id=entry.item_id
+            JOIN library_items AS parent ON parent.id=drawing.parent_id
+            WHERE entry.id=$id AND parent.kind=$group AND parent.state=$active
+            """, ("$id", entryId.ToString()), ("$group", (int)LibraryItemKind.Group), ("$active", (int)LibraryItemState.Active));
+        if (parent is not null)
+        {
+            string folder = ContainedStoragePath.Resolve(root, parent);
+            if (Directory.Exists(folder)) return folder;
+        }
+        string defaultPath = ScalarString(connection, "SELECT relative_path FROM library_items WHERE role='default'")
+            ?? throw new InvalidDataException("The default My Files group is unavailable.");
+        return ContainedStoragePath.Resolve(root, defaultPath);
+    }
+
+    public void DeleteGroupAndTrashDrawings(string path)
+    {
+        using var mutation = EnterMutation();
+        lock (sync)
+        {
+            RequireInitialized();
+            CheckPath(path);
+            if (Find(path) is not { Kind: LibraryItemKind.Group, Role: null } group)
+                throw new InvalidOperationException("Only a user-created group can be deleted.");
+
+            List<string> directories = [group.Path];
+            List<string> drawings = [];
+            // Check the complete folder before moving any drawings. Non-drawing files and
+            // linked paths may have been placed here outside the library.
+            for (int index = 0; index < directories.Count; index++)
+            {
+                foreach (string entry in Directory.EnumerateFileSystemEntries(directories[index]))
+                {
+                    CheckPath(entry);
+                    if (Directory.Exists(entry)) directories.Add(entry);
+                    else if (Path.GetExtension(entry).Equals(".excalidraw", StringComparison.OrdinalIgnoreCase)) drawings.Add(entry);
+                    else throw new IOException("The group contains files other than Excalidraw drawings.");
+                }
+            }
+
+            foreach (string drawing in drawings)
+            {
+                if (Find(drawing) is not { State: LibraryItemState.Active }) RegisterFile(drawing);
+                MoveToTrash(drawing);
+            }
+            // Every drawing has its own durable Trash entry. Remove empty directories only.
+            for (int index = directories.Count - 1; index >= 0; index--) Directory.Delete(directories[index]);
+            Forget(group.Path);
         }
     }
 
@@ -219,8 +275,9 @@ public sealed partial class LibraryCatalog
     {
         List<LibraryTrashItem> result = [];
         using var command = Command(connection, """
-            SELECT id,name,kind,deleted_at,original_path,restore_path=$purge FROM trash_entries
-            WHERE $id IS NULL OR id=$id
+            SELECT entry.id,entry.name,entry.kind,entry.deleted_at,entry.original_path,entry.restore_path=$purge,item.rank
+            FROM trash_entries AS entry LEFT JOIN library_items AS item ON item.id=entry.item_id
+            WHERE $id IS NULL OR entry.id=$id
             """, ("$purge", TrashPurgeMarker), ("$id", id?.ToString()));
         using var reader = command.ExecuteReader();
         while (reader.Read())
@@ -228,7 +285,8 @@ public sealed partial class LibraryCatalog
             string relative = reader.GetString(4), original = Path.GetFullPath(Path.Combine(root, relative));
             if (Path.IsPathRooted(relative) || !Contains(original)) throw new InvalidDataException("Invalid original Trash location.");
             result.Add(new(Guid.Parse(reader.GetString(0)), reader.GetString(1), (LibraryItemKind)reader.GetInt32(2),
-                new DateTimeOffset(reader.GetInt64(3), TimeSpan.Zero), original, !reader.IsDBNull(5) && reader.GetBoolean(5)));
+                new DateTimeOffset(reader.GetInt64(3), TimeSpan.Zero), original, !reader.IsDBNull(5) && reader.GetBoolean(5),
+                reader.IsDBNull(6) ? null : reader.GetInt64(6)));
         }
         return result;
     }

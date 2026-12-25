@@ -19,6 +19,7 @@ public sealed class AppPreferences
     public string CanvasTheme { get; set; } = "system";
     public string[] AddedFonts { get; set; } = [];
     public string FolderStructure { get; set; } = "disclosure";
+    public bool ShowMyFiles { get; set; } = true;
     public string DefaultGroupName { get; set; } = Documents.LibraryGroupDisplayNames.DefaultName;
     public bool FeatureTipsEnabled { get; set; } = true;
     public string[] DismissedFeatureTips { get; set; } = [];

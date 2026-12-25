@@ -102,11 +102,10 @@ public sealed partial class MainWindow
         {
             MainPage.Collaboration => AppText.Get("Collaboration"),
             MainPage.Settings => AppText.Get("Settings"),
-            MainPage.Trash => AppText.Get("RecentlyDeleted"),
             _ => string.Empty,
         };
         AppTitleText.Visibility = AppTitleText.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-        Title = canvas ? ViewModel.WindowTitle : "ExcalidrawZ";
+        Title = canvas ? ViewModel.WindowTitle : AppProfile.DisplayName;
         QueueTitleBarRegions();
     }
 

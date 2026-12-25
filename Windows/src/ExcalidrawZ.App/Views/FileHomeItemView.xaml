@@ -7,7 +7,8 @@
   <Button
     x:Name="CardButton"
     Width="{StaticResource HomeCardWidth}"
-    Height="{StaticResource HomeCardHeight}"
+    MinHeight="{StaticResource HomeCardMinHeight}"
+    VerticalAlignment="Top"
     Padding="0"
     HorizontalContentAlignment="Stretch"
     VerticalContentAlignment="Stretch"
@@ -62,25 +63,28 @@
         </Grid>
 
         <Grid
+          x:Name="CardDetails"
           Grid.Row="1"
           Padding="{StaticResource HomeCardTextPadding}"
           Background="{ThemeResource LayerFillColorAltBrush}"
           RowDefinitions="Auto,Auto">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}"
-              Text="{x:Bind Document.DisplayName, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+              Text="{x:Bind Document.DisplayName, Mode=OneWay}" TextWrapping="NoWrap" MaxLines="1" TextTrimming="CharacterEllipsis" />
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
               <FontIcon x:Uid="FileHomeItemView_2" FontSize="12" Glyph="&#xE8D7;"
                 Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
                 Visibility="{x:Bind Document.TemporaryUnlockVisibility, Mode=OneWay, FallbackValue=Collapsed}" />
               <views:CloudSyncStatusView Status="{x:Bind Document.CloudStatus, Mode=OneWay}" VerticalAlignment="Center" />
+              <Ellipse x:Name="RoomStatusDot" Width="6" Height="6" VerticalAlignment="Center" Visibility="Collapsed" />
             </StackPanel>
           </Grid>
           <TextBlock
+            x:Name="SubtitleText"
             Grid.Row="1"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
             Style="{StaticResource CaptionTextBlockStyle}"
-            Text="{x:Bind Subtitle, Mode=OneWay}"
+            TextWrapping="NoWrap" MaxLines="1"
             TextTrimming="CharacterEllipsis" />
         </Grid>
 

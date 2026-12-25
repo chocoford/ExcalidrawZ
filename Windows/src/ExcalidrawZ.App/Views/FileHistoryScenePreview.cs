@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Xml;
 using ExcalidrawZ.Domain.Documents;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
@@ -15,15 +16,17 @@ using CanvasPanel = Microsoft.UI.Xaml.Controls.Canvas;
 
 namespace ExcalidrawZ.App.Views;
 
-/// <summary>Fits the checkpoint's saved scene using native drawing primitives, as the macOS history detail does.</summary>
+/// <summary>Fits saved scenes using native drawing primitives for history and Explorer.</summary>
 internal sealed class FileHistoryScenePreview : Grid
 {
     private readonly bool dark;
-    private readonly record struct SceneElement(JsonElement Properties, Rect Bounds);
+    private readonly bool explorerPreview;
+    private readonly record struct SceneElement(JsonElement Properties, Rect Bounds, Rect FitBounds);
 
-    public FileHistoryScenePreview(double width, double height, ElementTheme theme)
+    public FileHistoryScenePreview(double width, double height, ElementTheme theme, bool explorerPreview = false)
     {
         dark = theme == ElementTheme.Dark;
+        this.explorerPreview = explorerPreview;
         Width = width;
         Height = height;
         Background = new SolidColorBrush(dark ? Colors.Black : Colors.White);
@@ -39,30 +42,38 @@ internal sealed class FileHistoryScenePreview : Grid
 
         var elements = source.EnumerateArray()
             .Where(element => element.ValueKind == JsonValueKind.Object && Property(element, "isDeleted").ValueKind != JsonValueKind.True)
-            .Select(element => new SceneElement(element, new Rect(Number(element, "x"), Number(element, "y"),
-                Math.Max(0, Number(element, "width")), Math.Max(0, Number(element, "height")))))
+            .Where(element => !explorerPreview || CanPreview(Text(element, "type")))
+            .Select(element =>
+            {
+                Rect bounds = new(Number(element, "x"), Number(element, "y"),
+                    Math.Max(0, Number(element, "width")), Math.Max(0, Number(element, "height")));
+                return new SceneElement(element, bounds, explorerPreview ? PreviewBounds(element, bounds) : bounds);
+            })
             .ToArray();
         if (elements.Length == 0) return;
 
-        double left = elements.Min(element => element.Bounds.Left);
-        double top = elements.Min(element => element.Bounds.Top);
-        double sceneWidth = Math.Max(1, elements.Max(element => element.Bounds.Right) - left);
-        double sceneHeight = Math.Max(1, elements.Max(element => element.Bounds.Bottom) - top);
+        double left = elements.Min(element => element.FitBounds.Left);
+        double top = elements.Min(element => element.FitBounds.Top);
+        double sceneWidth = Math.Max(1, elements.Max(element => element.FitBounds.Right) - left);
+        double sceneHeight = Math.Max(1, elements.Max(element => element.FitBounds.Bottom) - top);
         double scale = Math.Min(Width / sceneWidth, Height / sceneHeight);
         if (!double.IsFinite(scale) || scale <= 0) return;
+        double padding = explorerPreview ? 4 : 0;
 
         CanvasPanel scene = new()
         {
-            Width = sceneWidth * scale,
-            Height = sceneHeight * scale,
+            Width = sceneWidth * scale + 2 * padding,
+            Height = sceneHeight * scale + 2 * padding,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             Background = BrushFor(Text(Property(document.Root, "appState"), "viewBackgroundColor")),
         };
+        if (explorerPreview) { Width = scene.Width; Height = scene.Height; }
         Clip = new RectangleGeometry { Rect = new Rect(0, 0, Width, Height) };
         Children.Add(scene);
         JsonElement files = Property(document.Root, "files");
         List<(Image View, string DataUrl)> images = [];
+        Dictionary<string, string?> previewImageSources = new(StringComparer.Ordinal);
         for (int index = 0; index < elements.Length; index++)
         {
             if (index > 0 && index % 128 == 0)
@@ -70,7 +81,7 @@ internal sealed class FileHistoryScenePreview : Grid
                 await Task.Yield();
                 token.ThrowIfCancellationRequested();
             }
-            var (element, bounds) = elements[index];
+            var (element, bounds, _) = elements[index];
             string? type = Text(element, "type");
             double width = bounds.Width * scale, height = bounds.Height * scale;
             FrameworkElement? visual = type switch
@@ -81,12 +92,17 @@ internal sealed class FileHistoryScenePreview : Grid
                 {
                     Children =
                     {
-                        Label(Text(element, "text") ?? string.Empty, Number(element, "fontSize", 20) * scale * .8,
+                        Label(DrawingText(element), Number(element, "fontSize", 20) * scale * .8,
                             BrushFor(Text(element, "strokeColor"))),
                     },
                 },
                 "image" => new Image { Stretch = Stretch.Fill },
                 "pdf" => PdfPlaceholder(element, width, height),
+                "frame" or "magicframe" when explorerPreview => new Rectangle
+                {
+                    Stroke = new SolidColorBrush(Themed(Colors.Gray)),
+                    StrokeThickness = 1,
+                },
                 _ => null,
             };
             if (visual is null) continue;
@@ -95,21 +111,83 @@ internal sealed class FileHistoryScenePreview : Grid
             {
                 visual.Width = width;
                 visual.Height = height;
+                if (explorerPreview)
+                    visual.RenderTransform = new RotateTransform { Angle = RotationDegrees(element), CenterX = width / 2, CenterY = height / 2 };
             }
-            if (visual is Image image && Text(element, "fileId") is { } id &&
-                Text(Property(files, id), "dataURL") is { } dataUrl && width > 0 && height > 0)
-                images.Add((image, dataUrl));
-            CanvasPanel.SetLeft(visual, (bounds.X - left) * scale);
-            CanvasPanel.SetTop(visual, (bounds.Y - top) * scale);
+            if (visual is Image image && Text(element, "fileId") is { } id && width > 0 && height > 0 &&
+                (!explorerPreview || images.Count < 128))
+            {
+                if (!previewImageSources.TryGetValue(id, out string? dataUrl))
+                {
+                    dataUrl = Text(Property(files, id), "dataURL");
+                    previewImageSources.Add(id, dataUrl);
+                }
+                if (dataUrl is not null) images.Add((image, dataUrl));
+            }
+            CanvasPanel.SetLeft(visual, (bounds.X - left) * scale + padding);
+            CanvasPanel.SetTop(visual, (bounds.Y - top) * scale + padding);
             visual.Opacity = Math.Clamp(Number(element, "opacity", 100) / 100, 0, 1);
             scene.Children.Add(visual);
         }
 
+        long remainingPixels = 10_000_000;
         foreach (var (image, dataUrl) in images)
         {
             token.ThrowIfCancellationRequested();
+            if (explorerPreview)
+            {
+                double dpi = XamlRoot?.RasterizationScale ?? 1;
+                long pixels = (long)Math.Min(768, Math.Ceiling(image.Width * dpi)) * (long)Math.Min(768, Math.Ceiling(image.Height * dpi));
+                if (pixels > remainingPixels) continue;
+                remainingPixels -= pixels;
+            }
             await LoadImageAsync(image, dataUrl, token);
         }
+    }
+
+    private static bool CanPreview(string? type) => type is "rectangle" or "diamond" or "ellipse" or "line" or "arrow" or
+        "freedraw" or "text" or "image" or "pdf" or "frame" or "magicframe";
+
+    private string DrawingText(JsonElement element)
+    {
+        string text = Text(element, "text") ?? "";
+        return explorerPreview && text.Length > 16_384 ? text[..16_384] : text;
+    }
+
+    private static Rect PreviewBounds(JsonElement element, Rect bounds)
+    {
+        double radians = RotationDegrees(element) * Math.PI / 180;
+        double cos = Math.Cos(radians), sin = Math.Sin(radians);
+        var points = Property(element, "points");
+        double pivotX = bounds.Width / 2, pivotY = bounds.Height / 2;
+        double left = double.PositiveInfinity, top = double.PositiveInfinity,
+            right = double.NegativeInfinity, bottom = double.NegativeInfinity;
+        void Add(double x, double y)
+        {
+            double px = bounds.X + pivotX + (x - pivotX) * cos - (y - pivotY) * sin;
+            double py = bounds.Y + pivotY + (x - pivotX) * sin + (y - pivotY) * cos;
+            left = Math.Min(left, px); right = Math.Max(right, px);
+            top = Math.Min(top, py); bottom = Math.Max(bottom, py);
+        }
+
+        if (Text(element, "type") is "arrow" or "line" or "freedraw" &&
+            points.ValueKind == JsonValueKind.Array && points.GetArrayLength() > 0)
+        {
+            bool first = true;
+            foreach (JsonElement point in points.EnumerateArray())
+            {
+                if (point.ValueKind != JsonValueKind.Array || point.GetArrayLength() < 2) continue;
+                double x = Number(point[0]), y = Number(point[1]);
+                if (first) { pivotX = x; pivotY = y; first = false; }
+                Add(x, y);
+            }
+        }
+        if (!double.IsFinite(left))
+        {
+            Add(0, 0); Add(bounds.Width, 0); Add(0, bounds.Height); Add(bounds.Width, bounds.Height);
+        }
+        double outset = Text(element, "type") == "arrow" ? 10 : Math.Clamp(Number(element, "strokeWidth", 1) / 2, 0, 100);
+        return new(left - outset, top - outset, right - left + 2 * outset, bottom - top + 2 * outset);
     }
 
     private Shape ShapeFor(JsonElement element, string type, double width, double height, double scale)
@@ -157,7 +235,7 @@ internal sealed class FileHistoryScenePreview : Grid
         {
             RenderTransform = new RotateTransform
             {
-                Angle = Number(element, "angle") * (180 / Math.PI),
+                Angle = RotationDegrees(element),
                 CenterX = points[0].X,
                 CenterY = points[0].Y,
             },
@@ -185,7 +263,7 @@ internal sealed class FileHistoryScenePreview : Grid
     private void SetStroke(Shape shape, JsonElement element, double scale, bool dashed)
     {
         shape.Stroke = BrushFor(Text(element, "strokeColor"));
-        shape.StrokeThickness = Math.Max(0, Number(element, "strokeWidth", 1) * scale);
+        shape.StrokeThickness = Math.Clamp(Number(element, "strokeWidth", 1) * scale, 0, explorerPreview ? 500 : double.MaxValue);
         if (dashed && Text(element, "strokeStyle") is "dashed" or "dotted" && shape.StrokeThickness > 0)
             shape.StrokeDashArray = [5 / shape.StrokeThickness];
     }
@@ -222,9 +300,12 @@ internal sealed class FileHistoryScenePreview : Grid
         int separator = dataUrl.IndexOf(',');
         if (separator < 0 || !dataUrl.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase) ||
             !dataUrl.AsSpan(0, separator).EndsWith(";base64", StringComparison.OrdinalIgnoreCase)) return;
+        if (explorerPreview && dataUrl.Length - separator > 12 * 1024 * 1024) return;
         try
         {
             byte[] bytes = await Task.Run(() => Convert.FromBase64String(dataUrl[(separator + 1)..]), token);
+            bool svg = dataUrl.StartsWith("data:image/svg+xml", StringComparison.OrdinalIgnoreCase);
+            if (explorerPreview && svg && !IsStandaloneSvg(bytes)) return;
             using InMemoryRandomAccessStream stream = new();
             using (DataWriter writer = new(stream.GetOutputStreamAt(0)))
             {
@@ -233,7 +314,7 @@ internal sealed class FileHistoryScenePreview : Grid
                 writer.DetachStream();
             }
             stream.Seek(0);
-            if (dataUrl.StartsWith("data:image/svg+xml", StringComparison.OrdinalIgnoreCase))
+            if (svg)
             {
                 SvgImageSource vector = new();
                 await vector.SetSourceAsync(stream).AsTask(token);
@@ -250,12 +331,42 @@ internal sealed class FileHistoryScenePreview : Grid
         }
     }
 
+    private static bool IsStandaloneSvg(byte[] bytes)
+    {
+        try
+        {
+            using var stream = new MemoryStream(bytes);
+            using var reader = XmlReader.Create(stream, new XmlReaderSettings
+            {
+                DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = 2 * 1024 * 1024,
+            });
+            while (reader.Read())
+            {
+                if (reader.NodeType == XmlNodeType.ProcessingInstruction) return false;
+                if (reader.NodeType != XmlNodeType.Element) continue;
+                if (reader.LocalName is "script" or "foreignObject" or "style") return false;
+                while (reader.MoveToNextAttribute())
+                {
+                    string value = reader.Value;
+                    if ((reader.LocalName is "href" or "src") && !value.StartsWith('#') ||
+                        value.Contains("url(", StringComparison.OrdinalIgnoreCase) && !value.StartsWith("url(#", StringComparison.OrdinalIgnoreCase))
+                        return false;
+                }
+                _ = reader.MoveToElement();
+            }
+            return true;
+        }
+        catch (XmlException) { return false; }
+    }
+
     private async Task SetRasterImageAsync(Image image, IRandomAccessStream stream, CancellationToken token)
     {
         double dpi = XamlRoot?.RasterizationScale ?? 1;
         BitmapDecoder decoder = await BitmapDecoder.CreateAsync(stream).AsTask(token);
-        uint width = Math.Min(decoder.PixelWidth, Math.Max(1u, (uint)Math.Ceiling(image.Width * dpi)));
-        uint height = Math.Min(decoder.PixelHeight, Math.Max(1u, (uint)Math.Ceiling(image.Height * dpi)));
+        if (explorerPreview && (long)decoder.PixelWidth * decoder.PixelHeight > 64_000_000) return;
+        uint limit = explorerPreview ? 768u : uint.MaxValue;
+        uint width = Math.Min(decoder.PixelWidth, (uint)Math.Clamp(Math.Ceiling(image.Width * dpi), 1, limit));
+        uint height = Math.Min(decoder.PixelHeight, (uint)Math.Clamp(Math.Ceiling(image.Height * dpi), 1, limit));
         var data = await decoder.GetPixelDataAsync(BitmapPixelFormat.Bgra8, dark ? BitmapAlphaMode.Straight : BitmapAlphaMode.Premultiplied,
             new BitmapTransform { ScaledWidth = width, ScaledHeight = height, InterpolationMode = BitmapInterpolationMode.Fant },
             ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.ColorManageToSRgb).AsTask(token);
@@ -308,5 +419,6 @@ internal sealed class FileHistoryScenePreview : Grid
         Property(element, name) is { ValueKind: JsonValueKind.String } value ? value.GetString() : null;
     private static double Number(JsonElement element, string name, double fallback = 0) => Number(Property(element, name), fallback);
     private static double Number(JsonElement value, double fallback = 0) =>
-        value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out double n) && double.IsFinite(n) ? n : fallback;
+        value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out double n) && double.IsFinite(n) ? Math.Clamp(n, -1e7, 1e7) : fallback;
+    private static double RotationDegrees(JsonElement element) => Math.IEEERemainder(Number(element, "angle"), Math.Tau) * 180 / Math.PI;
 }
