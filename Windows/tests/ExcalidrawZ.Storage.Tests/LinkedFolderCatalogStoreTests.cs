@@ -32,6 +32,36 @@ public sealed class LinkedFolderCatalogStoreTests
     }
 
     [TestMethod]
+    public async Task ContinuousWritesDoNotStarveLinkedFolderNotifications()
+    {
+        TaskCompletionSource published = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        string changes = Path.Combine(directory, "activity.log");
+        using LinkedFolderChangeMonitor monitor = new(directory, paths =>
+        {
+            if (paths.Contains(changes, StringComparer.OrdinalIgnoreCase)) published.TrySetResult();
+        });
+        using CancellationTokenSource stop = new();
+        Task writing = WriteContinuouslyAsync();
+        try { await published.Task.WaitAsync(TimeSpan.FromSeconds(5)); }
+        finally
+        {
+            await stop.CancelAsync();
+            await writing;
+        }
+
+        async Task WriteContinuouslyAsync()
+        {
+            using PeriodicTimer timer = new(TimeSpan.FromMilliseconds(35));
+            try
+            {
+                while (await timer.WaitForNextTickAsync(stop.Token))
+                    await File.AppendAllTextAsync(changes, "entry\n", stop.Token);
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+        }
+    }
+
+    [TestMethod]
     public async Task RestartRestoresRootsAndPreviouslyIndexedSubfolders()
     {
         string root = Path.Combine(directory, "Local drawings");

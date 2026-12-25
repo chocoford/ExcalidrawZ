@@ -143,7 +143,7 @@ public sealed partial class CloudWorkspaceSynchronizer(ICloudStorageProvider pro
             System.Runtime.ExceptionServices.ExceptionDispatchInfo? failedDownload = null;
             string? failedRelative = null;
             await using var workItems = DownloadAheadAsync(remote, options, CanPrefetch, PriorityFor, progress, token)
-                .GetAsyncEnumerator();
+                .GetAsyncEnumerator(CancellationToken.None);
             while (await WhileWaitingForNetworkAsync(() => workItems.MoveNextAsync().AsTask()).ConfigureAwait(false))
             {
                 var work = workItems.Current;
@@ -410,6 +410,22 @@ public sealed partial class CloudWorkspaceSynchronizer(ICloudStorageProvider pro
             drawingCommitGate.Release();
             try { return await wait().ConfigureAwait(false); }
             finally { await drawingCommitGate.WaitAsync(CancellationToken.None).ConfigureAwait(false); }
+        }
+    }
+
+    private async Task EnterLocalMutationAsync(CancellationToken token)
+    {
+        // The editor can hold the save gate while moving or deleting a file, so neither wait may block.
+        const string busy = "Wait for the current cloud sync to finish, then try again.";
+        if (!await gate.WaitAsync(0, token).ConfigureAwait(false)) throw new IOException(busy);
+        try
+        {
+            if (!await drawingCommitGate.WaitAsync(0, token).ConfigureAwait(false)) throw new IOException(busy);
+        }
+        catch
+        {
+            gate.Release();
+            throw;
         }
     }
 

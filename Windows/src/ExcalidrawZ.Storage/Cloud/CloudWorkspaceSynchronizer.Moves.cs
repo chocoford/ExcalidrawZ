@@ -25,15 +25,7 @@ public sealed partial class CloudWorkspaceSynchronizer
     {
         if (move.Source == move.Destination) return;
         if (SamePath(move.Source, move.Destination)) move = move with { StagingId = Guid.NewGuid() };
-        // The editor can hold the save gate, so it cannot wait on a sync pass
-        // that may in turn need that gate.
-        if (!await gate.WaitAsync(0, token).ConfigureAwait(false))
-            throw new IOException("Wait for the current cloud sync to finish, then try again.");
-        if (!drawingCommitGate.Wait(0))
-        {
-            gate.Release();
-            throw new IOException("Wait for the current cloud sync to finish, then try again.");
-        }
+        await EnterLocalMutationAsync(token).ConfigureAwait(false);
         try
         {
             if (File.Exists(CacheMoveJournal)) throw new IOException("Wait for the pending cloud relocation to finish first.");

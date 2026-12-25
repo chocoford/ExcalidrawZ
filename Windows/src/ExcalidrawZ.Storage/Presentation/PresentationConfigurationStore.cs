@@ -23,6 +23,7 @@ public sealed class PresentationConfigurationStore(string path, IAtomicDocumentS
         await gate.WaitAsync(token).ConfigureAwait(false);
         try
         {
+            using var lease = await StorageFileLease.AcquireAsync(path + ".lock", token).ConfigureAwait(false);
             var entries = await ReadAsync(token).ConfigureAwait(false);
             if (!entries.TryGetValue(key, out var value)) return new();
             byte[] bytes = System.Text.Encoding.UTF8.GetBytes(value.GetRawText());
@@ -39,6 +40,7 @@ public sealed class PresentationConfigurationStore(string path, IAtomicDocumentS
         await gate.WaitAsync(token).ConfigureAwait(false);
         try
         {
+            using var lease = await StorageFileLease.AcquireAsync(path + ".lock", token).ConfigureAwait(false);
             var entries = await ReadAsync(token).ConfigureAwait(false);
             byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(configuration with { Pages = configuration.Pages.Select(page => page.Normalize()).ToArray() }, Options);
             if (key.StartsWith("file:", StringComparison.Ordinal)) bytes = EncodeConfiguration?.Invoke(key[5..], bytes) ?? bytes;
@@ -53,6 +55,7 @@ public sealed class PresentationConfigurationStore(string path, IAtomicDocumentS
         await gate.WaitAsync(token).ConfigureAwait(false);
         try
         {
+            using var lease = await StorageFileLease.AcquireAsync(path + ".lock", token).ConfigureAwait(false);
             var entries = await ReadAsync(token).ConfigureAwait(false);
             string oldRoot = Path.GetFullPath(oldPath), newRoot = Path.GetFullPath(newPath);
             var moved = entries.Where(pair => IsUnder(pair.Key, oldRoot)).ToArray();
@@ -75,6 +78,7 @@ public sealed class PresentationConfigurationStore(string path, IAtomicDocumentS
         await gate.WaitAsync(token).ConfigureAwait(false);
         try
         {
+            using var lease = await StorageFileLease.AcquireAsync(path + ".lock", token).ConfigureAwait(false);
             var entries = await ReadAsync(token).ConfigureAwait(false);
             if (!entries.TryGetValue(FileKey(sourcePath), out var configuration)) return;
             entries[FileKey(destinationPath)] = configuration;
@@ -88,6 +92,7 @@ public sealed class PresentationConfigurationStore(string path, IAtomicDocumentS
         await gate.WaitAsync(token).ConfigureAwait(false);
         try
         {
+            using var lease = await StorageFileLease.AcquireAsync(path + ".lock", token).ConfigureAwait(false);
             var entries = await ReadAsync(token).ConfigureAwait(false);
             foreach (string key in entries.Keys.Where(key => IsUnder(key, Path.GetFullPath(filePath))).ToArray()) entries.Remove(key);
             await WriteAsync(entries, token).ConfigureAwait(false);
@@ -103,6 +108,7 @@ public sealed class PresentationConfigurationStore(string path, IAtomicDocumentS
         await gate.WaitAsync(token).ConfigureAwait(false);
         try
         {
+            using var lease = await StorageFileLease.AcquireAsync(path + ".lock", token).ConfigureAwait(false);
             var entries = await ReadAsync(token).ConfigureAwait(false); string key = FileKey(filePath);
             if (!entries.TryGetValue(key, out var value)) return;
             byte[] bytes = System.Text.Encoding.UTF8.GetBytes(value.GetRawText());
@@ -116,7 +122,11 @@ public sealed class PresentationConfigurationStore(string path, IAtomicDocumentS
     public async Task<JsonElement?> ExportEntryAsync(string filePath, CancellationToken token = default)
     {
         await gate.WaitAsync(token).ConfigureAwait(false);
-        try { return (await ReadAsync(token).ConfigureAwait(false)).TryGetValue(FileKey(filePath), out var value) ? value : null; }
+        try
+        {
+            using var lease = await StorageFileLease.AcquireAsync(path + ".lock", token).ConfigureAwait(false);
+            return (await ReadAsync(token).ConfigureAwait(false)).TryGetValue(FileKey(filePath), out var value) ? value : null;
+        }
         finally { gate.Release(); }
     }
 
@@ -125,6 +135,7 @@ public sealed class PresentationConfigurationStore(string path, IAtomicDocumentS
         await gate.WaitAsync(token).ConfigureAwait(false);
         try
         {
+            using var lease = await StorageFileLease.AcquireAsync(path + ".lock", token).ConfigureAwait(false);
             _ = await ReadAsync(token).ConfigureAwait(false);
             if (Catalog?.ReadItemMetadata(itemId, "presentation") is not { } bytes || !LockedContentEnvelope.IsLocked(bytes)) return;
             byte[] clear = LockedContentEnvelope.Decrypt(bytes, recoveryKey, "presentation", contentId);
@@ -142,6 +153,7 @@ public sealed class PresentationConfigurationStore(string path, IAtomicDocumentS
         await gate.WaitAsync(token).ConfigureAwait(false);
         try
         {
+            using var lease = await StorageFileLease.AcquireAsync(path + ".lock", token).ConfigureAwait(false);
             var entries = await ReadAsync(token).ConfigureAwait(false);
             if (!LockedContentEnvelope.IsLocked(System.Text.Encoding.UTF8.GetBytes(value.GetRawText())))
                 Validate(value.Deserialize<PresentationConfiguration>(Options) ?? throw new InvalidDataException("Invalid presentation settings."));

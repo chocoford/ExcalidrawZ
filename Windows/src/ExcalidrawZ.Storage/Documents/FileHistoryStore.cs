@@ -32,6 +32,7 @@ public sealed class FileHistoryStore(string directory, IAtomicDocumentStore? doc
         await gate.WaitAsync(token).ConfigureAwait(false);
         try
         {
+            using var lease = await StorageFileLease.AcquireAsync(IndexPath + ".lock", token).ConfigureAwait(false);
             var index = await ReadIndexAsync(token).ConfigureAwait(false);
             var retained = index.Values.SelectMany(items => items).Select(item => item.ContentId).ToHashSet();
             if (Catalog is not null) retained.UnionWith(Catalog.HistoryContentIds());
@@ -49,7 +50,11 @@ public sealed class FileHistoryStore(string directory, IAtomicDocumentStore? doc
     public async Task<IReadOnlyList<FileHistoryCheckpoint>> LoadAsync(string path, CancellationToken token = default)
     {
         await gate.WaitAsync(token).ConfigureAwait(false);
-        try { return (await ReadIndexAsync(token).ConfigureAwait(false)).GetValueOrDefault(Path.GetFullPath(path), []).OrderByDescending(item => item.UpdatedAt).ToArray(); }
+        try
+        {
+            using var lease = await StorageFileLease.AcquireAsync(IndexPath + ".lock", token).ConfigureAwait(false);
+            return (await ReadIndexAsync(token).ConfigureAwait(false)).GetValueOrDefault(Path.GetFullPath(path), []).OrderByDescending(item => item.UpdatedAt).ToArray();
+        }
         finally { gate.Release(); }
     }
 
@@ -58,6 +63,7 @@ public sealed class FileHistoryStore(string directory, IAtomicDocumentStore? doc
         await gate.WaitAsync(token).ConfigureAwait(false);
         try
         {
+            using var lease = await StorageFileLease.AcquireAsync(IndexPath + ".lock", token).ConfigureAwait(false);
             var index = await ReadIndexAsync(token).ConfigureAwait(false);
             FileHistoryCheckpoint stored = index.GetValueOrDefault(Path.GetFullPath(path), []).FirstOrDefault(item => item.Id == checkpoint.Id && item.ContentId == checkpoint.ContentId)
                 ?? throw new InvalidOperationException("This checkpoint has changed or no longer belongs to the active drawing. Reopen its preview.");
@@ -82,6 +88,7 @@ public sealed class FileHistoryStore(string directory, IAtomicDocumentStore? doc
         await gate.WaitAsync(token).ConfigureAwait(false);
         try
         {
+            using var lease = await StorageFileLease.AcquireAsync(IndexPath + ".lock", token).ConfigureAwait(false);
             var index = await ReadIndexAsync(token).ConfigureAwait(false);
             var previous = index.GetValueOrDefault(fullPath, []);
             FileHistoryCheckpoint? existing = source == FileCheckpointSource.User
@@ -106,6 +113,7 @@ public sealed class FileHistoryStore(string directory, IAtomicDocumentStore? doc
         await gate.WaitAsync(token).ConfigureAwait(false);
         try
         {
+            using var lease = await StorageFileLease.AcquireAsync(IndexPath + ".lock", token).ConfigureAwait(false);
             var index = await ReadIndexAsync(token).ConfigureAwait(false);
             string owner = Path.GetFullPath(path);
             var previous = index.GetValueOrDefault(owner, []);
@@ -133,6 +141,7 @@ public sealed class FileHistoryStore(string directory, IAtomicDocumentStore? doc
         await gate.WaitAsync(token).ConfigureAwait(false);
         try
         {
+            using var lease = await StorageFileLease.AcquireAsync(IndexPath + ".lock", token).ConfigureAwait(false);
             // Import legacy history first, then address this item by identity. A
             // deleted file can share its original pathname with a new live file.
             _ = await ReadIndexAsync(token).ConfigureAwait(false);
@@ -165,6 +174,7 @@ public sealed class FileHistoryStore(string directory, IAtomicDocumentStore? doc
         await gate.WaitAsync(token).ConfigureAwait(false);
         try
         {
+            using var lease = await StorageFileLease.AcquireAsync(IndexPath + ".lock", token).ConfigureAwait(false);
             var index = await ReadIndexAsync(token).ConfigureAwait(false);
             string key = Path.GetFullPath(path);
             var previous = index.GetValueOrDefault(key, []);
@@ -182,6 +192,7 @@ public sealed class FileHistoryStore(string directory, IAtomicDocumentStore? doc
         await gate.WaitAsync(token).ConfigureAwait(false);
         try
         {
+            using var lease = await StorageFileLease.AcquireAsync(IndexPath + ".lock", token).ConfigureAwait(false);
             var index = await ReadIndexAsync(token).ConfigureAwait(false);
             string oldRoot = Path.GetFullPath(oldPath), newRoot = Path.GetFullPath(newPath);
             var moved = index.Where(pair => IsAtOrUnder(pair.Key, oldRoot)).ToArray();
@@ -203,6 +214,7 @@ public sealed class FileHistoryStore(string directory, IAtomicDocumentStore? doc
         await gate.WaitAsync(token).ConfigureAwait(false);
         try
         {
+            using var lease = await StorageFileLease.AcquireAsync(IndexPath + ".lock", token).ConfigureAwait(false);
             var index = await ReadIndexAsync(token).ConfigureAwait(false);
             string root = Path.GetFullPath(path);
             var removed = index.Where(pair => IsAtOrUnder(pair.Key, root)).ToArray();

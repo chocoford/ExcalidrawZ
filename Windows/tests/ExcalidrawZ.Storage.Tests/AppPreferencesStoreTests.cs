@@ -81,6 +81,29 @@ public sealed class AppPreferencesStoreTests
     }
 
     [TestMethod]
+    public async Task SeparateEditorsPreserveEachOthersSettingsAndExclusions()
+    {
+        using AppPreferencesStore first = new(SettingsPath);
+        using AppPreferencesStore second = new(SettingsPath);
+        AppPreferences a = first.Load(), b = second.Load();
+        string firstDrawing = Path.Combine(directory, "First.excalidraw");
+        string secondDrawing = Path.Combine(directory, "Second.excalidraw");
+        a.AppTheme = "dark";
+        a.AutomationExcludedDrawings.Add(firstDrawing);
+        await first.SaveAsync(a);
+        b.CanvasTheme = "light";
+        b.AutomationExcludedDrawings.Add(secondDrawing);
+        await second.SaveAsync(b);
+        a.AutomationExcludedDrawings.Remove(firstDrawing);
+        await first.SaveAsync(a);
+
+        AppPreferences saved = second.Load();
+        Assert.AreEqual("dark", saved.AppTheme);
+        Assert.AreEqual("light", saved.CanvasTheme);
+        CollectionAssert.AreEquivalent(new[] { secondDrawing }, saved.AutomationExcludedDrawings.ToArray());
+    }
+
+    [TestMethod]
     public void NormalizationKeepsValidOrderAndRejectsUnrelatedCapturedState()
     {
         AppPreferences preferences = new()

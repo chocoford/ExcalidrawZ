@@ -43,7 +43,7 @@ public sealed partial class MainWindow
                         cloudConflictSheetOpen || isInsertDialogOpen || exportDialog is not null ||
                         VisualTreeHelper.GetOpenPopupsForXamlRoot(RootGrid.XamlRoot).Count > 0 ||
                         canvasHost is not { } host || documentSyncSession.LoadedFileId is not { } fileId ||
-                        !documentTransitionGate.Wait(0))
+                        !documentTransitionGate.Wait(0, token))
                     {
                         prepared.TrySetResult(false);
                         return;
@@ -66,8 +66,8 @@ public sealed partial class MainWindow
             {
                 beganTransfer |= update.Phase == CloudSyncPhase.Downloading;
                 if (session.State.Report(update)) QueueCloudStatusRefresh();
-            }), token, () => !cloudEditorIsDirty && openingCloudEditorPath is null &&
-                string.Equals(cloudEditorPath, path, StringComparison.OrdinalIgnoreCase), PrepareReplacementAsync);
+            }), () => !cloudEditorIsDirty && openingCloudEditorPath is null &&
+                string.Equals(cloudEditorPath, path, StringComparison.OrdinalIgnoreCase), PrepareReplacementAsync, token);
             if (change == ActiveCloudDrawingChange.Downloaded) session.PendingDrawingReload = path;
             if (change == ActiveCloudDrawingChange.RefreshFolder) session.NextWorkspaceSync = DateTimeOffset.MinValue;
             if (change == ActiveCloudDrawingChange.Conflict)

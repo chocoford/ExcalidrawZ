@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Security.Cryptography;
 using System.Text;
 using ExcalidrawZ.Domain.Documents;
@@ -42,6 +43,31 @@ public sealed class AtomicFileDocumentStore : IAtomicDocumentStore
             }
             catch (IOException) when (File.Exists(path) || Directory.Exists(path)) { }
         }
+    }
+
+    internal static async Task<(long Length, string Sha256)> CopySnapshotAsync(string sourcePath, string destinationPath,
+        CancellationToken token)
+    {
+        await using FileStream source = new(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete,
+            bufferSize: 64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        long length = 0;
+        await StageAndWriteAsync(destinationPath, async (destination, cancellation) =>
+        {
+            byte[] buffer = ArrayPool<byte>.Shared.Rent(64 * 1024);
+            try
+            {
+                int read;
+                while ((read = await source.ReadAsync(buffer.AsMemory(), cancellation).ConfigureAwait(false)) != 0)
+                {
+                    await destination.WriteAsync(buffer.AsMemory(0, read), cancellation).ConfigureAwait(false);
+                    hash.AppendData(buffer, 0, read);
+                    length += read;
+                }
+            }
+            finally { ArrayPool<byte>.Shared.Return(buffer, clearArray: true); }
+        }, expectedVersion: null, createOnly: true, token).ConfigureAwait(false);
+        return (length, Convert.ToHexStringLower(hash.GetHashAndReset()));
     }
 
     private static Task StageAndWriteAsync(string destinationPath, ReadOnlyMemory<byte> content,

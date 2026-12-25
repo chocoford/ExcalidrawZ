@@ -72,11 +72,19 @@ public sealed partial class LibraryCatalog
         lock (sync)
         {
             RequireInitialized(); using var connection = Open();
-            using var command = Command(connection, "SELECT item_id,content FROM item_metadata WHERE kind=$kind", ("$kind", kind));
+            using var command = Command(connection, """
+                SELECT metadata.item_id, item.relative_path, metadata.content
+                FROM item_metadata AS metadata JOIN library_items AS item ON item.id=metadata.item_id
+                WHERE metadata.kind=$kind AND item.state<>$deleted
+                """, ("$kind", kind), ("$deleted", (int)LibraryItemState.Deleted));
             using var reader = command.ExecuteReader(); List<LibraryItemMetadata> result = [];
             while (reader.Read())
-                if (items.TryGetValue(Guid.Parse(reader.GetString(0)), out var item) && item.State != LibraryItemState.Deleted)
-                    result.Add(new(item.Id, item.Path, (byte[])reader[1]));
+            {
+                string relative = reader.GetString(1), path = Path.GetFullPath(Path.Combine(root, relative));
+                if (Path.IsPathRooted(relative) || !Contains(path))
+                    throw new InvalidDataException("The My Files catalog contains a path outside its library.");
+                result.Add(new(Guid.Parse(reader.GetString(0)), path, (byte[])reader[2]));
+            }
             return result;
         }
     }
@@ -90,8 +98,10 @@ public sealed partial class LibraryCatalog
             foreach (var (path, content) in values)
             {
                 if (!Contains(path)) continue;
-                LibraryItem item = Find(path) ?? throw new InvalidOperationException("Register the drawing before saving its metadata.");
-                incoming.Add(item.Id, content);
+                using var identity = Command(connection, "SELECT id FROM library_items WHERE path_key=$key", ("$key", Key(Relative(path))));
+                if (identity.ExecuteScalar() is not string id)
+                    throw new InvalidOperationException("Register the drawing before saving its metadata.");
+                incoming.Add(Guid.Parse(id), content);
             }
             List<Guid> previous = [];
             using (var command = Command(connection, "SELECT item_id FROM item_metadata WHERE kind=$kind", ("$kind", kind)))

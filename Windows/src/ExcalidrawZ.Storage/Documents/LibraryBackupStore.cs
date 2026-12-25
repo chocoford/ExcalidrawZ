@@ -102,15 +102,24 @@ public sealed class LibraryBackupStore(string root, string backups, IAtomicDocum
                 _ = ContainedPath(sourceRoot, sourceRelative);
                 string relative = Path.Combine(prefix, sourceRelative);
                 if (files.Any(file => file.RelativePath.Equals(relative, StringComparison.OrdinalIgnoreCase))) throw new IOException("The backup contains conflicting file paths.");
-                byte[] bytes = await File.ReadAllBytesAsync(path, token);
-                await writer.WriteAsync(ContainedPath(destination, relative), bytes, token);
+                string output = ContainedPath(destination, relative);
+                var (length, hash) = await CopyLinkedSnapshotAsync(path, output, token);
                 JsonElement? presentation = Path.GetExtension(path).Equals(".excalidraw", StringComparison.OrdinalIgnoreCase) && capturePresentation is not null ? await capturePresentation(path) : null;
-                files.Add(new(relative, bytes.LongLength, Convert.ToHexStringLower(SHA256.HashData(bytes)), presentation, source.Id, source.Name, sourceRelative));
+                files.Add(new(relative, length, hash, presentation, source.Id, source.Name, sourceRelative));
             }
         }
         LibraryBackupRecord record = new(Path.GetFileName(destination), DateTimeOffset.UtcNow, files);
         await writer.WriteAsync(Path.Combine(destination, "manifest.json"), JsonSerializer.SerializeToUtf8Bytes(record), token);
         return record;
+    }
+
+    private async Task<(long Length, string Sha256)> CopyLinkedSnapshotAsync(string source, string destination, CancellationToken token)
+    {
+        if (writer is AtomicFileDocumentStore)
+            return await AtomicFileDocumentStore.CopySnapshotAsync(source, destination, token).ConfigureAwait(false);
+        byte[] bytes = await File.ReadAllBytesAsync(source, token).ConfigureAwait(false);
+        await writer.WriteAsync(destination, bytes, token).ConfigureAwait(false);
+        return (bytes.LongLength, Convert.ToHexStringLower(SHA256.HashData(bytes)));
     }
 
     private static void TryRemoveUnpublishedBackup(string destination)

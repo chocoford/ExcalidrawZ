@@ -5,7 +5,7 @@ public enum ActiveCloudDrawingChange { None, Downloaded, Conflict, RefreshFolder
 public sealed partial class CloudWorkspaceSynchronizer
 {
     public async Task<ActiveCloudDrawingChange> CheckActiveDrawingAsync(string path, IProgress<CloudSyncProgress>? progress,
-        CancellationToken token = default, Func<bool>? editorAllowsReplacement = null, Func<Task<bool>>? prepareReplacement = null)
+        Func<bool>? editorAllowsReplacement = null, Func<Task<bool>>? prepareReplacement = null, CancellationToken token = default)
     {
         string relative = CacheRelativePath(path, isFolder: false);
         var indexed = await ReadWorkspaceIndexAsync(token).ConfigureAwait(false);

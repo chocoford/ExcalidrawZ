@@ -13,19 +13,8 @@ public sealed class RecoveryKeyMigration(string journalDirectory, IAtomicDocumen
 
     // The app publishes credentials and journal entries under this same lease.
     // The OS releases it on process exit, so a different window can resume interrupted work.
-    public async Task<IDisposable> AcquireLeaseAsync(CancellationToken token = default)
-    {
-        Directory.CreateDirectory(journalDirectory);
-        string path = ContainedStoragePath.Resolve(journalDirectory, "migration.lock");
-        while (true)
-        {
-            token.ThrowIfCancellationRequested();
-            try { return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
-            catch (IOException error) when ((error.HResult & 0xffff) is 32 or 33 ||
-                !OperatingSystem.IsWindows() && (error.HResult & 0xffff) == 11)
-            { await Task.Delay(100, token).ConfigureAwait(false); }
-        }
-    }
+    public Task<IDisposable> AcquireLeaseAsync(CancellationToken token = default) =>
+        StorageFileLease.AcquireAsync(ContainedStoragePath.Resolve(journalDirectory, "migration.lock"), token);
 
     public Task<int> PrepareAsync(IEnumerable<string> roots, string oldKey, string newKey, CancellationToken token = default) =>
         PrepareAsync(roots, oldKey, newKey, [], token);

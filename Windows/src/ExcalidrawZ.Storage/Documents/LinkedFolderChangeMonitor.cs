@@ -30,9 +30,10 @@ public sealed class LinkedFolderChangeMonitor : IDisposable
         lock (sync)
         {
             if (disposed) return;
+            bool startBatch = changed.Count == 0;
             if (changed.Count >= 1024) { changed.Clear(); changed.Add(Root); }
             else changed.Add(path);
-            timer.Change(200, Timeout.Infinite);
+            if (startBatch) timer.Change(200, Timeout.Infinite);
         }
     }
     private void Publish()

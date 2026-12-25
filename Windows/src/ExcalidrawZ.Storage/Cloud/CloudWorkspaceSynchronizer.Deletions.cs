@@ -10,13 +10,7 @@ public sealed partial class CloudWorkspaceSynchronizer
     public async Task DeleteLocalDrawingAsync(string path, Action<string> recycle, CancellationToken token = default)
     {
         string relative = CacheRelativePath(path, isFolder: false);
-        if (!await gate.WaitAsync(0, token).ConfigureAwait(false))
-            throw new IOException("Wait for the current cloud sync to finish, then try again.");
-        if (!drawingCommitGate.Wait(0))
-        {
-            gate.Release();
-            throw new IOException("Wait for the current cloud sync to finish, then try again.");
-        }
+        await EnterLocalMutationAsync(token).ConfigureAwait(false);
         try
         {
             if (!File.Exists(LocalPath(relative))) throw new FileNotFoundException("The drawing no longer exists.");
