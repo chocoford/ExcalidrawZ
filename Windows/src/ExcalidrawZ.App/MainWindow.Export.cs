@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using ExcalidrawZ.App.Views;
@@ -26,7 +27,10 @@ public sealed partial class MainWindow
     private bool CanExportDrawing => !isDisposed && currentPage == MainPage.Canvas &&
         ViewModel.IsCanvasReady && canvasHost is not null && pendingDocumentLoad is null && CurrentInsertContext is not null;
 
-    private async void CanvasExportButton_Click(object sender, RoutedEventArgs args) => await ShowDrawingExportAsync();
+    private async void CanvasExportButton_Click(object sender, RoutedEventArgs args)
+    {
+        if (!RequestRecoveryForCanvasDrawing()) await ShowDrawingExportAsync();
+    }
 
     private async void CanvasExportKeyboardAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
@@ -140,7 +144,9 @@ public sealed partial class MainWindow
                         if (size is not null)
                         {
                             content.SetPngDimensions(size.Width, size.Height);
-                            if (!size.CanExport) throw new IOException(AppText.Format("exportImagePNGTooLarge", size.Width.ToString("N0"), size.Height.ToString("N0")));
+                            if (!size.CanExport)
+                                throw new IOException(AppText.Format("exportImagePNGTooLarge",
+                                    size.Width.ToString("N0", CultureInfo.CurrentCulture), size.Height.ToString("N0", CultureInfo.CurrentCulture)));
                             BitmapImage? thumbnail = null;
                             try
                             {

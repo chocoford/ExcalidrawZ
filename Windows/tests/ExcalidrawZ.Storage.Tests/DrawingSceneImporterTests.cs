@@ -34,6 +34,10 @@ public sealed class DrawingSceneImporterTests
     {
         byte[] png = Png(Chunk("tEXt", Encoding.Latin1.GetBytes("application/vnd.excalidraw+json\0" + CompressedPayload())));
         Assert.ThrowsExactly<InvalidDataException>(() => DrawingSceneImporter.Read(png.AsSpan(0, 19), ".png"));
+        Assert.ThrowsExactly<InvalidDataException>(() => DrawingSceneImporter.Read(png.AsSpan(0, png.Length - 12), ".png"));
+        byte[] invalidEnd = (byte[])png.Clone();
+        invalidEnd[^1] ^= 1;
+        Assert.ThrowsExactly<InvalidDataException>(() => DrawingSceneImporter.Read(invalidEnd, ".png"));
         png[50] ^= 1;
         Assert.ThrowsExactly<InvalidDataException>(() => DrawingSceneImporter.Read(png, ".png"));
     }

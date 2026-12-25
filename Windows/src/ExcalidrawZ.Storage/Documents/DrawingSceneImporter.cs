@@ -12,6 +12,7 @@ public static class DrawingSceneImporter
     public const int MaximumBytes = 64 * 1024 * 1024;
     private const string Mime = "application/vnd.excalidraw+json";
     private static ReadOnlySpan<byte> PngSignature => [137, 80, 78, 71, 13, 10, 26, 10];
+    private static readonly uint[] CrcTable = CreateCrcTable();
 
     public static ExcalidrawDocument Read(ReadOnlySpan<byte> content, string extension)
     {
@@ -50,6 +51,7 @@ public static class DrawingSceneImporter
     private static ExcalidrawDocument? ReadPng(ReadOnlySpan<byte> bytes, bool allowMissing = false)
     {
         if (!bytes.StartsWith(PngSignature)) throw new InvalidDataException("This is not a PNG image.");
+        ReadOnlySpan<byte> textType = default, textData = default;
         int offset = 8;
         while (offset < bytes.Length)
         {
@@ -58,39 +60,49 @@ public static class DrawingSceneImporter
             if (size > bytes.Length - offset - 12) throw new InvalidDataException("The PNG chunk is incomplete.");
             ReadOnlySpan<byte> type = bytes.Slice(offset + 4, 4);
             ReadOnlySpan<byte> data = bytes.Slice(offset + 8, (int)size);
-            if (type.SequenceEqual("tEXt"u8) || type.SequenceEqual("zTXt"u8) || type.SequenceEqual("iTXt"u8))
+            uint expected = BinaryPrimitives.ReadUInt32BigEndian(bytes.Slice(offset + 8 + (int)size, 4));
+            if (Crc32(bytes.Slice(offset + 4, 4 + (int)size)) != expected)
+                throw new InvalidDataException("The PNG chunk checksum is invalid.");
+            if (type.SequenceEqual("IEND"u8))
+            {
+                if (size != 0) throw new InvalidDataException("The PNG end chunk is invalid.");
+                if (!textType.IsEmpty) return DecodePngText(textType, textData);
+                if (allowMissing) return null;
+                throw new InvalidDataException("This image has no editable drawing. Export it with embedded scene data first.");
+            }
+            if (textType.IsEmpty && (type.SequenceEqual("tEXt"u8) || type.SequenceEqual("zTXt"u8) || type.SequenceEqual("iTXt"u8)))
             {
                 int separator = data.IndexOf((byte)0);
                 if (separator > 0 && Encoding.Latin1.GetString(data[..separator]) == Mime)
                 {
-                    uint expected = BinaryPrimitives.ReadUInt32BigEndian(bytes.Slice(offset + 8 + (int)size, 4));
-                    if (Crc32(bytes.Slice(offset + 4, 4 + (int)size)) != expected)
-                        throw new InvalidDataException("The embedded drawing checksum is invalid.");
-                    ReadOnlySpan<byte> payload = data[(separator + 1)..];
-                    if (type.SequenceEqual("tEXt"u8)) return DecodePayload(Encoding.Latin1.GetString(payload));
-                    if (type.SequenceEqual("zTXt"u8))
-                    {
-                        if (payload.IsEmpty || payload[0] != 0) throw new InvalidDataException("Invalid PNG compression.");
-                        return DecodePayload(Encoding.Latin1.GetString(Inflate(payload[1..])));
-                    }
-                    if (payload.Length < 4 || payload[0] > 1 || payload[1] != 0)
-                        throw new InvalidDataException("Invalid international PNG text.");
-                    bool compressed = payload[0] == 1;
-                    payload = payload[2..];
-                    for (int i = 0; i < 2; i++)
-                    {
-                        int end = payload.IndexOf((byte)0);
-                        if (end < 0) throw new InvalidDataException("Invalid international PNG text.");
-                        payload = payload[(end + 1)..];
-                    }
-                    return DecodePayload(Encoding.UTF8.GetString(compressed ? Inflate(payload) : payload.ToArray()));
+                    textType = type;
+                    textData = data[(separator + 1)..];
                 }
             }
             offset += checked((int)size + 12);
-            if (type.SequenceEqual("IEND"u8)) break;
         }
-        if (allowMissing) return null;
-        throw new InvalidDataException("This image has no editable drawing. Export it with embedded scene data first.");
+        throw new InvalidDataException("The PNG image is incomplete.");
+    }
+
+    private static ExcalidrawDocument DecodePngText(ReadOnlySpan<byte> type, ReadOnlySpan<byte> payload)
+    {
+        if (type.SequenceEqual("tEXt"u8)) return DecodePayload(Encoding.Latin1.GetString(payload));
+        if (type.SequenceEqual("zTXt"u8))
+        {
+            if (payload.IsEmpty || payload[0] != 0) throw new InvalidDataException("Invalid PNG compression.");
+            return DecodePayload(Encoding.Latin1.GetString(Inflate(payload[1..])));
+        }
+        if (payload.Length < 4 || payload[0] > 1 || payload[1] != 0)
+            throw new InvalidDataException("Invalid international PNG text.");
+        bool compressed = payload[0] == 1;
+        payload = payload[2..];
+        for (int i = 0; i < 2; i++)
+        {
+            int end = payload.IndexOf((byte)0);
+            if (end < 0) throw new InvalidDataException("Invalid international PNG text.");
+            payload = payload[(end + 1)..];
+        }
+        return DecodePayload(Encoding.UTF8.GetString(compressed ? Inflate(payload) : payload.ToArray()));
     }
 
     private static ExcalidrawDocument? ReadSvg(string svg, bool allowMissing = false)
@@ -147,10 +159,19 @@ public static class DrawingSceneImporter
     {
         uint crc = uint.MaxValue;
         foreach (byte value in bytes)
-        {
-            crc ^= value;
-            for (int bit = 0; bit < 8; bit++) crc = (crc >> 1) ^ ((crc & 1) != 0 ? 0xedb88320u : 0);
-        }
+            crc = (crc >> 8) ^ CrcTable[(byte)(crc ^ value)];
         return ~crc;
+    }
+
+    private static uint[] CreateCrcTable()
+    {
+        uint[] table = new uint[256];
+        for (uint index = 0; index < table.Length; index++)
+        {
+            uint crc = index;
+            for (int bit = 0; bit < 8; bit++) crc = (crc >> 1) ^ ((crc & 1) != 0 ? 0xedb88320u : 0);
+            table[index] = crc;
+        }
+        return table;
     }
 }
