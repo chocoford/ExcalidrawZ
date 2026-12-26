@@ -36,10 +36,10 @@ struct ScreenAnnotationSaveControls: View {
 
     private var destinationMenu: some View {
         Menu {
-            Picker("Capture Range", selection: $captureScope) {
+            Picker(String(localizable: .screenAnnotationCaptureRange), selection: $captureScope) {
                 Label("Full Screen", systemImage: "macwindow")
                     .tag(ScreenAnnotationCaptureScope.fullScreen)
-                Label("Area", systemImage: "viewfinder")
+                Label(String(localizable: .screenAnnotationCaptureArea), systemImage: "viewfinder")
                     .tag(ScreenAnnotationCaptureScope.area)
             }
             .pickerStyle(.inline)
@@ -84,7 +84,7 @@ struct ScreenAnnotationSaveControls: View {
                     configuration.selectDestination(.clipboard)
                 } label: {
                     destinationLabel(
-                        title: "Clipboard",
+                        title: String(localizable: .screenAnnotationDestinationClipboard),
                         systemImage: "clipboard",
                         isSelected: configuration.destination == .clipboard
                     )
@@ -94,14 +94,14 @@ struct ScreenAnnotationSaveControls: View {
                     configuration.selectDestination(.customLocation)
                 } label: {
                     destinationLabel(
-                        title: "Custom Location",
+                        title: String(localizable: .screenAnnotationDestinationCustomLocation),
                         systemImage: "folder",
                         isSelected: configuration.destination == .customLocation
                     )
                 }
             }
 
-            Picker("Format", selection: $configuration.format) {
+            Picker(String(localizable: .screenAnnotationFormat), selection: $configuration.format) {
                 ForEach(configuration.availableFormats, id: \.self) {
                     Text($0.title)
                         .tag($0)
@@ -110,7 +110,7 @@ struct ScreenAnnotationSaveControls: View {
             .pickerStyle(.inline)
 
             Picker(
-                "Image Quality",
+                String(localizable: .screenAnnotationImageQuality),
                 selection: $configuration.imageQuality
             ) {
                 ForEach(ScreenAnnotationImageQuality.allCases, id: \.self) {

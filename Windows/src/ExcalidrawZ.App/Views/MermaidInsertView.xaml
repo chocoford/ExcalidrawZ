@@ -1,0 +1,63 @@
+<UserControl
+  x:Class="ExcalidrawZ.App.Views.MermaidInsertView"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  SizeChanged="View_SizeChanged">
+  <UserControl.KeyboardAccelerators>
+    <KeyboardAccelerator Key="Escape" Invoked="Cancel_Invoked" />
+    <KeyboardAccelerator Key="Enter" Modifiers="Control" Invoked="Insert_Invoked" />
+  </UserControl.KeyboardAccelerators>
+  <Grid RowDefinitions="Auto,Auto,*,Auto,Auto">
+    <Grid ColumnDefinitions="*,32" ColumnSpacing="12" Margin="0,0,0,16">
+      <TextBlock Text="Mermaid" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"
+        TextTrimming="CharacterEllipsis" />
+      <Button x:Uid="MermaidInsertView_CloseButton" x:Name="CloseButton" Grid.Column="1" Width="32" Height="32" MinWidth="32" Padding="0"
+        Style="{StaticResource SubtleButtonStyle}" Click="Close_Click">
+        <FontIcon FontSize="14" Glyph="&#xE711;" />
+      </Button>
+    </Grid>
+    <Grid x:Name="PageTabs" Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="4" Padding="4" CornerRadius="8"
+      Margin="0,0,0,16" Background="{ThemeResource ControlFillColorSecondaryBrush}" Visibility="Collapsed">
+      <ToggleButton x:Uid="MermaidInsertView_InputTab" x:Name="InputTab" HorizontalAlignment="Stretch" CornerRadius="6" IsChecked="True" Click="InputTab_Click" />
+      <ToggleButton x:Uid="MermaidInsertView_PreviewTab" x:Name="PreviewTab" Grid.Column="1" HorizontalAlignment="Stretch" CornerRadius="6" Click="PreviewTab_Click" />
+    </Grid>
+    <Grid x:Name="ContentGrid" Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="16">
+      <Grid x:Name="InputPanel" RowDefinitions="Auto,*" RowSpacing="8">
+        <TextBlock x:Uid="MermaidInsertView_InputHeading" x:Name="InputHeading" FontWeight="SemiBold" />
+        <Grid Grid.Row="1">
+          <TextBox x:Uid="MermaidInsertView_SourceBox" x:Name="SourceBox" AcceptsReturn="True" TextWrapping="Wrap" MaxLength="100000" FontFamily="Consolas" FontSize="14"
+            MinHeight="0" Padding="12,12,64,52" CornerRadius="12" VerticalAlignment="Stretch" VerticalContentAlignment="Stretch" TextChanged="Source_Changed"
+            ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto" />
+          <Button x:Uid="MermaidInsertView_PasteButton" x:Name="PasteButton" Width="36" Height="36" MinWidth="36" Padding="0" Margin="12" CornerRadius="18"
+            HorizontalAlignment="Right" VerticalAlignment="Bottom" Style="{StaticResource AccentButtonStyle}"
+            Click="Paste_Click">
+            <SymbolIcon Symbol="Paste" />
+          </Button>
+        </Grid>
+      </Grid>
+      <Grid x:Name="PreviewPanel" Grid.Column="1" RowDefinitions="Auto,*" RowSpacing="8">
+        <TextBlock x:Uid="MermaidInsertView_PreviewHeading" x:Name="PreviewHeading" FontWeight="SemiBold" />
+        <Border Grid.Row="1" Background="White" BorderBrush="#24000000" BorderThickness="1" CornerRadius="12">
+          <Grid>
+            <Image x:Uid="MermaidInsertView_PreviewImage" x:Name="PreviewImage" Margin="12" Stretch="Uniform" />
+            <StackPanel x:Name="PreviewPlaceholder" Spacing="12" Margin="24" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="360">
+              <ProgressRing x:Name="PreviewRing" Width="24" Height="24" IsActive="False" Visibility="Collapsed" />
+              <TextBlock x:Uid="MermaidInsertView_PreviewStatus" x:Name="PreviewStatus" Foreground="#666666"
+                TextAlignment="Center" TextWrapping="WrapWholeWords" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+          </Grid>
+        </Border>
+      </Grid>
+    </Grid>
+    <InfoBar x:Name="MessageBar" Grid.Row="3" Margin="0,12,0,0" IsOpen="False" IsClosable="True" Visibility="Collapsed" Closed="Message_Closed" />
+    <Button x:Uid="MermaidInsertView_InsertButton" x:Name="InsertButton" Grid.Row="4" HorizontalAlignment="Right" MinWidth="120" Margin="0,16,0,0"
+      Style="{StaticResource AccentButtonStyle}" IsEnabled="False" Click="Insert_Click">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <ProgressRing x:Name="InsertRing" Width="16" Height="16" IsActive="False" Visibility="Collapsed" />
+        <TextBlock x:Uid="MermaidInsertView_1" VerticalAlignment="Center" />
+      </StackPanel>
+    </Button>
+    <WebView2 x:Name="RendererWebView" Grid.Row="2" Width="1" Height="1" Opacity="0" IsHitTestVisible="False" IsTabStop="False"
+      HorizontalAlignment="Left" VerticalAlignment="Top" AutomationProperties.AccessibilityView="Raw" />
+  </Grid>
+</UserControl>

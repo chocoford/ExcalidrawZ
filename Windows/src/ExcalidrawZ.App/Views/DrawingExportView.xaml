@@ -1,0 +1,193 @@
+<UserControl
+  x:Class="ExcalidrawZ.App.Views.DrawingExportView"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:views="using:ExcalidrawZ.App.Views"
+  SizeChanged="DrawingExportView_SizeChanged">
+  <UserControl.Resources>
+    <Style x:Key="ExportRouteButtonStyle" TargetType="Button" BasedOn="{StaticResource SubtleButtonStyle}">
+      <Setter Property="Height" Value="100" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="Padding" Value="4,8" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style x:Key="ExportIconWellStyle" TargetType="Border">
+      <Setter Property="Width" Value="56" />
+      <Setter Property="Height" Value="56" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Background" Value="{ThemeResource ControlFillColorDefaultBrush}" />
+      <Setter Property="BorderBrush" Value="{ThemeResource ControlStrokeColorDefaultBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+  </UserControl.Resources>
+  <Grid RowDefinitions="Auto,*,Auto">
+    <Grid ColumnDefinitions="32,*,32" Margin="0,0,0,16">
+      <Button x:Name="BackButton" Width="32" Height="32" MinWidth="32" Padding="0"
+        VerticalAlignment="Center"
+        x:Uid="ExportBackButton" Click="BackButton_Click"
+        Style="{StaticResource SubtleButtonStyle}" Visibility="Collapsed">
+        <FontIcon FontSize="14" Glyph="&#xE72B;" />
+      </Button>
+      <TextBlock x:Name="Heading" x:Uid="DrawingExportHeading" Grid.Column="1" FontSize="20" FontWeight="SemiBold"
+        Margin="8,0" TextAlignment="Center" VerticalAlignment="Center" TextWrapping="WrapWholeWords" />
+      <ProgressRing x:Name="PreparationRing" Width="16" Height="16"
+        IsActive="False" Visibility="Collapsed" x:Uid="ExportPreparationRing" />
+      <Button x:Name="CloseButton" Grid.Column="2" Width="32" Height="32" MinWidth="32" Padding="0"
+        x:Uid="ExportCloseButton" Click="CloseButton_Click"
+        Style="{StaticResource SubtleButtonStyle}">
+        <FontIcon FontSize="14" Glyph="&#xE711;" />
+      </Button>
+    </Grid>
+
+    <ScrollViewer x:Name="OptionsScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+      <Grid RowDefinitions="Auto,Auto,Auto,Auto">
+        <Grid x:Name="RootActions" ColumnDefinitions="*,*,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="8">
+          <Button x:Name="ImageRouteButton" Tag="Image" Click="RouteButton_Click" Style="{StaticResource ExportRouteButtonStyle}" IsEnabled="False">
+            <StackPanel Spacing="8">
+              <Border Style="{StaticResource ExportIconWellStyle}"><FontIcon FontSize="24" Glyph="&#xEB9F;" /></Border>
+              <TextBlock x:Uid="ExportImageRoute" FontSize="13" TextAlignment="Center" TextWrapping="WrapWholeWords" />
+            </StackPanel>
+          </Button>
+          <Button x:Name="FileRouteButton" Grid.Column="1" Tag="File" Click="RouteButton_Click" Style="{StaticResource ExportRouteButtonStyle}" IsEnabled="False">
+            <StackPanel Spacing="8">
+              <Border Style="{StaticResource ExportIconWellStyle}"><FontIcon FontSize="24" Glyph="&#xE8A5;" /></Border>
+              <TextBlock x:Uid="ExportFileRoute" FontSize="13" TextAlignment="Center" TextWrapping="WrapWholeWords" />
+            </StackPanel>
+          </Button>
+          <Button x:Name="PdfRouteButton" Grid.Column="2" Tag="Pdf" Click="RouteButton_Click" Style="{StaticResource ExportRouteButtonStyle}" IsEnabled="False">
+            <StackPanel Spacing="8">
+              <Border Style="{StaticResource ExportIconWellStyle}"><FontIcon FontSize="24" Glyph="&#xEA90;" /></Border>
+              <TextBlock Text="PDF" FontSize="13" TextAlignment="Center" TextWrapping="WrapWholeWords" />
+            </StackPanel>
+          </Button>
+          <Button x:Name="ArchiveRouteButton" Grid.Column="3" Tag="Archive" Click="RouteButton_Click" Style="{StaticResource ExportRouteButtonStyle}" IsEnabled="False">
+            <StackPanel Spacing="8">
+              <Border Style="{StaticResource ExportIconWellStyle}"><FontIcon x:Name="ArchiveIcon" FontSize="24" Glyph="&#xE7B8;" /></Border>
+              <TextBlock x:Name="ArchiveLabel" x:Uid="ExportArchiveRoute" FontSize="13" TextAlignment="Center" TextWrapping="WrapWholeWords" />
+            </StackPanel>
+          </Button>
+        </Grid>
+
+        <StackPanel x:Name="DetailContent" Spacing="16" Visibility="Collapsed">
+          <Border x:Name="PreviewSurface" Height="180" Padding="12" CornerRadius="4"
+            Background="{ThemeResource ControlFillColorDefaultBrush}">
+            <Grid>
+              <Image x:Name="PreviewImage" Stretch="Uniform" />
+              <FontIcon x:Name="FileIcon" Glyph="&#xE8A5;" FontSize="64" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+            </Grid>
+          </Border>
+          <StackPanel x:Name="ExportSettings" Spacing="14">
+            <Grid x:Name="NameRow" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <TextBox x:Name="FileNameBox" x:Uid="ExportFileName" MaxLength="180" TextChanged="FileNameBox_TextChanged" />
+              <TextBlock x:Name="FileExtensionText" Grid.Column="1" VerticalAlignment="Bottom" Margin="0,0,0,8" />
+            </Grid>
+            <StackPanel x:Name="ImageOptions" Spacing="12" Visibility="Collapsed">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <TextBlock x:Uid="ExportFormat" VerticalAlignment="Center" />
+                <ComboBox x:Name="FormatBox" Grid.Column="1" Width="140" SelectedIndex="0" SelectionChanged="Option_Changed">
+                  <ComboBoxItem Content="PNG" /><ComboBoxItem Content="SVG" />
+                </ComboBox>
+              </Grid>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <TextBlock x:Uid="ExportAppearance" VerticalAlignment="Center" />
+                <ComboBox x:Name="AppearanceBox" Grid.Column="1" Width="140" SelectedIndex="0" SelectionChanged="Option_Changed">
+                  <ComboBoxItem x:Uid="ExportLight" /><ComboBoxItem x:Uid="ExportDark" />
+                </ComboBox>
+              </Grid>
+              <CheckBox x:Name="BackgroundBox" x:Uid="ExportBackground" IsChecked="True" Click="Option_Click" />
+              <CheckBox x:Name="EditableBox" x:Uid="ExportEditable" Click="Option_Click" />
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <TextBlock x:Uid="ExportImageScale" VerticalAlignment="Center" />
+                <ComboBox x:Name="ScaleBox" Grid.Column="1" Width="140" SelectedIndex="0" SelectionChanged="Option_Changed">
+                  <ComboBoxItem Content="1x" /><ComboBoxItem Content="2x" /><ComboBoxItem Content="3x" />
+                </ComboBox>
+              </Grid>
+              <TextBlock x:Name="PngDimensionsText" Visibility="Collapsed" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+            </StackPanel>
+          </StackPanel>
+        </StackPanel>
+
+        <StackPanel x:Name="ProgressPanel" Grid.Row="1" Margin="0,16,0,0" Spacing="8" Visibility="Collapsed">
+          <ProgressBar x:Name="Progress" IsIndeterminate="True" />
+          <TextBlock x:Name="ProgressText" x:Uid="ExportProgress" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="WrapWholeWords" />
+        </StackPanel>
+        <InfoBar x:Name="MessageBar" Grid.Row="2" Margin="0,16,0,0" Visibility="Collapsed" IsOpen="False" IsClosable="False" />
+        <Button x:Name="RetryButton" Grid.Row="3" Margin="0,12,0,0" HorizontalAlignment="Left" x:Uid="ExportRetry" Click="RetryButton_Click" Visibility="Collapsed" />
+      </Grid>
+    </ScrollViewer>
+    <Grid x:Name="PdfContent" Grid.Row="1" Visibility="Collapsed" ColumnDefinitions="*,236" RowDefinitions="Auto,*" ColumnSpacing="20">
+      <views:PdfPreviewView x:Name="PdfPreview" Grid.RowSpan="2" />
+      <ScrollViewer x:Name="PdfSettingsScroll" Grid.Column="1" Grid.RowSpan="2" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel x:Name="PdfSettings" Spacing="16" Padding="0,2,4,0">
+          <TextBlock x:Uid="ExportPageSetup" FontSize="14" FontWeight="SemiBold" />
+          <ComboBox x:Name="PdfPaperBox" x:Uid="ExportPaperSize" HorizontalAlignment="Stretch" SelectedIndex="0" SelectionChanged="PdfOption_Changed">
+            <ComboBoxItem Content="A4" /><ComboBoxItem Content="A3" />
+            <ComboBoxItem x:Uid="DrawingExportView_1" /><ComboBoxItem x:Uid="DrawingExportView_2" /><ComboBoxItem x:Uid="ExportDrawingSize" />
+          </ComboBox>
+          <TextBlock x:Uid="DrawingExportView_PdfPaperDetails" x:Name="PdfPaperDetails" FontSize="12" Margin="0,-10,0,0" TextWrapping="WrapWholeWords"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+          <ComboBox x:Name="PdfOrientationBox" x:Uid="ExportOrientation" HorizontalAlignment="Stretch" SelectedIndex="0" SelectionChanged="PdfOption_Changed">
+            <ComboBoxItem x:Uid="ExportPortrait" /><ComboBoxItem x:Uid="ExportLandscape" />
+          </ComboBox>
+          <ComboBox x:Name="PdfMarginsBox" x:Uid="ExportMargins" HorizontalAlignment="Stretch" SelectedIndex="0" SelectionChanged="PdfOption_Changed">
+            <ComboBoxItem x:Uid="ExportNormalMargins" /><ComboBoxItem x:Uid="ExportNarrowMargins" /><ComboBoxItem x:Uid="ExportNoMargins" />
+          </ComboBox>
+          <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+          <ComboBox x:Name="PdfPaginationBox" x:Uid="ExportPagination" HorizontalAlignment="Stretch" SelectedIndex="0" SelectionChanged="PdfOption_Changed">
+            <ComboBoxItem x:Uid="ExportFitOnePage" /><ComboBoxItem x:Uid="ExportTilePages" />
+          </ComboBox>
+          <Grid x:Name="PdfScaleRow" ColumnDefinitions="*,Auto" ColumnSpacing="8" Visibility="Collapsed">
+            <NumberBox x:Name="PdfScaleBox" x:Uid="ExportPdfScale" Value="100" Minimum="10" Maximum="400" SmallChange="10" LargeChange="25"
+              SpinButtonPlacementMode="Compact" ValueChanged="PdfScale_Changed" />
+            <TextBlock Grid.Column="1" Text="%" VerticalAlignment="Bottom" Margin="0,0,0,8" />
+          </Grid>
+          <TextBlock x:Name="PdfLayoutHint" x:Uid="ExportPdfLayoutHint" FontSize="12" TextWrapping="WrapWholeWords"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+    <WebView2 x:Name="PdfWebView" Grid.Row="1" Width="1" Height="1" HorizontalAlignment="Left" VerticalAlignment="Top"
+      Visibility="Collapsed" Opacity="0" IsHitTestVisible="False" IsTabStop="False" AutomationProperties.AccessibilityView="Raw" />
+
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+      <ProgressRing x:Name="PreviewProgressRing" Width="16" Height="16" Margin="0,16,0,0"
+        HorizontalAlignment="Left" VerticalAlignment="Center" IsActive="False" Visibility="Collapsed"
+        x:Uid="ExportPreviewRing" />
+      <Grid x:Name="SuccessFeedback" ColumnDefinitions="Auto,*" MinHeight="32" Margin="0,16,0,0"
+        VerticalAlignment="Center" Visibility="Collapsed" IsHitTestVisible="False">
+        <FontIcon FontSize="12" Glyph="&#xE73E;" Margin="0,0,6,0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        <TextBlock x:Name="SuccessText" Grid.Column="1" FontSize="12" VerticalAlignment="Center"
+          TextTrimming="CharacterEllipsis" MaxLines="1" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+          AutomationProperties.LiveSetting="Polite" />
+      </Grid>
+      <StackPanel x:Name="DataActions" Grid.Column="1" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8" Margin="0,16,0,0" Visibility="Collapsed">
+        <Button x:Name="PrintButton" Tag="Print" Click="ActionButton_Click" IsEnabled="False" Visibility="Collapsed"
+          x:Uid="ExportPrintButton">
+          <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon FontSize="14" Glyph="&#xE749;" /><TextBlock x:Uid="ExportPrint" /></StackPanel>
+        </Button>
+        <Button x:Name="CopyButton" Tag="Copy" Click="ActionButton_Click" IsEnabled="False"
+          x:Uid="ExportCopyButton">
+          <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon FontSize="14" Glyph="&#xE8C8;" /><TextBlock x:Name="CopyLabel" x:Uid="ExportCopy" /></StackPanel>
+        </Button>
+        <Button x:Name="ShareButton" Tag="Share" Click="ActionButton_Click" IsEnabled="False"
+          x:Uid="ExportShareButton">
+          <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon FontSize="14" Glyph="&#xE72D;" /><TextBlock x:Name="ShareLabel" x:Uid="ExportShare" /></StackPanel>
+        </Button>
+        <Button x:Name="SaveButton" Tag="Save" Click="ActionButton_Click" IsEnabled="False" Style="{StaticResource AccentButtonStyle}">
+          <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon FontSize="14" Glyph="&#xE74E;" /><TextBlock x:Name="SaveLabel" x:Uid="ExportSave" /></StackPanel>
+        </Button>
+      </StackPanel>
+      <Grid x:Name="NativePngProgressPanel" Grid.ColumnSpan="2" Margin="0,16,0,0" ColumnDefinitions="*,Auto"
+        ColumnSpacing="12" Visibility="Collapsed">
+        <StackPanel Spacing="6" VerticalAlignment="Center">
+          <TextBlock x:Name="NativePngProgressText" TextWrapping="Wrap" />
+          <ProgressBar x:Name="NativePngProgressBar" Maximum="100" />
+        </StackPanel>
+        <Button x:Name="CancelPngExportButton" Grid.Column="1" Click="CancelPngExport_Click" VerticalAlignment="Center" />
+      </Grid>
+    </Grid>
+  </Grid>
+</UserControl>

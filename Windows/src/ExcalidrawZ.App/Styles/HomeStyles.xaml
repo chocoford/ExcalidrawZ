@@ -1,0 +1,163 @@
+<ResourceDictionary
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <x:Double x:Key="HomeCardWidth">228</x:Double>
+  <x:Double x:Key="HomeCardMinHeight">156</x:Double>
+  <x:Double x:Key="HomeCardPreviewHeight">106</x:Double>
+  <Thickness x:Key="HomeCardTextPadding">10,5</Thickness>
+  <Thickness x:Key="HomeShelfInset">48,0</Thickness>
+  <Thickness x:Key="HomeShelfContentPadding">48,0,48,12</Thickness>
+  <Thickness x:Key="FileHomePagePadding">48,42,48,56</Thickness>
+
+  <Style x:Key="FileHomePageContentStyle" TargetType="StackPanel">
+    <Setter Property="Padding" Value="{StaticResource FileHomePagePadding}" />
+    <Setter Property="Spacing" Value="24" />
+  </Style>
+
+  <DataTemplate x:Key="FileHomeBreadcrumbItemTemplate">
+    <TextBlock FontSize="24" FontWeight="SemiBold" Text="{Binding}" TextTrimming="CharacterEllipsis" />
+  </DataTemplate>
+
+  <Style x:Key="FileHomeBreadcrumbStyle" TargetType="BreadcrumbBar">
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="ItemTemplate" Value="{StaticResource FileHomeBreadcrumbItemTemplate}" />
+  </Style>
+
+  <ItemsPanelTemplate x:Key="FileHomeCardItemsPanel">
+    <ItemsWrapGrid ItemWidth="240" Orientation="Horizontal" />
+  </ItemsPanelTemplate>
+
+  <Style x:Key="FileHomeCardContainerStyle" TargetType="GridViewItem" BasedOn="{StaticResource DefaultGridViewItemStyle}">
+    <Setter Property="Margin" Value="0,0,12,12" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Stretch" />
+  </Style>
+
+  <Style x:Key="FileHomeHeaderButtonStyle" TargetType="Button" BasedOn="{StaticResource SubtleButtonStyle}">
+    <Setter Property="Width" Value="36" />
+    <Setter Property="Height" Value="32" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+
+  <Style x:Key="HomeTipCardButtonStyle" TargetType="Button">
+    <Setter Property="Width" Value="{StaticResource HomeCardWidth}" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Stretch" />
+    <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+    <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Grid
+            x:Name="CardRoot"
+            Background="{TemplateBinding Background}"
+            BorderBrush="{TemplateBinding BorderBrush}"
+            BorderThickness="{TemplateBinding BorderThickness}"
+            CornerRadius="{TemplateBinding CornerRadius}">
+            <VisualStateManager.VisualStateGroups>
+              <VisualStateGroup x:Name="CommonStates">
+                <VisualState x:Name="Normal" />
+                <VisualState x:Name="PointerOver">
+                  <VisualState.Setters>
+                    <Setter Target="CardRoot.Background" Value="{ThemeResource CardBackgroundFillColorSecondaryBrush}" />
+                    <Setter Target="CardRoot.BorderBrush" Value="{ThemeResource CardStrokeColorDefaultSolidBrush}" />
+                  </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Pressed">
+                  <VisualState.Setters>
+                    <Setter Target="CardRoot.Background" Value="{ThemeResource ControlFillColorTertiaryBrush}" />
+                    <Setter Target="CardRoot.Opacity" Value="0.82" />
+                  </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Disabled">
+                  <VisualState.Setters>
+                    <Setter Target="CardRoot.Opacity" Value="0.45" />
+                  </VisualState.Setters>
+                </VisualState>
+              </VisualStateGroup>
+            </VisualStateManager.VisualStateGroups>
+            <ContentPresenter
+              Padding="{TemplateBinding Padding}"
+              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+          </Grid>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key="HomeTipDescriptionStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+    <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="MaxLines" Value="2" />
+    <Setter Property="MinHeight" Value="32" />
+  </Style>
+
+  <Style x:Key="TipHeroIconStyle" TargetType="FontIcon">
+    <Setter Property="FontSize" Value="42" />
+    <Setter Property="Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+  </Style>
+
+  <!-- ExcalidrawRawIcon geometry from the macOS sidebar. -->
+  <DataTemplate x:Key="SidebarExcalidrawIconTemplate">
+    <Path Width="14" Height="14" Stretch="Uniform" Fill="{ThemeResource AccentTextFillColorPrimaryBrush}"
+      HorizontalAlignment="Center" VerticalAlignment="Center"
+      Data="F1
+        M15.97472,14.13072 C15.95568,14.11328 15.92864,14.1072 15.904,14.11472 C15.34528,13.28928 14.63472,12.50672 13.94672,11.75072 L13.83328,11.62672 C13.83328,11.612 13.82672,11.59872 13.81728,11.58672 C13.80608,11.57248 13.78992,11.56288 13.772,11.56 L13.74928,11.536 L13.73328,11.524 C13.71328,11.48128 13.66272,11.44928 13.60672,11.47728 C13.396,11.58528 13.20672,11.74 13.02,11.88272 C12.77072,12.07328 12.52672,12.272 12.29728,12.48528 C12.204,12.572 12.112,12.66272 12.03472,12.764 C11.99728,12.81328 12.02528,12.86 12.07072,12.88 C11.908,13.04 11.744,13.20672 11.58,13.37872 C11.56528,13.39472 11.55728,13.416 11.55872,13.43728 C11.56,13.45872 11.57072,13.47872 11.588,13.492 L11.876,13.712 C11.876,13.712 11.87728,13.716 11.88,13.71728 C12.292,14.124 13.01472,14.688 13.78,15.28528 C13.89328,15.37472 14.008,15.464 14.12272,15.55328 C14.17472,15.616 14.224,15.67872 14.272,15.74 C14.29728,15.77328 14.34528,15.78 14.37872,15.75472 C14.396,15.768 14.41328,15.78272 14.43072,15.796 C14.444,15.8064 14.46032,15.812 14.47728,15.812 C14.5008,15.812 14.52288,15.80112 14.53728,15.78272 C14.54672,15.77072 14.55072,15.756 14.552,15.74128 C14.55728,15.74128 14.56128,15.74528 14.56528,15.74528 C14.58528,15.74528 14.60672,15.73728 14.62128,15.72128 L15.97872,14.23872 C15.99152,14.22496 15.99856,14.20672 15.99856,14.188 C15.99856,14.16656 15.98928,14.14608 15.97328,14.132 L15.97472,14.13072 Z
+        M12.07728,13.61728 C12.08672,13.62928 12.096,13.64 12.10528,13.65072 C12.26,13.78128 12.42528,13.92272 12.59328,14.06672 L11.91072,13.54528 C11.91072,13.54528 11.868,13.516 11.84128,13.49728 C11.82672,13.48672 11.81328,13.476 11.8,13.46528 L11.74928,13.42272 C11.74928,13.42272 11.75872,13.41328 11.76272,13.408 L11.80928,13.36128 C12.03872,13.12928 12.432,12.74272 12.63472,12.55328 C12.42,12.76928 11.98528,13.40272 12.07872,13.61728 L12.07728,13.61728 Z
+        M14.41472,15.45872 L13.852,15.02928 C13.632,14.80128 13.39472,14.576 13.15328,14.35872 C13.45728,14.59328 13.71728,14.792 13.756,14.82672 C14.05072,15.08928 14.03728,15.04128 14.24,15.21472 L14.484,15.392 C14.46,15.41328 14.436,15.436 14.41328,15.45728 L14.41472,15.45872 Z
+        M14.556,15.56672 L14.54528,15.55872 C14.56672,15.54128 14.58928,15.52528 14.61072,15.508 L14.55728,15.56672 L14.556,15.56672 Z
+        M5.632,6.86 C5.65072,6.956 5.668,7.05072 5.68528,7.14128 C5.77728,7.63472 5.86272,8.07872 6.02528,8.416 L6.08928,8.672 C6.11472,8.76928 6.15072,8.89072 6.184,8.916 C6.564,9.252 7.14672,9.75328 7.76928,10.22528 C7.79728,10.24672 7.836,10.24528 7.86272,10.224 C7.864,10.22672 7.86672,10.228 7.868,10.22928 C7.88272,10.24272 7.9,10.24928 7.91872,10.24928 C7.94,10.24928 7.96,10.24128 7.97472,10.224 C8.772,9.33728 9.36528,8.608 9.788,7.99728 C9.81472,7.964 9.828,7.92528 9.82672,7.88528 C9.85328,7.85328 9.88128,7.82128 9.90672,7.79472 C9.92016,7.7808 9.92768,7.76208 9.92768,7.74272 C9.92768,7.71728 9.91488,7.6936 9.89328,7.68 C9.89168,7.66192 9.88352,7.6448 9.87072,7.632 C9.68528,7.45328 9.548,7.324 9.40928,7.19472 C9.164,6.96528 8.91072,6.728 8.37328,6.19328 C8.37072,6.19072 8.36672,6.188 8.364,6.18528 C8.35584,6.17696 8.34576,6.17056 8.33472,6.16672 C8.18672,6.11472 7.88272,6.06272 7.5,5.996 C6.93728,5.9 6.16672,5.76672 5.47328,5.56 L5.468,5.56 L5.468,5.55872 C5.468,5.55872 5.46528,5.55872 5.464,5.56128 L5.46272,5.56128 L5.468,5.55872 C5.468,5.55872 5.42672,5.56 5.41872,5.564 C5.408,5.56928 5.4,5.576 5.39328,5.584 C5.38672,5.592 5.38128,5.6 5.33072,5.61072 C5.28,5.62128 5.34128,5.61072 5.34528,5.61072 L5.33072,5.61072 L5.33072,5.61472 C5.34,5.66 5.33728,5.692 5.352,5.744 C5.34928,5.75728 5.38,5.88 5.384,5.892 L5.628,6.86 L5.632,6.86 Z
+        M9.75872,7.732 C9.75872,7.732 9.75472,7.73728 9.75328,7.73872 L9.668,7.644 C9.69728,7.672 9.72672,7.7 9.75872,7.732 Z
+        M8.81328,8.984 C8.81328,8.984 8.804,8.99472 8.8,9 L8.79728,8.99728 C8.80272,8.99328 8.808,8.988 8.81472,8.984 L8.81328,8.984 Z
+        M8.27328,6.304 C8.32,6.35072 8.50528,6.524 8.548,6.56672 C8.35472,6.47872 7.87328,6.25472 7.64928,6.18272 C7.86928,6.22128 8.17328,6.27072 8.27328,6.304 Z
+        M5.716,5.93472 C5.828,6.12672 5.916,6.8 6.004,7.45472 C5.95472,7.244 5.912,7.03872 5.872,6.84128 C5.80272,6.5 5.73872,6.19472 5.64928,5.924 C5.668,5.92528 5.69072,5.928 5.71472,5.93072 C5.71472,5.932 5.71472,5.93328 5.71728,5.93472 L5.716,5.93472 Z
+        M5.67728,5.77328 C5.64672,5.77072 5.61872,5.768 5.59472,5.76672 C5.592,5.76128 5.59072,5.756 5.58928,5.75072 L5.67728,5.77472 L5.67728,5.77328 Z
+        M5.38128,5.83328 L5.38128,5.83072 L5.38128,5.83328 Z
+        M15.85328,5.676 C15.85872,5.64528 15.70672,5.51072 15.75472,5.508 C15.868,5.50272 15.86928,5.328 15.75472,5.33328 C15.604,5.34128 15.452,5.376 15.30528,5.404 C15.04128,5.45328 14.77872,5.508 14.516,5.56528 C13.93072,5.69072 13.34672,5.82272 12.76928,5.98 C12.588,6.02928 12.388,6.07328 12.22128,6.16128 C12.16528,6.19072 12.168,6.25072 12.19872,6.288 C12.18672,6.29472 12.17472,6.29872 12.16128,6.3 C12.112,6.30928 12.06272,6.31728 12.01328,6.32528 C11.97696,6.3312 11.94976,6.36288 11.94976,6.39984 C11.94976,6.41392 11.95376,6.428 11.96128,6.44 C11.652,6.85328 11.3,7.29872 10.91872,7.76672 C10.544,8.19472 10.15472,8.65072 9.756,9.11872 C8.50128,10.59328 7.07872,12.26528 5.50272,13.73728 C5.472,13.76528 5.47072,13.81328 5.49872,13.844 C5.50528,13.852 5.51472,13.85728 5.524,13.86128 C5.50272,13.88128 5.48128,13.90128 5.46,13.92 C5.44672,13.932 5.44128,13.94672 5.43872,13.96272 C5.428,13.97328 5.41728,13.98528 5.408,13.996 C5.38,14.02672 5.38128,14.07472 5.412,14.10272 C5.44272,14.13072 5.49072,14.12928 5.51872,14.09872 C5.524,14.09328 5.52928,14.08672 5.53472,14.08128 C5.55584,14.05888 5.58528,14.04624 5.616,14.04624 C5.64672,14.04624 5.67616,14.05888 5.69728,14.08128 C5.78928,14.18 5.876,14.27328 5.95728,14.36 L5.77328,14.20672 C5.74144,14.18016 5.69344,14.18432 5.66672,14.216 C5.64,14.248 5.644,14.296 5.676,14.32272 L7.652,15.98 C7.66672,15.992 7.684,15.99728 7.70128,15.99728 C7.72128,15.99728 7.74,15.98928 7.75472,15.97472 L7.80272,15.92672 C7.8312,15.93952 7.8648,15.93312 7.88672,15.91072 C10.56528,13.22 12.72272,11.18672 15.19328,9.36928 C15.216,9.35328 15.22672,9.32672 15.224,9.30128 C15.2536,9.29808 15.27872,9.27776 15.288,9.24928 C15.744,7.85472 15.832,6.62 15.85872,6.01328 C15.85872,6.00928 15.86,6.00672 15.86128,6.004 C15.864,5.99728 15.86528,5.99072 15.86672,5.98528 C15.87072,5.97072 15.87328,5.96 15.87328,5.96 C15.908,5.856 15.896,5.756 15.85328,5.67328 L15.85328,5.676 Z
+        M11.064,7.85872 C11.184,7.72128 11.30272,7.58672 11.42,7.456 C10.652,8.46672 9.38,10.024 7.57872,11.87472 C8.80528,10.51728 10.04128,9.11072 11.064,7.85872 Z
+        M6.724,14.9 L6.72,14.896 C6.73472,14.89872 6.74528,14.90128 6.74672,14.90128 C6.7392,14.9 6.73152,14.9 6.724,14.90128 L6.724,14.9 Z
+        M7.644,15.756 L7.63728,15.75072 L7.64128,15.74672 C7.644,15.74672 7.64528,15.74928 7.64672,15.74928 C7.64672,15.752 7.644,15.75328 7.64272,15.756 L7.644,15.756 Z
+        M8.75872,14.79472 L8.94272,14.60272 C8.944,14.604 8.94528,14.60672 8.94672,14.60928 C8.884,14.67072 8.82128,14.73328 8.75728,14.79472 L8.75872,14.79472 Z
+        M9.05728,14.5 C9.092,14.46 9.132,14.41328 9.17328,14.364 C9.17472,14.36272 9.176,14.36 9.17872,14.35872 C9.61728,13.90672 10.06928,13.44928 10.536,12.992 C10.53872,12.98928 10.54272,12.98672 10.54528,12.984 C10.66,12.896 10.788,12.79872 10.908,12.70672 C10.30528,13.28272 9.69328,13.87728 9.05728,14.50128 L9.05728,14.5 Z
+        M11.944,7.04928 C11.696,7.372 11.424,7.79072 11.19328,8.12528 C10.46528,9.18 8.12128,11.76272 8.06928,11.812 C7.708,12.16128 6.61872,13.20672 5.924,13.86128 C5.90528,13.87872 5.89072,13.89328 5.87872,13.908 C5.85968,13.88832 5.84912,13.86208 5.84912,13.83472 C5.84912,13.80528 5.86128,13.77728 5.88272,13.75728 C9.192,10.63728 11.2,8.03872 12.016,6.90672 C11.99872,6.95072 11.984,6.99872 11.94272,7.052 L11.944,7.04928 Z
+        M14.14528,7.996 L14.144,7.99872 C14.144,7.996 14.14128,7.98928 14.14528,7.996 Z
+        M13.23872,8.572 C12.93728,8.39728 12.796,8.136 12.87728,7.872 L12.90272,7.784 C12.91328,7.75872 12.92528,7.73328 12.94,7.708 C13.01872,7.57728 13.13872,7.46128 13.276,7.39328 C13.28272,7.39072 13.28928,7.38928 13.296,7.388 C13.28896,7.36976 13.28704,7.34992 13.29072,7.33072 C13.29728,7.28928 13.324,7.25328 13.37872,7.25328 C13.468,7.25328 13.74528,7.336 13.85072,7.42672 C13.88272,7.452 13.91328,7.48 13.94128,7.51072 C13.98128,7.55728 14.04,7.63328 14.06928,7.688 C14.08672,7.696 14.1,7.77072 14.12,7.80928 C14.13872,7.87072 14.14672,7.93328 14.144,7.996 C14.144,7.99872 14.144,7.99872 14.14528,8 C14.14128,8.00928 14.14528,8.04928 14.14,8.05328 C14.12672,8.14928 14.092,8.244 14.04,8.32672 C14.03472,8.33328 14.03072,8.34128 14.02528,8.348 C14.02528,8.34928 14.02272,8.35072 14.02128,8.35328 C13.98128,8.41072 13.93472,8.464 13.87728,8.504 C13.70928,8.62272 13.51328,8.65872 13.31728,8.60928 C13.29152,8.59952 13.26608,8.58848 13.24128,8.576 L13.23872,8.572 Z
+        M15.408,8.35472 C15.34272,8.628 15.26272,8.91328 15.168,9.20528 C15.164,9.216 15.164,9.22672 15.164,9.236 C15.15072,9.23728 15.13872,9.24272 15.128,9.25072 C14.536,9.68528 13.964,10.13328 13.39728,10.59872 C13.88672,10.156 14.38272,9.716 14.89472,9.272 C15.04288,9.14304 15.1424,8.96688 15.176,8.77328 L15.25072,8.324 L15.25472,8.31072 C15.288,8.216 15.43328,8.25728 15.41072,8.35472 L15.408,8.35472 Z" />
+  </DataTemplate>
+
+  <DataTemplate x:Key="SidebarDrawingImageIconTemplate">
+    <FontIcon Glyph="&#xEB9F;" FontSize="14" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+  </DataTemplate>
+
+  <DataTemplate x:Key="SidebarDrawingLockBadgesTemplate">
+    <Grid IsHitTestVisible="False">
+      <Border Width="11" Height="11" CornerRadius="6" Margin="0,0,-2,-2"
+        HorizontalAlignment="Right" VerticalAlignment="Bottom"
+        Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+        Visibility="{Binding LockPlaceholderVisibility}">
+        <FontIcon x:Uid="HomeStyles_1" Glyph="&#xE72E;" FontSize="8"
+          Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+      </Border>
+      <Border Width="11" Height="11" CornerRadius="6" Margin="0,0,-2,-2"
+        HorizontalAlignment="Right" VerticalAlignment="Bottom"
+        Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+        Visibility="{Binding TemporaryUnlockVisibility}">
+        <FontIcon x:Uid="HomeStyles_2" Glyph="&#xE8D7;" FontSize="8"
+          Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+      </Border>
+    </Grid>
+  </DataTemplate>
+</ResourceDictionary>

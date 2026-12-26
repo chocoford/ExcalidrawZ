@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+  xmlns:desktop7="http://schemas.microsoft.com/appx/manifest/desktop/windows10/7"
+  xmlns:desktop2="http://schemas.microsoft.com/appx/manifest/desktop/windows10/2"
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap3 uap10 desktop7 desktop2 com rescap">
+  <Identity Name="ExcalidrawZ.Windows" Publisher="CN=ExcalidrawZ" Version="0.1.0.0" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>ExcalidrawZ</DisplayName>
+    <PublisherDisplayName>ExcalidrawZ</PublisherDisplayName>
+    <Logo>Assets\Package\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.22000.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="en-US" />
+    <Resource Language="zh-Hans" />
+    <Resource Language="zh-Hant" />
+    <Resource Language="ar" />
+    <Resource Language="de" />
+    <Resource Language="es" />
+    <Resource Language="fr" />
+    <Resource Language="hi" />
+    <Resource Language="it" />
+    <Resource Language="ja" />
+    <Resource Language="ko" />
+    <Resource Language="nl" />
+    <Resource Language="pl" />
+    <Resource Language="pt" />
+    <Resource Language="ru" />
+    <Resource Language="th" />
+    <Resource Language="tr" />
+    <Resource Language="vi" />
+  </Resources>
+  <Applications>
+    <Application Id="App" Executable="ExcalidrawZ.App.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="ExcalidrawZ" Description="Create and edit Excalidraw drawings."
+        BackgroundColor="transparent" Square150x150Logo="Assets\Package\Square150x150Logo.png"
+        Square44x44Logo="Assets\Package\Square44x44Logo.png" />
+      <Extensions>
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:ExeServer Executable="ExcalidrawZ.App.exe" Arguments="--explorer-preview" DisplayName="ExcalidrawZ Preview">
+              <com:Class Id="9a2d5b6e-164e-4310-a33c-8997028e8e57" DisplayName="ExcalidrawZ Preview" />
+            </com:ExeServer>
+          </com:ComServer>
+        </com:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap3:FileTypeAssociation Name="excalidraw" Parameters="&quot;%1&quot;" MultiSelectModel="Document">
+            <uap:DisplayName>Excalidraw drawing</uap:DisplayName>
+            <desktop7:Logo>Assets\FileTypes\ExcalidrawDocument.ico</desktop7:Logo>
+            <uap:SupportedFileTypes>
+              <uap:FileType ContentType="application/vnd.excalidraw+json">.excalidraw</uap:FileType>
+            </uap:SupportedFileTypes>
+            <desktop2:DesktopPreviewHandler Clsid="9a2d5b6e-164e-4310-a33c-8997028e8e57" EnableShareDenyNone="true" />
+          </uap3:FileTypeAssociation>
+        </uap:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap3:FileTypeAssociation Name="excalidrawlibrary" Parameters="&quot;%1&quot;" MultiSelectModel="Document">
+            <uap:DisplayName>Excalidraw library</uap:DisplayName>
+            <desktop7:Logo>Assets\FileTypes\ExcalidrawDocument.ico</desktop7:Logo>
+            <uap:SupportedFileTypes><uap:FileType>.excalidrawlib</uap:FileType></uap:SupportedFileTypes>
+          </uap3:FileTypeAssociation>
+        </uap:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap3:FileTypeAssociation Name="excalidrawimage" Parameters="&quot;%1&quot;" MultiSelectModel="Document">
+            <uap:DisplayName>Open image as Excalidraw drawing</uap:DisplayName>
+            <uap:SupportedFileTypes>
+              <uap:FileType>.png</uap:FileType><uap:FileType>.svg</uap:FileType>
+              <uap:FileType>.jpg</uap:FileType><uap:FileType>.jpeg</uap:FileType>
+              <uap:FileType>.gif</uap:FileType><uap:FileType>.webp</uap:FileType>
+              <uap:FileType>.bmp</uap:FileType><uap:FileType>.ico</uap:FileType><uap:FileType>.avif</uap:FileType>
+            </uap:SupportedFileTypes>
+          </uap3:FileTypeAssociation>
+        </uap:Extension>
+        <uap:Extension Category="windows.protocol"><uap:Protocol Name="excalidrawz"><uap:DisplayName>ExcalidrawZ invitation</uap:DisplayName></uap:Protocol></uap:Extension>
+        <uap:Extension Category="windows.protocol"><uap:Protocol Name="excalidraw"><uap:DisplayName>ExcalidrawZ invitation</uap:DisplayName></uap:Protocol></uap:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

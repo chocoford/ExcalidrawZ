@@ -1,0 +1,25 @@
+<UserControl
+  x:Class="ExcalidrawZ.App.Views.TipDetailView"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ScrollViewer
+    MaxHeight="570"
+    HorizontalScrollBarVisibility="Disabled"
+    VerticalScrollBarVisibility="Auto">
+    <StackPanel Padding="24,12,24,24" Spacing="24">
+      <StackPanel Spacing="6">
+        <TextBlock
+          x:Name="DetailTitle"
+          FontSize="28"
+          FontWeight="SemiBold"
+          TextWrapping="Wrap" />
+        <TextBlock
+          x:Name="DetailDescription"
+          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+          Style="{StaticResource BodyTextBlockStyle}"
+          TextWrapping="WrapWholeWords" />
+      </StackPanel>
+      <StackPanel x:Name="SectionsPanel" Spacing="24" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

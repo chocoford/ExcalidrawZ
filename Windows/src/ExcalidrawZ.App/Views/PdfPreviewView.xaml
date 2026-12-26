@@ -1,0 +1,56 @@
+<UserControl
+  x:Class="ExcalidrawZ.App.Views.PdfPreviewView"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  SizeChanged="Preview_SizeChanged" KeyDown="Preview_KeyDown" Loaded="Preview_Loaded" Unloaded="Preview_Unloaded">
+  <UserControl.Resources>
+    <Style x:Key="PreviewToolStyle" TargetType="Button" BasedOn="{StaticResource SubtleButtonStyle}">
+      <Setter Property="Width" Value="32" /><Setter Property="Height" Value="32" />
+      <Setter Property="MinWidth" Value="32" /><Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="4" />
+    </Style>
+  </UserControl.Resources>
+  <Grid RowDefinitions="Auto,Auto,*" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="4">
+    <Grid x:Name="Toolbar" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" Padding="8,6" Background="{ThemeResource LayerFillColorDefaultBrush}">
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="2">
+        <Button x:Uid="PdfPreviewView_PreviousButton" x:Name="PreviousButton" Click="Previous_Click" Style="{StaticResource PreviewToolStyle}" Visibility="Collapsed"><FontIcon FontSize="12" Glyph="&#xE76B;" /></Button>
+        <TextBlock x:Name="PageLabel" Text="1 / 1" FontSize="12" MinWidth="40" TextAlignment="Center" VerticalAlignment="Center"
+          Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        <Button x:Uid="PdfPreviewView_NextButton" x:Name="NextButton" Click="Next_Click" Style="{StaticResource PreviewToolStyle}" Visibility="Collapsed"><FontIcon FontSize="12" Glyph="&#xE76C;" /></Button>
+      </StackPanel>
+      <StackPanel x:Name="ZoomTools" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="4">
+        <Button x:Uid="PdfPreviewView_ZoomOutButton" x:Name="ZoomOutButton" Click="ZoomOut_Click" Style="{StaticResource PreviewToolStyle}" IsEnabled="False"><SymbolIcon Symbol="ZoomOut" /></Button>
+        <ComboBox x:Uid="PdfPreviewView_ZoomBox" x:Name="ZoomBox" Width="112" MinWidth="112" SelectedIndex="0" IsEnabled="False"
+          SelectionChanged="Zoom_Changed">
+          <ComboBoxItem x:Uid="PdfPreviewView_1" /><ComboBoxItem x:Uid="PdfPreviewView_2" />
+          <ComboBoxItem Content="25%" Tag="0.25" /><ComboBoxItem Content="50%" Tag="0.5" />
+          <ComboBoxItem Content="75%" Tag="0.75" /><ComboBoxItem Content="100%" Tag="1" />
+          <ComboBoxItem Content="125%" Tag="1.25" /><ComboBoxItem Content="150%" Tag="1.5" />
+          <ComboBoxItem Content="200%" Tag="2" /><ComboBoxItem Content="300%" Tag="3" /><ComboBoxItem Content="400%" Tag="4" />
+        </ComboBox>
+        <Button x:Uid="PdfPreviewView_ZoomInButton" x:Name="ZoomInButton" Click="ZoomIn_Click" Style="{StaticResource PreviewToolStyle}" IsEnabled="False"><SymbolIcon Symbol="ZoomIn" /></Button>
+      </StackPanel>
+      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+        <ProgressRing x:Name="RenderIndicator" Width="16" Height="16" IsActive="False" />
+        <Button x:Uid="PdfPreviewView_OpenButton" x:Name="OpenButton" Click="Open_Click" Style="{StaticResource PreviewToolStyle}" IsEnabled="False"><FontIcon FontSize="16" Glyph="&#xE8A7;" /></Button>
+      </StackPanel>
+    </Grid>
+    <InfoBar x:Name="Notice" Grid.Row="1" IsOpen="False" IsClosable="True" Visibility="Collapsed" Closed="Notice_Closed" />
+    <Grid Grid.Row="2" Background="{ThemeResource ControlAltFillColorSecondaryBrush}">
+      <ScrollViewer x:Name="DocumentScroll" Margin="20" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+        HorizontalScrollMode="Enabled" VerticalScrollMode="Enabled" ZoomMode="Disabled"
+        HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Visibility="Collapsed"
+        SizeChanged="Viewport_SizeChanged" PointerWheelChanged="Preview_PointerWheelChanged">
+        <Border x:Name="Paper" Background="White" BorderBrush="#33000000" BorderThickness="1">
+          <Image x:Uid="PdfPreviewView_PageImage" x:Name="PageImage" Stretch="Uniform" />
+        </Border>
+      </ScrollViewer>
+      <StackPanel x:Name="Placeholder" Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="320" Margin="24">
+        <ProgressRing x:Name="LoadingRing" Width="24" Height="24" IsActive="True" />
+        <TextBlock x:Uid="PdfPreviewView_StatusLabel" x:Name="StatusLabel" FontSize="13" TextAlignment="Center" TextWrapping="WrapWholeWords"
+          Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        <Button x:Uid="PdfPreviewView_RetryButton" x:Name="RetryButton" HorizontalAlignment="Center" Click="Retry_Click" Visibility="Collapsed" />
+      </StackPanel>
+    </Grid>
+  </Grid>
+</UserControl>

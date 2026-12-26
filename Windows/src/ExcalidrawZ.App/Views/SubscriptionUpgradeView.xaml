@@ -1,0 +1,210 @@
+<UserControl
+  x:Class="ExcalidrawZ.App.Views.SubscriptionUpgradeView"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:media="using:Microsoft.UI.Xaml.Media">
+  <UserControl.KeyboardAccelerators>
+    <KeyboardAccelerator Key="Escape" Invoked="Close_Invoked" />
+  </UserControl.KeyboardAccelerators>
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Default">
+          <SolidColorBrush x:Key="PaywallBaseBrush" Color="#F6F9FF" />
+          <SolidColorBrush x:Key="PaywallSurfaceBrush" Color="#66FFFFFF" />
+          <SolidColorBrush x:Key="PaywallLineBrush" Color="#20000000" />
+          <SolidColorBrush x:Key="PaywallSelectedPeriodBrush" Color="#D9FFFFFF" />
+          <LinearGradientBrush x:Key="PaywallAuroraTopBrush" StartPoint="0,0" EndPoint="0.8,0.75">
+            <GradientStop Offset="0" Color="#6B6BCAFF" /><GradientStop Offset="0.42" Color="#3D8FA1FF" /><GradientStop Offset="1" Color="#008FA1FF" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="PaywallAuroraBottomBrush" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Offset="0.2" Color="#00D885FF" /><GradientStop Offset="0.65" Color="#38D885FF" /><GradientStop Offset="1" Color="#57FF7ACA" />
+          </LinearGradientBrush>
+          <media:RadialGradientBrush x:Key="PaywallAuroraCyanBrush" Center="0.18,0.08" RadiusX="0.55" RadiusY="0.85">
+            <GradientStop Offset="0" Color="#3361DEFF" /><GradientStop Offset="1" Color="#0061DEFF" />
+          </media:RadialGradientBrush>
+          <media:RadialGradientBrush x:Key="PaywallAuroraPinkBrush" Center="0.85,0.82" RadiusX="0.6" RadiusY="0.75">
+            <GradientStop Offset="0" Color="#2EFF6BD3" /><GradientStop Offset="1" Color="#00FF6BD3" />
+          </media:RadialGradientBrush>
+          <media:RadialGradientBrush x:Key="PaywallAuroraSheenBrush" Center="0,0" RadiusX="0.72" RadiusY="1">
+            <GradientStop Offset="0" Color="#3DFFFFFF" /><GradientStop Offset="0.5" Color="#248FA1FF" /><GradientStop Offset="1" Color="#008FA1FF" />
+          </media:RadialGradientBrush>
+          <LinearGradientBrush x:Key="PaywallAuroraVeilBrush" StartPoint="0,0.5" EndPoint="1,0.5">
+            <GradientStop Offset="0" Color="#F5F6F9FF" /><GradientStop Offset="0.42" Color="#C2F6F9FF" /><GradientStop Offset="1" Color="#00F6F9FF" />
+          </LinearGradientBrush>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="PaywallBaseBrush" Color="#090A11" />
+          <SolidColorBrush x:Key="PaywallSurfaceBrush" Color="#14FFFFFF" />
+          <SolidColorBrush x:Key="PaywallLineBrush" Color="#26FFFFFF" />
+          <SolidColorBrush x:Key="PaywallSelectedPeriodBrush" Color="#29FFFFFF" />
+          <LinearGradientBrush x:Key="PaywallAuroraTopBrush" StartPoint="0,0" EndPoint="0.8,0.75">
+            <GradientStop Offset="0" Color="#4D6BCAFF" /><GradientStop Offset="0.42" Color="#298FA1FF" /><GradientStop Offset="1" Color="#008FA1FF" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="PaywallAuroraBottomBrush" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Offset="0.2" Color="#00D885FF" /><GradientStop Offset="0.65" Color="#26D885FF" /><GradientStop Offset="1" Color="#42FF7ACA" />
+          </LinearGradientBrush>
+          <media:RadialGradientBrush x:Key="PaywallAuroraCyanBrush" Center="0.18,0.08" RadiusX="0.55" RadiusY="0.85">
+            <GradientStop Offset="0" Color="#2961DEFF" /><GradientStop Offset="1" Color="#0061DEFF" />
+          </media:RadialGradientBrush>
+          <media:RadialGradientBrush x:Key="PaywallAuroraPinkBrush" Center="0.85,0.82" RadiusX="0.6" RadiusY="0.75">
+            <GradientStop Offset="0" Color="#24FF6BD3" /><GradientStop Offset="1" Color="#00FF6BD3" />
+          </media:RadialGradientBrush>
+          <media:RadialGradientBrush x:Key="PaywallAuroraSheenBrush" Center="0,0" RadiusX="0.72" RadiusY="1">
+            <GradientStop Offset="0" Color="#14FFFFFF" /><GradientStop Offset="0.5" Color="#0D8FA1FF" /><GradientStop Offset="1" Color="#008FA1FF" />
+          </media:RadialGradientBrush>
+          <LinearGradientBrush x:Key="PaywallAuroraVeilBrush" StartPoint="0,0.5" EndPoint="1,0.5">
+            <GradientStop Offset="0" Color="#B8090A11" /><GradientStop Offset="0.42" Color="#6B090A11" /><GradientStop Offset="1" Color="#00090A11" />
+          </LinearGradientBrush>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="HighContrast">
+          <SolidColorBrush x:Key="PaywallBaseBrush" Color="{ThemeResource SystemColorWindowColor}" />
+          <SolidColorBrush x:Key="PaywallSurfaceBrush" Color="{ThemeResource SystemColorWindowColor}" />
+          <SolidColorBrush x:Key="PaywallLineBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+          <SolidColorBrush x:Key="PaywallSelectedPeriodBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+      <Style x:Key="PaywallPlanButtonStyle" TargetType="Button">
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="Padding" Value="18,14" />
+        <Setter Property="MinHeight" Value="112" />
+        <Setter Property="CornerRadius" Value="22" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="Button">
+              <Grid>
+                <VisualStateManager.VisualStateGroups>
+                  <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal" />
+                    <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="HoverWash.Opacity" Value="0.06" /></VisualState.Setters></VisualState>
+                    <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="HoverWash.Opacity" Value="0.12" /></VisualState.Setters></VisualState>
+                    <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="CardContent.Opacity" Value="0.5" /></VisualState.Setters></VisualState>
+                  </VisualStateGroup>
+                </VisualStateManager.VisualStateGroups>
+                <Border CornerRadius="{TemplateBinding CornerRadius}" BorderThickness="{TemplateBinding BorderThickness}"
+                  Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" />
+                <Border x:Name="HoverWash" CornerRadius="{TemplateBinding CornerRadius}" Background="White" Opacity="0" IsHitTestVisible="False" />
+                <ContentPresenter x:Name="CardContent" Content="{TemplateBinding Content}" Padding="{TemplateBinding Padding}"
+                  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+              </Grid>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+      <Style x:Key="PaywallSegmentStyle" TargetType="ToggleButton">
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        <Setter Property="Padding" Value="14,7" />
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="20" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="ToggleButton">
+              <Grid>
+                <VisualStateManager.VisualStateGroups>
+                  <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal"><VisualState.Setters><Setter Target="SelectedSegment.Opacity" Value="0" /></VisualState.Setters></VisualState>
+                    <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="SelectedSegment.Opacity" Value="0" /><Setter Target="SegmentWash.Opacity" Value="0.06" /></VisualState.Setters></VisualState>
+                    <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="SelectedSegment.Opacity" Value="0" /><Setter Target="SegmentWash.Opacity" Value="0.12" /></VisualState.Setters></VisualState>
+                    <VisualState x:Name="Checked"><VisualState.Setters><Setter Target="SelectedSegment.Opacity" Value="1" /></VisualState.Setters></VisualState>
+                    <VisualState x:Name="CheckedPointerOver"><VisualState.Setters><Setter Target="SelectedSegment.Opacity" Value="1" /><Setter Target="SegmentWash.Opacity" Value="0.06" /></VisualState.Setters></VisualState>
+                    <VisualState x:Name="CheckedPressed"><VisualState.Setters><Setter Target="SelectedSegment.Opacity" Value="1" /><Setter Target="SegmentWash.Opacity" Value="0.12" /></VisualState.Setters></VisualState>
+                    <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="SelectedSegment.Opacity" Value="0" /><Setter Target="SegmentContent.Opacity" Value="0.4" /></VisualState.Setters></VisualState>
+                    <VisualState x:Name="CheckedDisabled"><VisualState.Setters><Setter Target="SelectedSegment.Opacity" Value="1" /><Setter Target="SegmentContent.Opacity" Value="0.4" /></VisualState.Setters></VisualState>
+                  </VisualStateGroup>
+                </VisualStateManager.VisualStateGroups>
+                <Border Background="Transparent" CornerRadius="{TemplateBinding CornerRadius}" />
+                <Border x:Name="SelectedSegment" Background="{ThemeResource PaywallSelectedPeriodBrush}" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
+                <Border x:Name="SegmentWash" Background="White" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
+                <ContentPresenter x:Name="SegmentContent" Padding="{TemplateBinding Padding}" Content="{TemplateBinding Content}"
+                  Foreground="{TemplateBinding Foreground}" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
+              </Grid>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+    </ResourceDictionary>
+  </UserControl.Resources>
+  <Grid x:Name="PaywallSurface" Background="{ThemeResource PaywallBaseBrush}" CornerRadius="20">
+    <Grid x:Name="AuroraLayer" IsHitTestVisible="False">
+      <Border x:Name="AuroraTopField" CornerRadius="20" Background="{ThemeResource PaywallAuroraTopBrush}" />
+      <Border x:Name="AuroraBottomField" CornerRadius="20" Background="{ThemeResource PaywallAuroraBottomBrush}" />
+      <Border x:Name="AuroraCyanField" CornerRadius="20" Background="{ThemeResource PaywallAuroraCyanBrush}" />
+      <Border x:Name="AuroraPinkField" CornerRadius="20" Background="{ThemeResource PaywallAuroraPinkBrush}" />
+      <Border CornerRadius="20" Background="{ThemeResource PaywallAuroraSheenBrush}" />
+      <Border CornerRadius="20" Background="{ThemeResource PaywallAuroraVeilBrush}" />
+    </Grid>
+    <ScrollViewer x:Name="PaywallScroll" Background="Transparent" HorizontalContentAlignment="Stretch"
+      HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+      <Grid x:Name="PaywallLayout" Padding="44,48,44,36" ColumnDefinitions="*,390" ColumnSpacing="52" RowDefinitions="Auto,Auto">
+        <StackPanel x:Name="FeatureShowcase" Spacing="26">
+          <StackPanel Spacing="12">
+            <TextBlock x:Uid="SubscriptionUpgradeView_Headline" x:Name="Headline" FontSize="44" FontWeight="SemiBold" FontFamily="Segoe UI Variable Display"
+              CharacterSpacing="-20" TextWrapping="WrapWholeWords" />
+            <TextBlock x:Uid="SubscriptionUpgradeView_Subtitle" x:Name="Subtitle" FontSize="18" LineHeight="25" TextWrapping="WrapWholeWords"
+              Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+          </StackPanel>
+          <StackPanel x:Name="BaselineFeatures" Spacing="14" />
+          <StackPanel x:Name="PlanDelta" Spacing="12">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <Border Width="54" Height="1" Background="{ThemeResource PaywallLineBrush}" VerticalAlignment="Center" />
+              <TextBlock x:Name="SupplementTitle" FontSize="11" FontWeight="SemiBold" CharacterSpacing="100"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+            <StackPanel x:Name="SupplementFeatures" Spacing="12" />
+          </StackPanel>
+          <Grid ColumnDefinitions="*,Auto">
+            <Button x:Uid="SubscriptionUpgradeView_1" IsEnabled="False" Background="Transparent" BorderThickness="0" FontSize="12" Padding="0">
+              <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xE713;" FontSize="12" /><TextBlock x:Uid="SubscriptionUpgradeView_2" FontSize="12" /></StackPanel>
+            </Button>
+            <TextBlock x:Name="CurrentPlanLabel" Grid.Column="1" FontSize="12" VerticalAlignment="Center"
+              Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+          </Grid>
+        </StackPanel>
+        <!-- Keep the picker anchored while the selected plan changes the feature list height. -->
+        <StackPanel x:Name="PlanPicker" Grid.Column="1" Spacing="16" VerticalAlignment="Top">
+          <Border Background="{ThemeResource PaywallSurfaceBrush}" BorderBrush="{ThemeResource PaywallLineBrush}"
+            BorderThickness="1" Padding="4" CornerRadius="24">
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+              <ToggleButton x:Uid="SubscriptionUpgradeView_MonthlyButton" x:Name="MonthlyButton" Tag="Monthly" Style="{StaticResource PaywallSegmentStyle}" Click="BillingPeriod_Click" />
+              <ToggleButton x:Uid="SubscriptionUpgradeView_YearlyButton" x:Name="YearlyButton" Grid.Column="1" Tag="Yearly" Style="{StaticResource PaywallSegmentStyle}" Click="BillingPeriod_Click" />
+            </Grid>
+          </Border>
+          <StackPanel x:Name="PlanCards" Spacing="12" Margin="3,0" />
+          <StackPanel Spacing="8">
+            <Button x:Uid="SubscriptionUpgradeView_PurchaseButton" x:Name="PurchaseButton" IsEnabled="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+              MinHeight="44" CornerRadius="22" Style="{StaticResource AccentButtonStyle}" />
+            <TextBlock x:Name="BillingSummary" FontSize="11" TextAlignment="Center" TextWrapping="WrapWholeWords"
+              Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+          </StackPanel>
+          <StackPanel Spacing="6">
+            <StackPanel x:Name="LegalLinks" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right">
+              <HyperlinkButton x:Uid="SubscriptionUpgradeView_3" IsEnabled="False" FontSize="11" Padding="0" />
+              <HyperlinkButton x:Uid="SubscriptionUpgradeView_4" NavigateUri="https://excalidrawz.chocoford.com/privacy/" FontSize="11" Padding="0" />
+              <HyperlinkButton x:Uid="SubscriptionUpgradeView_5" NavigateUri="https://excalidrawz.chocoford.com/terms/" FontSize="11" Padding="0" />
+              <HyperlinkButton x:Uid="SubscriptionUpgradeView_6" NavigateUri="https://www.chocoford.com/donation" FontSize="11" Padding="0" />
+            </StackPanel>
+            <TextBlock x:Uid="SubscriptionUpgradeView_7" FontSize="10" TextWrapping="WrapWholeWords" TextAlignment="Center"
+              Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+          </StackPanel>
+        </StackPanel>
+      </Grid>
+    </ScrollViewer>
+    <Button x:Uid="SubscriptionUpgradeView_CloseButton" x:Name="CloseButton" Width="32" Height="32" MinWidth="32" Padding="0" Margin="14"
+      HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource SubtleButtonStyle}"
+      Click="Close_Click">
+      <FontIcon FontSize="14" Glyph="&#xE711;" />
+    </Button>
+  </Grid>
+</UserControl>

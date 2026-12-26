@@ -1,0 +1,1913 @@
+<Window
+  x:Class="ExcalidrawZ.App.MainWindow"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:controls="using:Microsoft.UI.Xaml.Controls"
+  xmlns:views="using:ExcalidrawZ.App.Views">
+
+  <Grid x:Name="RootGrid" Background="Transparent" RowDefinitions="44,*" KeyboardAcceleratorPlacementMode="Hidden">
+    <Grid.KeyboardAccelerators>
+      <KeyboardAccelerator
+        Invoked="NewFileKeyboardAccelerator_Invoked"
+        Key="N"
+        Modifiers="Control" />
+      <KeyboardAccelerator
+        Invoked="CanvasSearchKeyboardAccelerator_Invoked"
+        Key="F"
+        Modifiers="Control" />
+      <KeyboardAccelerator Invoked="CanvasExportKeyboardAccelerator_Invoked" Key="S" Modifiers="Control,Shift" />
+      <KeyboardAccelerator Invoked="WindowMenuKeyboardAccelerator_Invoked" Key="O" Modifiers="Control" />
+      <KeyboardAccelerator Invoked="WindowMenuKeyboardAccelerator_Invoked" Key="S" Modifiers="Control" />
+      <KeyboardAccelerator Invoked="WindowMenuKeyboardAccelerator_Invoked" Key="W" Modifiers="Control" />
+      <KeyboardAccelerator Invoked="WindowMenuKeyboardAccelerator_Invoked" Key="P" Modifiers="Control" />
+    </Grid.KeyboardAccelerators>
+    <Grid x:Name="AppTitleBar" Grid.Row="0" Padding="8,0,148,0" Background="Transparent"
+      ColumnDefinitions="Auto,Auto,*,64" SizeChanged="AppTitleBar_SizeChanged">
+      <StackPanel x:Name="TitleBarNavigation" Orientation="Horizontal" VerticalAlignment="Center">
+      <Button x:Uid="MainWindow_TitleBarBackButton"
+        x:Name="TitleBarBackButton"
+        Width="36"
+        Height="32"
+        MinWidth="36"
+        HorizontalAlignment="Left"
+        VerticalAlignment="Center"
+        Background="Transparent"
+        BorderThickness="0"
+        Click="TitleBarBackButton_Click"
+        IsEnabled="False"
+        Padding="0">
+        <Button.Resources>
+          <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent" />
+          <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="Transparent" />
+        </Button.Resources>
+        <Button.KeyboardAccelerators>
+          <KeyboardAccelerator Key="Left" Modifiers="Menu" />
+        </Button.KeyboardAccelerators>
+        <FontIcon FontSize="12" Glyph="&#xE72B;" />
+      </Button>
+        <Image x:Name="TitleBarAppIcon" Width="16" Height="16" Margin="4,0,8,0"
+          Source="ms-appx:///Assets/AppIcon.png" IsHitTestVisible="False">
+          <Image.RenderTransform>
+            <TranslateTransform X="1" />
+          </Image.RenderTransform>
+        </Image>
+        <TextBlock x:Name="DebugBuildLabel" Text="Debug" Visibility="Collapsed"
+          Margin="0,0,8,0" VerticalAlignment="Center" FontSize="11" FontWeight="SemiBold"
+          Foreground="{ThemeResource TextFillColorSecondaryBrush}" IsHitTestVisible="False" />
+      </StackPanel>
+      <ScrollViewer x:Name="AppMenuHost" Grid.Column="1" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
+        HorizontalScrollMode="Auto" VerticalScrollMode="Disabled" VerticalAlignment="Center" SizeChanged="AppMenuHost_SizeChanged">
+        <MenuBar x:Name="AppMenuBar" FontSize="12" Background="Transparent" Padding="0" />
+      </ScrollViewer>
+      <TextBlock x:Name="AppTitleText" Grid.Column="2" Margin="12,0" MaxWidth="180" Visibility="Collapsed"
+        VerticalAlignment="Center" HorizontalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}"
+        TextTrimming="CharacterEllipsis" IsHitTestVisible="False" />
+
+      <Grid x:Name="CanvasToolbarHost" Grid.Column="2" Margin="12,0" SizeChanged="CanvasToolbarHost_SizeChanged">
+      <StackPanel
+        x:Name="CanvasToolbar"
+        Height="34"
+        HorizontalAlignment="Center"
+        IsHitTestVisible="False"
+        Opacity="0.36"
+        Orientation="Horizontal"
+        Spacing="7"
+        SizeChanged="TitleBarControl_SizeChanged"
+        VerticalAlignment="Center"
+        Visibility="Collapsed">
+        <StackPanel.OpacityTransition>
+          <ScalarTransition Duration="0:0:0.18" />
+        </StackPanel.OpacityTransition>
+        <StackPanel.Resources>
+          <Style
+            BasedOn="{StaticResource CanvasToolbarToggleStyle}"
+            TargetType="AppBarToggleButton" />
+          <Style
+            BasedOn="{StaticResource CanvasToolbarButtonStyle}"
+            TargetType="AppBarButton" />
+        </StackPanel.Resources>
+
+        <Border x:Name="ToolLockSurface" Padding="1" Style="{StaticResource CanvasToolbarSurfaceStyle}">
+          <AppBarToggleButton x:Uid="MainWindow_ToolLockButton"
+            x:Name="ToolLockButton"
+            BorderThickness="0"
+            Click="ToolLockButton_Click">
+            <AppBarToggleButton.Icon>
+              <FontIcon x:Name="ToolLockIcon" Glyph="&#xE785;" />
+            </AppBarToggleButton.Icon>
+          </AppBarToggleButton>
+        </Border>
+
+        <Border
+          x:Name="CanvasToolGroupSurface"
+          Padding="2,1"
+          Style="{StaticResource CanvasToolbarSurfaceStyle}">
+          <StackPanel Orientation="Horizontal">
+            <AppBarButton x:Uid="MainWindow_DenseToolPickerButton"
+              x:Name="DenseToolPickerButton"
+              Visibility="Collapsed">
+            <AppBarButton.Icon>
+                <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/selection.png" />
+              </AppBarButton.Icon>
+            </AppBarButton>
+        <AppBarToggleButton
+          x:Name="SelectionToolButton"
+          Click="CanvasToolButton_Click"
+          IsChecked="True"
+          KeyboardAcceleratorTextOverride="1"
+          x:Uid="CanvasTool_selection"
+          Tag="selection">
+          <AppBarToggleButton.Icon>
+            <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/selection.png" />
+          </AppBarToggleButton.Icon>
+        </AppBarToggleButton>
+        <AppBarToggleButton
+          x:Name="RectangleToolButton"
+          Click="CanvasToolButton_Click"
+          KeyboardAcceleratorTextOverride="2"
+          x:Uid="CanvasTool_rectangle"
+          Tag="rectangle">
+          <AppBarToggleButton.Icon>
+            <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/rectangle.png" />
+          </AppBarToggleButton.Icon>
+        </AppBarToggleButton>
+        <AppBarToggleButton
+          x:Name="DiamondToolButton"
+          Click="CanvasToolButton_Click"
+          KeyboardAcceleratorTextOverride="3"
+          x:Uid="CanvasTool_diamond"
+          Tag="diamond">
+          <AppBarToggleButton.Icon>
+            <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/diamond.png" />
+          </AppBarToggleButton.Icon>
+        </AppBarToggleButton>
+        <AppBarToggleButton
+          x:Name="EllipseToolButton"
+          Click="CanvasToolButton_Click"
+          KeyboardAcceleratorTextOverride="4"
+          x:Uid="CanvasTool_ellipse"
+          Tag="ellipse">
+          <AppBarToggleButton.Icon>
+            <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/ellipse.png" />
+          </AppBarToggleButton.Icon>
+        </AppBarToggleButton>
+        <AppBarToggleButton
+          x:Name="ArrowToolButton"
+          Click="CanvasToolButton_Click"
+          KeyboardAcceleratorTextOverride="5"
+          x:Uid="CanvasTool_arrow"
+          Tag="arrow">
+          <AppBarToggleButton.Icon>
+            <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/arrow.png" />
+          </AppBarToggleButton.Icon>
+        </AppBarToggleButton>
+        <AppBarToggleButton
+          x:Name="LineToolButton"
+          Click="CanvasToolButton_Click"
+          KeyboardAcceleratorTextOverride="6"
+          x:Uid="CanvasTool_line"
+          Tag="line">
+          <AppBarToggleButton.Icon>
+            <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/line.png" />
+          </AppBarToggleButton.Icon>
+        </AppBarToggleButton>
+        <AppBarToggleButton
+          x:Name="DrawToolButton"
+          Click="CanvasToolButton_Click"
+          KeyboardAcceleratorTextOverride="7"
+          x:Uid="CanvasTool_freedraw"
+          Tag="freedraw">
+          <AppBarToggleButton.Icon>
+            <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/freedraw.png" />
+          </AppBarToggleButton.Icon>
+        </AppBarToggleButton>
+        <AppBarToggleButton
+          x:Name="TextToolButton"
+          Click="CanvasToolButton_Click"
+          KeyboardAcceleratorTextOverride="8"
+          x:Uid="CanvasTool_text"
+          Tag="text">
+          <AppBarToggleButton.Icon>
+            <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/text.png" />
+          </AppBarToggleButton.Icon>
+        </AppBarToggleButton>
+        <AppBarToggleButton
+          x:Name="ImageToolButton"
+          Click="CanvasToolButton_Click"
+          KeyboardAcceleratorTextOverride="9"
+          x:Uid="CanvasTool_image"
+          Tag="image">
+          <AppBarToggleButton.Icon>
+            <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/image.png" />
+          </AppBarToggleButton.Icon>
+        </AppBarToggleButton>
+        <AppBarToggleButton
+          x:Name="EraserToolButton"
+          Click="CanvasToolButton_Click"
+          KeyboardAcceleratorTextOverride="0"
+          x:Uid="CanvasTool_eraser"
+          Tag="eraser">
+          <AppBarToggleButton.Icon>
+            <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/eraser.png" />
+          </AppBarToggleButton.Icon>
+        </AppBarToggleButton>
+        <AppBarToggleButton
+          x:Name="LaserToolButton"
+          Click="CanvasToolButton_Click"
+          x:Uid="CanvasTool_laser"
+          Tag="laser">
+          <AppBarToggleButton.Icon>
+            <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/laser.png" />
+          </AppBarToggleButton.Icon>
+        </AppBarToggleButton>
+        <AppBarToggleButton
+          x:Name="HandToolButton"
+          Click="CanvasToolButton_Click"
+          x:Uid="CanvasTool_hand"
+          Tag="hand">
+          <AppBarToggleButton.Icon>
+            <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/hand.png" />
+          </AppBarToggleButton.Icon>
+        </AppBarToggleButton>
+        <AppBarToggleButton
+          x:Name="FrameToolButton"
+          Click="CanvasToolButton_Click"
+          x:Uid="CanvasTool_frame"
+          Tag="frame">
+          <AppBarToggleButton.Icon>
+            <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/frame.png" />
+          </AppBarToggleButton.Icon>
+        </AppBarToggleButton>
+        <AppBarToggleButton
+          x:Name="LassoToolButton"
+          Click="CanvasToolButton_Click"
+          x:Uid="CanvasTool_lasso"
+          Tag="lasso">
+          <AppBarToggleButton.Icon>
+            <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/lasso.png" />
+          </AppBarToggleButton.Icon>
+        </AppBarToggleButton>
+        <AppBarToggleButton
+          x:Name="WebEmbedToolButton"
+          Click="CanvasToolButton_Click"
+          x:Uid="CanvasTool_embeddable"
+          Tag="embeddable">
+          <AppBarToggleButton.Icon>
+            <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/embed.png" />
+          </AppBarToggleButton.Icon>
+        </AppBarToggleButton>
+        <AppBarToggleButton
+          x:Name="MagicFrameToolButton"
+          Click="CanvasToolButton_Click"
+          x:Uid="CanvasTool_magicframe"
+          Tag="magicframe">
+          <AppBarToggleButton.Icon>
+            <BitmapIcon ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/magic.png" />
+          </AppBarToggleButton.Icon>
+        </AppBarToggleButton>
+          </StackPanel>
+        </Border>
+
+        <Border
+          x:Name="ToolbarOverflowSurface"
+          Padding="1"
+          Style="{StaticResource CanvasToolbarSurfaceStyle}"
+          Visibility="Collapsed">
+          <AppBarButton x:Uid="MainWindow_ToolbarOverflowButton"
+            x:Name="ToolbarOverflowButton">
+            <AppBarButton.Icon>
+              <FontIcon x:Name="ToolbarOverflowIcon" Glyph="&#xE712;" />
+            </AppBarButton.Icon>
+          </AppBarButton>
+        </Border>
+
+        <Border x:Name="MoreToolsSurface" Padding="1" Style="{StaticResource CanvasToolbarSurfaceStyle}">
+          <AppBarButton x:Uid="MainWindow_MoreToolsButton" x:Name="MoreToolsButton">
+            <AppBarButton.Icon>
+              <SymbolIcon Symbol="AllApps" />
+            </AppBarButton.Icon>
+            <AppBarButton.Flyout>
+              <MenuFlyout>
+                <MenuFlyoutItem Text="Mermaid" Tag="mermaid" Click="InsertContentMenu_Click">
+                  <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8D4;" /></MenuFlyoutItem.Icon>
+                </MenuFlyoutItem>
+                <MenuFlyoutItem x:Uid="MainWindow_1" Tag="latex" Click="InsertContentMenu_Click">
+                  <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8EF;" /></MenuFlyoutItem.Icon>
+                </MenuFlyoutItem>
+                <MenuFlyoutSeparator />
+                <MenuFlyoutItem x:Uid="MainWindow_2" Tag="pdf" Click="InsertContentMenu_Click">
+                  <MenuFlyoutItem.Icon><FontIcon Glyph="&#xEA90;" /></MenuFlyoutItem.Icon>
+                </MenuFlyoutItem>
+              </MenuFlyout>
+            </AppBarButton.Flyout>
+          </AppBarButton>
+        </Border>
+      </StackPanel>
+      </Grid>
+    </Grid>
+
+    <controls:NavigationView
+      x:Name="ShellNavigationView"
+      Grid.Row="1"
+      AlwaysShowHeader="False"
+      AllowDrop="True"
+      Background="Transparent"
+      IsBackButtonVisible="Collapsed"
+      IsPaneOpen="True"
+      IsPaneToggleButtonVisible="True"
+      IsSettingsVisible="True"
+      DragOver="Sidebar_DragOver"
+      Drop="Sidebar_Drop"
+      Expanding="ShellNavigationView_Expanding"
+      ItemInvoked="ShellNavigationView_ItemInvoked"
+      OpenPaneLength="286"
+      PaneClosed="ShellNavigationView_PaneClosed"
+      PaneClosing="ShellNavigationView_PaneClosing"
+      PaneOpened="ShellNavigationView_PaneOpened"
+      PaneDisplayMode="Left">
+
+      <controls:NavigationView.PaneHeader>
+        <Grid Height="40" Padding="0,0,8,0">
+          <SplitButton x:Uid="MainWindow_3" x:Name="SidebarNewDrawingButton"
+            Height="32"
+            HorizontalAlignment="Right"
+            Click="NewFileSplitButton_Click">
+            <SplitButton.Content>
+              <FontIcon FontSize="14" Glyph="&#xE70F;" />
+            </SplitButton.Content>
+            <SplitButton.Flyout>
+              <MenuFlyout>
+                <MenuFlyoutItem x:Uid="MainWindow_4" Click="NewFileButton_Click">
+                  <MenuFlyoutItem.Icon>
+                    <FontIcon Glyph="&#xE70F;" />
+                  </MenuFlyoutItem.Icon>
+                </MenuFlyoutItem>
+                <MenuFlyoutItem x:Uid="MainWindow_5" Click="NewFileFromClipboard_Click">
+                  <MenuFlyoutItem.Icon>
+                    <FontIcon Glyph="&#xE77F;" />
+                  </MenuFlyoutItem.Icon>
+                </MenuFlyoutItem>
+              </MenuFlyout>
+            </SplitButton.Flyout>
+          </SplitButton>
+        </Grid>
+      </controls:NavigationView.PaneHeader>
+
+      <controls:NavigationView.MenuItems>
+        <controls:NavigationViewItem
+          x:Name="HomeNavigationItem"
+          x:Uid="HomeNavigation"
+          Tag="Home">
+          <controls:NavigationViewItem.Icon>
+            <SymbolIcon Symbol="Home" />
+          </controls:NavigationViewItem.Icon>
+        </controls:NavigationViewItem>
+        <controls:NavigationViewItem
+          x:Name="CollaborationNavigationItem"
+          x:Uid="CollaborationNavigation"
+          Tag="Collaboration">
+          <controls:NavigationViewItem.Icon>
+            <FontIcon Glyph="&#xE716;" />
+          </controls:NavigationViewItem.Icon>
+        </controls:NavigationViewItem>
+        <views:TemporaryFilesNavigationItem x:Name="TemporaryFilesHeader" RowInvoked="SidebarNavigationItem_RowInvoked" />
+        <controls:NavigationViewItemSeparator />
+
+        <views:SidebarNavigationItem
+          x:Name="MyFilesHeader"
+          ExpandsOnRowInvoke="True"
+          IsExpanded="True"
+          IsTabStop="True"
+          SelectsOnInvoked="False">
+          <controls:NavigationViewItem.Icon>
+            <FontIcon
+              Width="20"
+              HorizontalAlignment="Center"
+              Foreground="{ThemeResource AccentFillColorDefaultBrush}"
+              Glyph="&#xE8F1;" />
+          </controls:NavigationViewItem.Icon>
+          <controls:NavigationViewItem.Content>
+            <Grid Width="176" ColumnDefinitions="*,Auto">
+              <TextBlock
+                VerticalAlignment="Center"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                FontWeight="SemiBold"
+                x:Uid="SidebarMyFiles" />
+              <Button
+                Grid.Column="1"
+                Width="28"
+                Height="28"
+                Padding="0"
+                Click="NewGroupButton_Click"
+                Style="{StaticResource SubtleButtonStyle}"
+                x:Uid="SidebarNewGroup">
+                <FontIcon FontSize="12" Glyph="&#xE710;" />
+              </Button>
+            </Grid>
+          </controls:NavigationViewItem.Content>
+          <controls:NavigationViewItem.MenuItems>
+            <views:SidebarNavigationItem
+              x:Name="TrashNavigationItem"
+              x:Uid="SidebarRecentlyDeleted"
+              Icon="Delete"
+              RowInvoked="SidebarNavigationItem_RowInvoked"
+              Visibility="Collapsed" />
+          </controls:NavigationViewItem.MenuItems>
+        </views:SidebarNavigationItem>
+
+        <controls:NavigationViewItemSeparator />
+
+        <views:SidebarNavigationItem
+          x:Name="LinkedStorageHeader"
+          ExpandsOnRowInvoke="True"
+          IsExpanded="True"
+          IsTabStop="True"
+          SelectsOnInvoked="False">
+          <controls:NavigationViewItem.Icon>
+            <FontIcon
+              Width="20"
+              HorizontalAlignment="Center"
+              Foreground="{ThemeResource AccentFillColorDefaultBrush}"
+              Glyph="&#xE753;" />
+          </controls:NavigationViewItem.Icon>
+          <controls:NavigationViewItem.Content>
+            <Grid Width="176" ColumnDefinitions="*,Auto">
+              <TextBlock
+                VerticalAlignment="Center"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                FontWeight="SemiBold"
+                x:Uid="SidebarLinkedStorage" />
+              <Button
+                x:Name="LinkedStorageAddButton"
+                Grid.Column="1"
+                Width="28"
+                Height="28"
+                Padding="0"
+                Style="{StaticResource SubtleButtonStyle}"
+                x:Uid="SidebarAddStorage">
+                <FontIcon FontSize="12" Glyph="&#xE710;" />
+              </Button>
+            </Grid>
+          </controls:NavigationViewItem.Content>
+          <controls:NavigationViewItem.MenuItems>
+            <controls:NavigationViewItemHeader
+          x:Name="LinkedStorageEmptyItem"
+          IsTabStop="False">
+          <controls:NavigationViewItemHeader.Template>
+            <ControlTemplate TargetType="controls:NavigationViewItemHeader">
+              <ContentPresenter
+                HorizontalContentAlignment="Stretch"
+                Content="{TemplateBinding Content}"
+                ContentTemplate="{TemplateBinding ContentTemplate}" />
+            </ControlTemplate>
+          </controls:NavigationViewItemHeader.Template>
+          <controls:NavigationViewItemHeader.Content>
+        <Grid Width="286">
+                <Border
+                  Margin="12,8,12,10"
+                  Padding="18,22"
+                  HorizontalAlignment="Stretch"
+                  Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                  BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                  BorderThickness="1"
+                  CornerRadius="12">
+                  <Grid>
+                    <Button x:Uid="MainWindow_6"
+                      Width="26"
+                      Height="26"
+                      Margin="-8,-12,0,0"
+                      Padding="0"
+                      HorizontalAlignment="Left"
+                      VerticalAlignment="Top"
+                      Click="DismissLinkedStoragePlaceholder_Click"
+                      Style="{StaticResource SubtleButtonStyle}">
+                      <FontIcon FontSize="10" Glyph="&#xE711;" />
+                    </Button>
+
+                    <StackPanel Spacing="16">
+                      <StackPanel
+                        HorizontalAlignment="Center"
+                        Orientation="Horizontal"
+                        Spacing="8">
+                        <Border
+                          Width="34"
+                          Height="34"
+                          Background="{ThemeResource ControlFillColorSecondaryBrush}"
+                          CornerRadius="8">
+                          <FontIcon FontSize="18" Glyph="&#xE8B7;" />
+                        </Border>
+                        <Image Width="34" Height="34" Source="ms-appx:///Assets/CloudStorage/OneDrive.png" />
+                        <Image Width="34" Height="34" Source="ms-appx:///Assets/CloudStorage/Dropbox.png" />
+                        <Image Width="34" Height="34" Source="ms-appx:///Assets/CloudStorage/WebDAV.png" />
+                      </StackPanel>
+
+                      <TextBlock x:Uid="MainWindow_7"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        TextAlignment="Center"
+                        TextWrapping="Wrap" />
+
+                      <Button
+                        x:Name="LinkedStorageEmptyAddButton"
+                        MinWidth="154"
+                        Height="36"
+                        HorizontalAlignment="Center"
+                        Style="{StaticResource AccentButtonStyle}">
+                        <StackPanel Orientation="Horizontal" Spacing="7">
+                          <FontIcon FontSize="13" Glyph="&#xE71B;" />
+                          <TextBlock x:Uid="MainWindow_8" />
+                        </StackPanel>
+                      </Button>
+                    </StackPanel>
+                  </Grid>
+                </Border>
+        </Grid>
+          </controls:NavigationViewItemHeader.Content>
+            </controls:NavigationViewItemHeader>
+          </controls:NavigationViewItem.MenuItems>
+        </views:SidebarNavigationItem>
+      </controls:NavigationView.MenuItems>
+
+      <controls:NavigationView.PaneFooter>
+        <Grid x:Name="SidebarPaneFooter" Style="{StaticResource SidebarPaneFooterStyle}" ColumnDefinitions="Auto,*,Auto"
+          Loaded="SidebarPaneFooter_Loaded" SizeChanged="SidebarPaneFooter_SizeChanged">
+          <Button x:Uid="MainWindow_9"
+            HorizontalAlignment="Left"
+            Click="SortButton_Click"
+            Style="{StaticResource SubtleButtonStyle}">
+            <FontIcon FontSize="16" Glyph="&#xE8CB;" />
+          </Button>
+          <Button x:Name="SidebarUpdateButton"
+            Grid.Column="1"
+            Width="32" Height="32" MinWidth="0" Margin="0,0,6,0" Padding="0"
+            HorizontalAlignment="Right" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+            Visibility="Collapsed"
+            Click="SidebarUpdateButton_Click" Style="{StaticResource SubtleButtonStyle}">
+            <ToolTipService.ToolTip>
+              <ToolTip x:Name="SidebarUpdateToolTip" />
+            </ToolTipService.ToolTip>
+            <Grid Width="20" Height="20" IsHitTestVisible="False">
+              <Ellipse x:Name="SidebarUpdateOutline" Width="16" Height="16"
+                HorizontalAlignment="Center" VerticalAlignment="Center"
+                Stroke="{ThemeResource AccentTextFillColorPrimaryBrush}" StrokeThickness="1.4" />
+              <ProgressRing x:Name="SidebarUpdateActivity" Width="20" Height="20" IsActive="False" IsIndeterminate="False"
+                Minimum="0" Maximum="100" Visibility="Collapsed"
+                Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+              <Path Width="16" Height="16"
+                HorizontalAlignment="Center" VerticalAlignment="Center"
+                Data="M8,4.5 L8,11.3 M5.4,8.7 L8,11.3 L10.6,8.7"
+                Stroke="{ThemeResource AccentTextFillColorPrimaryBrush}" StrokeThickness="1.4"
+                StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+            </Grid>
+          </Button>
+          <ToggleButton
+            x:Name="SettingsButton"
+            Grid.Column="2"
+            HorizontalAlignment="Right"
+            x:Uid="SidebarSettings"
+            Click="SettingsButton_Click"
+            Style="{StaticResource SidebarSettingsButtonStyle}">
+            <FontIcon FontSize="16" Glyph="&#xE713;" />
+          </ToggleButton>
+        </Grid>
+      </controls:NavigationView.PaneFooter>
+
+      <Grid x:Name="PagesHost" Background="Transparent">
+        <ScrollViewer
+          x:Name="HomePage"
+          HorizontalContentAlignment="Stretch"
+          HorizontalScrollBarVisibility="Disabled"
+          VerticalScrollBarVisibility="Auto">
+          <StackPanel
+            Padding="0,44,0,56"
+            HorizontalAlignment="Stretch"
+            Spacing="32">
+            <TextBlock
+              Margin="0,26,0,0"
+              HorizontalAlignment="Center"
+              Style="{StaticResource TitleTextBlockStyle}"
+              x:Uid="HomeWelcome" />
+
+            <AutoSuggestBox
+              x:Name="HomeSearchBox"
+              MaxWidth="560"
+              Height="40"
+              Margin="{StaticResource HomeShelfInset}"
+              HorizontalAlignment="Stretch"
+              x:Uid="HomeSearch"
+              QueryIcon="Find"
+              ItemsSource="{x:Bind ViewModel.HomeSearchResults, Mode=OneWay}"
+              MaxSuggestionListHeight="360"
+              TextMemberPath="DisplayName"
+              UpdateTextOnSelect="False"
+              GotFocus="HomeSearchBox_GotFocus"
+              QuerySubmitted="HomeSearchBox_QuerySubmitted"
+              TextChanged="HomeSearchBox_TextChanged"
+              VerticalContentAlignment="Center">
+              <AutoSuggestBox.ItemTemplate>
+                <DataTemplate>
+                  <Grid Padding="0,6" ColumnDefinitions="20,*" ColumnSpacing="10">
+                    <FontIcon FontSize="16" Glyph="&#xE8A5;" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Spacing="2">
+                      <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding DisplayLocation}" FontSize="12"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                  </Grid>
+                </DataTemplate>
+              </AutoSuggestBox.ItemTemplate>
+            </AutoSuggestBox>
+
+            <StackPanel Spacing="12">
+              <StackPanel Orientation="Horizontal" Spacing="8" Margin="{StaticResource HomeShelfInset}">
+                <FontIcon FontSize="16" Glyph="&#xE823;" />
+                <TextBlock x:Uid="HomeRecentlyVisited" Style="{StaticResource BodyStrongTextBlockStyle}" />
+              </StackPanel>
+
+              <Grid>
+                <ListView
+                  x:Name="HomeRecentDocumentsList"
+                  ItemsSource="{x:Bind ViewModel.VisibleRecentDocuments, Mode=OneWay}"
+                  Padding="{StaticResource HomeShelfContentPadding}"
+                  SelectionMode="None"
+                  ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                  ScrollViewer.HorizontalScrollMode="Enabled"
+                  ScrollViewer.IsHorizontalRailEnabled="True"
+                  ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                  ScrollViewer.VerticalScrollMode="Disabled">
+                  <ListView.Resources>
+                    <SolidColorBrush x:Key="ListViewItemBackground" Color="Transparent" />
+                    <SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="Transparent" />
+                    <SolidColorBrush x:Key="ListViewItemBackgroundPressed" Color="Transparent" />
+                    <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="Transparent" />
+                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="Transparent" />
+                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="Transparent" />
+                  </ListView.Resources>
+                  <ListView.ItemContainerStyle>
+                    <Style
+                      BasedOn="{StaticResource DefaultListViewItemStyle}"
+                      TargetType="ListViewItem">
+                      <Setter Property="Margin" Value="0" />
+                      <Setter Property="Padding" Value="0" />
+                      <Setter Property="MinHeight" Value="0" />
+                      <Setter Property="MinWidth" Value="0" />
+                      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                      <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                    </Style>
+                  </ListView.ItemContainerStyle>
+                  <ListView.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <ItemsStackPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                  </ListView.ItemsPanel>
+                  <ListView.ItemTemplate>
+                    <DataTemplate>
+                      <views:FileHomeItemView
+                        Margin="0,0,10,0"
+                        ContextMenuRequested="FileHomeItemView_ContextMenuRequested"
+                        Document="{Binding}"
+                        Invoked="FileHomeItemView_Invoked"
+                        TrimSubtitleInMiddle="True"
+                        Subtitle="{Binding DisplayLocation}" />
+                    </DataTemplate>
+                  </ListView.ItemTemplate>
+                </ListView>
+
+                <Border
+                  x:Name="HomeRecentEmptyText"
+                  Margin="{StaticResource HomeShelfInset}"
+                  MinHeight="{StaticResource HomeCardMinHeight}"
+                  Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                  BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                  BorderThickness="1"
+                  CornerRadius="8"
+                  IsHitTestVisible="False">
+                  <TextBlock
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{StaticResource BodyTextBlockStyle}"
+                    x:Uid="HomeNoRecentFiles" />
+                </Border>
+              </Grid>
+            </StackPanel>
+
+            <StackPanel Spacing="12">
+              <StackPanel Orientation="Horizontal" Spacing="8" Margin="{StaticResource HomeShelfInset}">
+                <FontIcon FontSize="16" Glyph="&#xE82F;" />
+                <TextBlock x:Uid="HomeTips" Style="{StaticResource BodyStrongTextBlockStyle}" />
+              </StackPanel>
+
+              <ScrollViewer
+                HorizontalScrollBarVisibility="Auto"
+                HorizontalScrollMode="Enabled"
+                IsHorizontalRailEnabled="True"
+                VerticalScrollBarVisibility="Disabled"
+                VerticalScrollMode="Disabled">
+                <StackPanel Padding="{StaticResource HomeShelfContentPadding}" Orientation="Horizontal" Spacing="10">
+                  <Button
+                    x:Uid="HomeWhatsNewButton"
+                    Click="WhatsNewTip_Click"
+                    Style="{StaticResource HomeTipCardButtonStyle}">
+                    <Grid RowDefinitions="Auto,*">
+                      <Grid Height="{StaticResource HomeCardPreviewHeight}" Background="{ThemeResource ControlFillColorSecondaryBrush}">
+                        <Image
+                          Width="64"
+                          Height="64"
+                          Source="ms-appx:///Assets/AppIcon.png" />
+                      </Grid>
+                      <Grid Grid.Row="1" Padding="{StaticResource HomeCardTextPadding}" Background="{ThemeResource LayerFillColorAltBrush}" RowDefinitions="Auto,Auto">
+                        <TextBlock x:Uid="HomeWhatsNewTitle" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Uid="HomeWhatsNewDescription" Grid.Row="1" Style="{StaticResource HomeTipDescriptionStyle}" />
+                      </Grid>
+                    </Grid>
+                  </Button>
+                  <Button
+                    x:Uid="HomeAiChatButton"
+                    Click="AiTip_Click"
+                    Style="{StaticResource HomeTipCardButtonStyle}">
+                    <Grid RowDefinitions="Auto,*">
+                      <Grid Height="{StaticResource HomeCardPreviewHeight}" Background="{ThemeResource ControlFillColorSecondaryBrush}">
+                        <FontIcon FontSize="42" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Glyph="&#xE945;" />
+                      </Grid>
+                      <Grid Grid.Row="1" Padding="{StaticResource HomeCardTextPadding}" Background="{ThemeResource LayerFillColorAltBrush}" RowDefinitions="Auto,Auto">
+                        <TextBlock x:Uid="HomeAiChatTitle" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Uid="HomeAiChatDescription" Grid.Row="1" Style="{StaticResource HomeTipDescriptionStyle}" />
+                      </Grid>
+                    </Grid>
+                  </Button>
+                  <Button
+                    x:Uid="HomeOrganizeFilesButton"
+                    Click="OrganizeFilesTip_Click"
+                    Style="{StaticResource HomeTipCardButtonStyle}">
+                    <Grid RowDefinitions="Auto,*">
+                      <Grid Height="{StaticResource HomeCardPreviewHeight}" Background="{ThemeResource ControlFillColorSecondaryBrush}">
+                        <FontIcon FontSize="42" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Glyph="&#xE8FD;" />
+                      </Grid>
+                      <Grid Grid.Row="1" Padding="{StaticResource HomeCardTextPadding}" Background="{ThemeResource LayerFillColorAltBrush}" RowDefinitions="Auto,Auto">
+                        <TextBlock x:Uid="HomeOrganizeFilesTitle" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Uid="HomeOrganizeFilesDescription" Grid.Row="1" Style="{StaticResource HomeTipDescriptionStyle}" />
+                      </Grid>
+                    </Grid>
+                  </Button>
+                  <Button
+                    x:Uid="HomeFileHistoryButton"
+                    Click="FileHistoryTip_Click"
+                    Style="{StaticResource HomeTipCardButtonStyle}">
+                    <Grid RowDefinitions="Auto,*">
+                      <Grid Height="{StaticResource HomeCardPreviewHeight}" Background="{ThemeResource ControlFillColorSecondaryBrush}">
+                        <FontIcon FontSize="42" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Glyph="&#xE81C;" />
+                      </Grid>
+                      <Grid Grid.Row="1" Padding="{StaticResource HomeCardTextPadding}" Background="{ThemeResource LayerFillColorAltBrush}" RowDefinitions="Auto,Auto">
+                        <TextBlock x:Uid="HomeFileHistoryTitle" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Uid="HomeFileHistoryDescription" Grid.Row="1" Style="{StaticResource HomeTipDescriptionStyle}" />
+                      </Grid>
+                    </Grid>
+                  </Button>
+                  <Button
+                    x:Uid="HomeShareButton"
+                    Click="ShareTip_Click"
+                    Style="{StaticResource HomeTipCardButtonStyle}">
+                    <Grid RowDefinitions="Auto,*">
+                      <Grid Height="{StaticResource HomeCardPreviewHeight}" Background="{ThemeResource ControlFillColorSecondaryBrush}">
+                        <FontIcon FontSize="42" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Glyph="&#xE72D;" />
+                      </Grid>
+                      <Grid Grid.Row="1" Padding="{StaticResource HomeCardTextPadding}" Background="{ThemeResource LayerFillColorAltBrush}" RowDefinitions="Auto,Auto">
+                        <TextBlock x:Uid="HomeShareTitle" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Uid="HomeShareDescription" Grid.Row="1" Style="{StaticResource HomeTipDescriptionStyle}" />
+                      </Grid>
+                    </Grid>
+                  </Button>
+                </StackPanel>
+              </ScrollViewer>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+
+        <ScrollViewer
+          x:Name="FileHomePage"
+          Background="Transparent"
+          HorizontalContentAlignment="Stretch"
+          HorizontalScrollBarVisibility="Disabled"
+          VerticalScrollBarVisibility="Auto"
+          Visibility="Collapsed">
+          <StackPanel Style="{StaticResource FileHomePageContentStyle}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <BreadcrumbBar x:Name="FileHomeBreadcrumb"
+                Style="{StaticResource FileHomeBreadcrumbStyle}"
+                ItemClicked="FileHomeBreadcrumb_ItemClicked">
+                <BreadcrumbBar.Resources>
+                  <StaticResource x:Key="BreadcrumbBarNormalForegroundBrush" ResourceKey="TextFillColorSecondaryBrush" />
+                </BreadcrumbBar.Resources>
+              </BreadcrumbBar>
+              <StackPanel x:Name="FileHomeToolbarActions" Grid.Column="1" Orientation="Horizontal" Spacing="4"
+                VerticalAlignment="Center" HorizontalAlignment="Right" Visibility="Collapsed">
+                <Button x:Uid="FileHomeNewFile" x:Name="FileHomeNewFileButton" Click="NewFileButton_Click"
+                  Style="{StaticResource FileHomeHeaderButtonStyle}">
+                  <Grid Width="16" Height="16">
+                    <FontIcon x:Name="FileHomeNewFileIcon" FontSize="16" Glyph="&#xE70F;" />
+                    <ProgressRing x:Name="FileHomeNewFileProgress" Width="16" Height="16" Visibility="Collapsed" />
+                  </Grid>
+                </Button>
+                <Button x:Uid="FileHomeNewFolder" Click="NewFolderButton_Click" Style="{StaticResource FileHomeHeaderButtonStyle}">
+                  <FontIcon FontSize="16" Glyph="&#xE8F4;" />
+                </Button>
+                <Button x:Uid="MainWindow_FileHomeMoreButton" Click="FileHomeMoreButton_Click"
+                  Style="{StaticResource FileHomeHeaderButtonStyle}">
+                  <FontIcon FontSize="16" Glyph="&#xE712;" />
+                </Button>
+                <Button x:Uid="MainWindow_FileHomeCloudRetryButton" x:Name="FileHomeCloudRetryButton"
+                  Style="{StaticResource FileHomeHeaderButtonStyle}" Visibility="Collapsed">
+                  <FontIcon FontSize="16" Glyph="&#xE7BA;" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+                  <Button.Flyout>
+                    <Flyout>
+                      <StackPanel Spacing="12" MaxWidth="320">
+                        <TextBlock x:Name="FileHomeCloudWarningText" TextWrapping="Wrap" />
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                          <Button x:Name="FileHomeCloudRetryAction" Click="RetryCloudFolder_Click" />
+                          <ProgressRing x:Name="FileHomeCloudRetryProgress" Width="16" Height="16" />
+                        </StackPanel>
+                      </StackPanel>
+                    </Flyout>
+                  </Button.Flyout>
+                </Button>
+              </StackPanel>
+              <Button x:Uid="MainWindow_TemporaryFileHomeMoreButton"
+                x:Name="TemporaryFileHomeMoreButton"
+                Grid.Column="1"
+                Click="FileHomeMoreButton_Click"
+                Visibility="Collapsed"
+                Style="{StaticResource FileHomeHeaderButtonStyle}">
+                <FontIcon FontSize="16" Glyph="&#xE712;" />
+              </Button>
+            </Grid>
+
+            <InfoBar x:Uid="MainWindow_FileHomeGoogleDriveAccess"
+              x:Name="FileHomeGoogleDriveAccess"
+              IsClosable="False"
+              IsOpen="True"
+              Visibility="Collapsed">
+              <InfoBar.ActionButton>
+                <Button x:Uid="MainWindow_10" Click="GrantGoogleDriveAccess_Click" />
+              </InfoBar.ActionButton>
+            </InfoBar>
+
+            <CommandBar x:Name="TemporaryFileHomeCommandBar" Background="Transparent" DefaultLabelPosition="Right" Visibility="Collapsed">
+              <AppBarButton x:Uid="MainWindow_11" Click="OpenButton_Click" Icon="OpenFile" />
+              <AppBarButton x:Uid="MainWindow_12" Click="CloseAllTemporaryFiles_Click" Icon="Cancel" />
+            </CommandBar>
+
+            <GridView x:Name="FileHomeFoldersGrid" ItemsSource="{x:Bind ViewModel.GroupFolders, Mode=OneWay}" SelectionMode="None" Visibility="Collapsed">
+              <GridView.ItemContainerTransitions><TransitionCollection /></GridView.ItemContainerTransitions>
+              <GridView.Resources>
+                <SolidColorBrush x:Key="GridViewItemBackground" Color="Transparent" />
+                <SolidColorBrush x:Key="GridViewItemBackgroundPointerOver" Color="Transparent" />
+                <SolidColorBrush x:Key="GridViewItemBackgroundPressed" Color="Transparent" />
+                <SolidColorBrush x:Key="GridViewItemBackgroundSelected" Color="Transparent" />
+                <SolidColorBrush x:Key="GridViewItemBackgroundSelectedPointerOver" Color="Transparent" />
+                <SolidColorBrush x:Key="GridViewItemBackgroundSelectedPressed" Color="Transparent" />
+              </GridView.Resources>
+              <GridView.ItemContainerStyle>
+                <Style TargetType="GridViewItem" BasedOn="{StaticResource DefaultGridViewItemStyle}">
+                  <Setter Property="Margin" Value="0" /><Setter Property="Padding" Value="0" />
+                  <Setter Property="MinWidth" Value="0" /><Setter Property="MinHeight" Value="0" />
+                  <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                </Style>
+              </GridView.ItemContainerStyle>
+              <GridView.ItemsPanel><ItemsPanelTemplate><ItemsWrapGrid ItemWidth="240" ItemHeight="88" Orientation="Horizontal" /></ItemsPanelTemplate></GridView.ItemsPanel>
+              <GridView.ItemTemplate>
+                <DataTemplate>
+                  <Button Width="228" Height="76" Margin="0,0,12,12" Padding="14,10" CornerRadius="8"
+                    Style="{StaticResource SettingsNavigationCardStyle}" Click="FileHomeFolder_Click" ContextRequested="FileHomeFolder_ContextRequested"
+                    AllowDrop="True" DragOver="FileHomeFolder_DragOver" Drop="FileHomeFolder_Drop"
+                    ToolTipService.ToolTip="{Binding DisplayName}" AutomationProperties.Name="{Binding DisplayName}">
+                    <Grid ColumnDefinitions="28,*,Auto" ColumnSpacing="12">
+                      <FontIcon Glyph="&#xE8B7;" FontSize="24" VerticalAlignment="Center" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                      <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Details}" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                      </StackPanel>
+                      <views:CloudSyncStatusView Grid.Column="2" Status="{Binding CloudStatus}" VerticalAlignment="Center" />
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </GridView.ItemTemplate>
+            </GridView>
+
+            <Grid MinHeight="420" Background="Transparent">
+              <views:FileHomeCardGrid
+                x:Name="FileHomeDocumentsGrid"
+                ItemsSource="{x:Bind ViewModel.GroupDocuments, Mode=OneWay}"
+                ItemsPanel="{StaticResource FileHomeCardItemsPanel}"
+                CanDragItems="True" DragItemsStarting="FileHomeCards_DragItemsStarting" DragItemsCompleted="FileHomeCards_DragItemsCompleted">
+                <!-- The page itself owns Group navigation motion. Keeping this
+                     collection explicitly empty prevents GridView from adding a
+                     second, per-card entrance animation on top of that motion. -->
+                <GridView.ItemContainerTransitions>
+                  <TransitionCollection />
+                </GridView.ItemContainerTransitions>
+                <GridView.Resources>
+                  <SolidColorBrush x:Key="GridViewItemBackground" Color="Transparent" />
+                  <SolidColorBrush x:Key="GridViewItemBackgroundPointerOver" Color="Transparent" />
+                  <SolidColorBrush x:Key="GridViewItemBackgroundPressed" Color="Transparent" />
+                </GridView.Resources>
+                <GridView.ItemContainerStyle>
+                  <Style TargetType="GridViewItem" BasedOn="{StaticResource FileHomeCardContainerStyle}">
+                    <Setter Property="AutomationProperties.Name" Value="{Binding DisplayName}" />
+                  </Style>
+                </GridView.ItemContainerStyle>
+                <GridView.ItemTemplate>
+                  <DataTemplate>
+                    <views:FileHomeItemView Document="{Binding}" IsInteractive="False"
+                      Subtitle="{Binding ModifiedText}" />
+                  </DataTemplate>
+                </GridView.ItemTemplate>
+              </views:FileHomeCardGrid>
+
+              <StackPanel
+                x:Name="FileHomeEmptyState"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                IsHitTestVisible="False"
+                Spacing="12">
+                <ProgressRing x:Name="FileHomeLoadingRing" Width="28" Height="28" IsActive="False" Visibility="Collapsed" />
+                <FontIcon x:Name="FileHomeEmptyIcon" HorizontalAlignment="Center" FontSize="44" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="&#xE8B7;" />
+                <TextBlock x:Uid="MainWindow_FileHomeEmptyText" x:Name="FileHomeEmptyText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource BodyTextBlockStyle}"
+                  MaxWidth="420" TextWrapping="Wrap" TextAlignment="Center" />
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </ScrollViewer>
+
+        <ScrollViewer
+          x:Name="CollaborationPage"
+          HorizontalContentAlignment="Stretch"
+          HorizontalScrollBarVisibility="Disabled"
+          VerticalScrollBarVisibility="Auto"
+          Visibility="Collapsed">
+          <ScrollViewer.Resources>
+            <Storyboard x:Name="CollaborationEntranceStoryboard">
+              <DoubleAnimation
+                BeginTime="0:0:0.2"
+                Duration="0:0:1.2"
+                Storyboard.TargetName="CollaborationHeroBackground"
+                Storyboard.TargetProperty="Opacity"
+                To="0.7">
+                <DoubleAnimation.EasingFunction>
+                  <CubicEase EasingMode="EaseInOut" />
+                </DoubleAnimation.EasingFunction>
+              </DoubleAnimation>
+              <DoubleAnimation
+                BeginTime="0:0:0.2"
+                Duration="0:0:1.2"
+                EnableDependentAnimation="True"
+                Storyboard.TargetName="BlueCollaboratorTransform"
+                Storyboard.TargetProperty="X"
+                To="-240">
+                <DoubleAnimation.EasingFunction>
+                  <CubicEase EasingMode="EaseInOut" />
+                </DoubleAnimation.EasingFunction>
+              </DoubleAnimation>
+              <DoubleAnimation
+                BeginTime="0:0:0.2"
+                Duration="0:0:1.2"
+                EnableDependentAnimation="True"
+                Storyboard.TargetName="BlueCollaboratorTransform"
+                Storyboard.TargetProperty="Y"
+                To="36">
+                <DoubleAnimation.EasingFunction>
+                  <CubicEase EasingMode="EaseInOut" />
+                </DoubleAnimation.EasingFunction>
+              </DoubleAnimation>
+              <DoubleAnimation
+                BeginTime="0:0:0.2"
+                Duration="0:0:1.2"
+                EnableDependentAnimation="True"
+                Storyboard.TargetName="GreenCollaboratorTransform"
+                Storyboard.TargetProperty="X"
+                To="170">
+                <DoubleAnimation.EasingFunction>
+                  <CubicEase EasingMode="EaseInOut" />
+                </DoubleAnimation.EasingFunction>
+              </DoubleAnimation>
+              <DoubleAnimation
+                BeginTime="0:0:0.2"
+                Duration="0:0:1.2"
+                EnableDependentAnimation="True"
+                Storyboard.TargetName="GreenCollaboratorTransform"
+                Storyboard.TargetProperty="Y"
+                To="-70">
+                <DoubleAnimation.EasingFunction>
+                  <CubicEase EasingMode="EaseInOut" />
+                </DoubleAnimation.EasingFunction>
+              </DoubleAnimation>
+              <DoubleAnimation
+                BeginTime="0:0:0.2"
+                Duration="0:0:1.2"
+                EnableDependentAnimation="True"
+                Storyboard.TargetName="RedCollaboratorTransform"
+                Storyboard.TargetProperty="X"
+                To="-150">
+                <DoubleAnimation.EasingFunction>
+                  <CubicEase EasingMode="EaseInOut" />
+                </DoubleAnimation.EasingFunction>
+              </DoubleAnimation>
+              <DoubleAnimation
+                BeginTime="0:0:0.2"
+                Duration="0:0:1.2"
+                EnableDependentAnimation="True"
+                Storyboard.TargetName="RedCollaboratorTransform"
+                Storyboard.TargetProperty="Y"
+                To="-86">
+                <DoubleAnimation.EasingFunction>
+                  <CubicEase EasingMode="EaseInOut" />
+                </DoubleAnimation.EasingFunction>
+              </DoubleAnimation>
+              <DoubleAnimation
+                BeginTime="0:0:0.2"
+                Duration="0:0:1.2"
+                EnableDependentAnimation="True"
+                Storyboard.TargetName="YellowCollaboratorTransform"
+                Storyboard.TargetProperty="X"
+                To="200">
+                <DoubleAnimation.EasingFunction>
+                  <CubicEase EasingMode="EaseInOut" />
+                </DoubleAnimation.EasingFunction>
+              </DoubleAnimation>
+              <DoubleAnimation
+                BeginTime="0:0:0.2"
+                Duration="0:0:1.2"
+                EnableDependentAnimation="True"
+                Storyboard.TargetName="YellowCollaboratorTransform"
+                Storyboard.TargetProperty="Y"
+                To="90">
+                <DoubleAnimation.EasingFunction>
+                  <CubicEase EasingMode="EaseInOut" />
+                </DoubleAnimation.EasingFunction>
+              </DoubleAnimation>
+            </Storyboard>
+          </ScrollViewer.Resources>
+          <Grid MinHeight="{Binding ActualHeight, ElementName=CollaborationPage}">
+            <StackPanel
+              x:Name="CollaborationContentPanel"
+              Padding="40,0,40,56"
+              Spacing="18"
+              VerticalAlignment="Center">
+            <Grid
+              Height="540"
+              MaxWidth="1200"
+              Margin="0,56,0,0"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Top">
+              <Grid Height="398" VerticalAlignment="Top">
+                  <Image
+                    x:Name="CollaborationHeroBackground"
+                    IsHitTestVisible="False"
+                    Opacity="0"
+                    RenderTransformOrigin="0.5,0.5"
+                    Source="ms-appx:///Assets/Collaboration/hero-background.png"
+                    Stretch="UniformToFill">
+                    <Image.RenderTransform>
+                      <ScaleTransform ScaleX="1.2" ScaleY="1.2" />
+                    </Image.RenderTransform>
+                  </Image>
+                  <Image
+                    Width="77"
+                    Height="46"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Source="ms-appx:///Assets/Collaboration/collaborator-blue.png">
+                    <Image.RenderTransform>
+                      <TranslateTransform x:Name="BlueCollaboratorTransform" X="-800" Y="400" />
+                    </Image.RenderTransform>
+                  </Image>
+                  <Image
+                    Width="90"
+                    Height="45"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Source="ms-appx:///Assets/Collaboration/collaborator-green.png">
+                    <Image.RenderTransform>
+                      <TranslateTransform x:Name="GreenCollaboratorTransform" X="1000" Y="-1000" />
+                    </Image.RenderTransform>
+                  </Image>
+                  <Image
+                    Width="81"
+                    Height="45"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Source="ms-appx:///Assets/Collaboration/collaborator-red.png">
+                    <Image.RenderTransform>
+                      <TranslateTransform x:Name="RedCollaboratorTransform" X="-1000" Y="-1000" />
+                    </Image.RenderTransform>
+                  </Image>
+                  <Image
+                    Width="64"
+                    Height="44"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Source="ms-appx:///Assets/Collaboration/collaborator-yellow.png">
+                    <Image.RenderTransform>
+                      <TranslateTransform x:Name="YellowCollaboratorTransform" X="1000" Y="1000" />
+                    </Image.RenderTransform>
+                  </Image>
+                  <StackPanel
+                    MaxWidth="500"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Top"
+                    Margin="0,112,0,0"
+                    Spacing="20">
+                    <TextBlock x:Uid="MainWindow_13"
+                      HorizontalAlignment="Center"
+                      Style="{StaticResource TitleTextBlockStyle}" />
+                    <TextBlock x:Uid="MainWindow_14"
+                      HorizontalAlignment="Center"
+                      Style="{StaticResource BodyStrongTextBlockStyle}"
+                      TextAlignment="Center" />
+                    <TextBlock x:Uid="MainWindow_15"
+                      Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                      Style="{StaticResource BodyTextBlockStyle}"
+                      TextAlignment="Center"
+                      TextWrapping="Wrap" />
+                  </StackPanel>
+              </Grid>
+
+              <StackPanel
+                Width="510"
+                Margin="0,350,0,0"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                Spacing="10">
+                <Border
+                  Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+                  CornerRadius="4">
+                  <TextBox x:Uid="MainWindow_CollaborationNameTextBox"
+                    x:Name="CollaborationNameTextBox"
+                    Background="Transparent"
+                    TextChanged="CollaborationNameTextBox_TextChanged" />
+                </Border>
+                <Border
+                  Height="1"
+                  Margin="0,2"
+                  Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                <StackPanel
+                  x:Name="CollaborationActionsPanel"
+                  HorizontalAlignment="Center"
+                  Orientation="Vertical"
+                  Spacing="10">
+                  <Button x:Uid="MainWindow_CreateRoomButton"
+                    x:Name="CreateRoomButton"
+                    Width="170"
+                    Click="CreateRoomButton_Click"
+                    IsEnabled="False"
+                    Style="{StaticResource AccentButtonStyle}" />
+                  <Button x:Uid="MainWindow_JoinRoomButton"
+                    x:Name="JoinRoomButton"
+                    Width="170"
+                    Click="JoinRoomButton_Click"
+                    IsEnabled="False"
+                    Style="{StaticResource AccentButtonStyle}" />
+                </StackPanel>
+                <InfoBar
+                  x:Name="CollaborationStatusBar"
+                  IsClosable="True"
+                  IsOpen="False"
+                  Severity="Informational" />
+              </StackPanel>
+            </Grid>
+
+            <StackPanel
+              x:Name="CollaborationRoomsSection"
+              MaxWidth="1200"
+              HorizontalAlignment="Stretch"
+              Spacing="10"
+              Visibility="Collapsed">
+              <GridView
+                x:Name="CollaborationRoomsList"
+                ItemsSource="{x:Bind ViewModel.CollaborationRooms, Mode=OneWay}"
+                ItemsPanel="{StaticResource FileHomeCardItemsPanel}"
+                ItemContainerStyle="{StaticResource FileHomeCardContainerStyle}"
+                SelectionMode="None">
+                <GridView.ItemContainerTransitions><TransitionCollection /></GridView.ItemContainerTransitions>
+                <GridView.Resources>
+                  <SolidColorBrush x:Key="GridViewItemBackgroundPointerOver" Color="Transparent" />
+                  <SolidColorBrush x:Key="GridViewItemBackgroundPressed" Color="Transparent" />
+                </GridView.Resources>
+                <GridView.ItemTemplate>
+                  <DataTemplate>
+                    <views:FileHomeItemView
+                      Document="{Binding PreviewDocument}" Subtitle="{Binding RoleText}" PlaceholderGlyph="&#xE716;"
+                      RoomStatus="{Binding Status, Mode=OneWay}"
+                      Invoked="CollaborationRoomItemView_Invoked"
+                      ContextMenuRequested="CollaborationRoomItemView_ContextMenuRequested" />
+                  </DataTemplate>
+                </GridView.ItemTemplate>
+              </GridView>
+            </StackPanel>
+            </StackPanel>
+          </Grid>
+        </ScrollViewer>
+
+        <views:SettingsView
+          x:Name="SettingsViewControl"
+          Visibility="Collapsed" />
+
+        <Grid
+          x:Name="CanvasPage"
+          IsHitTestVisible="False"
+          SizeChanged="CanvasPage_SizeChanged"
+          Opacity="0">
+              <Grid x:Name="CanvasWorkspace">
+                <Grid x:Name="CanvasWebViews">
+                  <controls:WebView2 x:Name="LocalCanvasWebView" />
+                </Grid>
+                <Grid x:Name="DrawingDepartureLayer" Canvas.ZIndex="10" Background="Transparent" Visibility="Collapsed">
+                  <Border HorizontalAlignment="Center" VerticalAlignment="Top" Margin="16" Padding="14,10"
+                    CornerRadius="8" Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                      <ProgressRing x:Name="DrawingDepartureRing" Width="16" Height="16" />
+                      <TextBlock x:Name="DrawingDepartureText" AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
+                  </Border>
+                </Grid>
+                <Border
+                  x:Name="CanvasLibraryDropTarget"
+                  AllowDrop="True"
+                  Background="Transparent"
+                  BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
+                  Canvas.ZIndex="2"
+                  DragEnter="CanvasLibraryDropTarget_DragOver"
+                  DragLeave="CanvasLibraryDropTarget_DragLeave"
+                  DragOver="CanvasLibraryDropTarget_DragOver"
+                  Drop="CanvasLibraryDropTarget_Drop"
+                  Visibility="Collapsed" />
+                <Grid
+                  x:Name="FileOpenTransitionLayer"
+                  Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+                  IsHitTestVisible="False"
+                  Visibility="Collapsed">
+                  <Border
+                    x:Name="FileOpenTransitionSurface"
+                    Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+                    IsHitTestVisible="False">
+                    <Grid>
+                      <Image x:Name="FileOpenTransitionCover" IsHitTestVisible="False" Stretch="UniformToFill" />
+                      <FontIcon x:Uid="MainWindow_FileOpenLockIcon" x:Name="FileOpenLockIcon" Glyph="&#xE72E;" FontSize="40" Visibility="Collapsed"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+                      <StackPanel x:Name="FileOpenLoadingPanel" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" Visibility="Collapsed">
+                        <ProgressRing x:Name="FileOpenLoadingRing" Width="28" Height="28" IsActive="False" />
+                        <TextBlock x:Uid="MainWindow_16" AutomationProperties.LiveSetting="Polite" />
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                </Grid>
+
+                <Grid x:Name="CollaborationLoadingLayer" Canvas.ZIndex="3"
+                  Background="{ThemeResource SolidBackgroundFillColorBaseBrush}" Visibility="Collapsed">
+                  <Image x:Name="CollaborationLoadingCover" Stretch="UniformToFill" Opacity="0.3" IsHitTestVisible="False" />
+                  <Border Padding="24,20" CornerRadius="12" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" MaxWidth="360" Margin="24">
+                    <StackPanel Spacing="12" HorizontalAlignment="Center">
+                      <ProgressRing x:Uid="MainWindow_CollaborationLoadingRing" x:Name="CollaborationLoadingRing" Width="32" Height="32" IsActive="False" />
+                      <TextBlock x:Uid="MainWindow_CollaborationLoadingText" x:Name="CollaborationLoadingText" FontSize="14"
+                        TextAlignment="Center" TextTrimming="CharacterEllipsis" MaxLines="1"
+                        AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
+                  </Border>
+                </Grid>
+
+                <Border x:Name="CanvasCloudStatusSurface" Canvas.ZIndex="2" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                  Margin="0,0,16,18" Padding="10,7" CornerRadius="16" Visibility="Collapsed"
+                  Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                  <views:CloudSyncStatusView x:Name="CanvasCloudStatus" ShowText="True" />
+                </Border>
+
+                <Border x:Name="ViewerControlsSurface" Canvas.ZIndex="2" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                  Margin="0,0,16,62" Padding="6" CornerRadius="12" Visibility="Collapsed"
+                  Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                  <views:CanvasViewerControls x:Name="ViewerControlsControl" />
+                </Border>
+
+                <StackPanel
+                  x:Name="TrailingSidebarControls"
+                  Margin="0,16,8,0"
+                  HorizontalAlignment="Right"
+                  Spacing="10"
+                  VerticalAlignment="Top">
+                  <StackPanel.Resources>
+                    <Style BasedOn="{StaticResource CanvasToolbarSurfaceStyle}" TargetType="Border">
+                      <Setter Property="CornerRadius" Value="20" />
+                      <Setter Property="Padding" Value="1" />
+                    </Style>
+                    <Style BasedOn="{StaticResource CanvasToolbarToggleStyle}" TargetType="AppBarToggleButton">
+                      <Setter Property="Width" Value="38" />
+                      <Setter Property="Height" Value="38" />
+                      <Setter Property="MinWidth" Value="38" />
+                      <Setter Property="MinHeight" Value="38" />
+                      <Setter Property="MaxWidth" Value="38" />
+                      <Setter Property="MaxHeight" Value="38" />
+                      <Setter Property="Padding" Value="0" />
+                      <Setter Property="CornerRadius" Value="19" />
+                    </Style>
+                    <Style BasedOn="{StaticResource CanvasToolbarButtonStyle}" TargetType="AppBarButton">
+                      <Setter Property="Width" Value="38" />
+                      <Setter Property="Height" Value="38" />
+                      <Setter Property="MinWidth" Value="38" />
+                      <Setter Property="MinHeight" Value="38" />
+                      <Setter Property="CornerRadius" Value="19" />
+                    </Style>
+                  </StackPanel.Resources>
+                  <Border>
+                    <AppBarButton x:Name="CanvasExportButton" x:Uid="CanvasExport"
+                      Click="CanvasExportButton_Click" IsEnabled="{x:Bind ViewModel.IsCanvasReady, Mode=OneWay}">
+                      <AppBarButton.Icon>
+                        <BitmapIcon Width="18" Height="18" ShowAsMonochrome="True" UriSource="ms-appx:///Assets/Toolbar/export.png" />
+                      </AppBarButton.Icon>
+                    </AppBarButton>
+                  </Border>
+                  <Border>
+                    <AppBarToggleButton x:Uid="MainWindow_CanvasPreferencesTabButton"
+                      x:Name="CanvasPreferencesTabButton"
+                      Click="TrailingSidebarTabButton_Click"
+                      Tag="preferences">
+                      <AppBarToggleButton.Icon><FontIcon FontSize="16" Glyph="&#xE713;" /></AppBarToggleButton.Icon>
+                    </AppBarToggleButton>
+                  </Border>
+                  <Border>
+                    <AppBarToggleButton x:Uid="MainWindow_CanvasSearchTabButton"
+                      x:Name="CanvasSearchTabButton"
+                      Click="TrailingSidebarTabButton_Click"
+                      Tag="search">
+                      <AppBarToggleButton.Icon><FontIcon FontSize="16" Glyph="&#xE721;" /></AppBarToggleButton.Icon>
+                    </AppBarToggleButton>
+                  </Border>
+                  <Border>
+                    <AppBarToggleButton x:Uid="MainWindow_CanvasLibraryTabButton"
+                      x:Name="CanvasLibraryTabButton"
+                      Click="TrailingSidebarTabButton_Click"
+                      Tag="library">
+                      <AppBarToggleButton.Icon><FontIcon FontSize="16" Glyph="&#xE8F1;" /></AppBarToggleButton.Icon>
+                    </AppBarToggleButton>
+                  </Border>
+                  <Border>
+                    <AppBarToggleButton x:Uid="MainWindow_CanvasHistoryTabButton"
+                      x:Name="CanvasHistoryTabButton"
+                      Click="TrailingSidebarTabButton_Click"
+                      Tag="history">
+                      <AppBarToggleButton.Icon><FontIcon FontSize="16" Glyph="&#xE81C;" /></AppBarToggleButton.Icon>
+                    </AppBarToggleButton>
+                  </Border>
+                  <Border>
+                    <AppBarToggleButton x:Uid="MainWindow_CanvasPresentationTabButton"
+                      x:Name="CanvasPresentationTabButton"
+                      Click="TrailingSidebarTabButton_Click"
+                      Tag="presentation">
+                      <AppBarToggleButton.Icon><FontIcon FontSize="16" Glyph="&#xE768;" /></AppBarToggleButton.Icon>
+                    </AppBarToggleButton>
+                  </Border>
+                  <Border>
+                    <AppBarToggleButton x:Uid="MainWindow_CanvasAiChatTabButton"
+                      x:Name="CanvasAiChatTabButton"
+                      Click="TrailingSidebarTabButton_Click"
+                      Tag="aiChat">
+                      <AppBarToggleButton.Icon>
+                        <PathIcon Width="16" Height="16"
+                          Data="M6,3 L7.6,6.9 L11.5,8.5 L7.6,10.1 L6,14 L4.4,10.1 L0.5,8.5 L4.4,6.9 Z M13,2 L13.6,3.7 L15.3,4.3 L13.6,4.9 L13,6.6 L12.4,4.9 L10.7,4.3 L12.4,3.7 Z" />
+                      </AppBarToggleButton.Icon>
+                    </AppBarToggleButton>
+                  </Border>
+                </StackPanel>
+              </Grid>
+
+              <Border
+                x:Name="TrailingSidebarPane"
+                Width="350"
+                HorizontalAlignment="Right"
+                Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="1,0,0,0"
+                Visibility="Collapsed">
+                <Border.RenderTransform><TranslateTransform x:Name="TrailingSidebarPaneTranslation" /></Border.RenderTransform>
+                <Grid>
+                <Thumb x:Uid="MainWindow_TrailingSidebarResizeThumb"
+                  x:Name="TrailingSidebarResizeThumb"
+                  Width="6"
+                  HorizontalAlignment="Left"
+                  Canvas.ZIndex="1"
+                  Background="Transparent"
+                  DragCompleted="TrailingSidebarResizeThumb_DragCompleted"
+                  DragDelta="TrailingSidebarResizeThumb_DragDelta" />
+                <Grid RowDefinitions="Auto,*">
+                  <Grid
+                    x:Name="TrailingSidebarHeader"
+                    Height="40"
+                    Padding="8,0"
+                    BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                    BorderThickness="0,0,0,1"
+                    ColumnDefinitions="*,Auto,*">
+                    <Grid.Resources>
+                      <Style
+                        x:Key="InspectorHeaderButtonStyle"
+                        BasedOn="{StaticResource SubtleButtonStyle}"
+                        TargetType="Button">
+                        <Setter Property="Width" Value="32" />
+                        <Setter Property="Height" Value="32" />
+                        <Setter Property="MinWidth" Value="32" />
+                        <Setter Property="MinHeight" Value="32" />
+                        <Setter Property="Padding" Value="0" />
+                        <Setter Property="HorizontalContentAlignment" Value="Center" />
+                        <Setter Property="VerticalContentAlignment" Value="Center" />
+                      </Style>
+                    </Grid.Resources>
+                    <StackPanel
+                      Grid.Column="0"
+                      HorizontalAlignment="Left"
+                      Orientation="Horizontal"
+                      Spacing="2">
+                      <Button x:Uid="MainWindow_LibrarySelectHeaderButton"
+                        x:Name="LibrarySelectHeaderButton"
+                        Click="LibrarySelectHeaderButton_Click"
+                        Style="{StaticResource InspectorHeaderButtonStyle}"
+                        Visibility="Collapsed">
+                        <FontIcon x:Name="LibrarySelectHeaderIcon" FontSize="14" Glyph="&#xE762;" />
+                      </Button>
+                      <Button x:Uid="MainWindow_AiChatIslandHeaderButton"
+                        x:Name="AiChatIslandHeaderButton"
+                        IsEnabled="False"
+                        Style="{StaticResource InspectorHeaderButtonStyle}"
+                        Visibility="Collapsed">
+                        <FontIcon FontSize="14" Glyph="&#xE7F4;" />
+                      </Button>
+                    </StackPanel>
+                    <TextBlock x:Uid="MainWindow_TrailingSidebarTitle"
+                      x:Name="TrailingSidebarTitle"
+                      Grid.Column="1"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center"
+                      Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <StackPanel
+                      Grid.Column="2"
+                      HorizontalAlignment="Right"
+                      Orientation="Horizontal"
+                      Spacing="2">
+                      <Button x:Uid="MainWindow_PresentationStartHeaderButton"
+                        x:Name="PresentationStartHeaderButton"
+                        Click="PresentationStartHeaderButton_Click"
+                        IsEnabled="False"
+                        Style="{StaticResource InspectorHeaderButtonStyle}"
+                        Visibility="Collapsed">
+                        <FontIcon FontSize="14" Glyph="&#xE768;" />
+                      </Button>
+                      <Button x:Uid="MainWindow_LibraryRemoveSelectionHeaderButton"
+                        x:Name="LibraryRemoveSelectionHeaderButton"
+                        Click="LibraryRemoveSelectionHeaderButton_Click"
+                        Style="{StaticResource InspectorHeaderButtonStyle}"
+                        Visibility="Collapsed">
+                        <FontIcon FontSize="14" Glyph="&#xE74D;" />
+                      </Button>
+                      <Button x:Uid="MainWindow_LibraryOptionsHeaderButton"
+                        x:Name="LibraryOptionsHeaderButton"
+                        Click="LibraryOptionsHeaderButton_Click"
+                        Style="{StaticResource InspectorHeaderButtonStyle}"
+                        Visibility="Collapsed">
+                        <FontIcon FontSize="14" Glyph="&#xE712;" />
+                      </Button>
+                      <Button x:Uid="MainWindow_AiChatMoreHeaderButton"
+                        x:Name="AiChatMoreHeaderButton"
+                        Style="{StaticResource InspectorHeaderButtonStyle}"
+                        Visibility="Collapsed">
+                        <Button.Flyout>
+                          <MenuFlyout>
+                            <MenuFlyoutItem x:Uid="MainWindow_17" IsEnabled="False" />
+                            <MenuFlyoutSeparator />
+                            <MenuFlyoutItem x:Uid="MainWindow_18" IsEnabled="False" />
+                            <MenuFlyoutItem x:Uid="MainWindow_19" IsEnabled="False" />
+                            <MenuFlyoutSeparator />
+                            <MenuFlyoutItem x:Uid="MainWindow_20" IsEnabled="False">
+                              <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE74D;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                          </MenuFlyout>
+                        </Button.Flyout>
+                        <FontIcon FontSize="14" Glyph="&#xE712;" />
+                      </Button>
+                    </StackPanel>
+                  </Grid>
+
+                  <Grid Grid.Row="1">
+                    <views:CanvasLibraryPanel x:Name="CanvasLibrariesPanel" Visibility="Collapsed" />
+                    <views:FileHistoryPanel x:Name="CanvasHistoryPanel" Visibility="Collapsed" />
+                    <views:PresentationPanel x:Name="CanvasPresentationPanel" Visibility="Collapsed" />
+                    <views:AIChatWelcomeView x:Name="CanvasAiChatWelcomePanel" Visibility="Collapsed" />
+                    <views:AIChatView x:Name="CanvasAiChatPanel" Visibility="Collapsed" />
+                    <views:PresentationWelcomeView x:Name="PresentationUpgradePanel" Visibility="Collapsed"
+                      UpgradeRequested="PresentationWelcome_UpgradeRequested" />
+                    <ScrollViewer
+                      x:Name="CanvasPreferencesPanel"
+                      HorizontalContentAlignment="Stretch"
+                      HorizontalScrollBarVisibility="Disabled"
+                      HorizontalScrollMode="Disabled"
+                      SizeChanged="CanvasPreferencesPanel_SizeChanged"
+                      VerticalScrollBarVisibility="Auto">
+                      <StackPanel
+                        x:Name="CanvasPreferencesContent"
+                        Margin="16"
+                        HorizontalAlignment="Left"
+                        Spacing="16">
+                        <StackPanel.Resources>
+                          <Style x:Key="CanvasInspectorToggleStyle" BasedOn="{StaticResource DefaultToggleSwitchStyle}" TargetType="ToggleSwitch">
+                            <Setter Property="Width" Value="40" />
+                            <Setter Property="MinWidth" Value="0" />
+                            <Setter Property="HorizontalAlignment" Value="Right" />
+                            <Setter Property="OffContent" Value="{x:Null}" />
+                            <Setter Property="OnContent" Value="{x:Null}" />
+                          </Style>
+                          <Style x:Key="CanvasInspectorLabelStyle" TargetType="TextBlock">
+                            <Setter Property="VerticalAlignment" Value="Center" />
+                            <Setter Property="TextWrapping" Value="Wrap" />
+                          </Style>
+                          <Style x:Key="CanvasBackgroundSwatchStyle" TargetType="ToggleButton">
+                            <Setter Property="Width" Value="38" />
+                            <Setter Property="Height" Value="38" />
+                            <Setter Property="MinWidth" Value="0" />
+                            <Setter Property="MinHeight" Value="0" />
+                            <Setter Property="Padding" Value="3" />
+                            <Setter Property="CornerRadius" Value="6" />
+                          </Style>
+                          <Style x:Key="CanvasBackgroundPickerStyle" TargetType="Button">
+                            <Setter Property="Width" Value="38" />
+                            <Setter Property="Height" Value="38" />
+                            <Setter Property="MinWidth" Value="0" />
+                            <Setter Property="MinHeight" Value="0" />
+                            <Setter Property="Padding" Value="3" />
+                            <Setter Property="CornerRadius" Value="6" />
+                          </Style>
+                        </StackPanel.Resources>
+                        <StackPanel HorizontalAlignment="Stretch" Spacing="8">
+                          <TextBlock x:Uid="MainWindow_21" />
+                          <StackPanel Orientation="Horizontal" Spacing="8">
+                            <ToggleButton x:Uid="MainWindow_CanvasBackgroundWhiteButton" x:Name="CanvasBackgroundWhiteButton" Click="CanvasBackgroundButton_Click" Style="{StaticResource CanvasBackgroundSwatchStyle}" Tag="#ffffff"><Border Width="28" Height="28" Background="#FFFFFF" CornerRadius="3" /></ToggleButton>
+                            <ToggleButton x:Uid="MainWindow_CanvasBackgroundSlateButton" x:Name="CanvasBackgroundSlateButton" Click="CanvasBackgroundButton_Click" Style="{StaticResource CanvasBackgroundSwatchStyle}" Tag="#f8f9fa"><Border Width="28" Height="28" Background="#F8F9FA" CornerRadius="3" /></ToggleButton>
+                            <ToggleButton x:Uid="MainWindow_CanvasBackgroundBlueButton" x:Name="CanvasBackgroundBlueButton" Click="CanvasBackgroundButton_Click" Style="{StaticResource CanvasBackgroundSwatchStyle}" Tag="#f5faff"><Border Width="28" Height="28" Background="#F5FAFF" CornerRadius="3" /></ToggleButton>
+                            <ToggleButton x:Uid="MainWindow_CanvasBackgroundYellowButton" x:Name="CanvasBackgroundYellowButton" Click="CanvasBackgroundButton_Click" Style="{StaticResource CanvasBackgroundSwatchStyle}" Tag="#fffce8"><Border Width="28" Height="28" Background="#FFFCE8" CornerRadius="3" /></ToggleButton>
+                            <ToggleButton x:Uid="MainWindow_CanvasBackgroundBronzeButton" x:Name="CanvasBackgroundBronzeButton" Click="CanvasBackgroundButton_Click" Style="{StaticResource CanvasBackgroundSwatchStyle}" Tag="#fdf8f6"><Border Width="28" Height="28" Background="#FDF8F6" CornerRadius="3" /></ToggleButton>
+                            <Border Width="1" Height="28" VerticalAlignment="Center" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                            <Button x:Uid="MainWindow_CanvasBackgroundCustomButton"
+                              x:Name="CanvasBackgroundCustomButton"
+                              Style="{StaticResource CanvasBackgroundPickerStyle}">
+                              <Border x:Name="CanvasBackgroundCustomSwatch" Width="28" Height="28" Background="#FFFFFF" CornerRadius="3" />
+                              <Button.Flyout>
+                                <Flyout>
+                                  <ColorPicker
+                                    x:Name="CanvasBackgroundColorPicker"
+                                    MaxWidth="300"
+                                    ColorChanged="CanvasBackgroundColorPicker_ColorChanged"
+                                    IsAlphaEnabled="False"
+                                    IsMoreButtonVisible="False" />
+                                </Flyout>
+                              </Button.Flyout>
+                            </Button>
+                          </StackPanel>
+                        </StackPanel>
+                        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                        <Grid ColumnDefinitions="*,Auto">
+                          <TextBlock x:Uid="MainWindow_22" VerticalAlignment="Center" />
+                          <StackPanel Grid.Column="1" Orientation="Horizontal">
+                            <ToggleButton x:Uid="MainWindow_CanvasSelectionContainButton" x:Name="CanvasSelectionContainButton" MinWidth="64" Click="CanvasSelectionModeButton_Click" CornerRadius="16,0,0,16" IsChecked="True" Tag="contain" />
+                            <ToggleButton x:Uid="MainWindow_CanvasSelectionOverlapButton" x:Name="CanvasSelectionOverlapButton" MinWidth="64" Click="CanvasSelectionModeButton_Click" CornerRadius="0,16,16,0" Tag="overlap" />
+                          </StackPanel>
+                        </Grid>
+                        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                        <StackPanel HorizontalAlignment="Stretch" Spacing="8">
+                          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10"><TextBlock x:Uid="MainWindow_23" Style="{StaticResource CanvasInspectorLabelStyle}" /><TextBlock Grid.Column="1" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontFamily="Consolas" Text="Q" /><ToggleSwitch x:Name="CanvasToolLockSwitch" Grid.Column="2" Style="{StaticResource CanvasInspectorToggleStyle}" Toggled="CanvasToolLockSwitch_Toggled" /></Grid>
+                          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10"><TextBlock x:Uid="MainWindow_24" Style="{StaticResource CanvasInspectorLabelStyle}" /><TextBlock x:Uid="MainWindow_25" Grid.Column="1" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontFamily="Consolas" /><ToggleSwitch x:Name="CanvasObjectsSnapSwitch" Grid.Column="2" Style="{StaticResource CanvasInspectorToggleStyle}" Tag="objectsSnapModeEnabled" Toggled="CanvasPreferenceToggle_Toggled" /></Grid>
+                          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10"><TextBlock x:Uid="MainWindow_26" Style="{StaticResource CanvasInspectorLabelStyle}" /><TextBlock x:Uid="MainWindow_27" Grid.Column="1" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontFamily="Consolas" /><ToggleSwitch x:Name="CanvasGridSwitch" Grid.Column="2" Style="{StaticResource CanvasInspectorToggleStyle}" Tag="gridModeEnabled" Toggled="CanvasPreferenceToggle_Toggled" /></Grid>
+                          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10"><TextBlock x:Uid="MainWindow_28" Style="{StaticResource CanvasInspectorLabelStyle}" /><TextBlock x:Uid="MainWindow_29" Grid.Column="1" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontFamily="Consolas" /><ToggleSwitch x:Name="CanvasZenSwitch" Grid.Column="2" Style="{StaticResource CanvasInspectorToggleStyle}" Tag="zenModeEnabled" Toggled="CanvasPreferenceToggle_Toggled" /></Grid>
+                          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10"><TextBlock x:Uid="MainWindow_30" Style="{StaticResource CanvasInspectorLabelStyle}" /><TextBlock x:Uid="MainWindow_31" Grid.Column="1" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontFamily="Consolas" /><ToggleSwitch x:Name="CanvasViewModeSwitch" Grid.Column="2" Style="{StaticResource CanvasInspectorToggleStyle}" Tag="viewModeEnabled" Toggled="CanvasPreferenceToggle_Toggled" /></Grid>
+                          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10"><TextBlock x:Uid="MainWindow_32" Style="{StaticResource CanvasInspectorLabelStyle}" /><TextBlock x:Uid="MainWindow_33" Grid.Column="1" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontFamily="Consolas" /><ToggleSwitch x:Name="CanvasStatsSwitch" Grid.Column="2" Style="{StaticResource CanvasInspectorToggleStyle}" Tag="stats" Toggled="CanvasPreferenceToggle_Toggled" /></Grid>
+                        </StackPanel>
+                        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                        <StackPanel HorizontalAlignment="Stretch" Spacing="8">
+                          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10"><TextBlock x:Uid="MainWindow_34" Style="{StaticResource CanvasInspectorLabelStyle}" /><ToggleSwitch x:Name="CanvasBindingSwitch" Grid.Column="1" Style="{StaticResource CanvasInspectorToggleStyle}" Tag="bindingPreference" Toggled="CanvasPreferenceToggle_Toggled" /></Grid>
+                          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10"><TextBlock x:Uid="MainWindow_35" Style="{StaticResource CanvasInspectorLabelStyle}" /><ToggleSwitch x:Name="CanvasMidpointSwitch" Grid.Column="1" Style="{StaticResource CanvasInspectorToggleStyle}" Tag="isMidpointSnappingEnabled" Toggled="CanvasPreferenceToggle_Toggled" /></Grid>
+                        </StackPanel>
+                        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                        <StackPanel HorizontalAlignment="Stretch" Spacing="8">
+                          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                            <TextBlock x:Uid="MainWindow_36" VerticalAlignment="Center" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+                            <ToggleSwitch x:Name="CanvasDrawingPreferencesSwitch" Grid.Column="1" Style="{StaticResource CanvasInspectorToggleStyle}" Toggled="CanvasDrawingPreferencesSwitch_Toggled" />
+                          </Grid>
+                          <TextBlock x:Uid="MainWindow_CanvasDrawingPreferencesDescription" x:Name="CanvasDrawingPreferencesDescription" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
+                          <views:DrawingSettingsPanel x:Name="CanvasDrawingSettingsPanel" Margin="0,4,0,0" SettingsChanged="CanvasDrawingSettingsPanel_SettingsChanged" />
+                        </StackPanel>
+                      </StackPanel>
+                    </ScrollViewer>
+
+                    <Grid x:Name="CanvasSearchPanel" Margin="16" RowDefinitions="Auto,Auto,*" RowSpacing="12" Visibility="Collapsed">
+                      <Grid.Resources>
+                        <Style
+                          x:Key="CanvasSearchTextBoxStyle"
+                          BasedOn="{StaticResource DefaultTextBoxStyle}"
+                          TargetType="TextBox">
+                          <Setter Property="Template">
+                            <Setter.Value>
+                              <ControlTemplate TargetType="TextBox">
+                                <Grid>
+                                  <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                      <VisualState x:Name="Normal" />
+                                      <VisualState x:Name="Disabled">
+                                        <VisualState.Setters>
+                                          <Setter Target="BorderElement.Background" Value="{ThemeResource TextControlBackgroundDisabled}" />
+                                          <Setter Target="BorderElement.BorderBrush" Value="{ThemeResource TextControlBorderBrushDisabled}" />
+                                          <Setter Target="ContentElement.Foreground" Value="{ThemeResource TextControlForegroundDisabled}" />
+                                          <Setter Target="PlaceholderTextContentPresenter.Foreground" Value="{ThemeResource TextControlPlaceholderForegroundDisabled}" />
+                                        </VisualState.Setters>
+                                      </VisualState>
+                                      <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                          <Setter Target="BorderElement.Background" Value="{ThemeResource TextControlBackgroundPointerOver}" />
+                                          <Setter Target="BorderElement.BorderBrush" Value="{ThemeResource TextControlBorderBrushPointerOver}" />
+                                          <Setter Target="ContentElement.Foreground" Value="{ThemeResource TextControlForegroundPointerOver}" />
+                                          <Setter Target="PlaceholderTextContentPresenter.Foreground" Value="{ThemeResource TextControlPlaceholderForegroundPointerOver}" />
+                                        </VisualState.Setters>
+                                      </VisualState>
+                                      <VisualState x:Name="Focused">
+                                        <VisualState.Setters>
+                                          <Setter Target="BorderElement.Background" Value="{ThemeResource TextControlBackgroundFocused}" />
+                                          <Setter Target="BorderElement.BorderBrush" Value="{ThemeResource TextControlBorderBrushFocused}" />
+                                          <Setter Target="BorderElement.BorderThickness" Value="{ThemeResource TextControlBorderThemeThicknessFocused}" />
+                                          <Setter Target="ContentElement.Foreground" Value="{ThemeResource TextControlForegroundFocused}" />
+                                          <Setter Target="PlaceholderTextContentPresenter.Foreground" Value="{ThemeResource TextControlPlaceholderForegroundFocused}" />
+                                        </VisualState.Setters>
+                                      </VisualState>
+                                    </VisualStateGroup>
+                                    <VisualStateGroup x:Name="ButtonStates">
+                                      <VisualState x:Name="ButtonVisible" />
+                                      <VisualState x:Name="ButtonCollapsed" />
+                                    </VisualStateGroup>
+                                  </VisualStateManager.VisualStateGroups>
+                                  <Border
+                                    x:Name="BorderElement"
+                                    MinWidth="{TemplateBinding MinWidth}"
+                                    MinHeight="{TemplateBinding MinHeight}"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="{TemplateBinding CornerRadius}"
+                                    Control.IsTemplateFocusTarget="True" />
+                                  <ScrollViewer
+                                    x:Name="ContentElement"
+                                    Margin="{TemplateBinding BorderThickness}"
+                                    Padding="{TemplateBinding Padding}"
+                                    Foreground="{TemplateBinding Foreground}"
+                                    HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                                    HorizontalScrollMode="{TemplateBinding ScrollViewer.HorizontalScrollMode}"
+                                    IsDeferredScrollingEnabled="{TemplateBinding ScrollViewer.IsDeferredScrollingEnabled}"
+                                    IsHorizontalRailEnabled="{TemplateBinding ScrollViewer.IsHorizontalRailEnabled}"
+                                    IsTabStop="False"
+                                    IsVerticalRailEnabled="{TemplateBinding ScrollViewer.IsVerticalRailEnabled}"
+                                    VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"
+                                    VerticalScrollMode="{TemplateBinding ScrollViewer.VerticalScrollMode}"
+                                    AutomationProperties.AccessibilityView="Raw"
+                                    ZoomMode="Disabled" />
+                                  <TextBlock
+                                    x:Name="PlaceholderTextContentPresenter"
+                                    Margin="{TemplateBinding BorderThickness}"
+                                    Padding="{TemplateBinding Padding}"
+                                    Foreground="{Binding PlaceholderForeground, RelativeSource={RelativeSource TemplatedParent}, TargetNullValue={ThemeResource TextControlPlaceholderForeground}}"
+                                    IsHitTestVisible="False"
+                                    Text="{TemplateBinding PlaceholderText}"
+                                    TextAlignment="{TemplateBinding TextAlignment}"
+                                    TextWrapping="{TemplateBinding TextWrapping}" />
+                                </Grid>
+                              </ControlTemplate>
+                            </Setter.Value>
+                          </Setter>
+                        </Style>
+                        <Style
+                          x:Key="CanvasSearchNavigationButtonStyle"
+                          BasedOn="{StaticResource SubtleButtonStyle}"
+                          TargetType="Button">
+                          <Setter Property="Width" Value="32" />
+                          <Setter Property="Height" Value="32" />
+                          <Setter Property="MinWidth" Value="32" />
+                          <Setter Property="MinHeight" Value="32" />
+                          <Setter Property="Padding" Value="0" />
+                          <Setter Property="HorizontalContentAlignment" Value="Center" />
+                          <Setter Property="VerticalContentAlignment" Value="Center" />
+                        </Style>
+                        <SolidColorBrush
+                          x:Key="CanvasSearchOptionCheckedBackgroundBrush"
+                          Color="{ThemeResource SystemAccentColor}"
+                          Opacity="0.2" />
+                        <SolidColorBrush
+                          x:Key="CanvasSearchOptionCheckedBorderBrush"
+                          Color="{ThemeResource SystemAccentColor}"
+                          Opacity="0.6" />
+                        <SolidColorBrush
+                          x:Key="CanvasSearchOptionUncheckedBackgroundBrush"
+                          Color="Transparent" />
+                        <StaticResource
+                          x:Key="CanvasSearchOptionUncheckedBorderBrush"
+                          ResourceKey="ControlStrokeColorDefaultBrush" />
+                        <StaticResource
+                          x:Key="CanvasSearchOptionCheckedForegroundBrush"
+                          ResourceKey="TextFillColorPrimaryBrush" />
+                        <StaticResource
+                          x:Key="CanvasSearchOptionUncheckedForegroundBrush"
+                          ResourceKey="TextFillColorSecondaryBrush" />
+                        <Style x:Key="CanvasSearchOptionButtonStyle" TargetType="Button">
+                          <Setter Property="Width" Value="32" />
+                          <Setter Property="Height" Value="24" />
+                          <Setter Property="MinWidth" Value="32" />
+                          <Setter Property="MinHeight" Value="24" />
+                          <Setter Property="Padding" Value="0" />
+                          <Setter Property="CornerRadius" Value="4" />
+                          <Setter Property="Background" Value="Transparent" />
+                          <Setter Property="BorderBrush" Value="{ThemeResource ControlStrokeColorDefaultBrush}" />
+                          <Setter Property="BorderThickness" Value="1" />
+                          <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+                          <Setter Property="UseSystemFocusVisuals" Value="True" />
+                          <Setter Property="Template">
+                            <Setter.Value>
+                              <ControlTemplate TargetType="Button">
+                                <Border
+                                  x:Name="Root"
+                                  Background="{TemplateBinding Background}"
+                                  BorderBrush="{TemplateBinding BorderBrush}"
+                                  BorderThickness="{TemplateBinding BorderThickness}"
+                                  CornerRadius="{TemplateBinding CornerRadius}"
+                                  Control.IsTemplateFocusTarget="True">
+                                  <Grid>
+                                    <VisualStateManager.VisualStateGroups>
+                                      <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal" />
+                                        <VisualState x:Name="PointerOver">
+                                          <VisualState.Setters>
+                                            <Setter Target="InteractionFill.Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                                          </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Pressed">
+                                          <VisualState.Setters>
+                                            <Setter Target="InteractionFill.Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}" />
+                                          </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Disabled">
+                                          <VisualState.Setters>
+                                            <Setter Target="Root.Opacity" Value="0.36" />
+                                          </VisualState.Setters>
+                                        </VisualState>
+                                      </VisualStateGroup>
+                                    </VisualStateManager.VisualStateGroups>
+                                    <Border
+                                      x:Name="InteractionFill"
+                                      Background="Transparent"
+                                      CornerRadius="{TemplateBinding CornerRadius}" />
+                                    <ContentPresenter
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center"
+                                      Content="{TemplateBinding Content}"
+                                      Foreground="{TemplateBinding Foreground}" />
+                                  </Grid>
+                                </Border>
+                              </ControlTemplate>
+                            </Setter.Value>
+                          </Setter>
+                        </Style>
+                      </Grid.Resources>
+                      <Grid>
+                        <TextBox x:Uid="MainWindow_CanvasSearchBox"
+                          x:Name="CanvasSearchBox"
+                          Padding="12,5,48,6"
+                          Style="{StaticResource CanvasSearchTextBoxStyle}"
+                          TextChanged="CanvasSearchBox_TextChanged" />
+                        <Button x:Uid="MainWindow_CanvasSearchCaseButton"
+                          x:Name="CanvasSearchCaseButton"
+                          Margin="0,0,6,0"
+                          HorizontalAlignment="Right"
+                          VerticalAlignment="Center"
+                          Click="CanvasSearchCaseButton_Click"
+                          FontSize="11"
+                          FontWeight="SemiBold"
+                          Style="{StaticResource CanvasSearchOptionButtonStyle}" />
+                      </Grid>
+                      <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4">
+                        <TextBlock x:Name="CanvasSearchCountText" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="0 / 0" />
+                        <Button x:Uid="MainWindow_37" Grid.Column="1" Click="CanvasSearchPreviousButton_Click" Style="{StaticResource CanvasSearchNavigationButtonStyle}"><FontIcon FontSize="12" Glyph="&#xE72B;" /></Button>
+                        <Button x:Uid="MainWindow_38" Grid.Column="2" Click="CanvasSearchNextButton_Click" Style="{StaticResource CanvasSearchNavigationButtonStyle}"><FontIcon FontSize="12" Glyph="&#xE72A;" /></Button>
+                        <Button x:Uid="MainWindow_39" Grid.Column="3" Click="CanvasSearchClearButton_Click" Style="{StaticResource CanvasSearchNavigationButtonStyle}"><FontIcon FontSize="12" Glyph="&#xE711;" /></Button>
+                      </Grid>
+                      <ListView
+                        x:Name="CanvasSearchResultsList"
+                        Grid.Row="2"
+                        IsItemClickEnabled="True"
+                        ItemClick="CanvasSearchResultsList_ItemClick"
+                        SelectionMode="Single">
+                        <ListView.ItemTemplate>
+                          <DataTemplate>
+                            <Grid Padding="8,6" ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                              <FontIcon FontSize="14" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="{Binding IconGlyph}" />
+                              <TextBlock Grid.Column="1" Text="{Binding PreviewText}" TextTrimming="CharacterEllipsis" TextWrapping="WrapWholeWords" MaxLines="2" />
+                            </Grid>
+                          </DataTemplate>
+                        </ListView.ItemTemplate>
+                      </ListView>
+                    </Grid>
+
+                  </Grid>
+                </Grid>
+                </Grid>
+              </Border>
+        </Grid>
+        <Canvas x:Name="FileReturnLayer" Canvas.ZIndex="20" IsHitTestVisible="False" Visibility="Collapsed">
+          <Border x:Name="FileReturnSurface" Background="{ThemeResource SolidBackgroundFillColorBaseBrush}">
+            <Grid>
+              <Image x:Name="FileReturnPreview" Stretch="UniformToFill" />
+              <FontIcon x:Name="FileReturnLockIcon" Glyph="&#xE72E;" Visibility="Collapsed"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </Grid>
+          </Border>
+        </Canvas>
+      </Grid>
+    </controls:NavigationView>
+
+    <Grid
+      x:Name="TipModalOverlay"
+      Grid.RowSpan="2"
+      Canvas.ZIndex="1000"
+      Background="{ThemeResource SmokeFillColorDefaultBrush}"
+      IsTabStop="True"
+      KeyDown="TipModalOverlay_KeyDown"
+      SizeChanged="TipModalOverlay_SizeChanged"
+      Visibility="Collapsed">
+      <Border
+        x:Name="TipModalCard"
+        Width="720"
+        MaxHeight="740"
+        Margin="24"
+        HorizontalAlignment="Center"
+        VerticalAlignment="Center"
+        Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+        BorderBrush="{ThemeResource SurfaceStrokeColorDefaultBrush}"
+        BorderThickness="1"
+        CornerRadius="12">
+        <Grid>
+          <ContentPresenter
+            x:Name="TipModalContent"
+            Margin="0,52,0,68"
+            HorizontalContentAlignment="Stretch"
+            VerticalContentAlignment="Stretch" />
+
+          <Grid
+            Height="76"
+            Padding="20,8,8,0"
+            VerticalAlignment="Top"
+            ColumnDefinitions="*,Auto">
+            <Grid.Background>
+              <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                <GradientStop x:Name="TipModalTopSolidStop" Offset="0.58" Color="#FFF3F3F3" />
+                <GradientStop x:Name="TipModalTopTransparentStop" Offset="1" Color="#00F3F3F3" />
+              </LinearGradientBrush>
+            </Grid.Background>
+            <TextBlock
+              x:Name="TipModalTitleText"
+              VerticalAlignment="Top"
+              Margin="0,8,0,0"
+              Style="{StaticResource SubtitleTextBlockStyle}"
+              TextTrimming="CharacterEllipsis" />
+            <Button x:Uid="MainWindow_TipModalCloseButton"
+              x:Name="TipModalCloseButton"
+              Grid.Column="1"
+              Width="36"
+              Height="36"
+              Click="TipModalCloseButton_Click"
+              Style="{StaticResource SubtleButtonStyle}">
+              <FontIcon FontSize="12" Glyph="&#xE711;" />
+            </Button>
+          </Grid>
+
+          <Grid
+            Height="92"
+            Padding="20,12,20,20"
+            HorizontalAlignment="Stretch"
+            VerticalAlignment="Bottom">
+            <Grid.Background>
+              <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                <GradientStop x:Name="TipModalBottomTransparentStop" Offset="0" Color="#00F3F3F3" />
+                <GradientStop x:Name="TipModalBottomSolidStop" Offset="0.34" Color="#FFF3F3F3" />
+              </LinearGradientBrush>
+            </Grid.Background>
+            <Button x:Uid="MainWindow_40"
+              HorizontalAlignment="Right"
+              VerticalAlignment="Bottom"
+              Click="TipModalCloseButton_Click"
+              Style="{StaticResource AccentButtonStyle}" />
+          </Grid>
+        </Grid>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>

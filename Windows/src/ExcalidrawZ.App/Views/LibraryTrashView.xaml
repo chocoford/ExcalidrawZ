@@ -1,0 +1,59 @@
+<UserControl
+  x:Class="ExcalidrawZ.App.Views.LibraryTrashView"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:views="using:ExcalidrawZ.App.Views">
+  <ScrollViewer Background="Transparent" HorizontalContentAlignment="Stretch" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <StackPanel Style="{StaticResource FileHomePageContentStyle}">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+        <BreadcrumbBar x:Name="TrashBreadcrumb" Style="{StaticResource FileHomeBreadcrumbStyle}" />
+        <Button x:Uid="LibraryTrashView_MoreButton" x:Name="MoreButton" Grid.Column="1" Style="{StaticResource FileHomeHeaderButtonStyle}">
+          <FontIcon Glyph="&#xE712;" FontSize="16" />
+          <Button.Flyout>
+            <MenuFlyout>
+              <MenuFlyoutItem x:Uid="LibraryTrashView_EmptyMenuItem" x:Name="EmptyMenuItem" Click="Empty_Click" Foreground="{ThemeResource SystemFillColorCriticalBrush}">
+                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE74D;" /></MenuFlyoutItem.Icon>
+              </MenuFlyoutItem>
+            </MenuFlyout>
+          </Button.Flyout>
+        </Button>
+      </Grid>
+      <Grid MinHeight="420" Background="Transparent">
+        <views:FileHomeCardGrid x:Name="ItemsGrid" PreviewKeyDown="Items_PreviewKeyDown"
+          ItemsPanel="{StaticResource FileHomeCardItemsPanel}" HorizontalAlignment="Stretch" SelectionChanged="Items_SelectionChanged">
+          <GridView.ContextFlyout>
+            <MenuFlyout>
+              <MenuFlyoutItem x:Uid="LibraryTrashView_RecoverMenuItem" x:Name="RecoverMenuItem" Click="Recover_Click">
+                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE7A7;" /></MenuFlyoutItem.Icon>
+              </MenuFlyoutItem>
+              <MenuFlyoutItem x:Uid="LibraryTrashView_DeleteMenuItem" x:Name="DeleteMenuItem" Click="Delete_Click" Foreground="{ThemeResource SystemFillColorCriticalBrush}">
+                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE74D;" /></MenuFlyoutItem.Icon>
+              </MenuFlyoutItem>
+            </MenuFlyout>
+          </GridView.ContextFlyout>
+          <GridView.ItemContainerTransitions><TransitionCollection /></GridView.ItemContainerTransitions>
+          <GridView.Resources>
+            <SolidColorBrush x:Key="GridViewItemBackground" Color="Transparent" />
+            <SolidColorBrush x:Key="GridViewItemBackgroundPointerOver" Color="Transparent" />
+            <SolidColorBrush x:Key="GridViewItemBackgroundPressed" Color="Transparent" />
+          </GridView.Resources>
+          <GridView.ItemContainerStyle>
+            <Style TargetType="GridViewItem" BasedOn="{StaticResource FileHomeCardContainerStyle}">
+              <Setter Property="AutomationProperties.Name" Value="{Binding Document.DisplayName}" />
+            </Style>
+          </GridView.ItemContainerStyle>
+          <GridView.ItemTemplate>
+            <DataTemplate>
+              <views:FileHomeItemView Document="{Binding Document}" Subtitle="{Binding Document.ModifiedText}"
+                PlaceholderGlyph="{Binding PlaceholderGlyph}" IsInteractive="False" />
+            </DataTemplate>
+          </GridView.ItemTemplate>
+        </views:FileHomeCardGrid>
+        <StackPanel x:Name="EmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" Spacing="12">
+          <FontIcon Glyph="&#xE74D;" FontSize="44" HorizontalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+          <TextBlock x:Uid="LibraryTrashView_2" Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        </StackPanel>
+      </Grid>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

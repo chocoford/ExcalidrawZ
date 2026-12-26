@@ -1,0 +1,76 @@
+<UserControl
+  x:Class="ExcalidrawZ.App.Views.PresentationWelcomeView"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Default">
+          <LinearGradientBrush x:Key="PresentationWelcomeTopBrush" StartPoint="0.5,0" EndPoint="0.5,1" Opacity="0.12">
+            <GradientStop Offset="0" Color="{ThemeResource SystemAccentColor}" />
+            <GradientStop Offset="0.5" Color="Transparent" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="PresentationWelcomeBottomBrush" StartPoint="0.5,0" EndPoint="0.5,1" Opacity="0.08">
+            <GradientStop Offset="0.5" Color="Transparent" />
+            <GradientStop Offset="1" Color="#FF2D82" />
+          </LinearGradientBrush>
+          <SolidColorBrush x:Key="PresentationWelcomeBadgeBrush" Color="{ThemeResource SystemAccentColor}" Opacity="0.12" />
+          <SolidColorBrush x:Key="PresentationWelcomeBadgeStroke" Color="Transparent" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <LinearGradientBrush x:Key="PresentationWelcomeTopBrush" StartPoint="0.5,0" EndPoint="0.5,1" Opacity="0.12">
+            <GradientStop Offset="0" Color="{ThemeResource SystemAccentColor}" />
+            <GradientStop Offset="0.5" Color="Transparent" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="PresentationWelcomeBottomBrush" StartPoint="0.5,0" EndPoint="0.5,1" Opacity="0.08">
+            <GradientStop Offset="0.5" Color="Transparent" />
+            <GradientStop Offset="1" Color="#FF2D82" />
+          </LinearGradientBrush>
+          <SolidColorBrush x:Key="PresentationWelcomeBadgeBrush" Color="{ThemeResource SystemAccentColor}" Opacity="0.12" />
+          <SolidColorBrush x:Key="PresentationWelcomeBadgeStroke" Color="Transparent" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="HighContrast">
+          <SolidColorBrush x:Key="PresentationWelcomeTopBrush" Color="Transparent" />
+          <SolidColorBrush x:Key="PresentationWelcomeBottomBrush" Color="Transparent" />
+          <SolidColorBrush x:Key="PresentationWelcomeBadgeBrush" Color="{ThemeResource SystemColorWindowColor}" />
+          <SolidColorBrush x:Key="PresentationWelcomeBadgeStroke" Color="{ThemeResource SystemColorWindowTextColor}" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </UserControl.Resources>
+  <Grid>
+    <Border Background="{ThemeResource PresentationWelcomeTopBrush}" IsHitTestVisible="False" />
+    <Border Background="{ThemeResource PresentationWelcomeBottomBrush}" IsHitTestVisible="False" />
+    <ScrollViewer x:Name="WelcomeScroll" Background="Transparent" HorizontalContentAlignment="Stretch"
+      HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+      <Grid MinHeight="{Binding ViewportHeight, ElementName=WelcomeScroll}">
+        <StackPanel MaxWidth="360" Margin="20,28" VerticalAlignment="Center" HorizontalAlignment="Stretch">
+          <StackPanel Spacing="14">
+            <Border Width="64" Height="64" CornerRadius="32" HorizontalAlignment="Center"
+              Background="{ThemeResource PresentationWelcomeBadgeBrush}" BorderThickness="1"
+              BorderBrush="{ThemeResource PresentationWelcomeBadgeStroke}">
+              <Viewbox Width="30" Height="30" HorizontalAlignment="Center" VerticalAlignment="Center"
+                AutomationProperties.AccessibilityView="Raw">
+                <Path Width="24" Height="24" Stretch="Uniform" StrokeThickness="1.6"
+                  Stroke="{ThemeResource AccentTextFillColorPrimaryBrush}" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                  Data="M7,3 H17 M5,6 H19 M4,9 H20 A2,2 0 0 1 22,11 V20 A2,2 0 0 1 20,22 H4 A2,2 0 0 1 2,20 V11 A2,2 0 0 1 4,9 Z" />
+              </Viewbox>
+            </Border>
+            <StackPanel Spacing="7">
+              <TextBlock x:Name="WelcomeCaption" FontSize="12" FontWeight="SemiBold" TextAlignment="Center"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+              <TextBlock x:Uid="PresentationWelcomeView_1" FontSize="24" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="WrapWholeWords" />
+              <TextBlock x:Uid="PresentationWelcomeView_2"
+                FontSize="14" LineHeight="20" TextAlignment="Center" TextWrapping="WrapWholeWords"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+          </StackPanel>
+          <Button x:Uid="PresentationWelcomeView_3" Click="UpgradeButton_Click" MinHeight="44" CornerRadius="22" Margin="0,24,0,0"
+            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Style="{StaticResource AccentButtonStyle}" />
+          <TextBlock x:Uid="PresentationWelcomeView_4" FontSize="12" TextAlignment="Center" TextWrapping="WrapWholeWords"
+            Margin="4,8,4,0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        </StackPanel>
+      </Grid>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

@@ -1,0 +1,95 @@
+<UserControl
+  x:Class="ExcalidrawZ.App.Views.MathInsertView"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  SizeChanged="View_SizeChanged">
+  <UserControl.KeyboardAccelerators>
+    <KeyboardAccelerator Key="Escape" Invoked="Cancel_Invoked" />
+    <KeyboardAccelerator Key="Enter" Modifiers="Control" Invoked="Insert_Invoked" />
+  </UserControl.KeyboardAccelerators>
+  <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="12">
+    <Grid ColumnDefinitions="*,Auto,32" ColumnSpacing="8">
+      <TextBlock x:Uid="MathInsertView_1" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+      <ToggleButton x:Uid="MathInsertView_ToolsButton" x:Name="ToolsButton" Grid.Column="1" IsChecked="True"
+        Click="Tools_Click">
+        <FontIcon Glyph="&#xE8F1;" FontSize="16" />
+      </ToggleButton>
+      <Button x:Uid="MathInsertView_CloseButton" x:Name="CloseButton" Grid.Column="2" Width="32" Height="32" MinWidth="32" Padding="0"
+        Style="{StaticResource SubtleButtonStyle}" Click="Close_Click">
+        <FontIcon Glyph="&#xE711;" FontSize="14" />
+      </Button>
+    </Grid>
+    <Grid x:Name="NavigationGrid" Grid.Row="1" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="8" RowSpacing="8">
+      <ContentControl x:Name="WorkspaceTabs">
+      <StackPanel Orientation="Horizontal" Spacing="4">
+        <ToggleButton x:Uid="MathInsertView_FormulaTab" x:Name="FormulaTab" IsChecked="True" Click="Formula_Click" />
+        <ToggleButton x:Uid="MathInsertView_FunctionTab" x:Name="FunctionTab" Click="Function_Click" />
+        <Button x:Uid="MathInsertView_GenerateButton" x:Name="GenerateButton" IsEnabled="False" />
+      </StackPanel>
+      </ContentControl>
+      <ComboBox x:Uid="MathInsertView_CompactPage" x:Name="CompactPage" Grid.Column="1" SelectedIndex="0" SelectionChanged="Page_Changed" Visibility="Collapsed">
+        <ComboBoxItem x:Uid="MathInsertView_2" /><ComboBoxItem x:Uid="MathInsertView_3" /><ComboBoxItem x:Uid="MathInsertView_4" />
+      </ComboBox>
+    </Grid>
+    <Grid x:Name="ContentGrid" Grid.Row="2" ColumnDefinitions="*,300" ColumnSpacing="16">
+      <Grid x:Name="EditorPanel" RowDefinitions="*,Auto" RowSpacing="12">
+        <Border x:Name="PreviewPanel" Background="White" BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" CornerRadius="8" MinHeight="80">
+          <Grid>
+            <Image x:Uid="MathInsertView_PreviewImage" x:Name="PreviewImage" Margin="20" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <StackPanel x:Name="PreviewPlaceholder" Margin="24" Spacing="12" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="360">
+              <TextBlock x:Uid="MathInsertView_PreviewStatus" x:Name="PreviewStatus" Foreground="#666666" TextAlignment="Center" TextWrapping="WrapWholeWords" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+          </Grid>
+        </Border>
+        <ContentControl x:Name="InputPanel" Grid.Row="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid>
+          <StackPanel x:Name="FormulaPanel" Spacing="8">
+            <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" RowSpacing="8">
+              <StackPanel x:Name="FormulaColors" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" />
+              <StackPanel x:Name="EditorActions" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <Button x:Uid="MathInsertView_PasteButton" x:Name="PasteButton" Click="Paste_Click" Style="{StaticResource SubtleButtonStyle}" />
+                <Button x:Uid="MathInsertView_ClearButton" x:Name="ClearButton" Click="Clear_Click" Style="{StaticResource SubtleButtonStyle}" />
+              </StackPanel>
+            </Grid>
+            <TextBox x:Uid="MathInsertView_SourceBox" x:Name="SourceBox" AcceptsReturn="True" TextWrapping="Wrap" FontFamily="Consolas" MaxLength="100000" FontSize="14"
+              Height="148" Padding="12" PlaceholderText="\frac{a}{b} = \sqrt{c}" TextChanged="Source_Changed"
+              ScrollViewer.VerticalScrollBarVisibility="Auto" />
+          </StackPanel>
+          <StackPanel x:Name="FunctionPanel" Spacing="8" Visibility="Collapsed">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock x:Uid="MathInsertView_5" FontWeight="SemiBold" VerticalAlignment="Center" />
+              <Button x:Uid="MathInsertView_AddFunctionButton" x:Name="AddFunctionButton" Grid.Column="1" Click="AddFunction_Click" Style="{StaticResource SubtleButtonStyle}" />
+            </Grid>
+            <ScrollViewer MaxHeight="160" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+              <StackPanel x:Name="FunctionRows" Spacing="8" />
+            </ScrollViewer>
+          </StackPanel>
+        </Grid>
+        </ScrollViewer>
+        </ContentControl>
+      </Grid>
+      <ContentControl x:Name="ToolsPanel" Grid.Column="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+      <Grid RowDefinitions="Auto,Auto,*" RowSpacing="12">
+        <ComboBox x:Uid="MathInsertView_ToolMode" x:Name="ToolMode" HorizontalAlignment="Stretch" SelectedIndex="0" SelectionChanged="ToolMode_Changed" />
+        <TextBox x:Uid="MathInsertView_TemplateSearch" x:Name="TemplateSearch" Grid.Row="1" TextChanged="TemplateSearch_Changed" Visibility="Collapsed" />
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel x:Name="ToolItems" Spacing="12" />
+        </ScrollViewer>
+      </Grid>
+      </ContentControl>
+    </Grid>
+    <InfoBar x:Name="MessageBar" Grid.Row="3" IsOpen="False" IsClosable="True" Visibility="Collapsed" Closed="Message_Closed" />
+    <Grid Grid.Row="4" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+      <TextBlock x:Uid="MathInsertView_6" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+      <Button x:Name="InsertButton" Grid.Column="1" MinWidth="120" Style="{StaticResource AccentButtonStyle}" IsEnabled="False" Click="Insert_Click">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <ProgressRing x:Name="InsertRing" Width="16" Height="16" IsActive="False" Visibility="Collapsed" />
+          <TextBlock x:Uid="MathInsertView_7" />
+        </StackPanel>
+      </Button>
+    </Grid>
+    <WebView2 x:Name="RendererWebView" Grid.Row="2" Width="1" Height="1" Opacity="0" IsHitTestVisible="False" IsTabStop="False"
+      HorizontalAlignment="Left" VerticalAlignment="Top" AutomationProperties.AccessibilityView="Raw" />
+  </Grid>
+</UserControl>

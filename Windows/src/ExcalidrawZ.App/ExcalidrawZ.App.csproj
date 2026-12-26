@@ -1,0 +1,192 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <Version>1.0.0</Version>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.22000.0</SupportedOSPlatformVersion>
+    <RootNamespace>ExcalidrawZ.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
+    <Platforms>x64;ARM64</Platforms>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(BuildStandalonePackage)' == 'true'">
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" PrivateAssets="all" />
+    <PackageReference Include="Velopack" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ExcalidrawZ.Canvas\ExcalidrawZ.Canvas.csproj" />
+    <ProjectReference Include="..\ExcalidrawZ.Domain\ExcalidrawZ.Domain.csproj" />
+    <ProjectReference Include="..\ExcalidrawZ.Storage\ExcalidrawZ.Storage.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="Assets\FileTypes\*;Assets\Package\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+    <Content Include="Config\Secrets.json" Condition="'$(IncludeLocalServiceConfiguration)' != 'false' and Exists('Config\Secrets.json')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+    <Content Include="Config\ToolContracts\**\*" Condition="Exists('Config\ToolContracts')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+    <Content Include="Assets\MCP\basic-readme.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+    <Content Include="Assets\Toolbar\*.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Assets\Toolbar\export.svg;Assets\Toolbar\LICENSE.lucide.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\ExcalidrawIcon\FillHachureIcon.imageset\FillHachureIcon 3x.png">
+      <Link>Assets\DrawingSettings\FillHachureIcon.png</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\ExcalidrawIcon\FillCrossHatchIcon.imageset\FillCrossHatchIcon 3x.png">
+      <Link>Assets\DrawingSettings\FillCrossHatchIcon.png</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\ExcalidrawIcon\EdgeSharpIcon.imageset\EdgeSharpIcon 3x.png">
+      <Link>Assets\DrawingSettings\EdgeSharpIcon.png</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\ExcalidrawIcon\EdgeRoundIcon.imageset\EdgeRoundIcon 3x.png">
+      <Link>Assets\DrawingSettings\EdgeRoundIcon.png</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Assets\AppIcon.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\AppIcon-macOS.imageset\ExcalidrawZ Icon 26-iOS-Default-83.5x83.5@3x.png">
+      <Link>Assets\AppIcon.png</Link>
+      <TargetPath>Assets\AppIcon.png</TargetPath>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\WhatsNew\AI Cover.imageset\219_1x_shots_so.png">
+      <Link>Assets\WhatsNew\cover-light.png</Link>
+      <TargetPath>Assets\WhatsNew\cover-light.png</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\WhatsNew\AI Cover.imageset\351_1x_shots_so.png">
+      <Link>Assets\WhatsNew\cover-dark.png</Link>
+      <TargetPath>Assets\WhatsNew\cover-dark.png</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\Collaboration\hero-background.imageset\Collaboration Hero Background 2x.png">
+      <Link>Assets\Collaboration\hero-background.png</Link>
+      <TargetPath>Assets\Collaboration\hero-background.png</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\Collaboration\collaborator-blue.imageset\collaborator-blue 2x.png">
+      <Link>Assets\Collaboration\collaborator-blue.png</Link>
+      <TargetPath>Assets\Collaboration\collaborator-blue.png</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\Collaboration\collaborator-green.imageset\collaborator-green 2x.png">
+      <Link>Assets\Collaboration\collaborator-green.png</Link>
+      <TargetPath>Assets\Collaboration\collaborator-green.png</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\Collaboration\collaborator-red.imageset\collaborator-red 2x.png">
+      <Link>Assets\Collaboration\collaborator-red.png</Link>
+      <TargetPath>Assets\Collaboration\collaborator-red.png</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\Collaboration\collaborator-yellow.imageset\collaborator-yellow 2x.png">
+      <Link>Assets\Collaboration\collaborator-yellow.png</Link>
+      <TargetPath>Assets\Collaboration\collaborator-yellow.png</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\CloudStorage\OneDrive.imageset\OneDrive@3x.png">
+      <Link>Assets\CloudStorage\OneDrive.png</Link>
+      <TargetPath>Assets\CloudStorage\OneDrive.png</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\CloudStorage\Dropbox.imageset\Dropbox@3x.png">
+      <Link>Assets\CloudStorage\Dropbox.png</Link>
+      <TargetPath>Assets\CloudStorage\Dropbox.png</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\CloudStorage\WebDAV.imageset\WebDAV@3x.png">
+      <Link>Assets\CloudStorage\WebDAV.png</Link>
+      <TargetPath>Assets\CloudStorage\WebDAV.png</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\..\ExcalidrawZ\Assets.xcassets\CloudStorage\GoogleDrive.imageset\GoogleDrive@3x.png">
+      <Link>Assets\CloudStorage\GoogleDrive.png</Link>
+      <TargetPath>Assets\CloudStorage\GoogleDrive.png</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+  <Target Name="MirrorCanvasContentToOutput" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <CanvasSourceRoot>$(MSBuildProjectDirectory)\Content\Canvas</CanvasSourceRoot>
+      <CanvasOutputRoot>$(OutDir)CanvasContent</CanvasOutputRoot>
+      <CanvasValidationScript>$(MSBuildProjectDirectory)\..\..\scripts\Test-CanvasBundle.ps1</CanvasValidationScript>
+    </PropertyGroup>
+    <Error
+      Condition="!Exists('$(CanvasSourceRoot)\index.html')"
+      Text="The Windows canvas bundle is missing. Run Windows\scripts\Build-Canvas.ps1 first." />
+    <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(CanvasValidationScript)&quot; -RootPath &quot;$(CanvasSourceRoot)&quot;" />
+    <ItemGroup>
+      <CanvasOutputFile Include="$(CanvasSourceRoot)\**\*" />
+    </ItemGroup>
+    <RemoveDir Directories="$(CanvasOutputRoot)" />
+    <MakeDir Directories="$(CanvasOutputRoot)" />
+    <Copy
+      SourceFiles="@(CanvasOutputFile)"
+      DestinationFiles="@(CanvasOutputFile->'$(CanvasOutputRoot)\%(RecursiveDir)%(Filename)%(Extension)')"
+      SkipUnchangedFiles="false" />
+    <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\..\scripts\Enable-CanvasLocales.ps1&quot; -RootPath &quot;$(CanvasOutputRoot)&quot;" />
+    <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(CanvasValidationScript)&quot; -RootPath &quot;$(CanvasOutputRoot)&quot;" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\..\..\ExcalidrawZ\Resources\MathRendering\mathjax-svg-3.2.2.js;$(MSBuildProjectDirectory)\..\..\..\ExcalidrawZ\Resources\MathRendering\mathjax-svg-3.2.2.LICENSE.txt"
+          DestinationFolder="$(CanvasOutputRoot)\native" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\..\..\ExcalidrawZ\Resources\MathRendering\function-plot-1.25.4.js;$(MSBuildProjectDirectory)\..\..\..\ExcalidrawZ\Resources\MathRendering\function-plot-1.25.4.LICENSE;$(MSBuildProjectDirectory)\..\ExcalidrawZ.Canvas\Hosting\math-renderer.js"
+          DestinationFolder="$(CanvasOutputRoot)\native" />
+  </Target>
+
+  <Target Name="MirrorCanvasContentToPublish" AfterTargets="Publish" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Copy SourceFiles="$(ProjectPriFullPath)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
+    <PropertyGroup>
+      <CanvasPublishSourceRoot>$(MSBuildProjectDirectory)\Content\Canvas</CanvasPublishSourceRoot>
+      <CanvasPublishRoot>$(PublishDir)CanvasContent</CanvasPublishRoot>
+      <CanvasPublishValidationScript>$(MSBuildProjectDirectory)\..\..\scripts\Test-CanvasBundle.ps1</CanvasPublishValidationScript>
+    </PropertyGroup>
+    <Error
+      Condition="!Exists('$(CanvasPublishSourceRoot)\index.html')"
+      Text="The Windows canvas bundle is missing. Run Windows\scripts\Build-Canvas.ps1 first." />
+    <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(CanvasPublishValidationScript)&quot; -RootPath &quot;$(CanvasPublishSourceRoot)&quot; -RequireNativePng" />
+    <ItemGroup>
+      <CanvasPublishFile Include="$(CanvasPublishSourceRoot)\**\*" />
+    </ItemGroup>
+    <RemoveDir Directories="$(CanvasPublishRoot)" />
+    <MakeDir Directories="$(CanvasPublishRoot)" />
+    <Copy
+      SourceFiles="@(CanvasPublishFile)"
+      DestinationFiles="@(CanvasPublishFile->'$(CanvasPublishRoot)\%(RecursiveDir)%(Filename)%(Extension)')"
+      SkipUnchangedFiles="false" />
+    <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\..\scripts\Enable-CanvasLocales.ps1&quot; -RootPath &quot;$(CanvasPublishRoot)&quot;" />
+    <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(CanvasPublishValidationScript)&quot; -RootPath &quot;$(CanvasPublishRoot)&quot; -RequireNativePng" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\..\..\ExcalidrawZ\Resources\MathRendering\mathjax-svg-3.2.2.js;$(MSBuildProjectDirectory)\..\..\..\ExcalidrawZ\Resources\MathRendering\mathjax-svg-3.2.2.LICENSE.txt"
+          DestinationFolder="$(CanvasPublishRoot)\native" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\..\..\ExcalidrawZ\Resources\MathRendering\function-plot-1.25.4.js;$(MSBuildProjectDirectory)\..\..\..\ExcalidrawZ\Resources\MathRendering\function-plot-1.25.4.LICENSE;$(MSBuildProjectDirectory)\..\ExcalidrawZ.Canvas\Hosting\math-renderer.js"
+          DestinationFolder="$(CanvasPublishRoot)\native" />
+  </Target>
+</Project>

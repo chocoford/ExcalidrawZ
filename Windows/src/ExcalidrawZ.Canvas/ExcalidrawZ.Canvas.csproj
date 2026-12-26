@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net10.0;net10.0-windows10.0.26100.0</TargetFrameworks>
+    <RootNamespace>ExcalidrawZ.Canvas</RootNamespace>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
+    <SupportedOSPlatformVersion>10.0.22000.0</SupportedOSPlatformVersion>
+    <UseWinUI>true</UseWinUI>
+  </PropertyGroup>
+
+  <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
+    <PackageReference Include="Microsoft.WindowsAppSDK" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Hosting\canvas-viewer.js" LogicalName="ExcalidrawZ.Canvas.Hosting.canvas-viewer.js" />
+    <EmbeddedResource
+      Include="Hosting\canvas-bridge.js"
+      LogicalName="ExcalidrawZ.Canvas.Hosting.canvas-bridge.js" />
+  </ItemGroup>
+</Project>

@@ -97036,6 +97036,294 @@
         }
       }
     },
+    "screenAnnotationExitHelp": {
+      "comment": "Used by both Mac and Windows screen annotation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exit screen annotation"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退出屏幕标注"
+          }
+        }
+      }
+    },
+    "screenAnnotationClearHelp": {
+      "comment": "Used by both Mac and Windows screen annotation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear annotations"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除标注"
+          }
+        }
+      }
+    },
+    "screenAnnotationFreezeHelp": {
+      "comment": "Used by both Mac and Windows screen annotation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freeze screen"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "冻结屏幕"
+          }
+        }
+      }
+    },
+    "screenAnnotationResumeHelp": {
+      "comment": "Used by both Mac and Windows screen annotation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume live screen"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复实时屏幕"
+          }
+        }
+      }
+    },
+    "screenAnnotationCaptureRange": {
+      "comment": "Used by both Mac and Windows screen annotation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capture Range"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "捕获范围"
+          }
+        }
+      }
+    },
+    "screenAnnotationCaptureArea": {
+      "comment": "Used by both Mac and Windows screen annotation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Area"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "区域"
+          }
+        }
+      }
+    },
+    "screenAnnotationDestinationNewFile": {
+      "comment": "Used by both Mac and Windows screen annotation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Excalidraw File"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建 Excalidraw 文件"
+          }
+        }
+      }
+    },
+    "screenAnnotationDestinationClipboard": {
+      "comment": "Used by both Mac and Windows screen annotation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clipboard"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剪贴板"
+          }
+        }
+      }
+    },
+    "screenAnnotationDestinationCustomLocation": {
+      "comment": "Used by both Mac and Windows screen annotation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Custom Location"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自定义位置"
+          }
+        }
+      }
+    },
+    "screenAnnotationImageQuality": {
+      "comment": "Used by both Mac and Windows screen annotation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Image Quality"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "图片质量"
+          }
+        }
+      }
+    },
+    "screenAnnotationQualityOriginal": {
+      "comment": "Used by both Mac and Windows screen annotation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原始"
+          }
+        }
+      }
+    },
+    "screenAnnotationQualityBalanced": {
+      "comment": "Used by both Mac and Windows screen annotation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balanced"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "均衡"
+          }
+        }
+      }
+    },
+    "screenAnnotationQualityCompact": {
+      "comment": "Used by both Mac and Windows screen annotation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compact"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "紧凑"
+          }
+        }
+      }
+    },
+    "screenAnnotationFormatRaw": {
+      "comment": "Used by both Mac and Windows screen annotation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Raw"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "源文件"
+          }
+        }
+      }
+    },
+    "screenAnnotationFormat": {
+      "comment": "Used by both Mac and Windows screen annotation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Format"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "格式"
+          }
+        }
+      }
+    },
+    "screenAnnotationSaveSummary": {
+      "comment": "Screen annotation save summary. Arguments are the destination, format and image quality.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save to %1$@ as %2$@ (%3$@)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存到%1$@，格式为 %2$@（%3$@）"
+          }
+        }
+      }
+    },
     "screenAnnotationTitle": {
       "extractionState": "manual",
       "localizations": {

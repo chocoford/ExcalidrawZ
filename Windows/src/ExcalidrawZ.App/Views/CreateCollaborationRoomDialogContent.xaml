@@ -1,0 +1,14 @@
+<UserControl
+  x:Class="ExcalidrawZ.App.Views.CreateCollaborationRoomDialogContent"
+  x:Name="Root"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StackPanel Width="420" Spacing="12">
+    <TextBlock x:Uid="CreateCollaborationRoomDialogContent_1"
+      Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+      TextWrapping="Wrap" />
+    <TextBox x:Uid="CreateCollaborationRoomDialogContent_RoomNameTextBox"
+      x:Name="RoomNameTextBox"
+      TextChanged="RoomNameTextBox_TextChanged" />
+  </StackPanel>
+</UserControl>

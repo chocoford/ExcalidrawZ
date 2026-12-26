@@ -1,0 +1,198 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      Background="{DynamicResource Surface}" TextElement.Foreground="{DynamicResource Ink}">
+    <Grid.Resources>
+        <SolidColorBrush x:Key="Surface" Color="#FFFFFF" />
+        <Color x:Key="HeroStart">#F3ECFD</Color>
+        <Color x:Key="HeroEnd">#EDF3FF</Color>
+        <SolidColorBrush x:Key="FooterSurface" Color="#F8F9FB" />
+        <SolidColorBrush x:Key="Ink" Color="#22232B" />
+        <SolidColorBrush x:Key="Muted" Color="#535568" />
+        <SolidColorBrush x:Key="Line" Color="#DEDEE8" />
+        <SolidColorBrush x:Key="FieldLine" Color="#BCBDCB" />
+        <SolidColorBrush x:Key="Hover" Color="#F1EFF8" />
+        <SolidColorBrush x:Key="Pressed" Color="#E9E5F5" />
+        <SolidColorBrush x:Key="Accent" Color="#5942BB" />
+        <SolidColorBrush x:Key="AccentInk" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="AccentHover" Color="#4933A4" />
+        <SolidColorBrush x:Key="ErrorInk" Color="#8A2739" />
+        <SolidColorBrush x:Key="ErrorSurface" Color="#FFF1F3" />
+        <SolidColorBrush x:Key="ErrorLine" Color="#E7BCC4" />
+
+        <ControlTemplate x:Key="ButtonFace" TargetType="Button">
+            <Border x:Name="Face" CornerRadius="6" Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                    Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True" />
+            </Border>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                    <Setter TargetName="Face" Property="BorderBrush" Value="{DynamicResource Ink}" />
+                    <Setter TargetName="Face" Property="BorderThickness" Value="2" />
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter TargetName="Face" Property="Opacity" Value="0.84" />
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter TargetName="Face" Property="Opacity" Value="0.52" />
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
+
+        <Style x:Key="SetupButton" TargetType="Button">
+            <Setter Property="Template" Value="{StaticResource ButtonFace}" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="MinHeight" Value="42" />
+            <Setter Property="MinWidth" Value="110" />
+            <Setter Property="Padding" Value="17,0" />
+            <Setter Property="Background" Value="{DynamicResource Surface}" />
+            <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource FieldLine}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource Hover}" />
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource Pressed}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="InstallButton" TargetType="Button" BasedOn="{StaticResource SetupButton}">
+            <Setter Property="MinWidth" Value="132" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Background" Value="{DynamicResource Accent}" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentInk}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource AccentHover}" />
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource AccentHover}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="QuietButton" TargetType="Button" BasedOn="{StaticResource SetupButton}">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="24" />
+            <Setter Property="Padding" Value="7,0" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+        </Style>
+    </Grid.Resources>
+
+    <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <Border Grid.Row="0" Padding="32,29,32,28">
+        <Border.Background>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Color="{DynamicResource HeroStart}" Offset="0" />
+                <GradientStop Color="{DynamicResource HeroEnd}" Offset="1" />
+            </LinearGradientBrush>
+        </Border.Background>
+        <DockPanel x:Name="HeroContent" LastChildFill="True">
+            <Image x:Name="AppIcon" Width="58" Height="58" Margin="0,0,18,0" Stretch="Uniform" />
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock x:Name="Heading" FontSize="30" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock x:Name="PackageDetails" Margin="0,5,0,0" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
+            </StackPanel>
+        </DockPanel>
+    </Border>
+
+    <StackPanel x:Name="LocationSection" Grid.Row="1" Margin="32,25,32,27">
+        <DockPanel x:Name="LocationHeading" MinHeight="25" Margin="0,0,0,9" LastChildFill="True">
+            <Button x:Name="UseDefault" DockPanel.Dock="Right" Visibility="Collapsed" Style="{StaticResource QuietButton}" />
+            <TextBlock x:Name="LocationLabel" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+        </DockPanel>
+        <Grid x:Name="LocationField">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="Location" Height="42" Margin="0" Padding="12,0"
+                     VerticalContentAlignment="Center" BorderThickness="1" Background="{DynamicResource Surface}"
+                     BorderBrush="{DynamicResource FieldLine}" Foreground="{DynamicResource Ink}"
+                     CaretBrush="{DynamicResource Ink}" TextWrapping="NoWrap"
+                     AutomationProperties.LabeledBy="{Binding ElementName=LocationLabel}">
+                <TextBox.Template>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Field" CornerRadius="6" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                            <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" Focusable="False" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Field" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                                <Setter TargetName="Field" Property="BorderThickness" Value="2" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Field" Property="Opacity" Value="0.72" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </TextBox.Template>
+            </TextBox>
+            <Button x:Name="Browse" Grid.Column="1" Style="{StaticResource SetupButton}" Margin="10,0,0,0" />
+        </Grid>
+        <StackPanel x:Name="FinishOptions" Visibility="Collapsed">
+            <CheckBox x:Name="OpenApp" MinHeight="33" IsChecked="True" Padding="8,0,0,0"
+                      Foreground="{DynamicResource Ink}" VerticalContentAlignment="Center" />
+            <CheckBox x:Name="DesktopShortcut" MinHeight="33" Padding="8,0,0,0"
+                      Foreground="{DynamicResource Ink}" VerticalContentAlignment="Center" />
+        </StackPanel>
+        <StackPanel x:Name="InstallationStatus" Visibility="Collapsed">
+            <DockPanel LastChildFill="True">
+                <TextBlock x:Name="ProgressPercent" DockPanel.Dock="Right" Margin="16,0,0,0"
+                           FontWeight="SemiBold" Foreground="{DynamicResource Accent}" />
+                <TextBlock x:Name="ProgressTitle" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" />
+            </DockPanel>
+            <DockPanel Margin="0,8,0,0">
+                <Grid DockPanel.Dock="Left" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,8,0">
+                    <Ellipse Margin="1.5" Stroke="{DynamicResource Line}" StrokeThickness="1.5" />
+                    <Path Data="M 7,1.5 A 5.5,5.5 0 0 1 12.5,7" Stroke="{DynamicResource Accent}" StrokeThickness="1.5"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" RenderTransformOrigin="0.5,0.5">
+                        <Path.RenderTransform>
+                            <RotateTransform x:Name="ProgressActivityRotation" />
+                        </Path.RenderTransform>
+                    </Path>
+                </Grid>
+                <TextBlock x:Name="ProgressText" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+            </DockPanel>
+            <ProgressBar x:Name="Progress" Height="8" Margin="0,10,0,0"
+                         Foreground="{DynamicResource Accent}" Background="{DynamicResource Line}"
+                         AutomationProperties.LabeledBy="{Binding ElementName=ProgressText}">
+                <ProgressBar.Template>
+                    <ControlTemplate TargetType="ProgressBar">
+                        <Grid ClipToBounds="True">
+                            <Border x:Name="PART_Track" CornerRadius="4" Background="{TemplateBinding Background}" />
+                            <Border x:Name="PART_Indicator" HorizontalAlignment="Left" CornerRadius="4"
+                                    Background="{TemplateBinding Foreground}" />
+                        </Grid>
+                    </ControlTemplate>
+                </ProgressBar.Template>
+            </ProgressBar>
+            <TextBlock x:Name="ProgressTiming" Margin="0,9,0,0" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
+        </StackPanel>
+        <Border x:Name="ErrorBox" Visibility="Collapsed" Margin="0,11,0,0" Padding="10,8"
+                CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource ErrorLine}"
+                Background="{DynamicResource ErrorSurface}">
+            <TextBlock x:Name="ErrorText" Foreground="{DynamicResource ErrorInk}" TextWrapping="Wrap" />
+        </Border>
+    </StackPanel>
+
+    <Border Grid.Row="2" Background="{DynamicResource FooterSurface}" BorderBrush="{DynamicResource Line}"
+            BorderThickness="0,1,0,0" Padding="32,16">
+        <StackPanel x:Name="Actions" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button x:Name="Cancel" Style="{StaticResource SetupButton}" Margin="0,0,10,0" />
+            <Button x:Name="Install" Style="{StaticResource InstallButton}" IsDefault="True" />
+        </StackPanel>
+    </Border>
+</Grid>

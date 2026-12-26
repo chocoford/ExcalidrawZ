@@ -3,7 +3,7 @@
     <img src="./ExcalidrawZ/Assets.xcassets/AppIcon-macOS.imageset/ExcalidrawZ Icon 26-iOS-Default-83.5x83.5@3x.png?raw=true" alt="ExcalidrawZ logo" />
   </a>
   <h1>ExcalidrawZ</h1>
-  <p>An <strong>unofficial</strong> native Excalidraw client for macOS, iPadOS, and iOS.</p>
+  <p>An <strong>unofficial</strong> native Excalidraw client for macOS, iPadOS, iOS, and Windows. Powered by SwiftUI and WinUI 3.</p>
   <p><a href="#support">Get support</a></p>
 </div>
 
@@ -18,12 +18,20 @@ ExcalidrawZ keeps the familiar [Excalidraw](https://github.com/excalidraw/excali
 
 ## Download
 
+### macOS, iPadOS, and iOS
+
 [![Download Link - App Store](assets/README/Download_on_the_App_Store_Badge_US-UK.svg)](https://apps.apple.com/app/excalidrawz/id6636493997)
 
-**Non-App Store version**
+**macOS manual download**
 
 1. Download the latest `.dmg` from [Releases](https://github.com/chocoford/ExcalidrawZ/releases).
 2. Open the `.dmg` and drag ExcalidrawZ into Applications.
+
+### Windows 11 (Beta)
+
+Microsoft Store is coming soon.
+
+Download the latest installer for [x64 (Intel and AMD)](https://excalidrawz.chocoford.com/downloads/windows/x64) or [ARM64](https://excalidrawz.chocoford.com/downloads/windows/arm64).
 
 ## Preview
 
