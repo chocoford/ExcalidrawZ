@@ -2,7 +2,7 @@
   <a href="https://excalidraw.com">
     <img src="./ExcalidrawZ/Assets.xcassets/AppIcon-macOS.imageset/ExcalidrawZ Icon 26-iOS-Default-83.5x83.5@3x.png?raw=true" alt="ExcalidrawZ logo" />
   </a>
-  <h3>A native Excalidraw client for macOS, iPadOS, and iOS. Powered by SwiftUI.</h3>
+  <h3>A native Excalidraw client for macOS, iPadOS, iOS, and Windows. Powered by SwiftUI and WinUI 3.</h3>
 </div>
 
 ![GitHub](https://img.shields.io/github/license/chocoford/ExcalidrawZ) [![Twitter](https://img.shields.io/twitter/url/https/twitter.com/cloudposse.svg?style=social&label=Follow%20%40Chocoford)](https://x.com/Chocoford_) [![Discord](https://img.shields.io/discord/944160092914319361)](https://discord.gg/aCv6w4HxDg)
@@ -13,12 +13,20 @@
 
 ## Download
 
+### macOS, iPadOS, and iOS
+
 [![Download Link - App Store](assets/README/Download_on_the_App_Store_Badge_US-UK.svg)](https://apps.apple.com/app/excalidrawz/id6636493997)
 
-**Non-App Store version**
+**macOS manual download**
 
 1. Download the latest `.dmg` from [Releases](https://github.com/chocoford/ExcalidrawZ/releases).
 2. Open the `.dmg` and drag ExcalidrawZ into Applications.
+
+### Windows 11 (Beta)
+
+Microsoft Store is coming soon.
+
+Download the latest installer for [x64 (Intel and AMD)](https://excalidrawz.chocoford.com/downloads/windows/x64) or [ARM64](https://excalidrawz.chocoford.com/downloads/windows/arm64).
 
 ## Preview
 
