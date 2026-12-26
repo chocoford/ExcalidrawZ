@@ -41,7 +41,7 @@ struct PrintModifier: ViewModifier {
                                 embedScene: false,
                                 withBackground: true,
                                 colorScheme: .light
-                            ).data
+                            ).readData()
                             await MainActor.run {
                                 if let image = NSImage(dataIgnoringOrientation: imageData) {
                                     exportPDF(image: image)

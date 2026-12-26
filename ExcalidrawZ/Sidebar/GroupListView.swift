@@ -23,9 +23,10 @@ struct GroupListView: View {
 
     @Environment(FileState.self) var fileState
     @AppStorage(AppPreference.showMyFilesInSidebarKey) private var showMyFilesInSidebar = true
-#if os(macOS)
-    @Bindable private var aiChatPreferences = AIChatPreferences.shared
+#if os(iOS)
+    @Environment(\.usesDesktopToolbarActions) private var usesDesktopToolbarActions
 #endif
+    @Bindable private var aiChatPreferences = AIChatPreferences.shared
     
     init(sortField: ExcalidrawFileSortField) {
         self.sortField = sortField
@@ -186,22 +187,33 @@ struct GroupListView: View {
         }
     }
     
+    private var showsSidebarCredits: Bool {
+#if os(iOS)
+        guard usesDesktopToolbarActions else { return false }
+#endif
+        return aiChatPreferences.isAIEnabled && AIChatAvailability.isAvailable
+    }
+
     @ViewBuilder
     private func contentToolbar() -> some View {
         HStack {
             if usesTouchSidebarLayout {
                 SettingsViewButton()
-                    .labelStyle(.titleAndIcon)
                     .buttonStyle(.excalidrawSidebarRow(isSelected: false, isMultiSelected: false))
+                    .apply { button in
+                        if showsSidebarCredits {
+                            button.labelStyle(.iconOnly).frame(width: 44)
+                        } else {
+                            button.labelStyle(.titleAndIcon)
+                        }
+                    }
             } else {
                 SettingsViewButton()
             }
 
-#if os(macOS)
-            if aiChatPreferences.isAIEnabled && AIChatAvailability.isAvailable {
+            if showsSidebarCredits {
                 AICreditsToolbarButton(showsPlanStatus: true)
             }
-#endif
 
             Spacer()
             

@@ -6,6 +6,7 @@
 //
 
 import CoreData
+import CryptoKit
 import Logging
 import SwiftUI
 
@@ -15,16 +16,34 @@ extension Notification.Name {
     static let libraryItemPreviewDidUpdate = Notification.Name("LibraryItemPreviewDidUpdate")
 }
 
-enum LibraryItemPreviewSource {
-    case managed(objectID: NSManagedObjectID, itemID: String)
-    case inline(itemID: String, elements: [ExcalidrawElement])
+struct LibraryItemPreviewSource: Sendable {
+    private enum Content: Sendable {
+        case encoded(Data?)
+        case elements([ExcalidrawElement])
+    }
 
-    var id: String {
-        switch self {
-            case .managed(let objectID, let itemID):
-                return "libraryItem:\(itemID.isEmpty ? objectID.uriRepresentation().absoluteString : itemID)"
-            case .inline(let itemID, _):
-                return "libraryItem:\(itemID)"
+    let id: String
+    private let content: Content
+
+    init(item: LibraryItem) {
+        let data = item.elements
+        let revision = data.map { Data(SHA256.hash(data: $0)).base64EncodedString() } ?? ""
+        id = "libraryItem:\(item.objectID.uriRepresentation().absoluteString):\(revision)"
+        content = .encoded(data)
+    }
+
+    init(item: ExcalidrawLibrary.Item, libraryID: UUID) {
+        id = "libraryImport:\(libraryID):\(item.id)"
+        content = .elements(item.elements)
+    }
+
+    func loadElements() async throws -> [ExcalidrawElement] {
+        switch content {
+            case .encoded(let data):
+                guard let data else { return [] }
+                return try JSONDecoder().decode([ExcalidrawElement].self, from: data)
+            case .elements(let elements):
+                return elements
         }
     }
 }
@@ -116,14 +135,7 @@ final class LibraryItemPreviewCoordinator {
         startProcessingIfNeeded()
     }
 
-    func cancelRequest(
-        source: LibraryItemPreviewSource,
-        colorScheme: ColorScheme
-    ) {
-        let cacheKey = LibraryItemPreviewCache.cacheKey(
-            forID: source.id,
-            colorScheme: colorScheme
-        ) as String
+    func cancelRequest(cacheKey: String) {
         queue.removeAll { $0.cacheKey == cacheKey }
         queuedKeys.remove(cacheKey)
     }
@@ -190,7 +202,7 @@ final class LibraryItemPreviewCoordinator {
                 return .retry
             }
 
-            let elements = try await loadElements(for: job.source)
+            let elements = try await job.source.loadElements()
             guard !Task.isCancelled, !elements.isEmpty else { return .completed }
 
             let image = try await coordinator.exportElementsPreviewToPNG(
@@ -243,25 +255,6 @@ final class LibraryItemPreviewCoordinator {
 
         libraryItemPreviewLogger.debug("Library item preview exporter unavailable: \(lastReadinessSummary)")
         return nil
-    }
-
-    private func loadElements(
-        for source: LibraryItemPreviewSource
-    ) async throws -> [ExcalidrawElement] {
-        switch source {
-            case .inline(_, let elements):
-                return elements
-
-            case .managed(let objectID, _):
-                let context = PersistenceController.shared.container.newBackgroundContext()
-                return try await context.perform {
-                    guard let item = try context.existingObject(with: objectID) as? LibraryItem,
-                          let data = item.elements else {
-                        return []
-                    }
-                    return try JSONDecoder().decode([ExcalidrawElement].self, from: data)
-                }
-        }
     }
 
     private func makeThumbnail(from image: PlatformImage) -> PlatformImage? {

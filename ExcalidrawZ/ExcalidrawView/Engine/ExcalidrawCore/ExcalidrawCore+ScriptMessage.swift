@@ -32,6 +32,12 @@ extension ExcalidrawCore: WKScriptMessageHandler {
         }
 
         let eventName = scriptMessageEventName(message.body)
+        if let event = NativePngExportBridge.Event(rawValue: eventName) {
+            guard message.frameInfo.isMainFrame, message.webView === webView,
+                  let payload = (message.body as? [String: Any])?["data"] as? [String: Any] else { return }
+            nativePngExportBridge.receive(event, payload: payload)
+            return
+        }
         let eventType = ExcalidrawZEventType(rawValue: eventName)
         if eventType == .currentFileSaveStreamChunk {
             guard message.frameInfo.isMainFrame else { return }

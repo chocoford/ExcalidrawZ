@@ -44,7 +44,10 @@ actor LinkedFolderDirectoryLoader {
                           let folder = try context.existingObject(with: folderID) as? LocalFolder,
                           !folder.isDeleted else { return nil }
                     return try folder.withDirectoryAccess { url in
-                        let result = try LinkedFolderScanner.scan(url, recursively: false, isCancelled: { cancellation.isCancelled })
+                        let result = try LinkedFolderScanner.scan(
+                            url, recursively: false, includesUnavailableDrawings: true,
+                            isCancelled: { cancellation.isCancelled }
+                        )
                         return result.unreadableDirectories.isEmpty ? result.files : nil
                     }
                 }

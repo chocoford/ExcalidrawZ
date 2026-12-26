@@ -82,8 +82,11 @@ struct ShareToolbarButton: View {
                 .opacity(isSharing ? 0 : 1)
                 .overlay {
                     if isSharing {
+                        // Center the spinner's visible spokes in the macOS 26 toolbar circle.
+                        let spinnerOffset: CGFloat = if #available(macOS 26.0, *) { 1.5 } else { 0 }
                         ProgressView()
                             .controlSize(.small)
+                            .offset(y: spinnerOffset)
                     }
                 }
         }

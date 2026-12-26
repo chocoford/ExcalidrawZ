@@ -563,14 +563,17 @@ final class CloudStorageDocumentStore {
     ) async -> Bool {
 
         refreshingLocationIDs.insert(location.id)
-        errorsByLocationID[location.id] = nil
         defer { refreshingLocationIDs.remove(location.id) }
 
         do {
-            guard try await replayPendingMetadataOperations(
+            let replay = try await replayPendingMetadataOperations(
                 in: location,
                 connections: connections
-            ) else {
+            )
+            guard replay.canRefresh else {
+                if let warning = replay.warning, CloudStorageConnectivityMonitor.shared.status != .unavailable {
+                    errorsByLocationID[location.id] = warning
+                }
                 return false
             }
             let session = try await resolvedSession(for: location, connections: connections)
@@ -621,6 +624,8 @@ final class CloudStorageDocumentStore {
             }
             apply(state, to: location.id)
             try persist(state, for: location.id)
+            // Keep the previous failure visible until the refresh result is known.
+            errorsByLocationID[location.id] = replay.warning
             automaticRetryDatesByLocationID.removeValue(forKey: location.id)
             connections.clearAuthenticationRequirement(for: location)
             return true
@@ -636,9 +641,7 @@ final class CloudStorageDocumentStore {
                 )
             }
             connections.recordAccessFailure(error, for: location)
-            if CloudStorageConnectivityMonitor.shared.status == .unavailable {
-                errorsByLocationID[location.id] = nil
-            } else {
+            if CloudStorageConnectivityMonitor.shared.status != .unavailable {
                 errorsByLocationID[location.id] = error.localizedDescription
             }
             logger.error("Failed to refresh cloud location \(location.displayName): \(error)")
@@ -946,11 +949,13 @@ final class CloudStorageDocumentStore {
                     return nil
                 }
                 setSyncState(.queued, for: reference)
+                let localGeneration = localContentGenerations[reference.id, default: 0]
                 if let data = try await cachedContent(for: reference) {
                     retryDirtyUploadIfNeeded(
                         data,
                         reference: reference,
-                        connections: connections
+                        connections: connections,
+                        localGeneration: localGeneration
                     )
                 }
                 return nil
@@ -1158,10 +1163,11 @@ final class CloudStorageDocumentStore {
                 apply(state, to: location.id)
                 try persist(state, for: location.id)
 
-                try await uploadCachedContent(
+                try await enqueueSave(
                     localData,
-                    for: reference,
-                    connections: connections
+                    to: reference,
+                    connections: connections,
+                    localGeneration: localContentGenerations[reference.id, default: 0]
                 )
                 notifyConflictDidResolve(
                     reference,
@@ -1252,12 +1258,14 @@ final class CloudStorageDocumentStore {
                 return try await cacheIO.read(at: cacheURL)
             }
             setSyncState(.queued, for: reference)
+            let localGeneration = localContentGenerations[reference.id, default: 0]
             let data = try await cacheIO.read(at: cacheURL)
             if CloudStorageConnectivityMonitor.shared.canAttemptNetworkRequests {
                 retryDirtyUploadIfNeeded(
                     data,
                     reference: reference,
-                    connections: connections
+                    connections: connections,
+                    localGeneration: localGeneration
                 )
             }
             return data
@@ -1301,7 +1309,8 @@ final class CloudStorageDocumentStore {
     private func retryDirtyUploadIfNeeded(
         _ data: Data,
         reference: CloudStorageDocumentReference,
-        connections: CloudStorageConnectionStore
+        connections: CloudStorageConnectionStore,
+        localGeneration: UInt64
     ) {
         if deferContentUploadUntilMetadataReplayIfNeeded(
             for: reference,
@@ -1326,10 +1335,14 @@ final class CloudStorageDocumentStore {
             }
             do {
                 try Task.checkCancellation()
-                try await self.uploadCachedContent(
+                guard self.persistedStates[reference.locationID]?.dirtyItemIDs.contains(reference.itemID) == true else {
+                    return
+                }
+                try await self.enqueueSave(
                     data,
-                    for: reference,
-                    connections: connections
+                    to: reference,
+                    connections: connections,
+                    localGeneration: localGeneration
                 )
                 self.logger.debug(
                     "Retried dirty cloud document upload: \(self.displayName(for: reference))"
@@ -1382,21 +1395,6 @@ final class CloudStorageDocumentStore {
         )
     }
 
-    private func uploadCachedContent(
-        _ data: Data,
-        for reference: CloudStorageDocumentReference,
-        connections: CloudStorageConnectionStore
-    ) async throws {
-        ensureLocationStateLoaded(reference.locationID)
-        let localGeneration = localContentGenerations[reference.id, default: 0]
-        try await enqueueSave(
-            data,
-            to: reference,
-            connections: connections,
-            localGeneration: localGeneration
-        )
-    }
-
     private func enqueueSave(
         _ data: Data,
         to reference: CloudStorageDocumentReference,
@@ -1422,10 +1420,19 @@ final class CloudStorageDocumentStore {
         let task = Task { @MainActor in
             self.setSyncState(.uploading(progress: nil), for: reference)
             do {
+                let cacheURL = self.cachedDocumentURL(for: reference)
                 var pendingData = data
                 var pendingGeneration = localGeneration
                 while true {
                     try Task.checkCancellation()
+                    let currentGeneration = self.localContentGenerations[saveKey, default: 0]
+                    if pendingGeneration != currentGeneration {
+                        // An edit can finish while the cache read is suspended.
+                        // On resumption, recheck the version before uploading these bytes.
+                        pendingGeneration = currentGeneration
+                        pendingData = try await self.cacheIO.read(at: cacheURL)
+                        continue
+                    }
                     let uploadedLatestContent = try await self.performSave(
                         pendingData,
                         to: reference,
@@ -1435,11 +1442,6 @@ final class CloudStorageDocumentStore {
                     if uploadedLatestContent {
                         break
                     }
-
-                    pendingData = try await self.cacheIO.read(
-                        at: self.cachedDocumentURL(for: reference)
-                    )
-                    pendingGeneration = self.localContentGenerations[reference.id, default: 0]
                 }
                 if self.saveTaskIDs[saveKey] == taskID {
                     self.setSyncState(.synced(lastVerifiedAt: Date()), for: reference)
@@ -1954,7 +1956,8 @@ final class CloudStorageDocumentStore {
         } else {
             state.cachedRevisions.removeValue(forKey: reference.itemID)
         }
-        let uploadedLatestContent = localContentGenerations[reference.id] == localGeneration
+        // Pending uploads survive a restart, but their in-memory generation starts at zero.
+        let uploadedLatestContent = localContentGenerations[reference.id, default: 0] == localGeneration
         if uploadedLatestContent {
             state.dirtyItemIDs.remove(reference.itemID)
         }
@@ -2326,17 +2329,18 @@ final class CloudStorageDocumentStore {
     private func replayPendingMetadataOperations(
         in location: CloudStorageLocation,
         connections: CloudStorageConnectionStore
-    ) async throws -> Bool {
+    ) async throws -> (canRefresh: Bool, warning: String?) {
         ensureLocationStateLoaded(location.id)
         guard CloudStorageConnectivityMonitor.shared.canAttemptNetworkRequests else {
-            return false
+            return (false, nil)
         }
         guard persistedStates[location.id]?.metadataOperations.isEmpty == false else {
-            return true
+            return (true, nil)
         }
 
         let session = try await resolvedSession(for: location, connections: connections)
         var deferredItemIDs: Set<CloudStorageItemID> = []
+        var warning: String?
         while let operation = persistedStates[location.id]?.metadataOperations.first(where: {
             deferredItemIDs.isEmpty || $0.canReplay(afterDeferring: deferredItemIDs)
         }) {
@@ -2492,18 +2496,16 @@ final class CloudStorageDocumentStore {
                     if let documentReference {
                         setFailure(failure, operation: operation.cloudOperation, for: documentReference)
                     }
-                    errorsByLocationID[location.id] = failure.localizedDescription
+                    warning = failure.localizedDescription
                     continue
                 }
                 if let documentReference {
                     setFailure(error, operation: operation.cloudOperation, for: documentReference)
                 }
-                if Self.shouldRetrySynchronization(after: error) {
-                    return false
+                if !Self.shouldRetrySynchronization(after: error) {
+                    connections.recordAccessFailure(error, for: location)
                 }
-                connections.recordAccessFailure(error, for: location)
-                errorsByLocationID[location.id] = error.localizedDescription
-                return false
+                return (false, error.localizedDescription)
             }
 
             replayingMetadataOperationIDs.remove(operation.id)
@@ -2512,7 +2514,7 @@ final class CloudStorageDocumentStore {
                 locationID: location.id
             )
         }
-        return true
+        return (true, warning)
     }
 
     private func enqueueMove(

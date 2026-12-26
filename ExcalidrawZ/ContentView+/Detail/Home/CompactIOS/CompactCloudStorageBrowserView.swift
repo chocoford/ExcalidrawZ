@@ -100,7 +100,7 @@ struct CompactCloudStorageBrowserView: View {
                 .modifier(CloudStorageFolderActionsModifier(folder: reference))
                 .disabled(editMode?.wrappedValue.isEditing == true)
             }
-        } else if let errorMessage = browser.errorMessage {
+        } else if let errorMessage = browser.errorMessage, !browser.isRefreshing {
             errorView(errorMessage)
         } else {
             ProgressView()
@@ -157,8 +157,15 @@ struct CompactCloudStorageBrowserView: View {
 
     @MainActor @ToolbarContentBuilder
     private func toolbarContent() -> some ToolbarContent {
-        ToolbarItemGroup(placement: .automatic) {
-            NewFileButton(usesFileHomeOpenTransition: true)
+        if editMode?.wrappedValue.isEditing != true {
+            ToolbarItem(placement: .automatic) {
+                NewFileButton(usesFileHomeOpenTransition: true)
+            }
+            if #available(iOS 26.0, *) {
+                ToolbarSpacer(.fixed, placement: .automatic)
+            }
+        }
+        ToolbarItem(placement: .automatic) {
             moreMenu
         }
 

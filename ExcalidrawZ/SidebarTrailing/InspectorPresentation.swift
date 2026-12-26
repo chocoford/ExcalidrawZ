@@ -251,10 +251,12 @@ struct InspectorPresentationModifier: ViewModifier {
                         } else {
                             floatingInspectorPanelContent()
                                 .frame(width: resolvedFloatingInspectorWidth)
+#if os(macOS)
                                 .overlay(alignment: .leading) {
                                     FloatingInspectorResizeHandle(width: $floatingInspectorWidth)
                                         .offset(x: -6)
                                 }
+#endif
                         }
                     }
                     .clipShape(
@@ -286,6 +288,17 @@ struct InspectorPresentationModifier: ViewModifier {
                                 .shadow(radius: 4)
                         }
                     }
+#if os(iOS)
+                    .overlay(alignment: .leading) {
+                        if !isCompactIOS {
+                            FloatingInspectorResizeHandle(width: $floatingInspectorWidth)
+                                .alignmentGuide(.leading) { dimensions in
+                                    // Leave the inspector's content margin available for taps.
+                                    dimensions[.trailing] - 8
+                                }
+                        }
+                    }
+#endif
                     .transition(.move(edge: .trailing))
                 }
             }
@@ -420,33 +433,43 @@ private struct FloatingInspectorResizeHandle: View {
     @State private var isDragging = false
 
     var body: some View {
-        ZStack {
-            Color.clear
-                .frame(width: 30)
+        resizeGrip
+            .contentShape(Rectangle())
+            .hoverCursor(.columnResize(directions: .both))
+            .gesture(
+                DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                    .onChanged { value in
+                        if dragStartWidth == nil {
+                            dragStartWidth = CGFloat(width)
+                        }
+                        isDragging = true
 
-            Capsule()
-                .fill(Color.secondary.opacity(isDragging ? 0.42 : 0.22))
-                .frame(width: 6, height: 34)
-        }
-        .contentShape(Rectangle())
-        .hoverCursor(.columnResize(directions: .both))
-        .gesture(
-            DragGesture(minimumDistance: 0, coordinateSpace: .global)
-                .onChanged { value in
-                    if dragStartWidth == nil {
-                        dragStartWidth = CGFloat(width)
+                        let startWidth = dragStartWidth ?? CGFloat(width)
+                        let proposedWidth = startWidth - value.translation.width
+                        width = Double(FloatingInspectorMetrics.clampedWidth(proposedWidth))
                     }
-                    isDragging = true
+                    .onEnded { _ in
+                        dragStartWidth = nil
+                        isDragging = false
+                    }
+            )
+    }
 
-                    let startWidth = dragStartWidth ?? CGFloat(width)
-                    let proposedWidth = startWidth - value.translation.width
-                    width = Double(FloatingInspectorMetrics.clampedWidth(proposedWidth))
-                }
-                .onEnded { _ in
-                    dragStartWidth = nil
-                    isDragging = false
-                }
-        )
+    @ViewBuilder
+    private var resizeGrip: some View {
+        let capsule = Capsule()
+            .fill(Color.secondary.opacity(isDragging ? 0.42 : 0.22))
+            .frame(width: 6, height: 34)
+#if os(iOS)
+        capsule
+            .padding(.trailing, 1)
+            .frame(width: 18, height: 44, alignment: .trailing)
+#else
+        ZStack {
+            Color.clear.frame(width: 30)
+            capsule
+        }
+#endif
     }
 }
 

@@ -511,7 +511,7 @@ final class FileState {
     }
 
     @MainActor
-    private var activeFileChangeGeneration = 0
+    private(set) var activeFileChangeGeneration = 0
 
     private enum ActiveFileDeparturePhase {
         case pending
@@ -2034,19 +2034,8 @@ final class FileState {
     }
     
     private func writeNewLocalDrawing(_ data: Data, named name: String, in folder: URL) async throws -> URL {
-        var index = 0
-        while true {
-            let candidate = index == 0 ? name : "\(name)-\(index)"
-            let url = folder.appendingPathComponent(candidate, conformingTo: .excalidrawFile)
-            do {
-                try await FileCoordinator.shared.coordinatedWrite(url: url, data: data, allowsReplacing: false)
-                return url
-            } catch FileCoordinatorError.writeFailed(let error)
-                where (error as NSError).domain == NSCocoaErrorDomain
-                    && (error as NSError).code == NSFileWriteFileExistsError {
-                index += 1
-            }
-        }
+        let filename = folder.appendingPathComponent(name, conformingTo: .excalidrawFile).lastPathComponent
+        return try await FileCoordinator.shared.coordinatedCreateFile(named: filename, in: folder, data: data)
     }
 
     @MainActor

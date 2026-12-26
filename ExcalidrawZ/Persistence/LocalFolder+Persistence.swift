@@ -92,7 +92,7 @@ extension LocalFolder {
 
         let oldURL = (url ?? filePath.map { URL(fileURLWithPath: $0) })?.standardizedFileURL
         let newURL = resolved.url.standardizedFileURL
-        let locationChanged = oldURL != newURL
+        let locationChanged = oldURL.map { !$0.hasSameFileSystemPath(as: newURL) } ?? true
         guard locationChanged || resolved.isStale else { return nil }
         if LinkedFolderScanner.pendingDownload(at: resolved.url) != nil { return nil }
         let renewedBookmark = try resolved.url.bookmarkData(
@@ -105,7 +105,7 @@ extension LocalFolder {
             let previousURL = (self.url ?? self.filePath.map { URL(fileURLWithPath: $0) })?
                 .standardizedFileURL
 
-            if let previousURL, previousURL != newURL {
+            if let previousURL, !previousURL.hasSameFileSystemPath(as: newURL) {
                 try self.rebasePersistedURLs(
                     from: previousURL,
                     to: newURL,
@@ -122,7 +122,7 @@ extension LocalFolder {
                 try context.save()
             }
 
-            guard let previousURL, previousURL != newURL else { return nil }
+            guard let previousURL, !previousURL.hasSameFileSystemPath(as: newURL) else { return nil }
             return ResolvedLocationChange(oldURL: previousURL, newURL: newURL)
         }
 
@@ -270,26 +270,58 @@ extension LocalFolder {
 
     @discardableResult
     public func withSecurityScopedURL<T>(actions: @escaping (_ scopedURL: URL) async throws -> T) async throws -> T {
-        let urls = try resolvedAccessURLs()
-        try Self.beginResolvedBookmarkAccess(to: urls.scope)
-        defer { urls.scope.stopAccessingSecurityScopedResource() }
-        return try await actions(urls.target)
+        let root = securityScopeRoot
+        guard let bookmark = root.bookmarkData else { throw InvalidScopedURLError() }
+
+        let relativePath: ArraySlice<String>
+        if objectID == root.objectID {
+            relativePath = []
+        } else {
+            guard let rootURL = root.url ?? root.filePath.map({ URL(fileURLWithPath: $0, isDirectory: true) }),
+                  let folderURL = url ?? filePath.map({ URL(fileURLWithPath: $0, isDirectory: true) }),
+                  let components = folderURL.relativeFilePathComponents(in: rootURL) else {
+                throw InvalidScopedURLError()
+            }
+            relativePath = components
+        }
+
+        return try await Self.withSecurityScopedBookmark(bookmark) { scopedRoot in
+            let target = relativePath.reduce(scopedRoot) { $0.appendingPathComponent($1, isDirectory: true) }
+            return try await actions(target)
+        }
     }
 
     static func withSecurityScopedAccessToContainingFolder<T>(
         for fileURL: URL,
         action: () async throws -> T
     ) async throws -> T {
-        guard let bookmarkData = try await securityScopedBookmarkData(forLocalFileAt: fileURL) else {
-            return try await action()
+        try await withResolvedLinkedFileAccess(at: fileURL) { _, _ in
+            try await action()
         }
+    }
 
+    static func withResolvedLinkedFileAccess<T>(
+        at fileURL: URL,
+        action: (URL, URL?) async throws -> T
+    ) async throws -> T {
+        let context = PersistenceController.shared.newTaskContext()
+        let linkedRoot = try await context.perform { () -> (url: URL, bookmark: Data)? in
+            // The picker grants access to the linked root and its descendants.
+            guard let root = try rootFolder(containing: fileURL, in: context),
+                  let path = root.filePath, let bookmark = root.bookmarkData else { return nil }
+            return (URL(fileURLWithPath: path, isDirectory: true), bookmark)
+        }
+        guard let linkedRoot else { return try await action(fileURL, nil) }
         do {
-            return try await withSecurityScopedBookmark(bookmarkData, action: action)
+            return try await withSecurityScopedBookmark(linkedRoot.bookmark) { rootURL in
+                let resolvedFileURL = fileURL.relativeFilePathComponents(in: linkedRoot.url)?
+                    .reduce(rootURL) { $0.appendingPathComponent($1) } ?? fileURL
+                return try await action(resolvedFileURL, rootURL)
+            }
         } catch is StartAccessingSecurityScopedResourceError {
             // A direct Files open can provide a valid file-scoped grant even
             // when the saved containing-folder bookmark is unavailable.
-            return try await action()
+            return try await action(fileURL, nil)
         }
     }
 
@@ -327,14 +359,13 @@ extension LocalFolder {
         let parentURL = fileURL.deletingLastPathComponent().standardizedFileURL
         guard let root = try rootFolder(containing: parentURL, in: context) else { return nil }
         return try root.withSecurityScopedURL { rootURL in
-            guard parentURL.isContained(in: rootURL) else { return root }
+            guard let relative = parentURL.relativeFilePathComponents(in: rootURL) else { return root }
             // Opening a recent/deep-linked file materializes only its ancestors.
             // Its siblings and other branches are discovered when browsed.
             var folder = root
             var url = rootURL.standardizedFileURL
-            let relative = parentURL.path.dropFirst(url.path.count)
-            for component in relative.split(separator: "/") {
-                url.appendPathComponent(String(component), isDirectory: true)
+            for component in relative {
+                url.appendPathComponent(component, isDirectory: true)
                 folder = try Self.localFolder(for: url, parent: folder, context: context)
             }
             if context.hasChanges { try context.save() }
@@ -342,25 +373,30 @@ extension LocalFolder {
         }
     }
 
-    private static func securityScopedBookmarkData(forLocalFileAt fileURL: URL) async throws -> Data? {
-        let context = PersistenceController.shared.newTaskContext()
-
-        return try await context.perform {
-            // The picker grant belongs to a top-level linked folder and already
-            // covers its descendants. Child bookmarks are navigation metadata;
-            // using the root avoids provider-specific descendant bookmark behavior.
-            return try rootFolder(containing: fileURL, in: context)?.bookmarkData
-        }
-    }
-
     private static func withSecurityScopedBookmark<T>(
         _ bookmarkData: Data,
-        action: () async throws -> T
+        action: (URL) async throws -> T
     ) async throws -> T {
+        let scopedURL = try startAccessingBookmark(bookmarkData)
+        defer { scopedURL.stopAccessingSecurityScopedResource() }
+        return try await action(scopedURL)
+    }
+
+    static func startAccessingBookmark(_ bookmarkData: Data) throws -> URL {
         var isStale = false
 #if os(macOS)
         let options: URL.BookmarkResolutionOptions = [.withSecurityScope]
 #else
+        // Hold an explicit grant for the whole file operation, including work
+        // performed by NSFileCoordinator after this task suspends.
+        if let scopedURL = try? URL(
+            resolvingBookmarkData: bookmarkData,
+            options: [.withoutImplicitStartAccessing],
+            bookmarkDataIsStale: &isStale
+        ), scopedURL.startAccessingSecurityScopedResource() {
+            return scopedURL
+        }
+        // Retain support for bookmarks that resolve with implicit access.
         let options: URL.BookmarkResolutionOptions = []
 #endif
         let scopedURL = try URL(
@@ -370,9 +406,7 @@ extension LocalFolder {
         )
 
         try beginResolvedBookmarkAccess(to: scopedURL)
-        defer { scopedURL.stopAccessingSecurityScopedResource() }
-
-        return try await action()
+        return scopedURL
     }
 
     private static func localFolder(
@@ -408,7 +442,7 @@ extension LocalFolder {
                 throw pending
             }
 #if os(iOS)
-            if !Self.isFolderReadDenied(error) { throw error }
+            if !Self.isReadPermissionDenied(error) { throw error }
 #else
             throw error
 #endif
@@ -533,7 +567,7 @@ extension LocalFolder {
                 let contents: T
                 do {
                     contents = try read(reopened.target)
-                } catch where Self.isFolderReadDenied(error) {
+                } catch where Self.isReadPermissionDenied(error) {
                     contents = try Self.coordinatedDirectoryRead(at: reopened.target, options: options, read: read)
                 }
                 return try apply(contents)
@@ -548,7 +582,7 @@ extension LocalFolder {
             let urls: (target: URL, scope: URL)
             do {
                 urls = try resolvedAccessURLs()
-            } catch where Self.isFolderReadDenied(error) {
+            } catch where Self.isReadPermissionDenied(error) {
                 return try recover(from: error)
             }
             defer { urls.scope.stopAccessingSecurityScopedResource() }
@@ -556,7 +590,7 @@ extension LocalFolder {
             let contents: T
             do {
                 contents = try read(urls.target)
-            } catch where Self.isFolderReadDenied(error) {
+            } catch where Self.isReadPermissionDenied(error) {
                 return try recover(from: error, currentURL: urls.target)
             }
             return try apply(contents)
@@ -575,8 +609,7 @@ extension LocalFolder {
         }
     }
 
-#if os(iOS)
-    private static func isFolderReadDenied(_ error: Error) -> Bool {
+    static func isReadPermissionDenied(_ error: Error) -> Bool {
         let failure = error as NSError
         switch failure.domain {
             case NSCocoaErrorDomain:
@@ -588,6 +621,7 @@ extension LocalFolder {
         }
     }
 
+#if os(iOS)
     private static func coordinatedDirectoryRead<T>(
         at url: URL,
         options: NSFileCoordinator.ReadingOptions,

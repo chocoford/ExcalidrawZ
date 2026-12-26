@@ -40,6 +40,7 @@ class ExcalidrawCore: NSObject {
     @ObservationIgnored lazy var webActor = ExcalidrawWebActor(coordinator: self)
     @ObservationIgnored lazy var nativeEyeDropper = ExcalidrawNativeEyeDropperCoordinator(core: self)
     @ObservationIgnored @MainActor lazy var nativePaste = ExcalidrawNativePasteCoordinator(core: self)
+    @ObservationIgnored @MainActor lazy var nativePngExportBridge = NativePngExportBridge()
     
     override init() {
         self.publishError = { error in }

@@ -15435,6 +15435,119 @@
         }
       }
     },
+    "cloudStorageSyncIssueFormat": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مشكلة في مزامنة %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Problem beim Synchronisieren mit %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ sync issue"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Problema de sincronización con %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Problème de synchronisation avec %@"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ के साथ सिंक में समस्या"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Problema di sincronizzazione con %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ の同期に問題があります"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 동기화 문제"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synchronisatieprobleem met %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Problem z synchronizacją z %@"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Problema de sincronização com %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проблема синхронизации с %@"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "มีปัญหาในการซิงค์กับ %@"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ile eşzamanlama sorunu"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sự cố đồng bộ hóa với %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 同步遇到问题"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 同步發生問題"
+          }
+        }
+      }
+    },
     "cloudStorageStatusChecking": {
       "extractionState": "manual",
       "localizations": {
@@ -50019,6 +50132,119 @@
         }
       }
     },
+    "exportImageLargePNG": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Large PNG"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大尺寸"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大尺寸"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG grande"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG grand"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Großes PNG"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大きな PNG"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대형 PNG"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG grande"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Большой PNG"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صور PNG كبيرة"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "बड़ा PNG"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Büyük PNG"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG lớn"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG ขนาดใหญ่"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grote PNG"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duży PNG"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG Grande"
+          }
+        }
+      }
+    },
     "exportImageLoadingError": {
       "extractionState": "manual",
       "localizations": {
@@ -50580,6 +50806,345 @@
           "stringUnit": {
             "state": "translated",
             "value": "Đã chọn"
+          }
+        }
+      }
+    },
+    "exportImagePNGSizeLimitHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG exceeds the size limit. Try a lower scale or a smaller selection."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG 尺寸超出上限。请降低倍率或缩小选区。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG 尺寸超出上限。請降低倍率或縮小選取範圍。"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El PNG excede el límite de tamaño. Intenta con una escala más baja o una selección más pequeña."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le PNG dépasse la limite de taille. Essayez une échelle plus basse ou une sélection plus petite."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG überschreitet die Größenbeschränkung. Versuchen Sie eine niedrigere Skalierung oder eine kleinere Auswahl."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG がサイズ制限を超えています。より小さなスケールまたはより小さな選択をお試しください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG 파일이 크기 제한을 초과했습니다. 더 낮은 배율이나 더 작은 선택을 시도해 보세요."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il PNG supera il limite di dimensione. Prova una scala inferiore o una selezione più piccola."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG превышает лимит размера. Попробуйте меньший масштаб или меньший выбор."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تجاوز PNG حد الحجم. حاول استخدام مقياس أدنى أو تحديد أصغر."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG आकार सीमा से अधिक है। एक छोटी माप या चयन का प्रयास करें।"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG boyut sınırını aşıyor. Daha düşük bir ölçek veya daha küçük bir seçim deneyin."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG vượt quá giới hạn kích thước. Hãy thử tỉ lệ thấp hơn hoặc một lựa chọn nhỏ hơn."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG เกินขนาดที่กำหนด ลองเลือกขนาดที่เล็กลงหรือการเลือกที่น้อยลง"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG overschrijdt de bestandsgrootte limiet. Probeer een lagere schaal of een kleinere selectie."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG przekracza limit rozmiaru. Spróbuj niższą skalę lub mniejszy wybór."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O PNG excede o limite de tamanho. Tente uma escala menor ou uma seleção menor."
+          }
+        }
+      }
+    },
+    "exportImagePNGTooLarge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A PNG of %1$@ × %2$@ pixels exceeds the export limit. Try a lower scale or a smaller selection."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ × %2$@ 像素的 PNG 超出导出限制。请降低倍率或缩小选区。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ × %2$@ 像素的 PNG 超出匯出限制。請降低倍率或縮小選取範圍。"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un PNG de %1$@ × %2$@ píxeles excede el límite de exportación. Intenta con una escala más baja o una selección más pequeña."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un PNG de %1$@ × %2$@ pixels dépasse la limite d'exportation. Essayez une échelle plus basse ou une sélection plus petite."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein PNG von %1$@ × %2$@ Pixeln überschreitet die Exportgrenze. Versuchen Sie eine niedrigere Skalierung oder eine kleinere Auswahl."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ × %2$@ ピクセルの PNG はエクスポート制限を超えています。より小さなスケールまたはより小さな選択をお試しください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ × %2$@ 픽셀의 PNG가 내보내기 제한을 초과했습니다. 더 낮은 배율이나 더 작은 선택을 시도해 보세요."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un PNG di %1$@ × %2$@ pixel supera il limite di esportazione. Prova una scala inferiore o una selezione più piccola."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG размером %1$@ × %2$@ пикселей превышает лимит экспорта. Попробуйте меньший масштаб или меньший выбор."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تجاوز PNG بحجم %1$@ × %2$@ بكسل حد التصدير. حاول استخدام مقياس أدنى أو تحديد أصغر."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ × %2$@ पिक्सल का PNG निर्यात सीमा से अधिक है। एक छोटी माप या चयन का प्रयास करें।"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ × %2$@ piksel boyutundaki bir PNG, dışa aktarım limitini aşıyor. Daha düşük bir ölçek veya daha küçük bir seçim deneyin."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Một PNG có kích thước %1$@ × %2$@ pixel vượt quá giới hạn xuất. Hãy thử tỉ lệ thấp hơn hoặc một lựa chọn nhỏ hơn."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG ขนาด %1$@ × %2$@ พิกเซล เกินขีดจำกัดการส่งออก ลองเลือกขนาดที่เล็กลงหรือการเลือกที่น้อยลง"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een PNG van %1$@ × %2$@ pixels overschrijdt de exportlimiet. Probeer een lagere schaal of een kleinere selectie."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG o wymiarach %1$@ × %2$@ pikseli przekracza limit eksportu. Spróbuj niższą skalę lub mniejszy wybór."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um PNG de %1$@ × %2$@ pixels excede o limite de exportação. Tente uma escala menor ou uma seleção menor."
+          }
+        }
+      }
+    },
+    "exportImageReducedPNGScale": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG was exported at %@× to fit the image size limit."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "受图片尺寸限制，PNG 已按 %@ 倍导出。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "受圖片尺寸限制，PNG 已按 %@ 倍匯出。"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El PNG se exportó a %@× para ajustarse al límite de tamaño de imagen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le PNG a été exporté à %@× pour respecter la limite de taille de l'image."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG wurde mit %@× exportiert, um die Bildgrößenbeschränkung einzuhalten."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG は画像サイズ制限に収まるように %@× でエクスポートされました。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG가 이미지 크기 제한에 맞추기 위해 %@×로 내보내졌습니다."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il PNG è stato esportato a %@× per rientrare nel limite di dimensione dell'immagine."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG был экспортирован в %@× чтобы соответствовать лимиту размера изображения."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم تصدير PNG بمقياس %@× لتناسب حد حجم الصورة."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG को छवि आकार सीमा के लिए %@× पर निर्यात किया गया।"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG, resim boyut limitine uymak için %@× olarak dışa aktarıldı."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG đã được xuất với kích thước %@× để phù hợp với giới hạn kích thước hình ảnh."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG ถูกส่งออกที่ %@× เพื่อตรงตามขนาดที่กำหนด"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG is geëxporteerd bij %@× om binnen de afbeeldingsgrootte limiet te passen."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PNG został wyeksportowany w skali %@×, aby zmieścić się w limicie rozmiaru obrazu."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O PNG foi exportado em %@× para se adequar ao limite de tamanho da imagem."
           }
         }
       }
@@ -67198,6 +67763,232 @@
         }
       }
     },
+    "librariesImportAmbiguousMessage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An existing library could not be identified uniquely. You can import the selected items as new libraries."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法确定唯一匹配的已有库。可以将选中的项目导入为新库。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法確定唯一相符的現有資料庫。可以將選取的項目匯入為新資料庫。"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo identificar de manera única una biblioteca existente. Puedes importar los elementos seleccionados como nuevas bibliotecas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une bibliothèque existante n'a pas pu être identifiée de manière unique. Vous pouvez importer les éléments sélectionnés en tant que nouvelles bibliothèques."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine vorhandene Bibliothek konnte nicht eindeutig identifiziert werden. Sie können die ausgewählten Elemente als neue Bibliotheken importieren."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "既存のライブラリを一意に特定できませんでした。選択したアイテムを新しいライブラリとしてインポートできます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기존 라이브러리를 고유하게 식별할 수 없습니다. 선택된 항목을 새 라이브러리로 가져올 수 있습니다."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non è stato possibile identificare un'unica libreria esistente. Puoi importare gli elementi selezionati come nuove librerie."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Существующая библиотека не могла быть однозначно идентифицирована. Вы можете импортировать выбранные элементы как новые библиотеки."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يمكن تحديد مكتبة موجودة بشكل فريد. يمكنك استيراد العناصر المحددة كمكتبات جديدة."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "एक मौजूदा पुस्तकालय को अद्वितीय रूप से पहचाना नहीं जा सका। आप चयनित वस्तुओं को नए पुस्तकालय के रूप में आयात कर सकते हैं।"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mevcut bir kütüphane benzersiz olarak tanımlanamadı. Seçilen öğeleri yeni kütüphaneler olarak içe aktarabilirsiniz."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thư viện hiện tại không thể được xác định một cách duy nhất. Bạn có thể nhập các mục đã chọn như là các thư viện mới."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ไม่สามารถระบุห้องสมุดที่มีอยู่ได้อย่างชัดเจน คุณสามารถนำเข้าสิ่งที่เลือกเป็นห้องสมุดใหม่ได้"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een bestaande bibliotheek kon niet uniek worden geïdentificeerd. U kunt de geselecteerde items als nieuwe bibliotheken importeren."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie można unikalnie zidentyfikować istniejącej biblioteki. Możesz zaimportować wybrane elementy jako nowe biblioteki."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uma biblioteca existente não pôde ser identificada de forma única. Você pode importar os itens selecionados como novas bibliotecas."
+          }
+        }
+      }
+    },
+    "librariesImportAmbiguousTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Library match is ambiguous"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法确定匹配的库"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法確定相符的資料庫"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La coincidencia de la biblioteca es ambigua"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La correspondance de bibliothèque est ambiguë"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bibliotheksübereinstimmung ist mehrdeutig"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライブラリの一致が曖昧です"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "라이브러리 일치를 찾을 수 없습니다"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abbinamento libreria ambigua"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Совпадение библиотеки неоднозначно"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مطابقة المكتبة غير واضحة"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "पुस्तकालय मिलान अस्पष्ट है"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kütüphane eşleşmesi belirsiz"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sự trùng khớp thư viện không rõ ràng"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "การจับคู่ห้องสมุดไม่ชัดเจน"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bibliotheekovereenkomst is ambigu"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dopasowanie biblioteki jest niejednoznaczne"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A correspondência da biblioteca é ambígua"
+          }
+        }
+      }
+    },
     "librariesImportButtonCancel": {
       "extractionState": "manual",
       "localizations": {
@@ -67424,6 +68215,232 @@
         }
       }
     },
+    "librariesImportCreateNew": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import as New"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导入为新库"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "匯入為新資料庫"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importar como nuevo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importer en tant que nouveau"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als Neu importieren"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新規インポート"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "새로 가져오기"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importa come Nuovo"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Импортировать как новые"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استيراد كمكتبة جديدة"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "नए के रूप में आयात करें"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yeni Olarak İçe Aktar"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nhập như Mới"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "นำเข้าสำหรับใหม่"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importeer als nieuw"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importuj jako nowe"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importar como Novo"
+          }
+        }
+      }
+    },
+    "librariesImportDeselectAll": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إلغاء تحديد الكل"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auswahl aufheben"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deselect All"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deseleccionar todo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout désélectionner"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "सभी का चयन हटाएँ"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deseleziona tutto"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべての選択を解除"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모두 선택 해제"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alles deselecteren"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Odznacz wszystko"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desmarcar tudo"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Снять выделение"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ยกเลิกการเลือกทั้งหมด"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tüm seçimleri kaldır"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bỏ chọn tất cả"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消全选"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消全選"
+          }
+        }
+      }
+    },
     "librariesImportLibraryItemsCount": {
       "extractionState": "manual",
       "localizations": {
@@ -67646,6 +68663,345 @@
           "stringUnit": {
             "state": "translated",
             "value": "選擇所有項目"
+          }
+        }
+      }
+    },
+    "librariesImportOtherCopiesHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other selected libraries will be imported as new libraries."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其余选中的库将导入为新库。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其餘選取的資料庫將匯入為新資料庫。"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otras bibliotecas seleccionadas se importarán como nuevas bibliotecas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "D'autres bibliothèques sélectionnées seront importées en tant que nouvelles bibliothèques."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Andere ausgewählte Bibliotheken werden als neue Bibliotheken importiert."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "他の選択されたライブラリは新しいライブラリとしてインポートされます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다른 선택된 라이브러리는 새 라이브러리로 가져옵니다."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Altre librerie selezionate saranno importate come nuove librerie."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Другие выбранные библиотеки будут импортированы как новые библиотеки."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سيتم استيراد المكتبات الأخرى المحددة كمكتبات جديدة."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अन्य चयनित पुस्तकालयों को नए पुस्तकालय के रूप में आयात किया जाएगा।"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diğer seçilen kütüphaneler yeni kütüphaneler olarak içe aktarılacaktır."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Các thư viện đã chọn khác sẽ được nhập như là các thư viện mới."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ห้องสมุดที่เลือกอื่นจะถูกนำเข้าสำหรับเป็นห้องสมุดใหม่"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Andere geselecteerde bibliotheken worden als nieuwe bibliotheken geïmporteerd."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inne wybrane biblioteki zostaną zaimportowane jako nowe biblioteki."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outras bibliotecas selecionadas serão importadas como novas bibliotecas."
+          }
+        }
+      }
+    },
+    "librariesImportReplaceHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updating replaces all items in each matched library with the selected items."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新会用选中的项目替换每个匹配库中的全部内容。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新會用選取的項目取代每個相符資料庫中的所有內容。"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizar reemplaza todos los elementos en cada biblioteca coincidente con los elementos seleccionados."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La mise à jour remplace tous les éléments de chaque bibliothèque correspondante par les éléments sélectionnés."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Aktualisierung ersetzt alle Elemente in jeder übereinstimmenden Bibliothek durch die ausgewählten Elemente."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新すると、各一致したライブラリ内のすべてのアイテムが選択したアイテムに置き換えられます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "업데이트 시 일치하는 각 라이브러리의 모든 항목이 선택된 항목으로 대체됩니다."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'aggiornamento sostituisce tutti gli elementi in ciascuna libreria abbinata con gli elementi selezionati."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновление заменяет все элементы в каждой совпадающей библиотеке на выбранные элементы."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التحديث يستبدل جميع العناصر في كل مكتبة متطابقة بالعناصر المحددة."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अपडेट करते समय प्रत्येक मेल खाता पुस्तकालय में चयनित वस्तुओं के साथ सभी आइटमों को प्रतिस्थापित किया जाता है।"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Güncelleme, eşleşen her kütüphanedeki tüm öğeleri seçilen öğelerle değiştirir."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cập nhật sẽ thay thế tất cả các mục trong mỗi thư viện trùng khớp bằng các mục đã chọn."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "การอัปเดตจะทำการแทนที่รายการทั้งหมดในห้องสมุดที่จับคู่แต่ละห้องด้วยรายการที่เลือก"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bijwerken vervangt alle items in elke overeenkomende bibliotheek met de geselecteerde items."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktualizacja zastępuje wszystkie elementy w każdej dopasowanej bibliotece wybranymi elementami."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A atualização substitui todos os itens em cada biblioteca correspondente pelos itens selecionados."
+          }
+        }
+      }
+    },
+    "librariesImportReplacementUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The library match changed. Try importing again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "匹配的库已发生变化，请重新导入。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "相符的資料庫已發生變更，請重新匯入。"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La coincidencia de la biblioteca ha cambiado. Intenta importar de nuevo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La correspondance de la bibliothèque a changé. Essayez d'importer à nouveau."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Bibliotheksübereinstimmung hat sich geändert. Versuchen Sie es erneut mit dem Import."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライブラリの一致が変更されました。再度インポートを試みてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "라이브러리 일치가 변경되었습니다. 다시 가져와 보세요."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'abbinamento della libreria è cambiato. Prova a importare di nuovo."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Совпадение библиотеки изменилось. Попробуйте импортировать еще раз."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تغيرت مطابقة المكتبة. حاول الاستيراد مرة أخرى."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "पुस्तकालय मिलान बदल गया है। कृपया फिर से आयात करने का प्रयास करें।"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kütüphane eşleşmesi değişti. Lütfen tekrar içe aktarmayı deneyin."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sự trùng khớp thư viện đã thay đổi. Hãy thử nhập lại."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "การจับคู่ห้องสมุดเปลี่ยนไป ลองนำเข้าสำหรับอีกครั้ง"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De bibliotheekovereenkomst is veranderd. Probeer opnieuw te importeren."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dopasowanie biblioteki się zmieniło. Spróbuj zaimportować ponownie."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A correspondência da biblioteca mudou. Tente importar novamente."
           }
         }
       }
@@ -67985,6 +69341,345 @@
           "stringUnit": {
             "state": "translated",
             "value": "導入圖書館"
+          }
+        }
+      }
+    },
+    "librariesImportUpdateExisting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update Existing"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新现有库"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新現有資料庫"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizar existente"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mettre à jour l'existant"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bestehendes aktualisieren"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "既存の更新"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기존 업데이트"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiorna Esistente"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновить существующее"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحديث الموجود"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "मौजूदा अपडेट करें"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mevcut Olanı Güncelle"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cập nhật Hiện có"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "อัปเดตที่มีอยู่"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bestaande bijwerken"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktualizuj istniejące"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizar Existente"
+          }
+        }
+      }
+    },
+    "librariesImportUpdateMultipleTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update existing libraries?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新现有库？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新現有資料庫？"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Actualizar bibliotecas existentes?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mettre à jour les bibliothèques existantes ?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bestehende Bibliotheken aktualisieren?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "既存のライブラリを更新しますか？"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기존 라이브러리를 업데이트하시겠습니까?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiornare le librerie esistenti?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновить существующие библиотеки?"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هل تريد تحديث المكتبات الموجودة؟"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "क्या मौजूदा पुस्तकालयों को अपडेट करें?"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mevcut kütüphaneleri güncelleyelim mi?"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cập nhật các thư viện hiện có?"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ต้องการอัปเดตห้องสมุดที่มีอยู่หรือไม่?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bestaande bibliotheken bijwerken?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zaktualizować istniejące biblioteki?"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizar bibliotecas existentes?"
+          }
+        }
+      }
+    },
+    "librariesImportUpdateTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update “%@”?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新「%@」？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新「%@」？"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Actualizar “%@”?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mettre à jour “%@” ?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ aktualisieren?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”を更新しますか？"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”를 업데이트하시겠습니까?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiornare “%@”?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновить «%@»?"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحديث “%@”?"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” को अपडेट करें?"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” güncellensin mi?"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cập nhật “%@”?"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "อัปเดต \"%@\"?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bijwerken “%@”?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zaktualizować “%@”?"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizar “%@”?"
           }
         }
       }
@@ -159191,6 +160886,119 @@
           "stringUnit": {
             "state": "translated",
             "value": "滑鼠和觸控板控制"
+          }
+        }
+      }
+    },
+    "whatsNewLinkedStorageSyncDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يعرض شريط الأدوات الآن تفاصيل أخطاء مزامنة المجلدات السحابية وزرًا لإعادة المحاولة."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synchronisierungsfehler bei Cloud-Ordnern zeigen jetzt Details und eine Schaltfläche zum erneuten Versuch in der Symbolleiste an."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cloud folder sync errors now show details and a Retry button in the toolbar."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los errores de sincronización de carpetas en la nube muestran ahora detalles y un botón para reintentar en la barra de herramientas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les erreurs de synchronisation des dossiers cloud affichent maintenant des détails et un bouton Réessayer dans la barre d’outils."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "क्लाउड फ़ोल्डर सिंक होने में समस्या आने पर अब टूलबार में उसका विवरण और फिर से कोशिश करने का बटन दिखता है।"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gli errori di sincronizzazione delle cartelle cloud mostrano ora i dettagli e un pulsante per riprovare nella barra degli strumenti."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クラウドフォルダの同期エラーの詳細をツールバーで確認し、その場で再試行できるようになりました。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "클라우드 폴더 동기화 오류의 세부 정보를 도구 막대에서 확인하고 다시 시도할 수 있습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bij synchronisatiefouten voor cloudmappen toont de werkbalk nu details en een knop om het opnieuw te proberen."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Szczegóły błędów synchronizacji folderów w chmurze i przycisk ponowienia próby są teraz dostępne na pasku narzędzi."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os erros de sincronização de pastas na nuvem agora mostram detalhes e um botão de nova tentativa na barra de ferramentas."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Теперь на панели инструментов можно посмотреть сведения об ошибке синхронизации облачной папки и повторить попытку."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เมื่อซิงค์โฟลเดอร์บนคลาวด์ไม่สำเร็จ ตอนนี้สามารถดูรายละเอียดและลองอีกครั้งจากแถบเครื่องมือได้"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bulut klasörlerinin eşzamanlama hataları artık araç çubuğunda ayrıntılar ve yeniden deneme düğmesiyle gösteriliyor."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lỗi đồng bộ thư mục đám mây nay có phần chi tiết và nút Thử lại trên thanh công cụ."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "云盘文件夹同步失败时，可在工具栏查看原因并重试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "雲端資料夾同步失敗時，可在工具列查看原因並重試。"
           }
         }
       }

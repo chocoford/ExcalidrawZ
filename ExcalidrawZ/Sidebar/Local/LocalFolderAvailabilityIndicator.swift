@@ -23,6 +23,7 @@ final class LocalFolderDownloadState {
             let result = try await LinkedFolderDirectoryLoader.shared.downloadStatus(for: folderID)
             guard !Task.isCancelled, monitors[folderID] == nil, !requests.contains(folderID) else { return }
             if result.status == .notDownloaded || result.status == .outdated {
+                setStatus(result.status, for: folderID)
                 try await download(folderID)
                 return
             }
@@ -35,7 +36,7 @@ final class LocalFolderDownloadState {
             }
         } catch {
             guard !Task.isCancelled, monitors[folderID] == nil, !requests.contains(folderID) else { return }
-            setStatus(.error(error.localizedDescription), for: folderID)
+            handleAutomaticCheckFailure(error, for: folderID)
         }
     }
 
@@ -49,7 +50,7 @@ final class LocalFolderDownloadState {
                 return
             } catch {
                 guard !Task.isCancelled, monitors[folderID] == nil, !requests.contains(folderID) else { return }
-                setStatus(.error(error.localizedDescription), for: folderID)
+                handleAutomaticCheckFailure(error, for: folderID)
             }
         } else if status.isInProgress {
             monitor(folderID, justRequested: false)
@@ -73,9 +74,17 @@ final class LocalFolderDownloadState {
             defer { monitors[folderID] = nil }
             do {
                 var graceChecks = justRequested ? 8 : 0
+                var statusLookupRetries = 4
                 while !Task.isCancelled {
                     try await Task.sleep(for: .milliseconds(750))
-                    let result = try await LinkedFolderDirectoryLoader.shared.downloadStatus(for: folderID)
+                    let result: (status: ICloudFileStatus, url: URL)
+                    do {
+                        result = try await LinkedFolderDirectoryLoader.shared.downloadStatus(for: folderID)
+                    } catch where statusLookupRetries > 0 && LocalFolder.isReadPermissionDenied(error) {
+                        statusLookupRetries -= 1
+                        continue
+                    }
+                    statusLookupRetries = 4
                     // iCloud can take a few seconds to report a newly queued request.
                     if graceChecks > 0, result.status == .notDownloaded || result.status == .outdated {
                         graceChecks -= 1
@@ -92,9 +101,20 @@ final class LocalFolderDownloadState {
             } catch is CancellationError {
                 return
             } catch {
-                setStatus(.error(error.localizedDescription), for: folderID)
+                handleAutomaticCheckFailure(error, for: folderID)
             }
         }
+    }
+
+    private func handleAutomaticCheckFailure(_ error: Error, for folderID: NSManagedObjectID) {
+#if os(iOS)
+        if LocalFolder.isReadPermissionDenied(error) {
+            // A passive metadata lookup can fail while File Provider is materializing a child folder.
+            if case .downloading = statuses[folderID] { setStatus(.notDownloaded, for: folderID) }
+            return
+        }
+#endif
+        setStatus(.error(error.localizedDescription), for: folderID)
     }
 
     private func setStatus(_ status: ICloudFileStatus, for folderID: NSManagedObjectID) {
@@ -145,7 +165,7 @@ struct LocalFolderAvailabilityIndicator: View {
                         }
                         .padding(.vertical, 8)
                     } else {
-                        statusIcon(.icloudAndArrowDown, label: String(localizable: .generalButtonDownload))
+                        statusIcon(.icloudAndArrowDown, label: String(localizable: .fileStatusDescriptionNeedsDownload))
                     }
                 case .downloading:
                     if showsDownloadButton {

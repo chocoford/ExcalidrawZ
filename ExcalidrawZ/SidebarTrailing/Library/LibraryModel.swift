@@ -108,18 +108,40 @@ struct ExcalidrawLibrary: Codable, Hashable, Sendable {
         }
         
     }
-#if DEBUG
-    static var preview: ExcalidrawLibrary {
-        do {
-            return try JSONDecoder().decode(
-                ExcalidrawLibrary.self,
-                from: Data(
-                    contentsOf: Bundle.main.url(forResource: "oracle-cloud-infrastructure-icons", withExtension: "excalidrawlib")!
-                )
-            )
-        } catch {
-            fatalError(error.localizedDescription)
-        }
+}
+
+struct LibraryImportIdentity {
+    enum Match: Int {
+        case sameName
+        case mostlySameItems
+        case sameNameAndSharedItems
+        case sameItems
+        case sameNameAndItems
     }
-#endif
+
+    private let name: String
+    private let itemIDs: Set<String>
+
+    init(name: String?, itemIDs: [String]) {
+        self.name = name?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+        self.itemIDs = Set(itemIDs.filter { !$0.isEmpty })
+    }
+
+    func match(_ candidate: Self) -> Match? {
+        let sameName = !name.isEmpty && name == candidate.name
+        if !itemIDs.isEmpty, itemIDs == candidate.itemIDs {
+            if sameName { return .sameNameAndItems }
+            // A single item can be reused in an unrelated library.
+            if itemIDs.count > 1 { return .sameItems }
+        }
+
+        let sharedItemCount = itemIDs.intersection(candidate.itemIDs).count
+        if sameName {
+            return sharedItemCount > 0 ? .sameNameAndSharedItems : .sameName
+        }
+        if sharedItemCount > 1, sharedItemCount > max(itemIDs.count, candidate.itemIDs.count) / 2 {
+            return .mostlySameItems
+        }
+        return nil
+    }
 }

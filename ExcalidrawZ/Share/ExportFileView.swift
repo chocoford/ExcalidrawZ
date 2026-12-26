@@ -78,6 +78,7 @@ struct ExportFileView: View {
                             .onDrag {
                                 makeFileDragItemProvider()
                             }
+                            .hoverCursor(.grabIdle)
                             .padding()
                     } else {
                         Image(nsImage: NSWorkspace.shared.icon(for: .excalidrawFile))

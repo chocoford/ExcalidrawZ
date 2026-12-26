@@ -133,6 +133,13 @@ struct ExcalidrawEditor: View {
         return nil
     }
 
+    private var fileStatusObservedDocument: FileState.ActiveFile? {
+        let file = externallyObservedDocument
+        // The initial open already waits for the linked file's coordinated read.
+        if case .localFile = file, file?.id != excalidrawFile?.id { return nil }
+        return file
+    }
+
     private var usesCompactIOSAIChatSurfaces: Bool {
 #if os(iOS)
         ExcalidrawToolbarLayoutPolicy.usesCompactIOSBottomToolbar(
@@ -234,7 +241,8 @@ struct ExcalidrawEditor: View {
                     fileID: activeFile?.id,
                     isCurrentFileLoaded: excalidrawFile?.id == activeFile?.id
                         && documentLoadCompletion?.fileID == activeFile?.id,
-                    keepsLoadingCoverPresented: isCloudStorageConflictBlockingEditor
+                    keepsLoadingCoverPresented: isCloudStorageConflictBlockingEditor,
+                    onRetry: retryCanvasLoad
                 )
                 .opacity(isInCollaborationSpace ? 0 : 1)
                 .allowsHitTesting(!isInCollaborationSpace && !isLoadingFile)
@@ -345,7 +353,7 @@ struct ExcalidrawEditor: View {
             )
         }
         .observeExcalidrawFileStatus(
-            for: externallyObservedDocument,
+            for: fileStatusObservedDocument,
             activeFileLockState: lockedContentState.activeFileLockState,
             conflictFileURL: $conflictFileURL,
         ) { latestData, onDone in
@@ -594,6 +602,19 @@ struct ExcalidrawEditor: View {
         }
     }
 
+    private func retryCanvasLoad() {
+        guard let activeFile else { return }
+        if excalidrawFile?.id == activeFile.id {
+            NotificationCenter.default.post(name: .forceReloadExcalidrawFile, object: activeFile.id)
+        } else {
+            loadingTask?.cancel()
+            prepareCanvasLoadingPresentation(for: activeFile)
+            loadingTask = Task {
+                await loadExcalidrawFile(from: activeFile)
+            }
+        }
+    }
+
     private func collapseCompactAISurfacesIfCurrentFileIsTrashed() {
         guard fileState.currentActiveFileIsInTrash else { return }
         layoutState.isAIChatIslandMode = false
@@ -692,6 +713,7 @@ struct ExcalidrawEditor: View {
     }
     
     private func loadExcalidrawFile(from activeFile: FileState.ActiveFile?) async {
+        guard !Task.isCancelled, self.activeFile?.id == activeFile?.id else { return }
         guard let activeFile else {
             cancelFileLoadRevealGuard()
             self.excalidrawFile = nil
@@ -730,7 +752,7 @@ struct ExcalidrawEditor: View {
                     let data = try await FileSyncCoordinator.shared.openFile(url)
                     let file = try ExcalidrawFile(data: data, id: activeFile.id)
                     await MainActor.run {
-                        guard self.activeFile?.id == activeFile.id else { return }
+                        guard !Task.isCancelled, self.activeFile?.id == activeFile.id else { return }
                         self.excalidrawFile = file
                     }
 
@@ -755,22 +777,22 @@ struct ExcalidrawEditor: View {
             }
         } catch EncryptedContentError.contentLocked(_, _) {
             await MainActor.run {
-                guard self.activeFile?.id == activeFile.id else { return }
+                guard !Task.isCancelled, self.activeFile?.id == activeFile.id else { return }
                 cancelFileLoadRevealGuard()
                 prepareEditorForLockedFile()
             }
         } catch is EncryptedContentError {
             await MainActor.run {
-                guard self.activeFile?.id == activeFile.id else { return }
+                guard !Task.isCancelled, self.activeFile?.id == activeFile.id else { return }
                 cancelFileLoadRevealGuard()
                 lockedContentState.markUnlockFailed(fileID: activeFile.id)
                 prepareEditorForLockedFile()
             }
         } catch {
-            fileState.excalidrawWebCoordinator?.documentSyncController.setTargetFileID(nil)
-            alertToast(error)
             await MainActor.run {
-                guard self.activeFile?.id == activeFile.id else { return }
+                guard !Task.isCancelled, self.activeFile?.id == activeFile.id else { return }
+                fileState.excalidrawWebCoordinator?.documentSyncController.setTargetFileID(nil)
+                alertToast(error)
                 cancelFileLoadRevealGuard()
                 self.excalidrawFile = nil
                 self.canvasLoadingState = .error(error)

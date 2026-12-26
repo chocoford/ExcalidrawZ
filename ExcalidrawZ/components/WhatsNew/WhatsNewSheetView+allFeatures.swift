@@ -19,10 +19,10 @@ extension WhatsNewView {
     @ViewBuilder
     func featuresContent() -> some View {
         WhatsNewFeatureRow(
-            title: .localizable(.myFilesHideAction),
-            description: .localizable(.whatsNewHideMyFilesDescription),
+            title: .localizable(.linkedStorageTitle),
+            description: .localizable(.whatsNewLinkedStorageSyncDescription),
         ) {
-            Image(systemName: "eye.slash")
+            Image(systemSymbol: .icloud)
                 .resizable()
                 .symbolRenderingMode(.hierarchical)
         }
@@ -33,8 +33,18 @@ extension WhatsNewView {
         VStack(spacing: 0) {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 20) {
-                    WhatsNewVersionSection(version: "v3.1.0") {
+                    WhatsNewVersionSection(version: "v3.1.2") {
                         featuresContent()
+                    }
+                    WhatsNewVersionSection(version: "v3.1.0") {
+                        WhatsNewFeatureRow(
+                            title: .localizable(.myFilesHideAction),
+                            description: .localizable(.whatsNewHideMyFilesDescription),
+                        ) {
+                            Image(systemName: "eye.slash")
+                                .resizable()
+                                .symbolRenderingMode(.hierarchical)
+                        }
                     }
                     WhatsNewVersionSection(version: "v3.0.1") {
                         WhatsNewFeatureRow(

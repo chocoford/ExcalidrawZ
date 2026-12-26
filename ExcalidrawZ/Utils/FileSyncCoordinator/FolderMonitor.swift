@@ -311,15 +311,7 @@ actor IOSFileSystemMonitor: NSObject, FileSystemMonitorProtocol, NSFilePresenter
         guard !isActive else { return }
 
         if let securityScopeBookmarkData {
-            var isStale = false
-            // Resolving a document-picker bookmark on iOS implicitly starts
-            // security-scoped access. Retain that resolved URL for the entire
-            // lifetime of the file presenter and balance it in stop().
-            securityScopedURL = try URL(
-                resolvingBookmarkData: securityScopeBookmarkData,
-                options: [],
-                bookmarkDataIsStale: &isStale
-            )
+            securityScopedURL = try LocalFolder.startAccessingBookmark(securityScopeBookmarkData)
         } else {
             guard folderURL.startAccessingSecurityScopedResource() else {
                 throw SecurityScopeError()

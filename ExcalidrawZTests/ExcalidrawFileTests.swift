@@ -164,6 +164,35 @@ final class ExcalidrawFileTests: XCTestCase {
         XCTAssertEqual(decodedFile.appState.viewBackgroundColor, originalFile.appState.viewBackgroundColor)
     }
 
+    func testEllipseArcRoundTripAndEquality() throws {
+        var json: [String: Any] = [
+            "type": "ellipse", "id": "ellipse", "x": 0, "y": 0,
+            "strokeColor": "#1e1e1e", "backgroundColor": "transparent",
+            "fillStyle": "solid", "strokeWidth": 1, "strokeStyle": "solid",
+            "roughness": 0, "opacity": 100, "width": 100, "height": 80,
+            "angle": 0, "seed": 1, "version": 1, "versionNonce": 1,
+            "isDeleted": false, "groupIds": [String]()
+        ]
+        let decoder = JSONDecoder()
+        let encoder = JSONEncoder()
+        let legacy = try decoder.decode(ExcalidrawElement.self, from: JSONSerialization.data(withJSONObject: json))
+        guard case .generic(let ellipse) = legacy else { return XCTFail("Expected an ellipse") }
+        XCTAssertNil(ellipse.arc)
+        let encodedLegacy = try JSONSerialization.jsonObject(with: encoder.encode(legacy)) as? [String: Any]
+        XCTAssertNil(try XCTUnwrap(encodedLegacy)["arc"])
+
+        json["arc"] = ["start": 0.25, "sweep": -1.5]
+        let sector = try decoder.decode(ExcalidrawElement.self, from: JSONSerialization.data(withJSONObject: json))
+        guard case .generic(var shape) = sector else { return XCTFail("Expected a sector stored as an ellipse") }
+        XCTAssertEqual(shape.arc, .init(start: 0.25, sweep: -1.5))
+        let roundTripped = try decoder.decode(ExcalidrawElement.self, from: encoder.encode(sector))
+        XCTAssertEqual(roundTripped, sector)
+        XCTAssertNotEqual(sector, legacy)
+
+        shape.arc?.sweep = 1.5
+        XCTAssertNotEqual(ExcalidrawElement.generic(shape), sector)
+    }
+
     // MARK: - ResourceFile Tests
 
     /// Test: ResourceFile timestamp decoding (from milliseconds)

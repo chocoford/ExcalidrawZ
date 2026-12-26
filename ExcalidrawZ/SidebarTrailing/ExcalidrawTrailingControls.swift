@@ -98,7 +98,10 @@ struct ExcalidrawTrailingControls: View {
 #if os(iOS)
         containerHorizontalSizeClass == .compact ? 12 : 8
 #else
-        8
+        if #available(macOS 26.0, *) {
+            return 6
+        }
+        return 8
 #endif
     }
 

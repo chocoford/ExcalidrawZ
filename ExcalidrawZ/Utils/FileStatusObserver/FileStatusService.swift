@@ -142,19 +142,25 @@ class FileStatusService {
     ///   - defaultStatus: Default status for new boxes (use .localFileDefault for LocalFile/TemporaryFile)
     /// - Returns: The FileStatusBox for this file
     func statusBox(fileID: String, defaultStatus: FileStatus = .default) -> FileStatusBox {
-        if let box = statusBoxes[fileID] {
+        let statusID = statusKey(for: fileID)
+        if let box = statusBoxes[statusID] {
             return box
         }
-        let box = FileStatusBox(fileID: fileID, status: defaultStatus)
-        statusBoxes[fileID] = box
+        let box = FileStatusBox(fileID: statusID, status: defaultStatus)
+        statusBoxes[statusID] = box
 
-        subscriptions[fileID] = ObservationSubscription(initial: false) { [weak box] in
+        subscriptions[statusID] = ObservationSubscription(initial: false) { [weak box] in
             box?.status.syncStatus
         } onChange: { [weak self] _ in
             self?.refreshSyncState()
         }
 
         return box
+    }
+
+    private func statusKey(for fileID: String) -> String {
+        guard let url = URL(string: fileID), url.isFileURL else { return fileID }
+        return url.linkedFileStatusKey
     }
     
     /// Get or create status box for an ActiveFile
@@ -172,13 +178,17 @@ class FileStatusService {
                 defaultStatus = .default
         }
         
-        let statusID: String
-        if case .localFile(let url) = file {
-            statusID = url.standardizedFileURL.absoluteString
-        } else {
-            statusID = file.id
+        return statusBox(fileID: file.id, defaultStatus: defaultStatus)
+    }
+
+    func updateLinkedFileReadError(_ message: String?, at url: URL) {
+        let fileID = url.linkedFileStatusKey
+        if let message {
+            statusBox(fileID: fileID, defaultStatus: .localFileDefault)
+                .updateContentAvailability(.inaccessible(message))
+        } else if let box = statusBoxes[fileID], case .inaccessible = box.status.contentAvailability {
+            box.updateContentAvailability(.available)
         }
-        return statusBox(fileID: statusID, defaultStatus: defaultStatus)
     }
     
     // MARK: - Update Methods
@@ -295,8 +305,9 @@ class FileStatusService {
     /// Clear all status for a file (when deleted)
     /// - Parameter fileID: The file identifier
     func clearStatus(fileID: String) {
-        statusBoxes.removeValue(forKey: fileID)
-        subscriptions.removeValue(forKey: fileID)
+        let statusID = statusKey(for: fileID)
+        statusBoxes.removeValue(forKey: statusID)
+        subscriptions.removeValue(forKey: statusID)
         // Update syncState after removing
         syncState.updateSyncingFiles(from: Array(statusBoxes.values))
     }
@@ -375,6 +386,6 @@ class FileStatusService {
     /// - Parameter fileID: The file identifier
     /// - Returns: The sync status, or .synced if not found
     func getSyncStatus(for fileID: String) -> FileSyncStatus {
-        return statusBoxes[fileID]?.status.syncStatus ?? .synced
+        statusBoxes[statusKey(for: fileID)]?.status.syncStatus ?? .synced
     }
 }

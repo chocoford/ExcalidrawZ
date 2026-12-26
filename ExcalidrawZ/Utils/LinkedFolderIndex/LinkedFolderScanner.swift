@@ -54,15 +54,12 @@ enum LinkedFolderScanner {
     }
 
     static func contains(_ child: URL, in parent: URL) -> Bool {
-        let path = child.standardizedFileURL.path
-        let root = parent.standardizedFileURL.path
-        return path == root || path.hasPrefix(root == "/" ? root : root + "/")
+        child.isContained(in: parent)
     }
 
     static func visible(_ url: URL, under root: URL) -> Bool {
-        guard contains(url, in: root) else { return false }
-        let relative = url.standardizedFileURL.path.dropFirst(root.standardizedFileURL.path.count)
-        return !relative.split(separator: "/").contains { $0.hasPrefix(".") }
+        guard let relative = url.relativeFilePathComponents(in: root) else { return false }
+        return !relative.contains { $0.hasPrefix(".") }
     }
 
     /// Remove overlapping scan scopes; an explicitly linked hidden folder remains a root.
@@ -143,6 +140,7 @@ enum LinkedFolderScanner {
 
     static func scan(_ url: URL, recursively: Bool = true,
                      retryIfEmpty: Bool = true,
+                     includesUnavailableDrawings: Bool = false,
                      onBatch: (([Entry]) -> Void)? = nil,
                      isCancelled: () -> Bool = { Task.isCancelled }) throws -> Result {
         if isCancelled() { throw CancellationError() }
@@ -193,15 +191,19 @@ enum LinkedFolderScanner {
                           pendingDownload(at: file) != nil {
                     result.unreadableDirectories.append(file)
                     enumerator.skipDescendants()
-                } else if isDrawing(file) {
+                } else if values?.isDirectory != true, isDrawing(file) {
                     do {
                         if let entry = try entry(at: file) {
                             result.files.append(entry)
                             if onBatch != nil, batch.count < 128 { batch.append(entry) }
                         }
                     } catch {
-                        // A transient permission/provider error must not erase a cached entry.
-                        result.unreadableDirectories.append(file)
+                        if includesUnavailableDrawings {
+                            // File Provider can list a drawing before its own metadata is readable.
+                            result.files.append(Entry(url: file.standardizedFileURL, modifiedAt: .distantPast))
+                        } else {
+                            result.unreadableDirectories.append(file)
+                        }
                     }
                 }
             }
@@ -209,7 +211,10 @@ enum LinkedFolderScanner {
         if inspected == 0 { try checkForPendingDownload(at: url) }
 #if os(iOS)
         if inspected == 0, result.unreadableDirectories.isEmpty, retryIfEmpty {
-            return try scan(url, recursively: recursively, retryIfEmpty: false, onBatch: onBatch, isCancelled: isCancelled)
+            return try scan(
+                url, recursively: recursively, retryIfEmpty: false,
+                includesUnavailableDrawings: includesUnavailableDrawings, onBatch: onBatch, isCancelled: isCancelled
+            )
         }
 #endif
         return result

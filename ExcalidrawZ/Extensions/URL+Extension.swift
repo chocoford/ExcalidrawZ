@@ -13,25 +13,37 @@ extension URL {
     }
 
     func rebased(from oldRootURL: URL, to newRootURL: URL) -> URL? {
-        let sourcePath = standardizedFileURL.path
-        let oldRootPath = oldRootURL.standardizedFileURL.path
-        guard sourcePath == oldRootPath || sourcePath.hasPrefix(oldRootPath + "/") else {
-            return nil
-        }
-
-        let relativePath = String(sourcePath.dropFirst(oldRootPath.count))
-            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        guard !relativePath.isEmpty else { return newRootURL.standardizedFileURL }
-        return newRootURL.standardizedFileURL.appendingPathComponent(relativePath)
+        guard let components = relativeFilePathComponents(in: oldRootURL) else { return nil }
+        return components.reduce(newRootURL.standardizedFileURL) { $0.appendingPathComponent($1) }
     }
 
     func hasSameFileSystemPath(as other: URL) -> Bool {
-        standardizedFileURL.path == other.standardizedFileURL.path
+        comparableFilePathComponents == other.comparableFilePathComponents
     }
 
     func isContained(in directoryURL: URL) -> Bool {
-        let path = standardizedFileURL.path
-        let directoryPath = directoryURL.standardizedFileURL.path
-        return path == directoryPath || path.hasPrefix(directoryPath + "/")
+        relativeFilePathComponents(in: directoryURL) != nil
+    }
+
+    func relativeFilePathComponents(in directoryURL: URL) -> ArraySlice<String>? {
+        guard isFileURL, directoryURL.isFileURL else { return nil }
+        let path = comparableFilePathComponents
+        let directory = directoryURL.comparableFilePathComponents
+        guard path.starts(with: directory) else { return nil }
+        return path.dropFirst(directory.count)
+    }
+
+    var linkedFileStatusKey: String {
+        NSString.path(withComponents: comparableFilePathComponents)
+    }
+
+    private var comparableFilePathComponents: [String] {
+        var components = standardizedFileURL.pathComponents
+        // An undownloaded File Provider item may not be accessible enough
+        // for Foundation to resolve the system /var alias.
+        if isFileURL, components.starts(with: ["/", "private", "var"]) {
+            components.remove(at: 1)
+        }
+        return components
     }
 }

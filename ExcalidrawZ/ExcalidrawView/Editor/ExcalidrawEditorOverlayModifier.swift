@@ -38,6 +38,7 @@ struct ExcalidrawEditorOverlayModifier: ViewModifier {
     var fileID: String?
     var isCurrentFileLoaded: Bool
     var keepsLoadingCoverPresented: Bool = false
+    var onRetry: () -> Void
 
     @State private var isLoadingOverlayPresented = false
     @State private var isProgressViewPresented = false
@@ -123,12 +124,20 @@ struct ExcalidrawEditorOverlayModifier: ViewModifier {
     }
 
     private var loadingIndicatorView: some View {
-        VStack(spacing: 8) {
-            ProgressView()
-                .progressViewStyle(.circular)
-            Text(.localizable(.webViewLoadingText))
-                .font(.callout)
-                .foregroundStyle(.secondary)
+        FileStatusProvider(file: fileState.currentActiveFile) { status in
+            let isDownloading = if case .localFile = fileState.currentActiveFile,
+                                   case .downloading = status?.iCloudStatus {
+                true
+            } else {
+                false
+            }
+            VStack(spacing: 8) {
+                ProgressView()
+                    .progressViewStyle(.circular)
+                Text(.localizable(isDownloading ? .cloudStorageStatusDownloading : .webViewLoadingText))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 14)
@@ -156,12 +165,7 @@ struct ExcalidrawEditorOverlayModifier: ViewModifier {
                 .multilineTextAlignment(.center)
                 .lineLimit(3)
 
-            Button {
-                NotificationCenter.default.post(
-                    name: .forceReloadExcalidrawFile,
-                    object: fileID
-                )
-            } label: {
+            Button(action: onRetry) {
                 Label(.localizable(.generalButtonRetry), systemSymbol: .arrowClockwise)
             }
             .modernButtonStyle(style: .glassProminent, shape: .capsule)
@@ -453,14 +457,16 @@ extension View {
         hasFile: Bool,
         fileID: String?,
         isCurrentFileLoaded: Bool,
-        keepsLoadingCoverPresented: Bool = false
+        keepsLoadingCoverPresented: Bool = false,
+        onRetry: @escaping () -> Void
     ) -> some View {
         modifier(ExcalidrawEditorOverlayModifier(
             loadingState: loadingState,
             hasFile: hasFile,
             fileID: fileID,
             isCurrentFileLoaded: isCurrentFileLoaded,
-            keepsLoadingCoverPresented: keepsLoadingCoverPresented
+            keepsLoadingCoverPresented: keepsLoadingCoverPresented,
+            onRetry: onRetry
         ))
     }
 }

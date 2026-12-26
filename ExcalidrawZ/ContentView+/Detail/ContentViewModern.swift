@@ -10,6 +10,20 @@ import CoreData
 import SwiftyAlert
 import ChocofordUI
 import SFSafeSymbols
+#if os(iOS)
+import UIKit
+
+private struct DesktopToolbarActionsKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var usesDesktopToolbarActions: Bool {
+        get { self[DesktopToolbarActionsKey.self] }
+        set { self[DesktopToolbarActionsKey.self] = newValue }
+    }
+}
+#endif
 
 @available(macOS 13.0, *)
 struct ContentViewModern: View {
@@ -61,17 +75,25 @@ struct ContentViewModern: View {
         // Known issue: Cause `Unable to simultaneously satisfy constraints.` in iOS
         NavigationSplitView(columnVisibility: $columnVisibility) {
             SidebarView()
-#if os(iOS)
                 .toolbar(content: sidebarToolbar)
-#endif
         } detail: {
              ContentViewDetail(isSettingsPresented: $isSettingsPresented)
         }
+#if os(iOS)
+        .environment(\.usesDesktopToolbarActions, usesDesktopToolbarActions)
+#endif
     }
     
     
 #if os(iOS)
+    private var usesDesktopToolbarActions: Bool {
+        UIDevice.current.userInterfaceIdiom == .pad && horizontalSizeClass == .regular
+    }
+#endif
+
     private var showsSidebarNewFileButton: Bool {
+#if os(iOS)
+        if usesDesktopToolbarActions { return fileState.currentActiveFile != nil }
         guard !layoutState.isSidebarPresented, fileState.currentActiveFile == nil else { return true }
 
         switch fileState.currentActiveGroup {
@@ -82,14 +104,19 @@ struct ContentViewModern: View {
             default:
                 return true
         }
+#else
+        fileState.currentActiveFile != nil
+#endif
     }
+
     @ToolbarContentBuilder
     private func sidebarToolbar() -> some ToolbarContent {
-        ToolbarItemGroup(placement: .primaryAction) {
-            if showsSidebarNewFileButton {
-                NewFileButton(usesFileHomeOpenTransition: fileState.currentActiveGroup != nil)
+        if showsSidebarNewFileButton {
+            ToolbarItem(placement: .primaryAction) {
+                NewFileButton(
+                    usesFileHomeOpenTransition: fileState.currentActiveFile == nil && fileState.currentActiveGroup != nil
+                )
             }
         }
     }
-#endif
 }

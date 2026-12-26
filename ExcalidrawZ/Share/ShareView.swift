@@ -382,7 +382,7 @@ struct ShareViewLagacy: View {
                             embedScene: false,
                             withBackground: true,
                             colorScheme: .light
-                        ).data
+                        ).readData()
                         if let image = NSImage(dataIgnoringOrientation: imageData) {
                             exportPDF(image: image, name: sharedFile.file.name)
                         }
@@ -392,7 +392,7 @@ struct ShareViewLagacy: View {
                             embedScene: false,
                             withBackground: true,
                             colorScheme: .light
-                        ).data
+                        ).readData()
                         if let image = UIImage(data: imageData) {
                             self.exportedPDFURL = try exportPDF(image: image, name: sharedFile.file.name)
                         }

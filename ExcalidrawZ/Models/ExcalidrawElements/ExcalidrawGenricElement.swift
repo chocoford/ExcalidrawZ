@@ -13,6 +13,12 @@ enum ExcalidrawStrokeSharpness: String, Codable, Sendable {
 }
 
 struct ExcalidrawGenericElement: ExcalidrawElementBase, Sendable {
+    /// Ellipse sector angles in radians.
+    struct Arc: Codable, Hashable, Sendable {
+        var start: Double
+        var sweep: Double
+    }
+
     var type: ExcalidrawElementType
     
     var id: String
@@ -29,6 +35,7 @@ struct ExcalidrawGenericElement: ExcalidrawElementBase, Sendable {
     var width: Double
     var height: Double
     var angle: Double
+    var arc: Arc?
     var seed: Int
     var version: Int
     var versionNonce: Int
@@ -61,6 +68,7 @@ struct ExcalidrawGenericElement: ExcalidrawElementBase, Sendable {
         case width
         case height
         case angle
+        case arc
         case seed
         case version
         case versionNonce
@@ -97,6 +105,7 @@ struct ExcalidrawGenericElement: ExcalidrawElementBase, Sendable {
         try container.encode(width, forKey: .width)
         try container.encode(height, forKey: .height)
         try container.encode(angle, forKey: .angle)
+        try container.encodeIfPresent(arc, forKey: .arc)
         try container.encode(seed, forKey: .seed)
         try container.encode(version, forKey: .version)
         try container.encode(versionNonce, forKey: .versionNonce)
@@ -144,6 +153,7 @@ struct ExcalidrawGenericElement: ExcalidrawElementBase, Sendable {
         lhs.width == rhs.width &&
         lhs.height == rhs.height &&
         lhs.angle == rhs.angle &&
+        lhs.arc == rhs.arc &&
         lhs.seed == rhs.seed &&
         lhs.isDeleted == rhs.isDeleted &&
         lhs.groupIds == rhs.groupIds &&

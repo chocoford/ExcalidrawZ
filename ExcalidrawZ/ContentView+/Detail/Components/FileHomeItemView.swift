@@ -623,7 +623,7 @@ private struct FileHomeItemContentView: View {
                                             }
                                         }
                                 case .location:
-                                    Text(file.displayLocation)
+                                    file.displayLocation
                                         .lineLimit(1)
                                         .truncationMode(.middle)
                             }
@@ -741,32 +741,59 @@ private struct FileHomeManagedFileTitle<ManagedFile: ExcalidrawFileRepresentable
     }
 }
 
+private struct FileHomeManagedFileLocation: View {
+    @ObservedObject var file: File
+
+    var body: some View {
+        if let group = file.group {
+            FileHomeManagedGroupLocation(group: group)
+        } else {
+            Text(.localizable(.sidebarGroupListSectionHeaderMyFiles))
+        }
+    }
+}
+
+private struct FileHomeManagedGroupLocation: View {
+    @ObservedObject var group: Group
+
+    var body: some View {
+        let groupNames = FileState.ActiveFile.groupPath(for: group)
+        if groupNames.isEmpty {
+            Text(.localizable(.sidebarGroupListSectionHeaderMyFiles))
+        } else {
+            Text(groupNames.joined(separator: " / "))
+        }
+    }
+}
+
 @MainActor
 private extension FileState.ActiveFile {
-    var displayLocation: String {
+    @ViewBuilder
+    var displayLocation: some View {
         switch self {
             case .file(let file):
-                let groupNames = Self.groupPath(for: file.group)
-                return groupNames.isEmpty ? "/" : groupNames.joined(separator: " / ")
+                FileHomeManagedFileLocation(file: file)
             case .localFile(let url):
-                return Self.linkedFolderPath(for: url)
+                Text(Self.linkedFolderPath(for: url))
             case .temporaryFile(let url):
 #if os(iOS)
-                return url.deletingLastPathComponent().lastPathComponent
+                Text(url.deletingLastPathComponent().lastPathComponent)
 #else
-                return Self.abbreviatedPath(url.deletingLastPathComponent())
+                Text(Self.abbreviatedPath(url.deletingLastPathComponent()))
 #endif
             case .collaborationFile:
-                return String(localizable: .collaborationHomeTitle)
+                Text(.localizable(.collaborationHomeTitle))
             case .cloudStorageFile(let reference):
                 let documentStore = CloudStorageDocumentStore.shared
-                guard let parentFolder = documentStore.parentFolder(for: reference) else {
-                    return CloudStorageConnectionStore.shared.locations.first(where: {
+                if let parentFolder = documentStore.parentFolder(for: reference) {
+                    let folderNames = documentStore.folderPath(for: parentFolder).map(\.name)
+                    Text(folderNames.joined(separator: " / "))
+                } else {
+                    let locationName = CloudStorageConnectionStore.shared.locations.first(where: {
                         $0.id == reference.locationID
                     })?.displayName ?? String(localizable: .generalUnknown)
+                    Text(locationName)
                 }
-                let folderNames = documentStore.folderPath(for: parentFolder).map(\.name)
-                return folderNames.joined(separator: " / ")
         }
     }
 

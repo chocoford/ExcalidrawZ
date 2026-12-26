@@ -28,6 +28,7 @@ struct ExcalidrawEditorToolbarModifier: ViewModifier {
     @Environment(ToolState.self) var toolState
     @Environment(LockedContentStateStore.self) private var lockedContentState
 #if os(iOS)
+    @Environment(\.usesDesktopToolbarActions) private var usesDesktopToolbarActions
     @Bindable private var aiChatPreferences = AIChatPreferences.shared
 #endif
 
@@ -364,13 +365,42 @@ struct ExcalidrawEditorToolbarModifier: ViewModifier {
     }
 #endif
 
+    private var showsNewDrawingInDetailToolbar: Bool {
+#if os(macOS)
+        fileState.currentActiveFile == nil || appPreference.sidebarLayout == .floatingBar
+#else
+        guard usesDesktopToolbarActions, fileState.currentActiveFile == nil else { return false }
+        // Folder toolbars hide their creation actions in selection mode.
+        switch fileState.currentActiveGroup {
+            case .group, .localFolder, .cloudStorageFolder: return false
+            default: return true
+        }
+#endif
+    }
+
+    private var hasPrimaryActionsAfterNewDrawing: Bool {
+        if lockedContentState.hasActiveUnlockSession { return true }
+#if os(macOS)
+        if fileState.currentActiveFile != nil { return true }
+        switch fileState.currentActiveGroup {
+            case .group, .localFolder, .cloudStorageFolder: return true
+            default: break
+        }
+#endif
+        return false
+    }
+
     @ToolbarContentBuilder
     private func sharedPrimaryActionToolbarContent() -> some ToolbarContent {
-//        ToolbarItemGroup(placement: .confirmationAction) {
+        if showsNewDrawingInDetailToolbar {
+            ToolbarItem(placement: .primaryAction) {
+                NewFileButton(usesFileHomeOpenTransition: fileState.currentActiveGroup != nil)
+            }
+            if #available(macOS 26.0, iOS 26.0, *), hasPrimaryActionsAfterNewDrawing {
+                ToolbarSpacer(.fixed, placement: .primaryAction)
+            }
+        }
         ToolbarItemGroup(placement: .primaryAction) {
-#if os(macOS)
-            NewFileButton(usesFileHomeOpenTransition: fileState.currentActiveGroup != nil)
-#endif
             if fileState.currentActiveFile != nil {
 #if os(iOS)
                 applePencilToggle()
@@ -426,7 +456,7 @@ struct ExcalidrawEditorToolbarModifier: ViewModifier {
 #endif
 
 #if os(iOS)
-                if fileState.currentActiveGroup == nil,
+                if !usesDesktopToolbarActions, fileState.currentActiveGroup == nil,
                    aiChatPreferences.isAIEnabled && AIChatAvailability.isAvailable {
                     AICreditsToolbarButton()
                 }

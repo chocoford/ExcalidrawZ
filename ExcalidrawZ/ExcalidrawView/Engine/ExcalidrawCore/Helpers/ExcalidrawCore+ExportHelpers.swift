@@ -23,6 +23,11 @@ enum ExcalidrawPreviewExportError: LocalizedError {
 }
 
 extension ExcalidrawCore {
+    struct PNGExportResult {
+        let data: Data
+        let reducedScale: Double?
+    }
+
     struct ViewportImageExportResult {
         let data: Data
         let width: Double?
@@ -79,33 +84,69 @@ extension ExcalidrawCore {
         colorScheme: ColorScheme,
         exportScale: Int = 1
     ) async throws -> Data {
-        let elementsJSON = try elements.jsonStringified()
-        let exportingFrameJSON = try exportingFrame?.jsonStringified() ?? "undefined"
-        let filesJSON = try files?.jsonStringified() ?? "undefined"
-        let script = """
-        return await window.excalidrawZHelper.exportElementsToBlob(
-            \(elementsJSON), \(filesJSON), {
-                exportEmbedScene: \(embedScene),
-                withBackground: \(withBackground),
-                exportWithDarkMode: \(colorScheme == .dark),
-                mimeType: 'image/png',
-                exportScale: \(exportScale),
-                exportingFrame: \(exportingFrameJSON)
-            }
-        );
-        """
+        try await renderElementsPNG(
+            elements: elements,
+            exportingFrame: exportingFrame,
+            files: files,
+            embedScene: embedScene,
+            withBackground: withBackground,
+            colorScheme: colorScheme,
+            exportScale: exportScale
+        ).data
+    }
+
+    func renderElementsPNG(
+        elements: [ExcalidrawElement],
+        exportingFrame: ExcalidrawFrameLikeElement? = nil,
+        files: [String : ExcalidrawFile.ResourceFile]? = nil,
+        embedScene: Bool = false,
+        withBackground: Bool = true,
+        colorScheme: ColorScheme,
+        exportScale: Int = 1,
+        previewMaxDimension: Int? = nil,
+        viewBackgroundColor: String? = nil
+    ) async throws -> PNGExportResult {
+        var options: [String: Any] = [
+            "exportEmbedScene": embedScene,
+            "withBackground": withBackground,
+            "exportWithDarkMode": colorScheme == .dark,
+            "mimeType": "image/png",
+            "exportScale": exportScale,
+        ]
+        options["viewBackgroundColor"] = viewBackgroundColor
         let raw = try await webView.callAsyncJavaScript(
-            script,
-            arguments: [:],
+            """
+            const helper = window.excalidrawZHelper;
+            const elements = JSON.parse(elementsJSON);
+            if (previewMaxDimension !== null) {
+                const visible = elements.filter(element => !element.isDeleted);
+                const bounds = helper._getCommonBounds?.(visible);
+                if (!bounds) throw new Error("Cannot measure the export preview.");
+                const longestEdge = Math.max(bounds[2] - bounds[0], bounds[3] - bounds[1]);
+                if (!Number.isFinite(longestEdge)) throw new Error("Invalid export bounds.");
+                // Leave room for scene export padding at the requested preview size.
+                options.exportScale = Math.min(1, previewMaxDimension / (longestEdge + 32));
+            }
+            return await helper.exportElementsToBlob(elements, JSON.parse(filesJSON), {
+                ...options,
+                exportingFrame: JSON.parse(exportingFrameJSON),
+            });
+            """,
+            arguments: [
+                "elementsJSON": try elements.jsonStringified(),
+                "filesJSON": try files?.jsonStringified() ?? "null",
+                "exportingFrameJSON": try exportingFrame?.jsonStringified() ?? "null",
+                "previewMaxDimension": previewMaxDimension as Any? ?? NSNull(),
+                "options": options,
+            ],
             contentWorld: .page
         )
-        guard let dict = raw as? [String: Any],
-              let dataString = dict["blobData"] as? String,
-              let data = Data(base64Encoded: dataString) else {
-            struct DecodeImageFailed: Error {}
-            throw DecodeImageFailed()
-        }
-        return data
+        guard let result = raw as? [String: Any] else { throw InvalidJavaScriptResult() }
+        let wasClamped = Self.boolValue(fromJavaScript: result["scaleClamped"]) == true
+        return PNGExportResult(
+            data: try decodeImageBlob(result),
+            reducedScale: wasClamped ? Self.doubleValue(fromJavaScript: result["actualScale"]) : nil
+        )
     }
 
     func exportViewportToPNGData(
@@ -152,14 +193,10 @@ extension ExcalidrawCore {
     }
 
     private func decodeViewportImageExportResult(_ raw: Any?) throws -> ViewportImageExportResult {
-        guard let dict = raw as? [String: Any],
-              let dataString = dict["blobData"] as? String,
-              let data = Data(base64Encoded: dataString) else {
-            throw InvalidJavaScriptResult()
-        }
+        guard let dict = raw as? [String: Any] else { throw InvalidJavaScriptResult() }
 
         return ViewportImageExportResult(
-            data: data,
+            data: try decodeImageBlob(dict),
             width: Self.doubleValue(fromJavaScript: dict["width"]),
             height: Self.doubleValue(fromJavaScript: dict["height"]),
             actualScale: Self.doubleValue(fromJavaScript: dict["actualScale"]),
@@ -168,6 +205,14 @@ extension ExcalidrawCore {
             fileCount: Self.intValue(fromJavaScript: dict["fileCount"]),
             mimeType: dict["mimeType"] as? String
         )
+    }
+
+    private func decodeImageBlob(_ result: [String: Any]) throws -> Data {
+        guard let base64 = result["blobData"] as? String,
+              let data = Data(base64Encoded: base64), !data.isEmpty else {
+            throw InvalidJavaScriptResult()
+        }
+        return data
     }
 
     func exportViewportToPNG(
