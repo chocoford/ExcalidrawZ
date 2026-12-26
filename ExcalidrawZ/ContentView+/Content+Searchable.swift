@@ -33,7 +33,7 @@ struct SearchExcalidrawAction {
 
 
 struct SearchableModifier: ViewModifier {
-    @EnvironmentObject private var fileState: FileState
+    @Environment(FileState.self) private var fileState
     
     @State private var isSearchSheetPresented = false
     
@@ -79,6 +79,7 @@ struct SearchableModifier: ViewModifier {
 struct SearchResultsProvider: View {
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.alertToast) private var alertToast
+    @AppStorage(AppPreference.showMyFilesInSidebarKey) private var showsMyFiles = true
     
     var searchText: String
     var content: ([FileState.ActiveFile]) -> AnyView
@@ -98,39 +99,27 @@ struct SearchResultsProvider: View {
     @State private var isSearching = false
     
     var body: some View {
-        content(searchResults)
+        content(searchResults.filter { showsMyFiles || !$0.isInMyFiles })
+            .onChange(of: showsMyFiles) { _, _ in fetchFiles() }
+            .onReceive(NotificationCenter.default.publisher(for: .linkedFolderContentsDidChange)) { _ in fetchFiles() }
             .onChange(of: searchText, initial: true, throttle: 0.5, latest: true) { newValue in
-                guard !isSearching else { return }
                 fetchFiles()
             }
     }
     
     private func fetchFiles() {
+        let query = searchText
         Task {
             isSearching = true
             do {
+                let searchLocalFiles = await LinkedFolderIndex.shared.drawingFiles(matching: query).map(\.url)
+                guard query == searchText else { return }
                 try await viewContext.perform {
                     let fileFetchRequest = NSFetchRequest<File>(entityName: "File")
                     if !searchText.isEmpty {
                         fileFetchRequest.predicate = NSPredicate(format: "name contains %@", searchText)
                     }
-                    let searchFiles = try viewContext.fetch(fileFetchRequest)
-                    
-                    var searchLocalFiles: [URL] = []
-                    let localFolderFetchRequest = NSFetchRequest<LocalFolder>(entityName: "LocalFolder")
-                    let localFolders = try viewContext.fetch(localFolderFetchRequest)
-                    for folder in localFolders {
-                        let localFiles = try folder.withSecurityScopedURL { scopedURL in
-                            let contents = try FileManager.default.contentsOfDirectory(at: scopedURL, includingPropertiesForKeys: [])
-                            return contents
-                                .filter({$0.pathExtension == "excalidraw"})
-                                .filter({
-                                    searchText.isEmpty ||
-                                    $0.deletingPathExtension().lastPathComponent.contains(searchText)
-                                })
-                        }
-                        searchLocalFiles.append(contentsOf: localFiles)
-                    }
+                    let searchFiles = try showsMyFiles ? viewContext.fetch(fileFetchRequest) : []
                     
                     let collaborationFilesFetchRequest = NSFetchRequest<CollaborationFile>(entityName: "CollaborationFile")
                     if !searchText.isEmpty {
@@ -161,9 +150,10 @@ struct SearchResultsProvider: View {
 struct SerachContent: View {
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.alertToast) private var alertToast
+    @AppStorage(AppPreference.showMyFilesInSidebarKey) private var showsMyFiles = true
     
-    @EnvironmentObject private var store: Store
-    @EnvironmentObject private var fileState: FileState
+    @Environment(Store.self) private var store
+    @Environment(FileState.self) private var fileState
     
     enum Source {
         case normal
@@ -186,7 +176,8 @@ struct SerachContent: View {
     
     @State private var searchText = ""
     
-    @State private var searchFiles: [File] = []
+    @State private var matchedMyFiles: [File] = []
+    private var searchFiles: [File] { showsMyFiles ? matchedMyFiles : [] }
     @State private var searchFilesPath: [String] = []
     @State private var searchCollaborationFiles: [CollaborationFile] = []
     @State private var searchLocalFiles: [URL] = []
@@ -250,6 +241,8 @@ struct SerachContent: View {
                         
                         localFilesSection()
                     }
+                    .disabled(fileState.showsActiveFileSaveProgress)
+                    .opacity(fileState.showsActiveFileSaveProgress ? 0.55 : 1)
                     .padding()
                 }
                 .watch(value: selectionIndex) { newValue in
@@ -267,8 +260,12 @@ struct SerachContent: View {
                 }
             }
         }
-        .onChange(of: searchText, initial: true, throttle: 0.5, latest: true) { newValue in
-            guard !isSearching else { return }
+        .onReceive(NotificationCenter.default.publisher(for: .linkedFolderContentsDidChange)) { _ in fetchFiles() }
+        .onChange(of: searchText, initial: true, throttle: 0.5, latest: true) { _ in
+            fetchFiles()
+        }
+        .onChange(of: showsMyFiles) { _, _ in
+            selectionIndex = nil
             fetchFiles()
         }
 #if canImport(AppKit)
@@ -318,6 +315,7 @@ struct SerachContent: View {
 #endif
                     }
                     .onTapGesture(count: tapSelectCount) {
+                        guard !fileState.isLeavingActiveFile else { return }
                         dismiss()
                         if let limit = store.collaborationRoomLimits,
                            fileState.collaboratingFiles.count >= limit,
@@ -355,6 +353,7 @@ struct SerachContent: View {
 #endif
                     }
                     .onTapGesture(count: tapSelectCount) {
+                        guard !fileState.isLeavingActiveFile else { return }
                         fileState.setActiveFile(.file(file))
                         dismiss()
                     }
@@ -386,6 +385,7 @@ struct SerachContent: View {
 #endif
                     }
                     .onTapGesture(count: tapSelectCount) {
+                        guard !fileState.isLeavingActiveFile else { return }
                         fileState.setActiveFile(.localFile(file))
                         dismiss()
                     }
@@ -443,31 +443,18 @@ struct SerachContent: View {
     }
     
     private func fetchFiles() {
+        let query = searchText
         Task {
             isSearching = true
             do {
+                let searchLocalFiles = await LinkedFolderIndex.shared.drawingFiles(matching: query).map(\.url)
+                guard query == searchText else { return }
                 try await viewContext.perform {
                     let fileFetchRequest = NSFetchRequest<File>(entityName: "File")
                     if !searchText.isEmpty {
                         fileFetchRequest.predicate = NSPredicate(format: "name contains %@", searchText)
                     }
-                    let searchFiles = try viewContext.fetch(fileFetchRequest)
-                    
-                    var searchLocalFiles: [URL] = []
-                    let localFolderFetchRequest = NSFetchRequest<LocalFolder>(entityName: "LocalFolder")
-                    let localFolders = try viewContext.fetch(localFolderFetchRequest)
-                    for folder in localFolders {
-                        let localFiles = try folder.withSecurityScopedURL { scopedURL in
-                            let contents = try FileManager.default.contentsOfDirectory(at: scopedURL, includingPropertiesForKeys: [])
-                            return contents
-                                .filter({$0.pathExtension == "excalidraw"})
-                                .filter({
-                                    searchText.isEmpty ||
-                                    $0.deletingPathExtension().lastPathComponent.contains(searchText)
-                                })
-                        }
-                        searchLocalFiles.append(contentsOf: localFiles)
-                    }
+                    let searchFiles = try showsMyFiles ? viewContext.fetch(fileFetchRequest) : []
                     
                     let collaborationFilesFetchRequest = NSFetchRequest<CollaborationFile>(entityName: "CollaborationFile")
                     if !searchText.isEmpty {
@@ -475,7 +462,7 @@ struct SerachContent: View {
                     }
                     let searchCollaborationFiles = try viewContext.fetch(collaborationFilesFetchRequest)
                     
-                    self.searchFiles = searchFiles
+                    self.matchedMyFiles = searchFiles
                     self.searchLocalFiles = searchLocalFiles
                     self.searchCollaborationFiles = searchCollaborationFiles
                     
@@ -491,6 +478,7 @@ struct SerachContent: View {
     }
     
     private func onSelect(_ index: Int) {
+        guard !fileState.isLeavingActiveFile else { return }
         if index < searchCollaborationFiles.count {
             let file = searchCollaborationFiles[index]
             fileState.setActiveFile(.collaborationFile(file))
@@ -501,6 +489,7 @@ struct SerachContent: View {
             dismiss()
         } else if index < searchCollaborationFiles.count + searchFiles.count + searchLocalFiles.count {
             Task {
+                guard !fileState.isLeavingActiveFile else { return }
                 let file = searchLocalFiles[index - searchCollaborationFiles.count - searchFiles.count]
                 fileState.setActiveFile(.localFile(file))
                 dismiss()

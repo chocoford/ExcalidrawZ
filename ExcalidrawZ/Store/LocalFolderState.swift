@@ -5,6 +5,7 @@
 //  Created by Dove Zachary on 2/27/25.
 //
 
+import Observation
 import SwiftUI
 import Combine
 import CoreData
@@ -12,7 +13,8 @@ import Logging
 
 private let localFolderStateLogger = Logger(label: "LocalFolderState")
 
-final class LocalFolderState: ObservableObject {
+@Observable
+final class LocalFolderState {
     var refreshFilesPublisher = PassthroughSubject<Void, Never>()
     var itemRemovedPublisher = PassthroughSubject<String, Never>()
     var itemRenamedPublisher = PassthroughSubject<String, Never>()
@@ -21,9 +23,18 @@ final class LocalFolderState: ObservableObject {
     var itemsMovedPublisher = PassthroughSubject<[URL: URL], Never>()
 
     @MainActor
+    func publishRemovedItem(at url: URL) async {
+        await LinkedFolderIndex.shared.removeDeletedFile(at: url)
+        itemRemovedPublisher.send(url.filePath)
+    }
+
+    @MainActor
     func publishMovedItems(_ mapping: [URL: URL]) {
         guard !mapping.isEmpty else { return }
         itemsMovedPublisher.send(mapping)
+        Task {
+            await LinkedFolderIndex.shared.invalidate(Array(mapping.keys) + Array(mapping.values), recursively: true)
+        }
     }
 
     // MARK: - File Status Management
@@ -42,7 +53,6 @@ final class LocalFolderState: ObservableObject {
 
         if forceRefreshFiles {
             await MainActor.run {
-                self.objectWillChange.send()
                 self.refreshFilesPublisher.send()
             }
         }
@@ -135,9 +145,7 @@ class LocalFileUtils {
 
                 // Update dependent state only after the file-system move succeeds.
                 for mapping in fileMappings {
-                    ExcalidrawFile.localFileURLIDMapping[mapping.destination] =
-                        ExcalidrawFile.localFileURLIDMapping[mapping.source]
-                    ExcalidrawFile.localFileURLIDMapping[mapping.source] = nil
+                    ExcalidrawFile.moveLocalFileID(from: mapping.source, to: mapping.destination)
                     self.updateCheckpoints(
                         oldURL: mapping.source,
                         newURL: mapping.destination
@@ -218,9 +226,7 @@ class LocalFileUtils {
                     try await FileCoordinator.shared.coordinatedMove(from: file, to: newURL)
                 }
 
-                // Update local file ID mapping
-                ExcalidrawFile.localFileURLIDMapping[newURL] = ExcalidrawFile.localFileURLIDMapping[file]
-                ExcalidrawFile.localFileURLIDMapping[file] = nil
+                ExcalidrawFile.moveLocalFileID(from: file, to: newURL)
 
                 // Also update checkpoints
                 self.updateCheckpoints(oldURL: file, newURL: newURL)

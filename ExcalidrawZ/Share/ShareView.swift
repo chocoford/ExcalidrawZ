@@ -16,19 +16,19 @@ import SFSafeSymbols
 struct ShareFileModifier: ViewModifier {
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @EnvironmentObject private var shareFileState: ShareFileState
+    @Environment(ShareFileState.self) private var shareFileState
     
     func body(content: Content) -> some View {
         content
-            .sheet(item: $shareFileState.currentSharedFile) { file in
+            .sheet(item: Bindable(shareFileState).currentSharedFile) { sharedFile in
 #if os(macOS)
-                self.content(file)
+                self.content(sharedFile)
 #else
                 switch shareFileState.shareTarget {
                     case .image:
-                        ExportImageView(file: file, context: shareFileState.imageExportContext)
+                        ExportImageView(file: sharedFile.file, context: shareFileState.imageExportContext)
                     case .file:
-                        ExportFileView(file: file)
+                        ExportFileView(sharedFile: sharedFile)
                     case .none:
                         EmptyView()
                 }
@@ -37,17 +37,17 @@ struct ShareFileModifier: ViewModifier {
     }
     
     @ViewBuilder
-    private func content(_ file: ExcalidrawFile) -> some View {
+    private func content(_ sharedFile: SharedFile) -> some View {
         ZStack {
             if #available(macOS 13.0, iOS 16.0, *) {
                 ShareView(
-                    sharedFile: file,
+                    sharedFile: sharedFile,
                     containerSizeClass: horizontalSizeClass,
                     imageExportContext: shareFileState.imageExportContext
                 )
                     .swiftyAlert()
             } else {
-                ShareViewLagacy(sharedFile: file, imageExportContext: shareFileState.imageExportContext)
+                ShareViewLagacy(sharedFile: sharedFile, imageExportContext: shareFileState.imageExportContext)
                     .swiftyAlert()
             }
         }
@@ -62,18 +62,18 @@ struct ShareView: View {
     @Environment(\.dismiss) var dismiss
     @Environment(\.alertToast) var alertToast
     
-    @EnvironmentObject var exportState: ExportState
+    @Environment(ExportState.self) var exportState
     
 #if canImport(AppKit)
     @State private var window: NSWindow?
 #endif
     
-    var sharedFile: ExcalidrawFile
+    var sharedFile: SharedFile
     var containerSizeClass: UserInterfaceSizeClass?
     var imageExportContext: ImageExportContext
     
     init(
-        sharedFile: ExcalidrawFile,
+        sharedFile: SharedFile,
         containerSizeClass: UserInterfaceSizeClass?,
         imageExportContext: ImageExportContext = .init()
     ) {
@@ -177,9 +177,9 @@ struct ShareView: View {
                 ZStack {
                     switch route {
                         case .exportImage:
-                            ExportImageView(file: sharedFile, context: imageExportContext)
+                            ExportImageView(file: sharedFile.file, context: imageExportContext)
                         case .exportFile:
-                            ExportFileView(file: sharedFile)
+                            ExportFileView(sharedFile: sharedFile)
 #if os(macOS)
                         case .archive:
                             ArchiveFilesView {
@@ -244,7 +244,7 @@ struct ShareView: View {
                 activeRoute = .exportImage
                 route.append(.exportImage)
             }
-            .disabled(sharedFile.elements.isEmpty != false)
+            .disabled(sharedFile.file.elements.isEmpty != false)
 
             SquareButton(title: .localizable(.exportSheetButtonFile), icon: .doc) {
                 activeRoute = .exportFile
@@ -272,9 +272,9 @@ struct ShareView: View {
 #if os(iOS)
             .activitySheet(item: $exportedPDFURL)
 #endif
-            if let roomID = self.sharedFile.roomID {
+            if let roomID = self.sharedFile.file.roomID {
                 SquareButton(title: .localizable(.exportActionInvite), icon: .link) {
-                    copyRoomShareLink(roomID: roomID, filename: sharedFile.name)
+                    copyRoomShareLink(roomID: roomID, filename: sharedFile.file.name)
                     alertToast(.init(displayMode: .hud, type: .complete(.green), title: String(localizable: .exportActionCopied)))
                 }
             } else {
@@ -322,9 +322,9 @@ struct ShareViewLagacy: View {
     @Environment(\.dismiss) var dismiss
     
     @Environment(\.alertToast) var alertToast
-    @EnvironmentObject var exportState: ExportState
+    @Environment(ExportState.self) var exportState
     
-    var sharedFile: ExcalidrawFile
+    var sharedFile: SharedFile
     var imageExportContext = ImageExportContext()
     
     enum Route: Hashable {
@@ -337,12 +337,12 @@ struct ShareViewLagacy: View {
     var body: some View {
         ZStack {
             if route.last == .exportImage {
-                ExportImageView(file: sharedFile, context: imageExportContext) {
+                ExportImageView(file: sharedFile.file, context: imageExportContext) {
                     route.removeLast()
                 }
                 .transition(.opacity)
             } else if route.last == .exportFile {
-                ExportFileView(file: sharedFile) {
+                ExportFileView(sharedFile: sharedFile) {
                     route.removeLast()
                 }
                 .transition(.opacity)
@@ -384,7 +384,7 @@ struct ShareViewLagacy: View {
                             colorScheme: .light
                         ).data
                         if let image = NSImage(dataIgnoringOrientation: imageData) {
-                            exportPDF(image: image, name: sharedFile.name)
+                            exportPDF(image: image, name: sharedFile.file.name)
                         }
 #elseif os(iOS)
                         let imageData = try await exportState.exportCurrentFileToImage(
@@ -394,7 +394,7 @@ struct ShareViewLagacy: View {
                             colorScheme: .light
                         ).data
                         if let image = UIImage(data: imageData) {
-                            self.exportedPDFURL = try exportPDF(image: image, name: sharedFile.name)
+                            self.exportedPDFURL = try exportPDF(image: image, name: sharedFile.file.name)
                         }
 #endif
                     } catch {
@@ -502,14 +502,14 @@ fileprivate struct SquareButton: View {
 
 #if DEBUG
 struct SharePreviewView: View {
-    @StateObject private var fileState = FileState()
-    @StateObject private var shareFileState = ShareFileState()
+    @State private var fileState = FileState()
+    @State private var shareFileState = ShareFileState()
     
     var body: some View {
         VStack {
             Text("Hello Share View")
             Button {
-                shareFileState.currentSharedFile = ExcalidrawFile(
+                let file = ExcalidrawFile(
                     source: "",
                     files: [:],
                     version: 2,
@@ -517,14 +517,15 @@ struct SharePreviewView: View {
                     appState: .init(),
                     type: ""
                 )
+                shareFileState.currentSharedFile = SharedFile(file: file, myFilesMediaID: nil)
             } label: {
                 Text("Toggle Sheet")
             }
         }
         .modifier(ShareFileModifier())
-        .environmentObject(ExportState())
-        .environmentObject(shareFileState)
-        .environmentObject(fileState)
+        .environment(ExportState())
+        .environment(shareFileState)
+        .environment(fileState)
     }
 }
 

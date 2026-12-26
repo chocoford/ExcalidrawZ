@@ -9,6 +9,14 @@ import SwiftUI
 import SFSafeSymbols
 
 extension AISettingsView {
+    private var informationHeading: (title: String.Localizable, subtitle: String.Localizable) {
+        switch displayedServiceSettings {
+            case .byok: (.aiServiceBYOK, .settingsAIInformationTitle)
+            case .mcp: (.settingsAIMCPTitle, .settingsAIInformationTitle)
+            case .off, .excalidrawZ: (.settingsAIInformationTitle, .settingsAIInformationSubtitle)
+        }
+    }
+
     @ViewBuilder
     var informationHeader: some View {
         settingsTabHeader {
@@ -18,11 +26,11 @@ extension AISettingsView {
                     .foregroundStyle(Color.accentColor)
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(localizable: .settingsAIInformationTitle)
+                    Text(localizable: informationHeading.title)
                         .font(.title2.weight(.semibold))
                         .foregroundStyle(.primary)
 
-                    Text(localizable: .settingsAIInformationSubtitle)
+                    Text(localizable: informationHeading.subtitle)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -33,61 +41,103 @@ extension AISettingsView {
 
     @ViewBuilder
     var aiInformationRows: some View {
-        if !prefs.isAIEnabled {
-            Toggle(isOn: aiEnabledBinding) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(localizable: .settingsAIEnableFeatureTitle)
-                    Text(localizable: .settingsAIEnableFeatureHelp)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
+        switch displayedServiceSettings {
+            case .off, .excalidrawZ: platformInformationRows
+            case .byok: byokInformationRows
+            case .mcp: mcpInformationRows
         }
 
+        aiInformationPolicyLinksRow
+    }
+
+    @ViewBuilder
+    private var platformInformationRows: some View {
         aiInformationRow(
             icon: .cloud,
-            title: String(localizable: .settingsAIInformationCloudTitle),
-            message: String(localizable: .settingsAIInformationCloudMessage)
+            title: .settingsAIInformationCloudTitle,
+            message: .settingsAIInformationCloudMessage
         )
 
         aiInformationRow(
             icon: .arrowUpDoc,
-            title: String(localizable: .settingsAIInformationDataTitle),
-            message: String(localizable: .settingsAIInformationDataMessage)
+            title: .settingsAIInformationDataTitle,
+            message: .settingsAIInformationDataMessage
         )
 
         aiInformationRow(
             icon: .docTextMagnifyingglass,
-            title: String(localizable: .settingsAIInformationFilesTitle),
-            message: String(localizable: .settingsAIInformationFilesMessage)
+            title: .settingsAIInformationFilesTitle,
+            message: .settingsAIInformationFilesMessage
         )
 
         aiInformationRow(
             icon: .gearshape,
-            title: String(localizable: .settingsAIInformationProvidersTitle),
-            message: String(localizable: .settingsAIInformationProvidersMessage)
+            title: .settingsAIInformationProvidersTitle,
+            message: .settingsAIInformationProvidersMessage
         )
 
         aiInformationRow(
             icon: .sliderHorizontal3,
-            title: String(localizable: .settingsAIInformationControlsTitle),
-            message: String(localizable: .settingsAIInformationControlsMessage)
+            title: .settingsAIInformationControlsTitle,
+            message: .settingsAIInformationControlsMessage
         )
 
         aiInformationRow(
             icon: .desktopcomputer,
-            title: String(localizable: .settingsAIInformationLocalModelsTitle),
-            message: String(localizable: .settingsAIInformationLocalModelsMessage)
+            title: .settingsAIInformationLocalModelsTitle,
+            message: .settingsAIInformationLocalModelsMessage
+        )
+    }
+
+    @ViewBuilder
+    private var byokInformationRows: some View {
+        let usesManagedConnection = AIChatAvailability.supportsManagedInference && inferenceBilling.integrationMode == .optimized
+
+        aiInformationRow(
+            icon: .key,
+            title: .aiBYOKKeyPlaceholder,
+            message: usesManagedConnection ? .aiBYOKConsentKeyMessage : .aIDirectConsentKey
         )
 
-        aiInformationPolicyLinksRow
+        aiInformationRow(
+            icon: .arrowUpDoc,
+            title: .settingsAIInformationDataTitle,
+            message: usesManagedConnection ? .aiBYOKConsentDataMessage : .settingsAIInformationBYOKDirectDataMessage
+        )
+
+        aiInformationRow(
+            icon: .lock,
+            title: .settingsAIInformationProvidersTitle,
+            message: .aiBYOKConsentProviderMessage
+        )
+    }
+
+    @ViewBuilder
+    private var mcpInformationRows: some View {
+        aiInformationRow(
+            icon: .serverRack,
+            title: .settingsAIMCPServerToggleTitle,
+            message: ExcalidrawZMCPServerController.isAvailable ? .mcpConsentLocalConnection : .settingsAIMCPMacOnlyMessage
+        )
+
+        aiInformationRow(
+            icon: .docTextMagnifyingglass,
+            title: .settingsAIInformationFilesTitle,
+            message: .settingsAIInformationMCPFileAccessMessage
+        )
+
+        aiInformationRow(
+            icon: .cloud,
+            title: .settingsAIInformationProvidersTitle,
+            message: .mcpConsentClientData
+        )
     }
 
     @MainActor
     private func aiInformationRow(
         icon: SFSymbol,
-        title: String,
-        message: String
+        title: String.Localizable,
+        message: String.Localizable
     ) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemSymbol: icon)
@@ -96,10 +146,10 @@ extension AISettingsView {
                 .frame(width: 22)
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(title)
+                Text(localizable: title)
                     .font(.body.weight(.semibold))
 
-                Text(message)
+                Text(localizable: message)
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

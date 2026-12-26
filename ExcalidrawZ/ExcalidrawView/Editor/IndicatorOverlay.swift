@@ -8,12 +8,32 @@
 import SwiftUI
 import ChocofordUI
 
+#if DEBUG
+struct DebugCanvasSavingIndicator: View {
+    @Environment(FileState.self) private var fileState
+
+    let fileID: String?
+
+    var body: some View {
+        if let fileID, fileState.isDebugCanvasSaving(fileID: fileID) {
+            Text(verbatim: "Saving…")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(.black.opacity(0.82), in: Capsule())
+                .allowsHitTesting(false)
+        }
+    }
+}
+#endif
+
 struct IndicatorOverlay: View {
     private static let iconSize: CGFloat = 16
     private static let iconFrame: CGFloat = 24
     private static let expandedContentWidth: CGFloat = 132
 
-    @ObservedObject private var syncState: SyncState = FileStatusService.shared.syncState
+    @Bindable private var syncState: SyncState = FileStatusService.shared.syncState
 
     @State private var currentEvent: SyncIndicatorEvent?
     @State private var queuedEvents: [SyncIndicatorEvent] = []

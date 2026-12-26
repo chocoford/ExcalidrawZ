@@ -30,27 +30,27 @@ struct ExcalidrawEditor: View {
     @Environment(\.containerHorizontalSizeClass) private var containerHorizontalSizeClass
     @Environment(\.containerSize) private var containerSize
 
-    @EnvironmentObject var appPreference: AppPreference
-    @EnvironmentObject var fileState: FileState
-    @EnvironmentObject var localFolderState: LocalFolderState
+    @Environment(AppPreference.self) var appPreference
+    @Environment(FileState.self) var fileState
+    @Environment(LocalFolderState.self) var localFolderState
     /// Drives the AI chat island overlay — its presentation toggle is global,
     /// but the *anchor* (bottom-center) is editor-local, hence the overlay
     /// lives here rather than at the NavigationSplitView level.
-    @EnvironmentObject var layoutState: LayoutState
-    @EnvironmentObject private var lockedContentState: LockedContentStateStore
+    @Environment(LayoutState.self) var layoutState
+    @Environment(LockedContentStateStore.self) private var lockedContentState
 #if os(macOS)
-    @EnvironmentObject private var fileHomeItemTransitionState: FileHomeItemTransitionState
+    @Environment(FileHomeItemTransitionState.self) private var fileHomeItemTransitionState
 #endif
 
-    @ObservedObject private var cloudStorageConnections = CloudStorageConnectionStore.shared
-    @ObservedObject private var cloudStorageDocumentStore = CloudStorageDocumentStore.shared
+    @Bindable private var cloudStorageConnections = CloudStorageConnectionStore.shared
+    @Bindable private var cloudStorageDocumentStore = CloudStorageDocumentStore.shared
 
     let logger = Logger(label: "ExcalidrawEditor")
 
     @Binding var activeFile: FileState.ActiveFile?
     var interactionEnabled: Bool
 
-    @StateObject private var toolState = ToolState()
+    @State private var toolState = ToolState()
 
     @State private var isSettingsPresented = false
     @State private var excalidrawFile: ExcalidrawFile?
@@ -221,7 +221,9 @@ struct ExcalidrawEditor: View {
                     onDocumentLoadFinished: { fileID in
                         documentLoadCompletion = ExcalidrawDocumentLoadCompletion(fileID: fileID)
                         revealLoadedFileAfterRender(fileID: fileID)
-                    }
+                    },
+                    canReplaceDroppedDrawing: canReplaceDroppedDrawing,
+                    onReplaceDroppedDrawing: replaceWithDroppedDrawing
                 ) { error in
                     alertToast(error)
                 }
@@ -230,6 +232,8 @@ struct ExcalidrawEditor: View {
                     loadingState: $canvasLoadingState,
                     hasFile: localFileBinding.wrappedValue != nil,
                     fileID: activeFile?.id,
+                    isCurrentFileLoaded: excalidrawFile?.id == activeFile?.id
+                        && documentLoadCompletion?.fileID == activeFile?.id,
                     keepsLoadingCoverPresented: isCloudStorageConflictBlockingEditor
                 )
                 .opacity(isInCollaborationSpace ? 0 : 1)
@@ -281,6 +285,10 @@ struct ExcalidrawEditor: View {
 #if os(macOS)
         .overlay(alignment: .bottomTrailing) {
             VStack(alignment: .trailing, spacing: 8) {
+#if DEBUG
+                DebugCanvasSavingIndicator(fileID: activeFile?.id)
+                    .padding(.trailing, 16)
+#endif
                 if activeFile != nil, !isInCollaborationSpace, !isLoadingFile {
                     ViewerEditorControls()
                         .padding(.trailing, 16)
@@ -300,21 +308,12 @@ struct ExcalidrawEditor: View {
             .padding(.bottom, 18)
         }
 #endif
-//#if DEBUG
-//        .overlay(alignment: .bottomTrailing) {
-//#if os(iOS)
-//            if !usesCompactIOSAIChatSurfaces {
-//                IndicatorOverlay()
-//                    .padding(.trailing, 8)
-//                    .ignoresSafeArea(.container, edges: .bottom)
-//            }
-//#else
-//            IndicatorOverlay()
-//                .padding(.trailing, 8)
-//                .padding(.bottom, 18)
-//#endif
-//        }
-//#endif
+#if DEBUG && os(iOS)
+        .overlay(alignment: .bottomTrailing) {
+            DebugCanvasSavingIndicator(fileID: activeFile?.id)
+                .padding(16)
+        }
+#endif
 #if os(iOS)
         .overlay(alignment: .bottom) {
             CompactAIChatEditorOverlays()
@@ -545,7 +544,7 @@ struct ExcalidrawEditor: View {
                 object: inPenMode
             )
         }
-        .environmentObject(toolState)
+        .environment(toolState)
     }
 
     @discardableResult
@@ -1080,6 +1079,46 @@ struct ExcalidrawEditor: View {
         isSyncing = false
     }
 
+    private var canReplaceDroppedDrawing: Bool {
+        guard interactionEnabled, !isInCollaborationSpace, !isLoadingFile,
+              let activeFile, activeFile.id == excalidrawFile?.id,
+              activeFile.fileType == .excalidrawFile, !activeFile.isInTrash,
+              lockedContentState.activeFileLockState != .locked,
+              !fileState.automaticCheckpointWritesSuppressed else { return false }
+        if case .cloudStorageFile(let reference) = activeFile {
+            if case .conflict = cloudStorageDocumentStore.syncState(for: reference) {
+                return false
+            }
+            return cloudStorageDocumentStore.item(for: reference)?
+                .effectiveCapabilities.contains(.updateContent) ?? true
+        }
+        return true
+    }
+
+    @MainActor
+    private func replaceWithDroppedDrawing(_ drawing: DroppedDrawing) async throws {
+        let fileID = drawing.targetFileID
+        guard let coordinator = fileState.excalidrawWebCoordinator else {
+            throw DroppedDrawing.ImportError.replacementUnavailable
+        }
+
+        let replacement = try await fileState.replaceActiveDrawing(
+            with: drawing.file,
+            expectedFileID: fileID
+        ) {
+            activeFile?.id == fileID && canReplaceDroppedDrawing
+                && coordinator.documentSyncController.currentLoadedFileID == fileID
+                && !coordinator.documentSyncController.hasPendingFileLoad
+        }
+        guard activeFile?.id == fileID else { return }
+
+        cancelPendingCloudUpdate()
+        lastEditTime = Date()
+        lockedContentState.noteUserActivity()
+        excalidrawFile = replacement
+        await coordinator.documentSyncController.load(replacement, force: true)
+    }
+
     private func latestLocalCanvasEditTime() -> Date? {
         let mutationDate = fileState.recentLocalCanvasMutationDate(for: activeFile)
         switch (lastEditTime, mutationDate) {
@@ -1171,7 +1210,7 @@ struct ExcalidrawEditor: View {
     private func applyExcalidrawFile(_ file: ExcalidrawFile?) {
         guard let file else { return }
 
-        if let currentFile = excalidrawFile {
+        if let currentFile = excalidrawFile, !fileState.needsCanvasContentWriteRetry(for: file.id) {
             let hasChanges = hasPersistentCanvasChanges(in: file, comparedTo: currentFile)
             guard hasChanges else {
                 return
@@ -1224,46 +1263,20 @@ struct ExcalidrawEditor: View {
                 logger.debug("Mirroring library canvas update id=\(activeFile.id?.uuidString ?? file.id) elements=\(file.elements.count)")
                 return .accepted
 
-            case .localFile(let url):
+            case .localFile(let url), .temporaryFile(let url):
+                let isTemporary = if case .temporaryFile = activeFile { true } else { false }
                 logger.debug("Persisting local canvas update id=\(file.id) url=\(url.lastPathComponent) elements=\(file.elements.count)")
-                Task {
+                let enqueued = fileState.enqueueCanvasWrite(for: file.id, writesCanvasContent: true) {
                     do {
-                        try await LocalFolder.withSecurityScopedAccessToContainingFolder(for: url) {
-                            let oldFile = try ExcalidrawFile(contentsOf: url)
-                            if !hasPersistentCanvasChanges(in: file, comparedTo: oldFile) {
-                                return
-                            }
-                            try await fileState.updateLocalFile(
-                                to: url,
-                                with: file,
-                                context: viewContext
-                            )
-                        }
+                        try await fileState.updateLocalFile(to: url, with: file, isTemporary: isTemporary)
+                    } catch is CancellationError {
+                        throw CancellationError()
                     } catch {
                         alertToast(error)
+                        throw error
                     }
                 }
-                return .accepted
-
-            case .temporaryFile(let url):
-                logger.debug("Persisting temporary canvas update id=\(file.id) url=\(url.lastPathComponent) elements=\(file.elements.count)")
-                Task {
-                    do {
-                        let oldContent = try await fileState.readTemporaryFileContent(at: url)
-                        let oldFile = try ExcalidrawFile(data: oldContent, id: file.id)
-                        if !hasPersistentCanvasChanges(in: file, comparedTo: oldFile) {
-                            return
-                        }
-                        try await fileState.updateLocalFile(
-                            to: url,
-                            with: file,
-                            context: viewContext
-                        )
-                    } catch {
-                        alertToast(error)
-                    }
-                }
-                return .accepted
+                return enqueued ? .accepted : .rejected
 
             case .cloudStorageFile(let reference):
                 if case .conflict = cloudStorageDocumentStore.syncState(for: reference) {
@@ -1273,20 +1286,21 @@ struct ExcalidrawEditor: View {
                     return .rejected
                 }
                 if let currentFile = excalidrawFile,
+                   !fileState.needsCanvasContentWriteRetry(for: file.id),
                    !hasPersistentCanvasChanges(in: file, comparedTo: currentFile) {
                     return .ignoredNoChanges
                 }
                 logger.debug(
                     "Persisting cloud storage canvas update id=\(file.id) name=\(cloudStorageDocumentStore.displayName(for: reference)) elements=\(file.elements.count)"
                 )
-                Task {
+                let enqueued = fileState.enqueueCanvasWrite(for: file.id, writesCanvasContent: true) {
                     do {
-                        var file = file
-                        try file.updateContentFilesFromFiles()
-                        guard var content = file.content else { return }
-                        content = try await ExcalidrawViewportStateStore.shared
+                        guard let embeddedContent = try await file.contentWithEmbeddedFilesForSave() else {
+                            throw AppError.fileError(.notFound)
+                        }
+                        let content = try await ExcalidrawViewportStateStore.shared
                             .contentDataBySeparatingViewport(
-                                from: content,
+                                from: embeddedContent,
                                 fileID: file.id
                             )
                         try await fileState.updateCloudStorageFile(
@@ -1295,9 +1309,10 @@ struct ExcalidrawEditor: View {
                         )
                     } catch {
                         alertToast(error)
+                        throw error
                     }
                 }
-                return .accepted
+                return enqueued ? .accepted : .rejected
 
             default:
                 return .rejected

@@ -292,15 +292,19 @@ actor MediaItemRepository {
     /// - Parameter mediaItemObjectID: The media item objectID
     /// - Returns: ResourceFile representation
     func toResourceFile(
-        mediaItemObjectID: NSManagedObjectID
+        mediaItemObjectID: NSManagedObjectID,
+        refreshesFromICloud: Bool = true
     ) async throws -> ExcalidrawFile.ResourceFile {
         let context = PersistenceController.shared.newTaskContext()
 
-        guard let mediaItem = context.object(with: mediaItemObjectID) as? MediaItem else {
-            throw MediaItemError.missingID
+        let mediaItem = try await context.perform {
+            guard let mediaItem = try context.existingObject(with: mediaItemObjectID) as? MediaItem else {
+                throw MediaItemError.missingID
+            }
+            return mediaItem
         }
 
-        return try await mediaItem.toResourceFile()
+        return try await mediaItem.toResourceFile(refreshesFromICloud: refreshesFromICloud)
     }
 
     // MARK: - Update MediaItem
@@ -459,7 +463,7 @@ actor MediaItemRepository {
         let context = PersistenceController.shared.newTaskContext()
 
         return try await context.perform {
-            guard let file = context.object(with: fileObjectID) as? File else {
+            guard let file = try context.existingObject(with: fileObjectID) as? File else {
                 return []
             }
 
@@ -475,13 +479,18 @@ actor MediaItemRepository {
     /// - Parameter fileObjectID: The file objectID
     /// - Returns: Array of ResourceFiles
     func getResourceFiles(
-        forFile fileObjectID: NSManagedObjectID
+        forFile fileObjectID: NSManagedObjectID,
+        refreshesFromICloud: Bool = true
     ) async throws -> [ExcalidrawFile.ResourceFile] {
         let mediaItemObjectIDs = try await getMediaItems(forFile: fileObjectID)
 
         var resourceFiles: [ExcalidrawFile.ResourceFile] = []
         for mediaItemObjectID in mediaItemObjectIDs {
-            if let resourceFile = try? await toResourceFile(mediaItemObjectID: mediaItemObjectID) {
+            try Task.checkCancellation()
+            if let resourceFile = try? await toResourceFile(
+                mediaItemObjectID: mediaItemObjectID,
+                refreshesFromICloud: refreshesFromICloud
+            ) {
                 resourceFiles.append(resourceFile)
             }
         }

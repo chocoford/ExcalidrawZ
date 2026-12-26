@@ -12,14 +12,19 @@ import LLMCore
 
 struct AISettingsView: View {
     @Environment(\.containerHorizontalSizeClass) var containerHorizontalSizeClass
-    @Environment(\.dismiss) var dismiss
     @EnvironmentObject var llmState: LLMStateObject
-    @EnvironmentObject var store: Store
-    @ObservedObject var prefs = AIChatPreferences.shared
-    @ObservedObject var router = SettingsRouter.shared
-    @ObservedObject var mcpServerController = ExcalidrawZMCPServerController.shared
+    @Environment(Store.self) var store
+    @Bindable var prefs = AIChatPreferences.shared
+    @Bindable var inferenceBilling = AIInferenceBillingState.shared
+    @Bindable var aiServiceConsent = AIServiceConsentState.shared
+    @Bindable var router = SettingsRouter.shared
+    @Bindable var mcpServerController = ExcalidrawZMCPServerController.shared
+    @AppStorage(MCPConsent.serverKey) var mcpServerConsentVersion = 0
+    @AppStorage(MCPConsent.optimizedKey) var mcpOptimizedConsentVersion = 0
+    var onUpgrade: (@MainActor (Store.ReachPaywallReason) -> Void)?
     
-    @State var selectedTab: SettingsTab = .usage
+    @State var selectedTab: SettingsTab = .settings
+    @State var showsMCPSettings = false
     @State var activityGrouping: ActivityGrouping = .recent
     @State var transactions: [CreditsTransaction] = []
     @State var totalTransactionCount: Int = 0
@@ -34,19 +39,16 @@ struct AISettingsView: View {
     @State var isLoadingAIUserInfo: Bool = false
     @State var aiUserInfoLoadError: String?
     @State var didCopyAIAccountID: Bool = false
-    @State var isPresentingMCPConnectionGuide: Bool = false
-    @State var isPresentingMCPServiceModeHelp: Bool = false
-    @State var isPresentingMCPBasicReadMeEditor: Bool = false
-    @State var mcpBasicReadMeDraft: String = ""
-    @State var selectedMCPConnectionGuideTab: MCPConnectionGuideTab = .claude
-    @State var mcpServiceModePickerID = UUID()
-    @State var isPresentingAIEnableConsent: Bool = false
-    @State var preferredSettingsSection: SettingsSection = .general
-    
-    /// Model profile list for the Default Model picker, sourced from the
-    /// agent's server-defined `modelProfiles`.
-    @State var availableModelOptions: [ExcalidrawModelProfileOption] = []
-    
+    @State var pendingAIServiceConsent: ServiceConsent?
+    @State var byokStatusMessage: String?
+    @State var byokStatusIsError = false
+    @State var byokConnectionSheet: AIInferenceConnectionSheet?
+    @State var byokIntegrationHelpMode: AIInferenceIntegrationMode?
+    @State var byokIntegrationPickerID = UUID()
+
+    @Bindable var schemeCatalog = AIChatSchemeCatalog.shared
+    @Bindable var routing = AIChatRoutingState.shared
+
     let pageSize: Int = 20
     let aggregatePageSize: Int = 100
     let agentID = "excalidraw-canvas"
@@ -67,23 +69,13 @@ struct AISettingsView: View {
 #endif
     }
 
-    var canRunMCPServer: Bool {
-        ExcalidrawZMCPServerController.isAvailable
-    }
-
     @MainActor
     func presentPaywall(reason: Store.ReachPaywallReason) {
-#if os(iOS)
-        if usesCompactSettingsLayout {
-            dismiss()
-            Task { @MainActor in
-                try? await Task.sleep(nanoseconds: 350_000_000)
-                store.togglePaywall(reason: reason)
-            }
-            return
+        if let onUpgrade {
+            onUpgrade(reason)
+        } else {
+            store.togglePaywall(reason: reason)
         }
-#endif
-        store.togglePaywall(reason: reason)
     }
     
     var body: some View {
@@ -106,32 +98,51 @@ struct AISettingsView: View {
         }
 #if os(iOS)
         .toolbar {
-            if prefs.isAIEnabled {
-                if usesCompactSettingsLayout {
-                    ToolbarItemGroup(placement: .bottomBar) {
-                        bottomTabBar
-                    }
-                } else {
-                    ToolbarItemGroup(placement: .automatic) {
-                        toolbarTabBar
-                    }
+            if usesCompactSettingsLayout {
+                ToolbarItemGroup(placement: .bottomBar) {
+                    bottomTabBar
+                }
+            } else {
+                ToolbarItemGroup(placement: .automatic) {
+                    toolbarTabBar
                 }
             }
         }
 #endif
-        .sheet(isPresented: $isPresentingAIEnableConsent) {
-            AIEnableConsentSheet {
-                prefs.isAIEnabled = true
+        .sheet(item: $pendingAIServiceConsent) { consent in
+            switch consent {
+                case .inference(let mode):
+                    AIEnableConsentSheet(mode: mode) {
+                        aiServiceConsent.accept(mode)
+                        applyAIServiceMode(mode)
+                    }
+                case .mcp(let includesOptimizedAccess):
+                    MCPEnableConsentSheet(isEnablingServer: true, includesOptimizedAccess: includesOptimizedAccess) {
+                        mcpServerConsentVersion = MCPConsent.version
+                        if includesOptimizedAccess {
+                            mcpOptimizedConsentVersion = MCPConsent.version
+                        }
+                        enableMCPServer()
+                    }
             }
         }
-        .sheet(isPresented: $isPresentingMCPConnectionGuide) {
-            mcpConnectionGuideSheet
-        }
-        .sheet(isPresented: $isPresentingMCPServiceModeHelp) {
-            mcpServiceModeHelpSheet
-        }
-        .sheet(isPresented: $isPresentingMCPBasicReadMeEditor) {
-            mcpBasicReadMeEditorSheet
+        // Present from the settings root, not from a row inside the lazy Form:
+        // a rebuilt row recreates the sheet and resets the editor's @State draft.
+        .sheet(item: $byokConnectionSheet) { sheet in
+            let editor = AIInferenceConnectionEditor(billing: inferenceBilling, profileID: sheet.profileID)
+#if os(iOS)
+            if #available(iOS 18.0, *), UIDevice.current.userInterfaceIdiom == .pad {
+                editor.presentationSizing(
+                    .form
+                        .fitted(horizontal: false, vertical: true)
+                        .sticky(horizontal: false, vertical: false)
+                )
+            } else {
+                editor
+            }
+#else
+            editor
+#endif
         }
         .watch(value: router.pendingAISettingsRoute) {
             consumePendingAISettingsRoute()
@@ -141,6 +152,12 @@ struct AISettingsView: View {
             Task {
                 await loadAISettingsDataIfEnabled()
             }
+        }
+        .watch(value: inferenceBilling.mode) {
+            Task { await loadAISettingsDataIfEnabled() }
+        }
+        .watch(value: inferenceBilling.integrationMode) {
+            Task { await loadAISettingsDataIfEnabled() }
         }
         .task {
             consumePendingAISettingsRoute()
@@ -153,40 +170,26 @@ struct AISettingsView: View {
         switch route {
             case .usage:
                 selectedTab = .usage
+                showsMCPSettings = false
             case .settings:
-                preferredSettingsSection = .general
                 selectedTab = .settings
+                showsMCPSettings = false
             case .mcp:
-                preferredSettingsSection = .mcp
                 selectedTab = .settings
+                showsMCPSettings = true
         }
         router.pendingAISettingsRoute = nil
     }
     
     @MainActor
     private func loadAISettingsDataIfEnabled() async {
-        guard AIChatAvailability.canUseAI else { return }
+        guard AIChatAvailability.canUseAI, !AIChatAvailability.usesDirectInference else { return }
         await LLMServiceActivationCoordinator.shared.restoreIfAIEnabled(reason: .aiSettingsAppear)
+        await loadAvailableModelsIfNeeded()
         await loadInitialTransactions()
         await loadAllTransactionsIfNeeded()
-        await loadAvailableModelsIfNeeded()
         await LLMCreditsRefreshCoordinator.shared.refreshCredits(reason: .aiSettingsAppear)
         await loadAIAccountInfoIfNeeded()
     }
     
-    @MainActor
-    var aiEnabledBinding: Binding<Bool> {
-        Binding(
-            get: { prefs.isAIEnabled },
-            set: { isEnabled in
-                if isEnabled {
-                    if !prefs.isAIEnabled {
-                        isPresentingAIEnableConsent = true
-                    }
-                } else {
-                    prefs.isAIEnabled = false
-                }
-            }
-        )
-    }
 }

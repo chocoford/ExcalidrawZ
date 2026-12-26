@@ -29,25 +29,21 @@ struct TemporaryFileContextMenuModifier: ViewModifier {
 enum TemporaryFileActions {
     @MainActor
     static func close(_ files: Set<URL>, fileState: FileState) {
-        let filesToClose = Array(files)
-        guard !filesToClose.isEmpty else { return }
+        Task { @MainActor in
+            let filesToClose = fileState.temporaryFiles.filter { files.contains($0) }
+            guard !filesToClose.isEmpty else { return }
 
-        let currentActiveFile: URL? = if case .temporaryFile(let file) = fileState.currentActiveFile {
-            file
-        } else {
-            nil
-        }
-        let didCloseCurrent = currentActiveFile.map { filesToClose.contains($0) } ?? false
+            if case .temporaryFile(let current) = fileState.currentActiveFile, files.contains(current) {
+                let next = fileState.temporaryFiles.first { !files.contains($0) }
+                guard await fileState.requestActiveFileChange(next.map(FileState.ActiveFile.temporaryFile)) else {
+                    return
+                }
+            }
 
-        fileState.temporaryFiles.removeAll { files.contains($0) }
-        deleteAIConversations(for: filesToClose)
-
-        if didCloseCurrent {
-            if fileState.temporaryFiles.isEmpty {
+            fileState.temporaryFiles.removeAll { files.contains($0) }
+            deleteAIConversations(for: filesToClose)
+            if fileState.temporaryFiles.isEmpty, fileState.currentActiveGroup == .temporary {
                 fileState.currentActiveGroup = nil
-                fileState.setActiveFile(nil)
-            } else if let nextFile = fileState.temporaryFiles.first {
-                fileState.setActiveFile(.temporaryFile(nextFile))
             }
         }
     }
@@ -78,8 +74,9 @@ struct TemporaryFileMenuItems: View {
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.alertToast) private var alertToast
     
-    @EnvironmentObject private var fileState: FileState
-    @EnvironmentObject private var localFolderState: LocalFolderState
+    @Environment(FileState.self) private var fileState
+    @Environment(LocalFolderState.self) private var localFolderState
+    @AppStorage(AppPreference.showMyFilesInSidebarKey) private var showsMyFiles = true
     
     var file: URL?
     
@@ -128,38 +125,40 @@ struct TemporaryFileMenuItems: View {
                 systemSymbol: .arrowUpRightSquare
             )
         }
-        .disabled(!isSingleFile)
+        .disabled(!isSingleFile || fileState.showsActiveFileSaveProgress)
         
-        Menu {
-            let groups: [Group] = topLevelGroups
-                .filter{ $0.groupType != .trash }
-                .sorted { a, b in
-                    a.groupType == .default && b.groupType != .default ||
-                    a.groupType == b.groupType && b.groupType == .normal && a.createdAt ?? .distantPast < b.createdAt ?? .distantPast
+        if showsMyFiles {
+            Menu {
+                let groups: [Group] = topLevelGroups
+                    .filter{ $0.groupType != .trash }
+                    .sorted { a, b in
+                        a.groupType == .default && b.groupType != .default ||
+                        a.groupType == b.groupType && b.groupType == .normal && a.createdAt ?? .distantPast < b.createdAt ?? .distantPast
+                    }
+                ForEach(groups) { group in
+                    MoveToGroupMenu(
+                        destination: group,
+                        sourceGroup: nil,
+                        childrenSortKey: \Group.name,
+                        allowSubgroups: true
+                    ) { targetGroupID in
+                        moveFile(to: targetGroupID)
+                    }
                 }
-            ForEach(groups) { group in
-                MoveToGroupMenu(
-                    destination: group,
-                    sourceGroup: nil,
-                    childrenSortKey: \Group.name,
-                    allowSubgroups: true
-                ) { targetGroupID in
-                    moveFile(to: targetGroupID)
-                }
-            }
-        } label: {
-            Label {
-                if files.count > 1 {
-                    Text(
-                        localizable: .sidebarTemporaryGroupRowContextMenuSaveFilesTo(
-                            files.count
+            } label: {
+                Label {
+                    if files.count > 1 {
+                        Text(
+                            localizable: .sidebarTemporaryGroupRowContextMenuSaveFilesTo(
+                                files.count
+                            )
                         )
-                    )
-                } else {
-                    Text(localizable: .sidebarTemporaryGroupRowContextMenuSaveTo)
+                    } else {
+                        Text(localizable: .sidebarTemporaryGroupRowContextMenuSaveTo)
+                    }
+                } icon: {
+                    Image(systemSymbol: .trayAndArrowDown)
                 }
-            } icon: {
-                Image(systemSymbol: .trayAndArrowDown)
             }
         }
         
@@ -219,10 +218,10 @@ struct TemporaryFileMenuItems: View {
             do {
                 var currentTemporaryFileID :NSManagedObjectID? = nil
                 for file in filesToMove {
-                    let newFileID = try await PersistenceController.shared.fileRepository.createFileFromURL(
+                    guard let newFileID = try await fileState.createLibraryFileFromTemporaryFile(
                         file,
                         groupObjectID: groupID
-                    )
+                    ) else { return }
                     let result: (id: NSManagedObjectID?, scopeID: String?) = try await context.perform {
                         guard case let group as Group = context.object(with: groupID) else {
                             return (nil, nil)
@@ -312,6 +311,9 @@ struct TemporaryFileMenuItems: View {
         guard !filesToMove.isEmpty else { return }
         Task.detached {
             do {
+                guard await fileState.flushActiveTemporaryFileBeforeTransfer(filesToMove) else {
+                    return
+                }
                 let mapping = try await LocalFileUtils.moveLocalFiles(
                     filesToMove,
                     to: targetFolderID,
@@ -320,7 +322,7 @@ struct TemporaryFileMenuItems: View {
                 await localFolderState.publishMovedItems(mapping)
                 await MainActor.run {
                     fileState.expandToGroup(targetFolderID)
-                    fileState.temporaryFiles.removeAll(where: {filesToMove.contains($0)})
+                    fileState.temporaryFiles.removeAll { mapping[$0] != nil }
                     
                     
                     guard fileState.currentActiveGroup == .temporary else { return }

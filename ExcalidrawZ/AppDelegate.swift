@@ -5,6 +5,7 @@
 //  Created by Dove Zachary on 2022/12/30.
 //
 
+import Observation
 import Foundation
 import SwiftUI
 import Logging
@@ -30,17 +31,19 @@ final class ApplicationTerminationCanvasFlushCoordinator {
         self.fileState = fileState
     }
 
-    func flushPendingCanvasSnapshot() async {
-        await fileState?.flushPendingCanvasSnapshotBeforeTermination()
+    func flushPendingCanvasSnapshot() async -> Bool {
+        await fileState?.flushPendingCanvasSnapshotBeforeTermination() ?? true
     }
 }
 
 @MainActor
-final class ApplicationTerminationPresentationCoordinator: ObservableObject {
+@Observable
+final class ApplicationTerminationPresentationCoordinator {
     static let shared = ApplicationTerminationPresentationCoordinator()
 
-    @Published private(set) var targetWindowNumber: Int?
-    @Published private(set) var stage: ApplicationTerminationStage = .screenAnnotationSaves
+    private(set) var targetWindowNumber: Int?
+    private(set) var stage: ApplicationTerminationStage = .screenAnnotationSaves
+    private(set) var backupProgress: Double?
 
     private var cancelAction: (() -> Void)?
     private var forceQuitAction: (() -> Void)?
@@ -49,6 +52,11 @@ final class ApplicationTerminationPresentationCoordinator: ObservableObject {
 
     func update(stage: ApplicationTerminationStage) {
         self.stage = stage
+        backupProgress = nil
+    }
+
+    func update(backupProgress: Double) {
+        self.backupProgress = backupProgress
     }
 
     func present(
@@ -63,6 +71,7 @@ final class ApplicationTerminationPresentationCoordinator: ObservableObject {
 
     func dismiss() {
         targetWindowNumber = nil
+        backupProgress = nil
         cancelAction = nil
         forceQuitAction = nil
     }
@@ -109,11 +118,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         scheduleTerminationSheetIfNeeded(for: sender)
         terminationTask = Task { @MainActor [weak self, weak sender] in
             guard let self, let sender else { return }
-            await prepareForApplicationTermination()
+            let canTerminate = await prepareForApplicationTermination()
             guard !Task.isCancelled, isHandlingApplicationTermination else {
                 return
             }
-            finishTerminationRequest(sender, shouldTerminate: true)
+            finishTerminationRequest(sender, shouldTerminate: canTerminate)
         }
         return .terminateLater
     }
@@ -177,22 +186,54 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @MainActor
-    private func prepareForApplicationTermination() async {
-        guard !Task.isCancelled else { return }
+    private func prepareForApplicationTermination() async -> Bool {
+        guard !Task.isCancelled else { return false }
         updateTerminationStage(.screenAnnotationSaves)
         await ScreenAnnotationSaveTaskManager.shared.waitUntilIdle()
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled else { return false }
         updateTerminationStage(.backgroundDocumentOperations)
         await OffscreenExcalidrawEditor.waitForPendingOperations()
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled else { return false }
         updateTerminationStage(.currentDrawing)
-        await ApplicationTerminationCanvasFlushCoordinator.shared.flushPendingCanvasSnapshot()
-        guard !Task.isCancelled else { return }
+        guard await ApplicationTerminationCanvasFlushCoordinator.shared.flushPendingCanvasSnapshot(),
+              !Task.isCancelled else { return false }
         updateTerminationStage(.applicationData)
         PersistenceController.shared.save()
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled else { return false }
         updateTerminationStage(.backup)
-        await backupFilesBeforeTermination()
+        do {
+            try await backupBeforeTermination()
+        } catch is CancellationError {
+        } catch {
+            logger.warning("Backup before app termination failed: \(error)")
+        }
+        return !Task.isCancelled
+    }
+
+    @MainActor
+    private func backupBeforeTermination() async throws {
+        let (updates, continuation) = AsyncStream<Double>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        let displayTask = Task { @MainActor in
+            for await progress in updates {
+                guard !Task.isCancelled else { return }
+                ApplicationTerminationPresentationCoordinator.shared.update(backupProgress: progress)
+            }
+        }
+        defer {
+            displayTask.cancel()
+            continuation.finish()
+        }
+        _ = try await withTaskCancellationHandler {
+            try await BackupCoordinator.backupDay(
+                context: PersistenceController.shared.newTaskContext(),
+                date: .now,
+                refreshUnlocked: true,
+                reportProgress: { continuation.yield($0) }
+            )
+        } onCancel: {
+            displayTask.cancel()
+            continuation.finish()
+        }
     }
 
     @MainActor
@@ -201,15 +242,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         ApplicationTerminationPresentationCoordinator.shared.update(stage: stage)
     }
 
-    @MainActor
-    private func backupFilesBeforeTermination() async {
-        do {
-            try await backupFiles(context: PersistenceController.shared.container.viewContext)
-        } catch {
-            logger.error("Backup before app termination failed: \(error)")
-        }
-    }
-    
     func applicationDidFinishLaunching(_ notification: Notification) {
         // disable auto capitalization
         UserDefaults.standard.set(false, forKey: "NSAutomaticCapitalizationEnabled")

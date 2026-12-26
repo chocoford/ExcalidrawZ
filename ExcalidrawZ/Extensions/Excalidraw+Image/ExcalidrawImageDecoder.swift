@@ -7,6 +7,7 @@
 
 import Foundation
 import Compression
+import Zlib
 
 class ExcalidrawImageDecoder {
     
@@ -39,7 +40,9 @@ class ExcalidrawImageDecoder {
     // 解压缩函数
     internal func inflate(_ encodedString: String) throws -> String {
         let data = byteStringToData(encodedString)
-        
+        // The decompressor skips the two-byte zlib header and needs a payload.
+        guard data.count > 2 else { throw CocoaError(.fileReadCorruptFile) }
+
         let decompressedData = data.decompressed
         
         guard let decompressedString = String(data: decompressedData, encoding: .utf8) else {

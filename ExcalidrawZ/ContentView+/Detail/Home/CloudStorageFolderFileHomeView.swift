@@ -8,16 +8,19 @@ import SwiftyAlert
 import ChocofordUI
 
 struct CloudStorageFolderFileHomeView: View {
+    @AppStorage(GoogleDriveAccessBanner.dismissalKey) private var isGoogleDriveAccessHintDismissed = false
     @Environment(\.alertToast) private var alertToast
-    @EnvironmentObject private var fileState: FileState
+    @Environment(FileState.self) private var fileState
 
     let folder: CloudStorageFolderReference
 
-    @ObservedObject private var documentStore = CloudStorageDocumentStore.shared
-    @StateObject private var browser: CloudStorageSidebarBrowserModel
-    @StateObject private var connections: CloudStorageConnectionStore
+    @Bindable private var documentStore = CloudStorageDocumentStore.shared
+    @State private var browser: CloudStorageSidebarBrowserModel
+    @State private var connections: CloudStorageConnectionStore
     @State private var selection: String?
 #if os(iOS)
+    @Environment(AppPreference.self) private var appPreference
+    @Environment(LayoutState.self) private var layoutState
     @State private var editMode: EditMode = .inactive
 #endif
 
@@ -26,10 +29,10 @@ struct CloudStorageFolderFileHomeView: View {
 
     init(folder: CloudStorageFolderReference) {
         self.folder = folder
-        self._browser = StateObject(
-            wrappedValue: CloudStorageSidebarBrowserModel(location: folder.location)
+        self._browser = State(
+            initialValue: CloudStorageSidebarBrowserModel(location: folder.location)
         )
-        self._connections = StateObject(wrappedValue: .shared)
+        self._connections = State(initialValue: .shared)
     }
 
     var body: some View {
@@ -46,6 +49,25 @@ struct CloudStorageFolderFileHomeView: View {
                 .contentShape(Rectangle())
                 .onTapGesture {}
         }
+#if os(iOS)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if fileState.currentActiveFile == nil,
+                   fileState.currentActiveGroup == .cloudStorageFolder(folder) {
+                    if appPreference.sidebarLayout == .sidebar {
+                        if !layoutState.isSidebarPresented {
+                            NewFileButton(usesFileHomeOpenTransition: true)
+                                .labelStyle(.iconOnly)
+                        }
+                        newFolderButton
+                            .labelStyle(.iconOnly)
+                    }
+
+                    folderActions
+                }
+            }
+        }
+#endif
     }
 
     private var content: some View {
@@ -53,7 +75,8 @@ struct CloudStorageFolderFileHomeView: View {
             files: files,
             itemWidth: fileItemWidth,
             contentRevision: documentStore.metadataRevision(for: folder.location.id),
-            showsPlaceholder: items?.isEmpty == true
+            showsPlaceholder: items?.isEmpty == true,
+            headerSpacing: fileGridHeaderSpacing
         ) {
             containerHeader
         } background: {
@@ -95,16 +118,54 @@ struct CloudStorageFolderFileHomeView: View {
 
     private var containerHeader: some View {
         VStack(spacing: 30) {
-            header
-                .padding(.horizontal, 20)
-
-            quickActions
+#if os(iOS)
+            if appPreference.sidebarLayout == .floatingBar {
+                HStack(spacing: 10) {
+                    NewFileButton(usesFileHomeOpenTransition: true)
+                    newFolderButton
+                    Spacer()
+                }
+                .modernButtonStyle(style: .glass, size: .regular, shape: .capsule)
                 .padding(.horizontal, 30)
-
-            childFolderGrid
+            }
+#endif
+            if let errorMessage = browser.errorMessage {
+                HStack {
+                    Spacer()
+                    retryButton(errorMessage: errorMessage)
+#if os(macOS)
+                        .modifier(CloudStorageFileHomeAccessoryButtonModifier())
+#else
+                        .modernButtonStyle(style: .glass, shape: .circle)
+#endif
+                }
                 .padding(.horizontal, 30)
+            }
+
+            if showsGoogleDriveAccessBanner {
+                GoogleDriveAccessBanner(folder: folder) {
+                    isGoogleDriveAccessHintDismissed = true
+                }
+                .padding(.horizontal, 30)
+            }
+
+            if !childFolders.isEmpty {
+                childFolderGrid
+                    .padding(.horizontal, 30)
+            }
         }
-        .padding(.top, parentFolders.isEmpty ? 36 : 15)
+        .padding(.top, 36)
+    }
+
+    private var showsGoogleDriveAccessBanner: Bool {
+        folder.location.providerID == .googleDrive && !isGoogleDriveAccessHintDismissed
+    }
+
+    private var fileGridHeaderSpacing: CGFloat {
+#if os(iOS)
+        if appPreference.sidebarLayout == .floatingBar { return 30 }
+#endif
+        return showsGoogleDriveAccessBanner || !childFolders.isEmpty || browser.errorMessage != nil ? 30 : 0
     }
 
     private var items: [CloudStorageItem]? {
@@ -131,62 +192,6 @@ struct CloudStorageFolderFileHomeView: View {
         }
     }
 
-    private var folderPath: [CloudStorageFolderReference] {
-        documentStore.folderPath(for: folder)
-    }
-
-    private var parentFolders: [CloudStorageFolderReference] {
-        Array(folderPath.dropLast())
-    }
-
-    private var header: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 2) {
-                ForEach(parentFolders) { parent in
-                    Button {
-                        fileState.setActiveFile(nil)
-                        fileState.setActiveGroupIfNeeded(.cloudStorageFolder(parent))
-                    } label: {
-                        Text(parent.name)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                    .buttonStyle(.text(size: .small))
-
-                    if parent != parentFolders.last {
-                        Image(systemSymbol: .chevronRight)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                Spacer()
-            }
-            .font(.caption)
-
-            HStack {
-                Text(folder.name)
-                    .font(.title)
-                Spacer()
-
-                if let errorMessage = browser.errorMessage {
-#if os(macOS)
-                    if #available(macOS 14.0, *) {
-                        retryButton(errorMessage: errorMessage)
-                            .buttonStyle(.accessoryBar)
-                    } else {
-                        retryButton(errorMessage: errorMessage)
-                    }
-#else
-                    retryButton(errorMessage: errorMessage)
-                        .modernButtonStyle(style: .glass, shape: .circle)
-#endif
-                }
-
-                actionsMenu
-            }
-            .padding(.horizontal, 10)
-        }
-    }
-
     private func retryButton(errorMessage: String) -> some View {
         Button {
             Task {
@@ -196,7 +201,7 @@ struct CloudStorageFolderFileHomeView: View {
                     connections: connections
                 )
                 if let errorMessage = browser.errorMessage {
-                    alertToast(CloudStorageError.transport(errorMessage))
+                    alertToast(.init(displayMode: .hud, type: .error(.red), title: errorMessage))
                 }
             }
         } label: {
@@ -205,74 +210,34 @@ struct CloudStorageFolderFileHomeView: View {
         .help(errorMessage)
     }
 
-    @ViewBuilder
-    private var quickActions: some View {
-        HStack(spacing: 10) {
-            NewFileButton(usesFileHomeOpenTransition: true)
-
-            NewGroupButton(
-                type: .cloudStorageFolder,
-                parentID: nil,
-                cloudStorageParent: folder
-            )
-
-            Spacer()
-        }
 #if os(iOS)
-        .modernButtonStyle(style: .glass, size: .regular, shape: .capsule)
-#else
-        .modifier(FileHomeQuickActionButtonStyleModifier())
-#endif
+    private var newFolderButton: some View {
+        NewGroupButton(
+            type: .cloudStorageFolder,
+            parentID: nil,
+            cloudStorageParent: folder
+        )
     }
 
     @ViewBuilder
-    private var actionsMenu: some View {
-        if folder.isLocationRoot {
-            styledActionsMenu(
-                actionsMenuLabel.modifier(
-                    CloudStorageLocationActionsModifier(
-                        location: folder.location,
-                        presentation: .fileHomeMenu
-                    )
-                )
-            )
+    private var folderActions: some View {
+        if editMode.isEditing {
+            Button {
+                withAnimation(.smooth) {
+                    editMode = .inactive
+                }
+                fileState.resetSelections()
+            } label: {
+                Label(.localizable(.generalButtonDone), systemSymbol: .checkmark)
+                    .labelStyle(.iconOnly)
+            }
+            .modernButtonStyle(style: .glassProminent, size: .regular, shape: .circle)
         } else {
-            styledActionsMenu(
-                actionsMenuLabel.modifier(
-                    CloudStorageFolderActionsModifier(
-                        folder: folder,
-                        presentation: .fileHomeMenu
-                    )
-                )
-            )
+            CloudStorageFileHomeActionsMenu(folder: folder)
+                .environment(\.editMode, $editMode)
         }
     }
-
-    @ViewBuilder
-    private var actionsMenuLabel: some View {
-        ZStack {
-#if os(iOS)
-            Label(.localizable(.generalButtonMore), systemSymbol: .ellipsis)
-                .padding(6)
-#else
-            Image(systemSymbol: .ellipsisCircle)
 #endif
-        }
-    }
-
-    private func styledActionsMenu<MenuContent: View>(
-        _ content: MenuContent
-    ) -> some View {
-        content
-            .menuIndicator(.hidden)
-#if os(iOS)
-            .modernButtonStyle(style: .glass, shape: .circle)
-            .labelStyle(.iconOnly)
-#else
-            .modifier(CloudStorageFileHomeAccessoryButtonModifier())
-            .fixedSize()
-#endif
-    }
 
     @ViewBuilder
     private var childFolderGrid: some View {
@@ -346,6 +311,37 @@ struct CloudStorageFolderFileHomeView: View {
                 alertToast(error)
             }
         }
+    }
+}
+
+/// Cloud folder actions used by the file-home toolbar.
+struct CloudStorageFileHomeActionsMenu: View {
+    let folder: CloudStorageFolderReference
+
+    var body: some View {
+        SwiftUI.Group {
+            if folder.isLocationRoot {
+                menuLabel.modifier(
+                    CloudStorageLocationActionsModifier(
+                        location: folder.location,
+                        presentation: .fileHomeMenu
+                    )
+                )
+            } else {
+                menuLabel.modifier(
+                    CloudStorageFolderActionsModifier(
+                        folder: folder,
+                        presentation: .fileHomeMenu
+                    )
+                )
+            }
+        }
+        .menuIndicator(.hidden)
+        .labelStyle(.iconOnly)
+    }
+
+    private var menuLabel: some View {
+        Label(.localizable(.generalButtonMore), systemSymbol: .ellipsis)
     }
 }
 

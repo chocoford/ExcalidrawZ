@@ -1,3 +1,90 @@
+## 3.1.1
+
+#### Bug fixed
+
+- Fixed exporting `.excalidraw` files with embedded images from Linked Storage.
+- Fixed the active tool highlight and menu checkmark in the compact macOS toolbar.
+
+#### Optimizations
+
+- Reduced interruptions while drawing and handwriting in large files by deferring autosave during input and avoiding redundant writes.
+- Added saving feedback when a drawing takes time to save before closing or switching files.
+- Improved File History preview loading and added a loading indicator while previews are prepared.
+- Refined the placement of drawing creation and AI actions in the macOS toolbar and sidebar.
+
+## 3.1.0
+
+#### Features
+
+- Hide My Files from the sidebar, Recently Visited, and search. Create or import drawings in a Linked Storage folder, and bring My Files back from Settings → General. ([#201](https://github.com/chocoford/ExcalidrawZ/pull/201))
+
+#### Optimizations
+
+- Simplified BYOK connection setup and added support for local HTTP AI servers in Basic mode. ([#207](https://github.com/chocoford/ExcalidrawZ/issues/207))
+- Linked Folder backups now stream drawing files to reduce memory use on large drawings. Improved browsing and exporting existing backups. ([#208](https://github.com/chocoford/ExcalidrawZ/issues/208))
+- Moved MCP into AI Settings. Authorized MCP tools can run whenever MCP is enabled, including when AI Chat is off.
+
+#### Bug fixed
+
+- Recovered access to linked iCloud Drive folders after their locations change, preserved drawing identities during linked-folder moves, and fixed dragging linked subfolders into other folders.
+- Fixed BYOK connection fields resetting while editing on iPad. ([#206](https://github.com/chocoford/ExcalidrawZ/pull/206))
+- Linked Storage can import PNG and SVG files with embedded drawings. Incomplete or corrupt PNG files show an import error.
+
+## 3.0.1
+
+Requires macOS 14+, iOS 17+, or iPadOS 17+.
+
+#### Features
+
+- Added automatic daily backups on iPhone and iPad. Browse, preview, and export backups in Settings.
+- On Mac, drag a selection box around drawings in the file browser and move selected drawings together between groups or between Linked Folders.
+- Added an option in Settings to turn off automatic freehand stroke closing for handwriting.
+
+#### Optimizations
+
+- Refined the iPad sidebar for touch and moved New File next to New Folder when the sidebar is hidden.
+- Improved the sizing of Settings, upgrade, folder creation, PDF, and math sheets on iPad. File History on iPhone and iPad now shows a preview, timestamp, file size, and element count for each version.
+- Linked iCloud Drive folders now show when a download is needed, can be downloaded again from the app, and show clearer progress for their files.
+
+#### Bug fixed
+
+- Preserved the latest edits when saving, exporting, or moving temporary drawings, including drawings opened from other apps on iPhone and iPad.
+- Removed deleted Linked Folder drawings from Recently visited immediately and prevented pending saves from recreating them.
+- Fixed model selection when switching between ExcalidrawZ AI and BYOK, and kept replies in order when reopening a conversation.
+- Fixed taps on library items adding them to the canvas while in selection mode. Tapping anywhere on an item now selects it.
+- Fixed the upgrade screen staying behind Settings on iPhone and iPad.
+- Limited how long Dropbox requests can keep Linked Storage loading and made it easier to reconnect an expired account.
+
+## 3.0.0
+
+Requires macOS 14+, iOS 17+, or iPadOS 17+.
+
+#### Features
+
+- Added Bring Your Own Key (BYOK) for AI Chat and AI formulas. Save multiple connections with separate keys and models, use provider presets or a custom Chat Completions-compatible endpoint, and browse models or enter a model ID in Chat.
+- Basic BYOK connects directly to your provider and includes Basic MCP drawing tools without an ExcalidrawZ subscription, including in Sparkle builds. Optimized BYOK is available on Starter and higher and adds ExcalidrawZ's enhanced assistant. Providers bill model usage directly. Optimized platform services may also use ExcalidrawZ credits.
+- Added opt-in provider-hosted web search in Basic BYOK, with sources and token usage shown when available. ExcalidrawZ AI and BYOK each explain data sharing and billing when enabled. API keys are stored in Keychain.
+- Enabled Google Drive in Linked Storage using the `drive.file` scope. You can grant access to additional existing files and subfolders from the linked folder.
+- Added a native import sheet for dropped `.excalidraw` files. Preview the drawing and choose whether to replace the current drawing's contents or import it as a new file. File drops show progress and can be cancelled.
+- Added drag-to-reorder for sibling groups in My Files. Drop near a row's edge to reorder, or in the middle to move into that group. Default and Recently Deleted stay fixed.
+
+#### Optimizations
+
+- Streamlined File Home with folder paths and actions in the toolbar, more responsive sidebar navigation, and smoother transitions when switching folders.
+- Linked folders load their contents as needed, and opening a drawing reveals it in the sidebar.
+- Added pinning and animated expand/collapse for trailing canvas controls, keeping active controls visible when collapsed.
+- Made subscription details available in Settings and moved the macOS paywall into its own panel.
+- Added an unofficial-client notice in What’s New and About, with support directed to ExcalidrawZ.
+
+#### Bug fixed
+
+- Moved linked-folder indexing into the background and reused saved results to reduce launch stalls with large folder trees. ([#199](https://github.com/chocoford/ExcalidrawZ/issues/199))
+- Reduced WebKit overhead when opening large drawings. ([#200](https://github.com/chocoford/ExcalidrawZ/issues/200))
+- Fixed OneDrive sync failures caused by leading or trailing spaces in item names and prevented those failures from blocking unrelated queued changes.
+- Fixed PNG exports being copied to the macOS clipboard as TIFF.
+- Fixed library thumbnails occasionally remaining blank.
+- Fixed imported images appearing as placeholders after closing and reopening a drawing.
+
 ## 2.5.1
 
 #### Features

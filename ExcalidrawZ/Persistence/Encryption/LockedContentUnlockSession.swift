@@ -110,6 +110,25 @@ actor LockedContentUnlockSession {
         unlockedKeys[cacheKey(contentType: contentType, contentID: contentID)] != nil
     }
 
+    func unlockedFileIDs() -> Set<UUID> {
+        Set(unlockedKeys.values.compactMap { key in
+            key.contentType == "file" ? UUID(uuidString: key.contentID) : nil
+        })
+    }
+
+    func decryptIfAlreadyUnlocked(_ encryptedData: Data, fileID: UUID) throws -> Data? {
+        let contentID = fileID.uuidString
+        guard let unlockedKey = unlockedKeys[cacheKey(contentType: "file", contentID: contentID)] else {
+            return nil
+        }
+        return try EncryptedContentService.decrypt(
+            encryptedData,
+            unlockedKey: unlockedKey,
+            expectedContentType: "file",
+            expectedContentID: contentID
+        )
+    }
+
     func isUnlockedOrCanUnlock(
         _ encryptedData: Data,
         expectedContentType: String,

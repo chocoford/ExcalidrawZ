@@ -78,7 +78,8 @@ struct LibrarySectionContent: View {
                 ForEach(itemRows) { row in
                     HStack(spacing: itemSpacing) {
                         ForEach(row.items) { item in
-                            libraryItemCell(item)
+                            LibraryItemView(item: item, selections: selections, libraries: allLibraries)
+                                .frame(maxWidth: .infinity)
                         }
 
                         ForEach(0..<max(0, columnCount - row.items.count), id: \.self) { _ in
@@ -103,42 +104,6 @@ struct LibrarySectionContent: View {
                 isExpanded = true
             }
         }
-    }
-
-    @ViewBuilder
-    private func libraryItemCell(_ item: LibraryItem) -> some View {
-        LibraryItemView(item: item, inSelectionMode: selections != nil, libraries: allLibraries)
-            .overlay(alignment: .bottomTrailing) {
-                if let selections {
-                    let isSelected = selections.wrappedValue.contains(item)
-                    let size: CGFloat = 18
-                    ZStack {
-                        if isSelected {
-                            Circle().fill(.green)
-                            Circle().stroke(.green)
-                        } else {
-                            Circle().stroke(.primary)
-                        }
-
-                        Image(systemSymbol: .checkmark)
-                            .resizable()
-                            .scaledToFit()
-                            .font(.body.bold())
-                            .padding(3)
-                            .foregroundStyle(isSelected ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-                    }
-                    .padding(2)
-                    .frame(width: size, height: size)
-                    .padding(4)
-                }
-            }
-            .simultaneousGesture(
-                TapGesture().onEnded { _ in
-                    selections?.wrappedValue.insertOrRemove(item)
-                },
-                including: selections != nil ? .gesture : .subviews
-            )
-            .frame(maxWidth: .infinity)
     }
 
     private struct ItemRow: Identifiable {

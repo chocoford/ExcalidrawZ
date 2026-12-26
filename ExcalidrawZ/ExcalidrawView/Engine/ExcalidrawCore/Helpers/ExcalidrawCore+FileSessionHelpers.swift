@@ -8,6 +8,87 @@
 import Foundation
 
 extension ExcalidrawCore {
+#if DEBUG
+    @MainActor
+    func beginDebugCanvasSave(for fileID: String?) -> (@MainActor @Sendable () -> Void)? {
+        guard let fileID, let fileState = parent?.fileState else { return nil }
+        fileState.beginDebugCanvasSave(for: fileID)
+        return { [weak fileState] in
+            fileState?.endDebugCanvasSave(for: fileID)
+        }
+    }
+
+    @MainActor
+    func isAutosaveInputBusy() async -> Bool {
+        guard !webView.isLoading else { return false }
+        let result = try? await webView.callAsyncJavaScript(
+            """
+            \(Self.autosaveInputGuard)
+            return false;
+            """,
+            arguments: ["deferWhileDrawing": true],
+            contentWorld: .page
+        )
+        return Self.wasDeferredForCanvasInput(result)
+    }
+#endif
+
+    @MainActor
+    func unsavedCanvasSceneRevision(fileID: String) async -> Int? {
+        guard !webView.isLoading else { return nil }
+        let result = try? await webView.callAsyncJavaScript(
+            """
+            if (window.excalidrawZHelper?.currentFileId !== fileID) return null;
+            return window.__excalidrawZUnsavedCanvasSceneRevision?.() ?? null;
+            """,
+            arguments: ["fileID": fileID],
+            contentWorld: .page
+        )
+        return result as? Int
+    }
+
+    @MainActor
+    func markCanvasSceneSaved(fileID: String, revision: Int?) async {
+        guard !webView.isLoading else { return }
+        _ = try? await webView.callAsyncJavaScript(
+            """
+            if (window.excalidrawZHelper?.currentFileId === fileID) {
+                window.__excalidrawZMarkCanvasSceneSaved?.(revision);
+            }
+            """,
+            arguments: ["fileID": fileID, "revision": revision.map { $0 as Any } ?? NSNull()],
+            contentWorld: .page
+        )
+    }
+
+    /// Waits for resources and the scene's first paint before revealing the file.
+    @MainActor
+    func waitForSceneReady(fileID: String) async throws -> Bool {
+        let result = try await webView.callAsyncJavaScript(
+            """
+            const helper = window.excalidrawZHelper;
+            if (helper?.currentFileId !== fileID) return false;
+            const api = helper._api;
+            if (typeof api?._excalidrawZ?.waitForSceneReady !== "function") {
+              throw new Error("Canvas presentation readiness API is unavailable");
+            }
+            const controller = new AbortController();
+            const timer = setTimeout(() => {
+              controller.abort(new Error("Canvas presentation timed out"));
+            }, 8000);
+            try {
+              await api._excalidrawZ.waitForSceneReady(controller.signal);
+              return window.excalidrawZHelper === helper && helper.currentFileId === fileID;
+            } finally {
+              clearTimeout(timer);
+            }
+            """,
+            arguments: ["fileID": fileID],
+            contentWorld: .page
+        )
+        return result as? Bool == true
+    }
+
     /// Save `currentFile` or creating if neccessary.
     ///
     /// This function will get the local storage of `excalidraw.com`.
@@ -32,7 +113,8 @@ extension ExcalidrawCore {
     @MainActor
     func getCurrentFileSnapshot(
         preferSaveStream: Bool = true,
-        includeFiles: Bool = true
+        includeFiles: Bool = true,
+        deferWhileDrawing: Bool = false
     ) async throws -> CurrentFileSnapshot {
         guard !self.webView.isLoading else {
             throw InvalidJavaScriptResult()
@@ -40,8 +122,11 @@ extension ExcalidrawCore {
         if preferSaveStream {
             do {
                 return try await getCurrentFileSnapshotUsingSaveStream(
-                    includeFiles: includeFiles
+                    includeFiles: includeFiles,
+                    deferWhileDrawing: deferWhileDrawing
                 )
+            } catch CurrentFileSaveStreamError.deferredForCanvasInput {
+                throw CurrentFileSaveStreamError.deferredForCanvasInput
             } catch CurrentFileSaveStreamError.unsupported {
                 logger.debug("Current file save stream is not supported; falling back to direct snapshot.")
             } catch is CancellationError {
@@ -52,10 +137,16 @@ extension ExcalidrawCore {
         }
 
         let result = try await self.webView.callAsyncJavaScript(
-            "return await window.excalidrawZHelper.getCurrentFileSnapshot();",
-            arguments: [:],
+            """
+            \(Self.autosaveInputGuard)
+            return await window.excalidrawZHelper.getCurrentFileSnapshot();
+            """,
+            arguments: ["deferWhileDrawing": deferWhileDrawing],
             contentWorld: .page
         )
+        if Self.wasDeferredForCanvasInput(result) {
+            throw CurrentFileSaveStreamError.deferredForCanvasInput
+        }
         let snapshot = try CurrentFileSnapshot.fromJavaScriptResult(result)
         guard !includeFiles else {
             return snapshot
@@ -93,10 +184,12 @@ extension ExcalidrawCore {
 
     @MainActor
     private func getCurrentFileSnapshotUsingSaveStream(
-        includeFiles: Bool
+        includeFiles: Bool,
+        deferWhileDrawing: Bool
     ) async throws -> CurrentFileSnapshot {
         let result = try await requestCurrentFileSaveStream(
-            includeFiles: includeFiles
+            includeFiles: includeFiles,
+            deferWhileDrawing: deferWhileDrawing
         )
         return CurrentFileSnapshot(saveStreamResult: result)
     }
@@ -108,6 +201,7 @@ extension ExcalidrawCore {
     @MainActor
     func requestCurrentFileSaveStream(
         includeFiles: Bool,
+        deferWhileDrawing: Bool = false,
         chunkSize: Int = 65_536,
         timeoutNanoseconds: UInt64 = 30_000_000_000
     ) async throws -> CurrentFileSaveStreamResult {
@@ -118,6 +212,7 @@ extension ExcalidrawCore {
         return try await currentFileSaveStreamBridge.request(
             webView: webView,
             includeFiles: includeFiles,
+            deferWhileDrawing: deferWhileDrawing,
             chunkSize: chunkSize,
             timeoutNanoseconds: timeoutNanoseconds
         )

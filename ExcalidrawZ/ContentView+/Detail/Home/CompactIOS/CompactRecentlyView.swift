@@ -11,7 +11,7 @@ import ChocofordUI
 #if os(iOS)
 @available(iOS 26.0, *)
 struct CompactRecentlyView: View {
-    @EnvironmentObject private var layoutState: LayoutState
+    @Environment(LayoutState.self) private var layoutState
     
     @State private var editMode: EditMode = .inactive
     
@@ -27,6 +27,8 @@ struct CompactRecentlyView: View {
         }
     }
     
+
+    @AppStorage(AppPreference.showMyFilesInSidebarKey) private var showsMyFiles = true
 
     var body: some View {
         if #available(iOS 18.0, *) {
@@ -64,7 +66,9 @@ struct CompactRecentlyView: View {
                     }
                 }
                 ToolbarItemGroup(placement: .automatic) {
-                    NewFileButton(usesFileHomeOpenTransition: true)
+                    if showsMyFiles {
+                        NewFileButton(usesFileHomeOpenTransition: true)
+                    }
                     CompactContentMoreMenu()
                 }
             }

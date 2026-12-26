@@ -56,7 +56,10 @@ final class ExcalidrawMCPAppBridge {
         case appContextUnavailable
         case targetGroupUnavailable
         case createdFileUnavailable
+        case createdFileNotOpened(String)
         case aiGenerationInProgress
+        case fileTransitionInProgress
+        case fileOpenFailed
         case canvasUnavailable
         case fileLoadTimedOut
         case unsupportedActiveFile(String)
@@ -77,8 +80,14 @@ final class ExcalidrawMCPAppBridge {
                     "No library group is available for the MCP drawing."
                 case .createdFileUnavailable:
                     "The new MCP drawing file could not be loaded from persistence."
+                case .createdFileNotOpened(let identifier):
+                    "The drawing was created with identifier \(identifier). Open that drawing to continue."
                 case .aiGenerationInProgress:
                     "ExcalidrawZ is generating another AI response. Stop it before using MCP drawing tools."
+                case .fileTransitionInProgress:
+                    "ExcalidrawZ is switching or closing a drawing. Try again once it finishes."
+                case .fileOpenFailed:
+                    "ExcalidrawZ couldn't open the drawing."
                 case .canvasUnavailable:
                     "The Excalidraw canvas is not ready. Open a drawing window before using MCP drawing tools."
                 case .fileLoadTimedOut:
@@ -765,6 +774,9 @@ final class ExcalidrawMCPAppBridge {
     }
 
     func optimizedListGroups() async throws -> MCPJSONValue {
+        guard AppPreference.showsMyFiles else {
+            return .object(["groups": .array([]), "returned": .number(0)])
+        }
         guard let fileState else {
             throw BridgeError.appContextUnavailable
         }
@@ -818,8 +830,8 @@ final class ExcalidrawMCPAppBridge {
         }
 
         return .object([
-            "groups": .array(groups),
-            "returned": .number(Double(groups.count)),
+            "groups": .array(AppPreference.showsMyFiles ? groups : []),
+            "returned": .number(AppPreference.showsMyFiles ? Double(groups.count) : 0),
             "id_policy": .string("Pass a non-trash group id to create_file.group_id. Local folders are not included in this tool.")
         ])
     }
@@ -835,8 +847,19 @@ final class ExcalidrawMCPAppBridge {
             return folder.objectID.uriRepresentation().absoluteString
         }()
 
+        let indexedFiles = await LinkedFolderIndex.shared.drawingFiles()
         let context = PersistenceController.shared.newTaskContext()
         let folders = try await context.perform {
+            let rootsRequest = NSFetchRequest<LocalFolder>(entityName: "LocalFolder")
+            rootsRequest.predicate = NSPredicate(format: "parent == nil")
+            for root in try context.fetch(rootsRequest) {
+                try? root.refreshChildren(context: context, recursively: false)
+            }
+            // Include drawing destinations even if the user has never expanded
+            // their ancestors. Avoid materializing unrelated build directories.
+            for entry in indexedFiles {
+                _ = try? LocalFolder.deepestFolder(containingLocalFileAt: entry.url, in: context)
+            }
             let request = NSFetchRequest<LocalFolder>(entityName: "LocalFolder")
             request.sortDescriptors = [
                 NSSortDescriptor(key: "rank", ascending: true),
@@ -874,7 +897,7 @@ final class ExcalidrawMCPAppBridge {
         return .object([
             "local_folders": .array(folders),
             "returned": .number(Double(folders.count)),
-            "id_policy": .string("Pass local_folder_id to list_local_files or create_local_file.")
+            "id_policy": .string("Pass local_folder_id to list_local_files or create_local_file. Folders are discovered lazily; list_local_files with deep=true also finds drawings in unexpanded folders.")
         ])
     }
 
@@ -896,6 +919,7 @@ final class ExcalidrawMCPAppBridge {
                 folders = [try Self.localFolder(from: rawFolderID, context: context)]
             } else {
                 let request = NSFetchRequest<LocalFolder>(entityName: "LocalFolder")
+                request.predicate = NSPredicate(format: "parent == nil")
                 request.sortDescriptors = [
                     NSSortDescriptor(key: "rank", ascending: true),
                     NSSortDescriptor(key: "filePath", ascending: true)
@@ -908,7 +932,7 @@ final class ExcalidrawMCPAppBridge {
             for folder in folders where entries.count < cappedLimit {
                 let folderID = folder.objectID.uriRepresentation().absoluteString
                 let folderPathComponents = Self.localFolderPathComponents(folder)
-                let urls = (try? folder.getFiles(deep: deep)) ?? []
+                let urls = (try? folder.getFiles(deep: deep, limit: cappedLimit - entries.count)) ?? []
                 for url in urls where entries.count < cappedLimit {
                     let standardizedURL = url.standardizedFileURL
                     let path = standardizedURL.path
@@ -952,6 +976,9 @@ final class ExcalidrawMCPAppBridge {
         guard fileState.aiChatSession == nil else {
             throw BridgeError.aiGenerationInProgress
         }
+        guard !fileState.isLeavingActiveFile else {
+            throw BridgeError.fileTransitionInProgress
+        }
         let targetGroupID = try targetGroupID(
             fileState: fileState,
             context: context,
@@ -973,14 +1000,13 @@ final class ExcalidrawMCPAppBridge {
         guard let file = context.object(with: fileObjectID) as? File else {
             throw BridgeError.createdFileUnavailable
         }
-        if let group = file.group {
-            fileState.currentActiveGroup = .group(group)
-        }
-
         let activeFile = FileState.ActiveFile.file(file)
-        guard await fileState.requestActiveFileChange(activeFile) else {
-            throw BridgeError.aiGenerationInProgress
-        }
+        try await openDrawing(
+            activeFile,
+            in: file.group.map(FileState.ActiveGroup.group),
+            fileState: fileState,
+            newlyCreated: true
+        )
         return currentFileInfo(
             activeFile,
             allowsFileAccess: true,
@@ -1003,6 +1029,9 @@ final class ExcalidrawMCPAppBridge {
         guard fileState.aiChatSession == nil else {
             throw BridgeError.aiGenerationInProgress
         }
+        guard !fileState.isLeavingActiveFile else {
+            throw BridgeError.fileTransitionInProgress
+        }
         let folder = try Self.localFolder(from: rawLocalFolderID, context: context)
         guard let content = ExcalidrawFile().content else {
             throw BridgeError.invalidGeneratedFile("Unable to create an empty Excalidraw file.")
@@ -1017,11 +1046,13 @@ final class ExcalidrawMCPAppBridge {
             return url.standardizedFileURL
         }
 
-        fileState.currentActiveGroup = .localFolder(folder)
         let activeFile = FileState.ActiveFile.localFile(fileURL)
-        guard await fileState.requestActiveFileChange(activeFile) else {
-            throw BridgeError.aiGenerationInProgress
-        }
+        try await openDrawing(
+            activeFile,
+            in: .localFolder(folder),
+            fileState: fileState,
+            newlyCreated: true
+        )
         return currentFileInfo(
             activeFile,
             allowsFileAccess: true,
@@ -1046,21 +1077,19 @@ final class ExcalidrawMCPAppBridge {
             throw BridgeError.fileNotFound(rawFileID)
         }
 
+        guard AppPreference.showsMyFiles else {
+            throw BridgeError.fileNotFound(rawFileID)
+        }
         let fileObjectID = try await libraryFileObjectID(fileID: fileID, includeTrash: false)
         guard try await LockedContentAIGuard.canToolAccess(fileObjectID: fileObjectID) else {
             throw BridgeError.currentFileAccessDenied
         }
-        guard let file = context.object(with: fileObjectID) as? File else {
+        guard AppPreference.showsMyFiles,
+              let file = context.object(with: fileObjectID) as? File else {
             throw BridgeError.fileNotFound(rawFileID)
         }
-        if let group = file.group {
-            fileState.currentActiveGroup = .group(group)
-        }
-
         let activeFile = FileState.ActiveFile.file(file)
-        guard await fileState.requestActiveFileChange(activeFile) else {
-            throw BridgeError.aiGenerationInProgress
-        }
+        try await openDrawing(activeFile, in: file.group.map(FileState.ActiveGroup.group), fileState: fileState)
         return currentFileInfo(
             activeFile,
             allowsFileAccess: true,
@@ -1095,14 +1124,12 @@ final class ExcalidrawMCPAppBridge {
             return try? context.existingObject(with: containingFolderID) as? LocalFolder
         }()
 
-        if let folder = containingFolder {
-            fileState.currentActiveGroup = .localFolder(folder)
-        }
-
         let activeFile = FileState.ActiveFile.localFile(fileURL)
-        guard await fileState.requestActiveFileChange(activeFile) else {
-            throw BridgeError.aiGenerationInProgress
-        }
+        try await openDrawing(
+            activeFile,
+            in: containingFolder.map(FileState.ActiveGroup.localFolder),
+            fileState: fileState
+        )
         return currentFileInfo(
             activeFile,
             allowsFileAccess: true,
@@ -1112,6 +1139,30 @@ final class ExcalidrawMCPAppBridge {
             activeGroup: fileState.currentActiveGroup,
             localFolder: containingFolder
         )
+    }
+
+    private func openDrawing(
+        _ activeFile: FileState.ActiveFile,
+        in group: FileState.ActiveGroup?,
+        fileState: FileState,
+        newlyCreated: Bool = false
+    ) async throws {
+        guard await fileState.requestActiveFileChange(activeFile) else {
+            if newlyCreated {
+                throw BridgeError.createdFileNotOpened(activeFile.id)
+            }
+            if fileState.isLeavingActiveFile {
+                throw BridgeError.fileTransitionInProgress
+            }
+            if fileState.aiChatSession != nil {
+                throw BridgeError.aiGenerationInProgress
+            }
+            throw BridgeError.fileOpenFailed
+        }
+
+        if let group, fileState.currentActiveFile == activeFile {
+            fileState.setActiveGroupIfNeeded(group)
+        }
     }
 
     private func requireActiveFileForMCPUpdate(
@@ -1148,6 +1199,9 @@ final class ExcalidrawMCPAppBridge {
         context: NSManagedObjectContext,
         requestedGroupID: String? = nil
     ) throws -> NSManagedObjectID {
+        guard AppPreference.showsMyFiles else {
+            throw BridgeError.unsupportedTargetGroup(StateError.myFilesHidden.localizedDescription)
+        }
         let trimmedGroupID = requestedGroupID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if !trimmedGroupID.isEmpty {
             guard let groupID = UUID(uuidString: trimmedGroupID) else {

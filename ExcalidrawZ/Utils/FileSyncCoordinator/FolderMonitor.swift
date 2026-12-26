@@ -93,10 +93,8 @@ actor FolderMonitor {
     }
 
 #if os(iOS)
-    /// Set monitoring level for a file (iOS only)
-    func setFilesMonitoringLevel(_ filesURL: [URL], level: FileMonitoringLevel) async {
-        guard options.autoCheckICloudStatus else { return }
-        await iCloudMonitor?.setFilesMonitoringLevel(filesURL, level: level)
+    func setVisibleFiles(_ urls: Set<URL>, revision: UInt64) async {
+        await iCloudMonitor?.setVisibleFiles(urls, revision: revision)
     }
 #endif
 
@@ -135,11 +133,13 @@ actor FolderMonitor {
     // MARK: - iCloud Monitoring
 
     private func startICloudMonitoring() async {
+#if os(macOS)
         // Check if folder is in iCloud Drive
         guard isInICloudDrive(url: folderURL) else {
             logger.info("Folder not in iCloud Drive, skipping iCloud monitoring")
             return
         }
+#endif
 
         iCloudMonitor = ICloudStatusMonitor(
             folderURL: folderURL,

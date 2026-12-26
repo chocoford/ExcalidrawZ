@@ -11,9 +11,9 @@ import ChocofordUI
 struct ExcalidrawHomeView: View {
     @Environment(\.colorScheme) var colorScheme
     
-    @EnvironmentObject var appPreference: AppPreference
-    @EnvironmentObject private var fileState: FileState
-    @EnvironmentObject private var fileHomeItemTransitionState: FileHomeItemTransitionState
+    @Environment(AppPreference.self) var appPreference
+    @Environment(FileState.self) private var fileState
+    @Environment(FileHomeItemTransitionState.self) private var fileHomeItemTransitionState
     
     @Binding var isSettingsPresented: Bool
 
@@ -56,7 +56,12 @@ struct ExcalidrawHomeView: View {
     var body: some View {
         ZStack {
             homeLayer
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // Retain the hidden home for transitions without imposing its minimum width on the canvas.
+                .frame(
+                    minWidth: fileHomeItemTransitionState.canShowItemContainerView ? nil : 0,
+                    maxWidth: .infinity,
+                    maxHeight: .infinity
+                )
                 .allowsHitTesting(fileHomeItemTransitionState.canShowItemContainerView)
                 .accessibilityHidden(!fileHomeItemTransitionState.canShowItemContainerView)
                 .zIndex(fileHomeItemTransitionState.canShowItemContainerView ? 1 : 0)
@@ -74,8 +79,8 @@ struct ExcalidrawHomeView: View {
                 }
             }
             .overlay(alignment: .top) {
-                ActiveFileCloseSavingIndicator(
-                    isSaving: fileState.isFinalizingActiveFileClose
+                ActiveFileTransitionSavingIndicator(
+                    isPresented: fileState.showsActiveFileSaveProgress
                 )
             }
             .watch(value: fileState.currentActiveFile) { newValue in
@@ -275,6 +280,9 @@ struct ExcalidrawHomeView: View {
     }
 
     private func handleActiveGroupChanged(_ newValue: FileState.ActiveGroup?) {
+        // A new destination supersedes any cleanup queued by the previous slide.
+        folderTransitionGeneration += 1
+        isTransitioning = false
         switch newValue {
             case .group(let newValue):
                 currentFolders.removeAll()
@@ -310,7 +318,9 @@ struct ExcalidrawHomeView: View {
                         renderedGroups = [previousGroup]
                     }
                     currentGroups = targetGroups
+                    let generation = folderTransitionGeneration
                     DispatchQueue.main.async {
+                        guard folderTransitionGeneration == generation else { return }
                         withAnimation(.smooth(duration: folderNavigationTransitionDuration)) {
                             if let previousGroup {
                                 renderedGroups = [previousGroup, newValue]
@@ -356,7 +366,9 @@ struct ExcalidrawHomeView: View {
                         renderedFolders = [previousFolder]
                     }
                     currentFolders = targetFolders
+                    let generation = folderTransitionGeneration
                     DispatchQueue.main.async {
+                        guard folderTransitionGeneration == generation else { return }
                         withAnimation(.smooth(duration: folderNavigationTransitionDuration)) {
                             if let previousFolder {
                                 renderedFolders = [previousFolder, newValue]
@@ -403,7 +415,9 @@ struct ExcalidrawHomeView: View {
                         renderedCloudFolders = [previousFolder]
                     }
                     currentCloudFolders = targetFolders
+                    let generation = folderTransitionGeneration
                     DispatchQueue.main.async {
+                        guard folderTransitionGeneration == generation else { return }
                         withAnimation(.smooth(duration: folderNavigationTransitionDuration)) {
                             if let previousFolder {
                                 renderedCloudFolders = [previousFolder, newValue]
@@ -463,7 +477,6 @@ struct ExcalidrawHomeView: View {
     }
 
     private func startFolderTransition() {
-        folderTransitionGeneration += 1
         isTransitioning = true
     }
 
@@ -593,11 +606,8 @@ struct ExcalidrawHomeView: View {
     
 }
 
-private struct ActiveFileCloseSavingIndicator: View {
-    let isSaving: Bool
-
-    @State private var isPresented = false
-    @State private var showTask: Task<Void, Never>?
+struct ActiveFileTransitionSavingIndicator: View {
+    let isPresented: Bool
 
     var body: some View {
         ZStack {
@@ -624,32 +634,6 @@ private struct ActiveFileCloseSavingIndicator: View {
             }
         }
         .allowsHitTesting(false)
-        .watch(value: isSaving, initial: true) { saving in
-            handleSavingChanged(saving)
-        }
-        .onDisappear {
-            showTask?.cancel()
-            showTask = nil
-        }
-    }
-
-    private func handleSavingChanged(_ saving: Bool) {
-        guard saving else {
-            showTask?.cancel()
-            showTask = nil
-            withAnimation(.easeOut(duration: 0.15)) {
-                isPresented = false
-            }
-            return
-        }
-
-        showTask?.cancel()
-        showTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 450_000_000)
-            guard !Task.isCancelled, isSaving else { return }
-            withAnimation(.easeOut(duration: 0.2)) {
-                isPresented = true
-            }
-        }
+        .animation(.easeOut(duration: isPresented ? 0.2 : 0.15), value: isPresented)
     }
 }

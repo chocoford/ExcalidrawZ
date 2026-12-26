@@ -16,9 +16,9 @@ struct ContentViewModern: View {
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.alertToast) var alertToast
-    @EnvironmentObject var fileState: FileState
-    @EnvironmentObject var appPreference: AppPreference
-    @EnvironmentObject var layoutState: LayoutState
+    @Environment(FileState.self) var fileState
+    @Environment(AppPreference.self) var appPreference
+    @Environment(LayoutState.self) var layoutState
         
     @State private var columnVisibility: NavigationSplitViewVisibility = .automatic
     @State private var isSettingsPresented = false
@@ -60,73 +60,36 @@ struct ContentViewModern: View {
     private func navigationView() -> some View {
         // Known issue: Cause `Unable to simultaneously satisfy constraints.` in iOS
         NavigationSplitView(columnVisibility: $columnVisibility) {
-            if #available(macOS 14.0, iOS 17.0, *) {
-#if os(macOS)
-                SidebarView()
-                     .toolbar(content: sidebarToolbar)
-#elseif os(iOS)
-                if horizontalSizeClass == .compact {
-                    SidebarView()
-                        .toolbar(content: sidebarToolbar)
-                } else {
-                    SidebarView()
-                        .toolbar(content: sidebarToolbar)
-                }
+            SidebarView()
+#if os(iOS)
+                .toolbar(content: sidebarToolbar)
 #endif
-            } else {
-                SidebarView()
-                    .toolbar(content: sidebarToolbar)
-            }
         } detail: {
              ContentViewDetail(isSettingsPresented: $isSettingsPresented)
         }
     }
     
     
+#if os(iOS)
+    private var showsSidebarNewFileButton: Bool {
+        guard !layoutState.isSidebarPresented, fileState.currentActiveFile == nil else { return true }
+
+        switch fileState.currentActiveGroup {
+            case .group(let group):
+                return group.groupType == .trash
+            case .localFolder, .cloudStorageFolder:
+                return false
+            default:
+                return true
+        }
+    }
     @ToolbarContentBuilder
     private func sidebarToolbar() -> some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
-            // create
-            NewFileButton(usesFileHomeOpenTransition: fileState.currentActiveGroup != nil)
-        }
-        
-#if os(macOS)
-        // in macOS 14.*, the horizontalSizeClass is not `.regular`
-        // if horizontalSizeClass == .regular {
-//            ToolbarItemGroup(placement: .destructiveAction) {
-////                SidebarToggle(columnVisibility: $columnVisibility)
-//                if #available(macOS 26.0, iOS 26.0, *) {} else {
-//                    Color.clear.frame(width: 4, height: 4)
-//                }
-////                NewFileButton()
-//            }
-        // }
-#endif
-//        ToolbarItemGroup(placement: .confirmationAction) {
-//            Color.blue.frame(width: 4, height: 4)
-//        }
-//        ToolbarItemGroup(placement: .status) {
-//            Color.yellow.frame(width: 4, height: 4)
-//        }
-//        ToolbarItemGroup(placement: .principal) {
-//            Color.green.frame(width: 4, height: 4)
-//        }
-//
-//        ToolbarItemGroup(placement: .cancellationAction) {
-//            // Color.red.frame(width: 4, height: 4)
-//            if #available(macOS 15.0, *) {
-//                Color.clear.frame(height: 1)
-//            }
-//        }
-
-#if os(macOS)
-        /// It is neccessary for macOS to `space-between` the new button and sidebar toggle.
-        /// In the latest macOS 26.0, this is not needed anymore. Otherwise, there will be a blank background.
-        ToolbarItemGroup(placement: .secondaryAction) {
-            if #available(macOS 26.0, iOS 26.0, *) { } else {
-                Color.clear
+            if showsSidebarNewFileButton {
+                NewFileButton(usesFileHomeOpenTransition: fileState.currentActiveGroup != nil)
             }
         }
-#endif
     }
+#endif
 }

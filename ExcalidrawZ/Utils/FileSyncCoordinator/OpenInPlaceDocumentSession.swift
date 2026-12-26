@@ -7,6 +7,7 @@ import Logging
 /// Owns the platform-specific access lifetime for documents opened in place.
 /// FileState supplies the URLs still owned by workspaces and editor sessions;
 /// this store handles document sessions, security-scope leases, and cleanup.
+@MainActor
 final class OpenInPlaceAccessStore {
     private let logger = Logger(label: "OpenInPlaceAccessStore")
     private var closeTasks: [URL: Task<Void, Never>] = [:]
@@ -14,24 +15,38 @@ final class OpenInPlaceAccessStore {
 
 #if os(iOS)
     private var sessions: [URL: OpenInPlaceDocumentSession] = [:]
+    private var openingSessions: [URL: Task<Void, Error>] = [:]
 #else
     private var leases: [URL: SecurityScopedResourceLease] = [:]
 #endif
 
-    @MainActor
+    nonisolated init() {}
+
     func prepareAccess(to url: URL) async throws {
         let key = url.standardizedFileURL
         retainAccess(to: key)
 #if os(iOS)
         guard sessions[key] == nil else { return }
-
-        do {
-            sessions[key] = try await OpenInPlaceDocumentSession.open(url: url)
-        } catch {
-            retainedURLs.remove(key)
-            throw error
+        if let openingSession = openingSessions[key] {
+            try await openingSession.value
+            return
         }
-        logger.debug("Opened external document session: \(url.lastPathComponent)")
+
+        let openingSession = Task {
+            defer { openingSessions[key] = nil }
+            do {
+                sessions[key] = try await OpenInPlaceDocumentSession.open(url: url)
+                logger.debug("Opened external document session: \(url.lastPathComponent)")
+                if !retainedURLs.contains(key) {
+                    releaseAccess(to: key)
+                }
+            } catch {
+                retainedURLs.remove(key)
+                throw error
+            }
+        }
+        openingSessions[key] = openingSession
+        try await openingSession.value
 #else
         guard leases[key] == nil else { return }
         guard let lease = SecurityScopedResourceLease(url: url) else {
@@ -44,7 +59,6 @@ final class OpenInPlaceAccessStore {
 #endif
     }
 
-    @MainActor
     func retainAccess(to url: URL) {
         let key = url.standardizedFileURL
         retainedURLs.insert(key)
@@ -54,7 +68,6 @@ final class OpenInPlaceAccessStore {
         }
     }
 
-    @MainActor
     func content(for url: URL) -> Data? {
 #if os(iOS)
         sessions[url.standardizedFileURL]?.content
@@ -63,7 +76,14 @@ final class OpenInPlaceAccessStore {
 #endif
     }
 
-    @MainActor
+    func needsSaveRetry(for url: URL) -> Bool {
+#if os(iOS)
+        sessions[url.standardizedFileURL]?.needsSaveRetry == true
+#else
+        false
+#endif
+    }
+
     func save(_ content: Data, to url: URL) async throws -> Bool {
 #if os(iOS)
         guard let session = sessions[url.standardizedFileURL] else { return false }
@@ -74,7 +94,6 @@ final class OpenInPlaceAccessStore {
 #endif
     }
 
-    @MainActor
     func releaseAccess(to url: URL) {
         let key = url.standardizedFileURL
 #if os(iOS)
@@ -117,8 +136,10 @@ final class OpenInPlaceAccessStore {
 @MainActor
 final class OpenInPlaceDocumentSession {
     let url: URL
+    private(set) var needsSaveRetry = false
 
     private let document: OpenInPlaceDataDocument
+    private var pendingSave: Task<Void, Error>?
 
     private init(url: URL, document: OpenInPlaceDataDocument) {
         self.url = url
@@ -145,18 +166,34 @@ final class OpenInPlaceDocumentSession {
     }
 
     func save(content: Data) async throws {
-        document.replaceContent(with: content)
+        let previousSave = pendingSave
+        let save = Task {
+            // UIDocument reads its contents asynchronously. Keep each payload
+            // in place until that save completes, even when it fails.
+            _ = await previousSave?.result
+            try await saveToDocument(content)
+        }
+        pendingSave = save
+        try await save.value
+    }
+
+    private func saveToDocument(_ content: Data) async throws {
+        if document.content != content {
+            document.replaceContent(with: content)
+        }
         let didSave = await withCheckedContinuation { continuation in
             document.save(to: url, for: .forOverwriting) { success in
                 continuation.resume(returning: success)
             }
         }
+        needsSaveRetry = !didSave
         guard didSave else {
             throw CocoaError(.fileWriteUnknown, userInfo: [NSURLErrorKey: url])
         }
     }
 
     func close() async {
+        _ = await pendingSave?.result
         guard document.documentState.contains(.closed) == false else { return }
         await withCheckedContinuation { continuation in
             document.close { _ in

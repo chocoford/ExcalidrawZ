@@ -5,6 +5,7 @@
 
 import SwiftUI
 import SwiftyAlert
+import CoreData
 
 struct LinkedStorageSidebarSection: View {
     private enum SheetRoute: Identifiable {
@@ -25,52 +26,25 @@ struct LinkedStorageSidebarSection: View {
     @Environment(\.containerHorizontalSizeClass) private var containerHorizontalSizeClass
     @Environment(\.sidebarHoverSuppressed) private var hoverSuppressed
     @Environment(\.sidebarHoverAnimationsEnabled) private var hoverAnimationsEnabled
+    @Environment(\.usesTouchSidebarLayout) private var usesTouchSidebarLayout
+    @Environment(FileState.self) private var fileState
     @AppStorage("ShowLinkedStorageEmptyPlaceholder") private var showEmptyPlaceholder = true
-    @StateObject private var connections = CloudStorageConnectionStore.shared
+    @AppStorage(LinkedStorageRootOrder.storageKey) private var savedRootOrder = ""
+    @State private var connections = CloudStorageConnectionStore.shared
     @State private var sheetRoute: SheetRoute?
     @State private var preparingProviderID: CloudStorageProviderID?
     @State private var isHovered = false
 
     private var showsHover: Bool { !hoverSuppressed && isHovered }
 
-    private var locations: [CloudStorageLocation] {
-        connections.locations.sorted { lhs, rhs in
-            let lhsProvider = descriptor(for: lhs.providerID)?.displayName ?? ""
-            let rhsProvider = descriptor(for: rhs.providerID)?.displayName ?? ""
-            if lhsProvider != rhsProvider {
-                return lhsProvider.localizedCaseInsensitiveCompare(rhsProvider) == .orderedAscending
-            }
-            return lhs.displayName.localizedCaseInsensitiveCompare(rhs.displayName) == .orderedAscending
-        }
-    }
-
     var body: some View {
         LocalFoldersProvider { folders in
+            let roots = LinkedStorageRoot.ordered(defaultRoots(in: folders), savedOrder: savedRootOrder)
+            let rootItems = Set(roots.map(\.dragItem))
             VStack(alignment: .leading, spacing: 0) {
                 header
 
-                LocalFoldersListContent(
-                    folders: folders,
-                    showFiles: true,
-                    showsEmptyPlaceholder: false
-                )
-
-                ForEach(locations) { location in
-                    CloudStorageSidebarLocationRow(
-                        location: location,
-                        connections: connections
-                    ) {
-                        CloudStorageProviderIcon(
-                            providerID: location.providerID,
-                            size: 18,
-                            accountDisplayName: connections.account(for: location)?.displayName
-                        )
-                    } onReconnect: {
-                        reconnect(location)
-                    }
-                }
-
-                if folders.isEmpty, locations.isEmpty, showEmptyPlaceholder {
+                if roots.isEmpty, showEmptyPlaceholder {
                     emptyPlaceholder
                         .background {
                             ZStack {
@@ -82,6 +56,16 @@ struct LinkedStorageSidebarSection: View {
                         }
                         .padding(.vertical, 10)
                         .transition(.scale(scale: 0, anchor: .topTrailing).combined(with: .opacity))
+                } else {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(roots) { root in
+                            Section {
+                                rootRow(root, folders: folders, rootItems: rootItems)
+                            }
+                        }
+                    }
+                    .animation(.smooth(duration: 0.2), value: savedRootOrder)
+                    .modifier(LocalFolderSidebarExpansionModifier())
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -105,12 +89,46 @@ struct LinkedStorageSidebarSection: View {
         }
     }
 
+    private func defaultRoots(in folders: FetchedResults<LocalFolder>) -> [LinkedStorageRoot] {
+        LinkedStorageRoot.defaults(localFolders: Array(folders), connections: connections)
+    }
+
+    @ViewBuilder
+    private func rootRow(_ root: LinkedStorageRoot, folders: FetchedResults<LocalFolder>, rootItems: Set<ItemDragState.DragItem>) -> some View {
+        let reorder = SidebarRowReorderAction(
+            item: root.dragItem,
+            contains: { rootItems.contains($0) },
+            dropTypes: [.excalidrawLocalFolderRow, .excalidrawLinkedStorageRoot]
+        ) { source, edge in
+            let roots = defaultRoots(in: folders)
+            guard let sourceRoot = roots.first(where: { $0.dragItem == source }) else { return }
+            var order = LinkedStorageRootOrder(savedOrder: savedRootOrder, defaultIDs: roots.map(\.orderID))
+            if order.move(sourceRoot.orderID, relativeTo: root.orderID, edge: edge) {
+                savedRootOrder = order.savedOrder
+            }
+        }
+
+        switch root {
+            case .local(let folder):
+                LocalFoldersView(folder: folder, sortField: fileState.sortField, reorder: reorder) {
+                    fileState.selectNeighborAfterRemovingLocalFolder(folder, from: folders)
+                }
+            case .cloud(let location):
+                CloudStorageSidebarLocationRow(location: location, connections: connections, reorder: reorder) {
+                    CloudStorageProviderIcon(
+                        providerID: location.providerID,
+                        size: 18,
+                        accountDisplayName: connections.account(for: location)?.displayName
+                    )
+                } onReconnect: {
+                    reconnect(location)
+                }
+        }
+    }
+
     private var header: some View {
         HStack {
-            Text(String(
-                localized: "linkedStorageTitle",
-                defaultValue: "Linked Storage"
-            ))
+            Text(.localizable(.linkedStorageTitle))
                 .foregroundStyle(.secondary)
 
             Spacer()
@@ -119,19 +137,20 @@ struct LinkedStorageSidebarSection: View {
                 if isAdding || preparingProviderID != nil {
                     ProgressView()
                         .controlSize(.mini)
+                        .frame(
+                            width: usesTouchSidebarLayout ? 44 : nil,
+                            height: usesTouchSidebarLayout ? 44 : nil
+                        )
                 } else {
                     SidebarSectionAddIcon(
-                        accessibilityLabel: Text(String(
-                            localized: "linkedStorageAddStorage",
-                            defaultValue: "Add Storage"
-                        ))
+                        accessibilityLabel: Text(.localizable(.linkedStorageAddStorage))
                     )
                 }
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
             .disabled(preparingProviderID != nil)
-            .opacity(showsHover || isLoading ? 1 : 0.4)
+            .opacity(usesTouchSidebarLayout || showsHover || isLoading ? 1 : 0.4)
             .animation(
                 hoverAnimationsEnabled && !hoverSuppressed ? .smooth : nil,
                 value: showsHover
@@ -141,8 +160,9 @@ struct LinkedStorageSidebarSection: View {
             .padding(.trailing, 2)
 #endif
         }
+        .padding(.leading, usesTouchSidebarLayout ? 10 : 0)
         .frame(maxWidth: .infinity)
-        .font(.callout.bold())
+        .font(usesTouchSidebarLayout ? .subheadline.weight(.semibold) : .callout.bold())
     }
 
     private var isLoading: Bool {
@@ -161,10 +181,7 @@ struct LinkedStorageSidebarSection: View {
                 }
             }
 
-            Text(String(
-                localized: "linkedStorageEmptyDescription",
-                defaultValue: "Link a local folder or cloud storage to browse drawings from one place."
-            ))
+            Text(.localizable(.linkedStorageEmptyDescription))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -177,10 +194,7 @@ struct LinkedStorageSidebarSection: View {
                             .controlSize(.small)
                     } else {
                         Label(
-                            String(
-                                localized: "linkedStorageAddStorage",
-                                defaultValue: "Add Storage"
-                            ),
+                            String(localizable: .linkedStorageAddStorage),
                             systemImage: "link.badge.plus"
                         )
                     }

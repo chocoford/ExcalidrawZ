@@ -16,6 +16,7 @@ private struct DocumentLoadStateMachine {
     }
 
     private(set) var confirmedFileID: String?
+    private(set) var confirmedGeneration: UInt64?
     private(set) var currentRequest: Request?
     private var generation: UInt64 = 0
 
@@ -46,6 +47,7 @@ private struct DocumentLoadStateMachine {
     mutating func confirm(_ request: Request) -> Bool {
         guard isCurrent(request) else { return false }
         confirmedFileID = request.fileID
+        confirmedGeneration = request.generation
         currentRequest = nil
         return true
     }
@@ -59,6 +61,7 @@ private struct DocumentLoadStateMachine {
     mutating func reset() {
         generation &+= 1
         confirmedFileID = nil
+        confirmedGeneration = nil
         currentRequest = nil
     }
 }
@@ -150,6 +153,12 @@ final class ExcalidrawDocumentSyncController: @unchecked Sendable {
         return fileID
     }
 
+    var currentLoadedDocumentGeneration: UInt64? {
+        lock.lock()
+        defer { lock.unlock() }
+        return loadState.currentRequest == nil ? loadState.confirmedGeneration : nil
+    }
+
     var hasPendingFileLoad: Bool {
         lock.lock()
         let hasPendingLoad = loadState.currentRequest != nil
@@ -220,7 +229,6 @@ final class ExcalidrawDocumentSyncController: @unchecked Sendable {
         force: Bool = false,
         validateCurrentParentFile: Bool = false
     ) async -> LoadOutcome {
-        snapshotCoordinator.cancelPendingSnapshotCommits()
         let shouldPreserveLiveViewport = force && currentLoadedFileID == fileID
 
         guard let (request, canvasToken) = beginCanvasFileLoad(
@@ -229,6 +237,7 @@ final class ExcalidrawDocumentSyncController: @unchecked Sendable {
         ) else {
             return .skipped
         }
+        snapshotCoordinator.reset()
 
         defer {
             endStateChangeSuppression(canvasToken)
@@ -270,7 +279,8 @@ final class ExcalidrawDocumentSyncController: @unchecked Sendable {
                 result = try await loadPreparedFile(
                     request: request,
                     transportRequestID: transportRequestID,
-                    data: dataForLoad
+                    data: dataForLoad,
+                    waitsForSceneReady: validateCurrentParentFile
                 )
             } catch {
                 lastError = error
@@ -361,7 +371,11 @@ final class ExcalidrawDocumentSyncController: @unchecked Sendable {
             }
 
             await core.noteAcceptedContentChange()
-            try await applyCanvasFileData(
+#if DEBUG
+            let finishDebugSave = await core.beginDebugCanvasSave(for: currentFileID)
+            defer { Task { @MainActor in finishDebugSave?() } }
+#endif
+            _ = try await applyCanvasFileData(
                 fileData,
                 currentFileID: currentFileID,
                 type: type,
@@ -387,25 +401,13 @@ final class ExcalidrawDocumentSyncController: @unchecked Sendable {
         )
     }
 
-    @MainActor
-    func flushPendingDirtySnapshotInBackground(
-        reason: String,
-        expectedFileID: String,
-        target: FileState.CapturedCanvasSaveTarget
-    ) async {
-        await snapshotCoordinator.flushPendingDirtySnapshotInBackground(
-            reason: reason,
-            expectedFileID: expectedFileID,
-            target: target
-        )
-    }
-
+    @discardableResult
     func flushPendingDirtySnapshotToCapturedTarget(
         reason: String,
         expectedFileID: String,
         target: FileState.CapturedCanvasSaveTarget,
         forceCurrentAppState: Bool = false
-    ) async {
+    ) async -> Bool {
         await snapshotCoordinator.flushPendingDirtySnapshotToCapturedTarget(
             reason: reason,
             expectedFileID: expectedFileID,
@@ -428,8 +430,10 @@ final class ExcalidrawDocumentSyncController: @unchecked Sendable {
         type: ExcalidrawCanvasView.ExcalidrawType?,
         savingType: UTType?,
         markProgrammaticCommit: Bool
-    ) async throws {
-        guard let core else { return }
+    ) async throws -> Bool {
+        guard let core else { return false }
+        let generation = currentLoadedDocumentGeneration
+        guard type == .collaboration || generation != nil else { return false }
 
         switch savingType {
             case .some(.excalidrawPNG), .some(.png):
@@ -439,14 +443,17 @@ final class ExcalidrawDocumentSyncController: @unchecked Sendable {
                     embedScene: true,
                     colorScheme: .light
                 )
-                await MainActor.run {
-                    guard type == .collaboration || core.parent?.file?.id == currentFileID else {
+                return await MainActor.run {
+                    guard type == .collaboration || (
+                        core.parent?.file?.id == currentFileID && self.currentLoadedDocumentGeneration == generation
+                    ) else {
                         core.logger.debug(
                             "Skipped applying PNG canvas data: parent file mismatch expected=\(currentFileID ?? "nil") actual=\(core.parent?.file?.id ?? "nil")"
                         )
-                        return
+                        return false
                     }
                     core.parent?.file?.content = data
+                    return true
                 }
             case .some(.excalidrawSVG), .some(.svg):
                 let elements = try await Self.elements(from: fileData)
@@ -455,18 +462,23 @@ final class ExcalidrawDocumentSyncController: @unchecked Sendable {
                     embedScene: true,
                     colorScheme: .light
                 )
-                await MainActor.run {
-                    guard type == .collaboration || core.parent?.file?.id == currentFileID else {
+                return await MainActor.run {
+                    guard type == .collaboration || (
+                        core.parent?.file?.id == currentFileID && self.currentLoadedDocumentGeneration == generation
+                    ) else {
                         core.logger.debug(
                             "Skipped applying SVG canvas data: parent file mismatch expected=\(currentFileID ?? "nil") actual=\(core.parent?.file?.id ?? "nil")"
                         )
-                        return
+                        return false
                     }
                     core.parent?.file?.content = data
+                    return true
                 }
             default:
                 let existingContent: Data? = await MainActor.run { () -> Data? in
-                    guard type == .collaboration || core.parent?.file?.id == currentFileID else {
+                    guard type == .collaboration || (
+                        core.parent?.file?.id == currentFileID && self.currentLoadedDocumentGeneration == generation
+                    ) else {
                         core.logger.debug(
                             "Skipped applying canvas data: parent file mismatch expected=\(currentFileID ?? "nil") actual=\(core.parent?.file?.id ?? "nil")"
                         )
@@ -474,7 +486,7 @@ final class ExcalidrawDocumentSyncController: @unchecked Sendable {
                     }
                     return core.parent?.file?.content
                 }
-                guard let existingContent else { return }
+                guard let existingContent else { return false }
 
                 let fileDataForPersistence = try await canvasFileDataForPersistence(
                     fileData,
@@ -488,12 +500,14 @@ final class ExcalidrawDocumentSyncController: @unchecked Sendable {
                     )
                 }.value
 
-                await MainActor.run {
-                    guard type == .collaboration || core.parent?.file?.id == currentFileID else {
+                let acceptance = await MainActor.run { () -> (Bool, Task<Bool, Never>?) in
+                    guard type == .collaboration || (
+                        core.parent?.file?.id == currentFileID && self.currentLoadedDocumentGeneration == generation
+                    ) else {
                         core.logger.debug(
                             "Skipped applying canvas data: parent file mismatch expected=\(currentFileID ?? "nil") actual=\(core.parent?.file?.id ?? "nil")"
                         )
-                        return
+                        return (false, nil)
                     }
                     if markProgrammaticCommit, let currentFileID {
                         core.parent?.fileState.noteProgrammaticCanvasMutation(fileID: currentFileID)
@@ -504,10 +518,25 @@ final class ExcalidrawDocumentSyncController: @unchecked Sendable {
                         type: type,
                         core: core
                     ) else {
-                        return
+                        return (false, nil)
                     }
                     core.parent?.file?.apply(preparedUpdate)
+                    guard type == .normal, let currentFileID, let parent = core.parent else {
+                        return (true, nil)
+                    }
+                    guard parent.file?.content == preparedUpdate.content else { return (false, nil) }
+                    let write = parent.fileState.pendingCanvasWrite(for: currentFileID)
+                    // A no-op binding update can reuse already persisted bytes.
+                    return (
+                        !parent.fileState.needsCanvasContentWriteRetry(for: currentFileID),
+                        write
+                    )
                 }
+                if let write = acceptance.1 {
+                    guard await write.value, let currentFileID else { return false }
+                    return await core.parent?.fileState.needsCanvasContentWriteRetry(for: currentFileID) != true
+                }
+                return acceptance.0
         }
     }
 
@@ -648,7 +677,8 @@ final class ExcalidrawDocumentSyncController: @unchecked Sendable {
     private func loadPreparedFile(
         request: DocumentLoadStateMachine.Request,
         transportRequestID: String,
-        data: Data
+        data: Data,
+        waitsForSceneReady: Bool
     ) async throws -> LoadFileResult? {
         guard let core else { return nil }
 
@@ -668,11 +698,28 @@ final class ExcalidrawDocumentSyncController: @unchecked Sendable {
 
         guard isCurrentLoadRequest(request) else { return nil }
 
-        return try await core.webActor.loadFile(
+        // Newly imported media may be durable in native storage before it reaches
+        // the WebView cache. Rehydrate it before replacing the live scene.
+        try await core.refreshMediaItemsIfNeeded(referencedBy: data)
+        guard !Task.isCancelled, isCurrentLoadRequest(request) else { return nil }
+
+        let result = try await core.webActor.loadFile(
             id: request.fileID,
             requestID: transportRequestID,
             data: data
         )
+        guard isCurrentLoadRequest(request) else { return nil }
+
+        // Ordinary file loads previously acknowledged after a single RAF.
+        // Reuse the Viewer's resource/React/paint readiness while load-induced
+        // stateChanged events are still suppressed, before confirming the file.
+        if waitsForSceneReady {
+            guard try await core.waitForSceneReady(fileID: request.fileID),
+                  isCurrentLoadRequest(request) else { return nil }
+        }
+        await core.markCanvasSceneSaved(fileID: request.fileID, revision: nil)
+        guard isCurrentLoadRequest(request) else { return nil }
+        return result
     }
 
     private func beginCanvasFileLoad(
@@ -893,7 +940,7 @@ extension ExcalidrawDocumentSyncController: ExcalidrawDocumentSnapshotCoordinato
         type: ExcalidrawCanvasView.ExcalidrawType?,
         savingType: UTType?,
         markProgrammaticCommit: Bool
-    ) async throws {
+    ) async throws -> Bool {
         try await applyCanvasFileData(
             fileData,
             currentFileID: currentFileID,

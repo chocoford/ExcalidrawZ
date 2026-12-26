@@ -13,13 +13,19 @@ import ChocofordEssentials
 import ChocofordUI
 
 struct GroupListView: View {
+    @AppStorage("FolderStructureStyle") private var folderStyle: FolderStructureStyle = .disclosureGroup
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.containerHorizontalSizeClass) private var containerHorizontalSizeClass
+    @Environment(\.usesTouchSidebarLayout) private var usesTouchSidebarLayout
     @Environment(\.alertToast) var alertToast
     @Environment(\.alert) var alert
     @Environment(\.searchExcalidrawAction) private var searchExcalidraw
 
-    @EnvironmentObject var fileState: FileState
+    @Environment(FileState.self) var fileState
+    @AppStorage(AppPreference.showMyFilesInSidebarKey) private var showMyFilesInSidebar = true
+#if os(macOS)
+    @Bindable private var aiChatPreferences = AIChatPreferences.shared
+#endif
     
     init(sortField: ExcalidrawFileSortField) {
         self.sortField = sortField
@@ -31,159 +37,171 @@ struct GroupListView: View {
     @State private var isCreateLocalFolderDialogPresented = false
     
     @State private var createGroupType: CreateGroupSheetView.CreateGroupType = .group
+    @State private var lastRevealStep: SidebarFileRevealStep?
+
+    private var sidebarFileReveal: SidebarFileReveal? {
+        SidebarFileReveal(fileState: fileState, folderStyle: folderStyle)
+    }
+
+    private var revealScrollAnchor: UnitPoint? {
+        usesTouchSidebarLayout ? nil : .center
+    }
     
     var body: some View {
         content
     }
     
-    @State private var scrollViewHeight: CGFloat = .zero
-    @State private var scrollViewContentHeight: CGFloat = .zero
-    
     @ViewBuilder
     private var content: some View {
+        let reveal = sidebarFileReveal
         VStack(alignment: .leading, spacing: 0) {
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(spacing: 0) {
-                        VStack(spacing: 8) {
-                            VStack(spacing: 0) {
-                                Button {
-                                    fileState.setActiveFile(nil)
-                                    fileState.setActiveGroupIfNeeded(nil)
-                                } label: {
-                                    HStack {
-                                        Image(systemSymbol: .house)
-                                            .frame(width: 30, alignment: .leading)
-                                        Text(localizable: .sidebarRowHomeTitle)
-                                    }
-                                }
-                                .buttonStyle(
-                                    .excalidrawSidebarRow(
-                                        isSelected: fileState.currentActiveFile == nil && fileState.currentActiveGroup == nil,
-                                        isMultiSelected: false
-                                    )
-                                )
-                                .id("home")
-                                
-                                Button {
-                                    fileState.setActiveFile(nil)
-                                    fileState.setActiveGroupIfNeeded(.collaboration)
-                                } label: {
-                                    HStack {
-                                        Image(systemSymbol: .person3)
-                                            .frame(width: 30, alignment: .leading)
-                                        Text(.localizable(.sidebarGroupRowCollaborationTitle))
-                                        
-                                        Spacer()
-                                        
-                                        if !fileState.collaboratingFilesState.values.filter({$0 == .loaded}).isEmpty {
-                                            Text(
-                                                fileState.collaboratingFilesState.values.filter({$0 == .loaded}).count.formatted()
-                                            )
-                                            .foregroundStyle(.secondary)
-                                            .padding(.trailing, 4)
+            GeometryReader { viewport in
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            VStack(spacing: usesTouchSidebarLayout ? 12 : 8) {
+                                VStack(spacing: 0) {
+                                    Button {
+                                        fileState.setActiveFile(nil)
+                                        fileState.setActiveGroupIfNeeded(nil)
+                                    } label: {
+                                        HStack {
+                                            Image(systemSymbol: .house)
+                                                .frame(width: 30, alignment: .leading)
+                                            Text(localizable: .sidebarRowHomeTitle)
                                         }
                                     }
-                                }
-                                .buttonStyle(
-                                    .excalidrawSidebarRow(
-                                        isSelected: fileState.currentActiveGroup == .collaboration,
-                                        isMultiSelected: false
+                                    .buttonStyle(
+                                        .excalidrawSidebarRow(
+                                            isSelected: fileState.currentActiveFile == nil && fileState.currentActiveGroup == nil,
+                                            isMultiSelected: false
+                                        )
                                     )
-                                )
+                                    .id("home")
                                 
-                                // Temporary
-                                if !fileState.temporaryFiles.isEmpty {
-                                    TemporaryGroupRowView()
-                                }
-                            }
-                            
-                            
-                            Divider()
-                            
-                            // App-managed files, optionally synchronized through iCloud.
-                            DatabaseGroupsListView(sortField: sortField, fileState: fileState)
-                                .modifier(
-                                    ContentHeaderCreateButtonModifier(
-                                        groupType: .group,
-                                        title: .localizable(.sidebarGroupListSectionHeaderMyFiles)
+                                    Button {
+                                        fileState.setActiveFile(nil)
+                                        fileState.setActiveGroupIfNeeded(.collaboration)
+                                    } label: {
+                                        HStack {
+                                            Image(systemSymbol: .person3)
+                                                .frame(width: 30, alignment: .leading)
+                                            Text(.localizable(.sidebarGroupRowCollaborationTitle))
+                                        
+                                            Spacer()
+                                        
+                                            if !fileState.collaboratingFilesState.values.filter({$0 == .loaded}).isEmpty {
+                                                Text(
+                                                    fileState.collaboratingFilesState.values.filter({$0 == .loaded}).count.formatted()
+                                                )
+                                                .foregroundStyle(.secondary)
+                                                .padding(.trailing, 4)
+                                            }
+                                        }
+                                    }
+                                    .buttonStyle(
+                                        .excalidrawSidebarRow(
+                                            isSelected: fileState.currentActiveGroup == .collaboration,
+                                            isMultiSelected: false
+                                        )
                                     )
-                                )
-
-                            LinkedStorageSidebarSection()
-                        }
-                        .padding(8)
-                        .readHeight($scrollViewContentHeight)
-                        
-                        Color.clear
-                            .frame(height: max(0, scrollViewHeight - scrollViewContentHeight))
-                    }
-                    .background {
-                        Color.clear
-                            .contentShape(Rectangle())
-                            .onTapGesture {
-#if os(macOS)
-                                if NSEvent.modifierFlags.contains(.command) || NSEvent.modifierFlags.contains(.shift) {
-                                    return
+                                    .id(SidebarGroupScrollTarget.collaboration)
+                                
+                                    // Temporary
+                                    if !fileState.temporaryFiles.isEmpty {
+                                        TemporaryGroupRowView()
+                                            .id(SidebarGroupScrollTarget.temporary)
+                                    }
                                 }
-#endif
-                                fileState.resetSelections()
+
+                                if !usesTouchSidebarLayout {
+                                    Divider()
+                                }
+                            
+                                if showMyFilesInSidebar {
+                                    // App-managed files, optionally synchronized through iCloud.
+                                    DatabaseGroupsListView(sortField: sortField, fileState: fileState)
+                                        .modifier(
+                                            ContentHeaderCreateButtonModifier(
+                                                groupType: .group,
+                                                title: .localizable(.sidebarGroupListSectionHeaderMyFiles)
+                                            )
+                                        )
+                                }
+
+                                LinkedStorageSidebarSection()
                             }
+                            .padding(usesTouchSidebarLayout ? 12 : 8)
+                        }
+                        .frame(minHeight: viewport.size.height, alignment: .top)
+                        .background {
+                            Color.clear
+                                .contentShape(Rectangle())
+                                .onTapGesture {
+#if os(macOS)
+                                    if NSEvent.modifierFlags.contains(.command) || NSEvent.modifierFlags.contains(.shift) {
+                                        return
+                                    }
+#endif
+                                    fileState.resetSelections()
+                                }
+                        }
                     }
-                }
-                .suppressSidebarHoverWhileScrolling()
-                .readHeight($scrollViewHeight)
-                .onReceive(NotificationCenter.default.publisher(for: .shouldExpandGroup)) { output in
-                    guard let targetGroupID = output.object as? NSManagedObjectID else { return }
-#if os(iOS)
-                    if fileState.currentActiveFile != nil,
-                       isCurrentActiveGroupExpansionTarget(targetGroupID) {
-                        scrollToCurrentActiveFileIfNeeded(using: proxy, delay: 0.45)
-                    } else {
+                    .environment(\.sidebarFileReveal, reveal)
+                    .suppressSidebarHoverWhileScrolling()
+                    .watch(value: reveal, initial: true) { reveal in
+                        if let step = reveal?.firstStep {
+                            Task { @MainActor in
+                                scrollToRevealStep(step, using: proxy)
+                            }
+                        } else {
+                            lastRevealStep = nil
+                        }
+                    }
+                    .onPreferenceChange(SidebarFileRevealStepPreference.self) { step in
+                        guard let step else { return }
+                        Task { @MainActor in
+                            scrollToRevealStep(step, using: proxy)
+                        }
+                    }
+                    .onReceive(NotificationCenter.default.publisher(for: .shouldExpandGroup)) { output in
+                        guard let targetGroupID = output.object as? NSManagedObjectID else { return }
                         scrollToGroupLabel(targetGroupID, using: proxy, delay: 0.7)
                     }
-#else
-                    withAnimation(.smooth(duration: 0.2).delay(0.7)) {
-                        proxy.scrollTo(targetGroupID)
-                        if let group = viewContext.object(with: targetGroupID) as? Group {
-                            proxy.scrollTo(group)
-                        }
-                        if let folder = viewContext.object(with: targetGroupID) as? LocalFolder {
-                            proxy.scrollTo(folder)
+                    .watch(value: fileState.currentActiveGroup) { newValue in
+                        if newValue == nil {
+                            withAnimation(.smooth(duration: 0.2)) {
+                                proxy.scrollTo("home")
+                            }
                         }
                     }
-#endif
-                }
-#if os(iOS)
-                .watch(value: fileState.currentActiveFile?.id) { _ in
-                    scrollToCurrentActiveFileIfNeeded(using: proxy, delay: 1.0)
-                }
-#endif
-                .watch(value: fileState.currentActiveGroup) { newValue in
-                    if newValue == nil {
-                        withAnimation(.smooth(duration: 0.2)) {
-                            proxy.scrollTo("home")
-                        }
-                    }
-#if os(iOS)
-                    if newValue != nil {
-                        scrollToCurrentActiveFileIfNeeded(using: proxy, delay: 0.35)
-                    }
-#endif
                 }
             }
             Divider()
             
             contentToolbar()
                 .buttonStyle(.borderless)
-                .padding(8)
+                .padding(.horizontal, usesTouchSidebarLayout ? 12 : 8)
+                .padding(.vertical, usesTouchSidebarLayout ? 4 : 8)
         }
     }
     
     @ViewBuilder
     private func contentToolbar() -> some View {
         HStack {
-            SettingsViewButton()
+            if usesTouchSidebarLayout {
+                SettingsViewButton()
+                    .labelStyle(.titleAndIcon)
+                    .buttonStyle(.excalidrawSidebarRow(isSelected: false, isMultiSelected: false))
+            } else {
+                SettingsViewButton()
+            }
+
+#if os(macOS)
+            if aiChatPreferences.isAIEnabled && AIChatAvailability.isAvailable {
+                AICreditsToolbarButton(showsPlanStatus: true)
+            }
+#endif
 
             Spacer()
             
@@ -195,7 +213,7 @@ struct GroupListView: View {
                     // .buttonStyle(.text(size: .small, square: true))
             }
         }
-        .padding(4)
+        .padding(usesTouchSidebarLayout ? 0 : 4)
         .controlSize(.regular)
         // .background(.ultraThickMaterial)
     }
@@ -223,6 +241,8 @@ struct GroupListView: View {
             if #available(macOS 13.0, *) {
                 Label(.localizable(.sortFileButtonLabelTitle), systemSymbol: .arrowUpAndDownTextHorizontal)
                     .labelStyle(.iconOnly)
+                    .frame(width: usesTouchSidebarLayout ? 44 : nil, height: usesTouchSidebarLayout ? 44 : nil)
+                    .contentShape(Rectangle())
             } else {
                 Label(.localizable(.sortFileButtonLabelTitle), systemSymbol: .arrowUpAndDownCircle)
                     .labelStyle(.iconOnly)
@@ -242,83 +262,40 @@ struct GroupListView: View {
                 if viewContext.object(with: groupID) is Group {
                     proxy.scrollTo(
                         SidebarGroupScrollTarget.group(groupID),
-                        anchor: .center
+                        anchor: revealScrollAnchor
                     )
                 } else if viewContext.object(with: groupID) is LocalFolder {
                     proxy.scrollTo(
                         SidebarGroupScrollTarget.localFolder(groupID),
-                        anchor: .center
+                        anchor: revealScrollAnchor
                     )
                 } else {
-                    proxy.scrollTo(groupID, anchor: .center)
+                    proxy.scrollTo(groupID, anchor: revealScrollAnchor)
                 }
             }
         }
     }
 
-#if os(iOS)
-    private func isCurrentActiveGroupExpansionTarget(_ groupID: NSManagedObjectID) -> Bool {
-        guard let activeGroup = fileState.currentActiveGroup else {
-            return false
-        }
-
-        switch activeGroup {
-            case .group(let group):
-                return group.containsInAncestorChain(groupID)
-            case .localFolder(let folder):
-                return folder.containsInAncestorChain(groupID)
-            case .cloudStorageFolder, .temporary, .collaboration:
-                return false
-        }
-    }
-
-    private func scrollToCurrentActiveFileIfNeeded(
-        using proxy: ScrollViewProxy,
-        delay: TimeInterval
-    ) {
-        guard let target = SidebarActiveFileScrollTarget(activeFile: fileState.currentActiveFile),
-              let activeFileID = fileState.currentActiveFile?.id else {
+    private func scrollToRevealStep(_ step: SidebarFileRevealStep, using proxy: ScrollViewProxy) {
+        guard step.reveal == sidebarFileReveal else { return }
+        if let lastRevealStep, lastRevealStep.reveal == step.reveal, lastRevealStep.index >= step.index {
             return
         }
-
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-            guard fileState.currentActiveFile?.id == activeFileID else { return }
-            withAnimation(.smooth(duration: 0.2)) {
-                proxy.scrollTo(target, anchor: .center)
+        lastRevealStep = step
+        func scroll() {
+            switch step.destination {
+                case .folder(let target): proxy.scrollTo(target, anchor: revealScrollAnchor)
+                case .file(let target): proxy.scrollTo(target, anchor: revealScrollAnchor)
             }
         }
-    }
-#endif
-    
-}
-
-#if os(iOS)
-private extension Group {
-    func containsInAncestorChain(_ objectID: NSManagedObjectID) -> Bool {
-        var currentGroup: Group? = self
-        while let group = currentGroup {
-            if group.objectID == objectID {
-                return true
-            }
-            currentGroup = group.parent
+        withAnimation(.smooth(duration: 0.2)) { scroll() }
+        // The lazy stack may register its IDs after the expansion animation starts.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            guard lastRevealStep == step, step.reveal == sidebarFileReveal else { return }
+            scroll()
         }
-        return false
     }
 }
-
-private extension LocalFolder {
-    func containsInAncestorChain(_ objectID: NSManagedObjectID) -> Bool {
-        var currentFolder: LocalFolder? = self
-        while let folder = currentFolder {
-            if folder.objectID == objectID {
-                return true
-            }
-            currentFolder = folder.parent
-        }
-        return false
-    }
-}
-#endif
 
 private struct DatabaseGroupsListView: View {
     @FetchRequest
@@ -334,37 +311,15 @@ private struct DatabaseGroupsListView: View {
     private var fileState: FileState
 
     init(sortField: ExcalidrawFileSortField, fileState: FileState) {
-        /// Put the important things first.
-        let sortDescriptors: [SortDescriptor<Group>] = {
-            switch sortField {
-                case .updatedAt:
-                    [
-                        // SortDescriptor(\.updatedAt, order: .reverse),
-                        SortDescriptor(\.createdAt, order: .reverse)
-                    ]
-                case .name:
-                    [
-                        SortDescriptor(\.name, order: .reverse),
-                        SortDescriptor(\.updatedAt, order: .reverse),
-                        SortDescriptor(\.createdAt, order: .reverse),
-                    ]
-                case .rank:
-                    [
-                        SortDescriptor(\.rank, order: .forward),
-                        // SortDescriptor(\.updatedAt, order: .reverse),
-                        SortDescriptor(\.createdAt, order: .reverse),
-                    ]
-            }
-        }()
-
         self.sortField = sortField
         self.fileState = fileState
         self._groups = FetchRequest(
-            sortDescriptors: sortDescriptors,
+            sortDescriptors: SidebarGroupOrder.sortDescriptors(isTopLevel: true),
             predicate: NSPredicate(
                 format: "parent = nil OR type == %@",
                 Group.GroupType.trash.rawValue
-            )
+            ),
+            animation: .smooth(duration: 0.2)
         )
     }
 
@@ -377,21 +332,24 @@ private struct DatabaseGroupsListView: View {
             .filter {
                 $0.groupType != .trash || trashedFilesCount > 0
             }
-            .sorted { a, b in
-                a.groupType == .default && b.groupType != .default ||
-                a.groupType == b.groupType && b.groupType == .normal && a.createdAt ?? .distantPast < b.createdAt ?? .distantPast  ||
-                a.groupType != .trash && b.groupType == .trash
-            }
+            .sorted { $0.groupType < $1.groupType }
     }
 
     var body: some View {
+        let displayedGroups = displayedGroups
+        let reorderableGroupIDs = Set(displayedGroups.lazy.filter { $0.groupType == .normal }.map(\.objectID))
         // ❕❕❕use `LazyVStack` will cause crash with error:
         //        FAULT: NSGenericException: The window has been marked as needing another Update Constraints in Window pass,
         //        but it has already had more Update Constraints in Window passes than there are views in the window.
         VStack(alignment: .leading, spacing: 0) {
             /// ❕❕❕use `id: \.self` can avoid multi-thread access crash when closing create-room-sheet...
             ForEach(displayedGroups, id: \.self) { group in
-                GroupsView(group: group, sortField: sortField, fileState: fileState)
+                GroupsView(
+                    group: group,
+                    sortField: sortField,
+                    fileState: fileState,
+                    reorderableGroupIDs: reorderableGroupIDs
+                )
             }
         }
         .watch(value: trashedFilesCount) { count in
@@ -410,6 +368,7 @@ fileprivate struct ContentHeaderCreateButtonModifier: ViewModifier {
     @Environment(\.alertToast) private var alertToast
     @Environment(\.sidebarHoverSuppressed) private var hoverSuppressed
     @Environment(\.sidebarHoverAnimationsEnabled) private var hoverAnimationsEnabled
+    @Environment(\.usesTouchSidebarLayout) private var usesTouchSidebarLayout
 
     
     var groupType: NewGroupButton.GroupType
@@ -431,7 +390,11 @@ fileprivate struct ContentHeaderCreateButtonModifier: ViewModifier {
     
     func body(content: Content) -> some View {
         VStack(spacing: 0) {
-            header()
+            if groupType == .group {
+                header().modifier(MyFilesHideMenuModifier())
+            } else {
+                header()
+            }
             content
         }
         .contentShape(Rectangle())
@@ -482,17 +445,40 @@ fileprivate struct ContentHeaderCreateButtonModifier: ViewModifier {
 #endif
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
-            .opacity(showsHover ? 1 : 0.4)
+            .opacity(usesTouchSidebarLayout || showsHover ? 1 : 0.4)
             .animation(
                 hoverAnimationsEnabled && !hoverSuppressed ? .smooth : nil,
                 value: showsHover
             )
         }
+        .padding(.leading, usesTouchSidebarLayout ? 10 : 0)
         .frame(maxWidth: .infinity)
-        .font(.callout.bold())
+        .font(usesTouchSidebarLayout ? .subheadline.weight(.semibold) : .callout.bold())
 
     }
     
+}
+
+struct MyFilesHideMenuModifier: ViewModifier {
+    @State private var confirmsHidingMyFiles = false
+
+    func body(content: Content) -> some View {
+        content
+            .contentShape(Rectangle())
+            .contextMenu {
+                Button(.localizable(.myFilesHideAction), systemImage: "eye.slash") {
+                    confirmsHidingMyFiles = true
+                }
+            }
+            .alert(String(localizable: .myFilesHideTitle), isPresented: $confirmsHidingMyFiles) {
+                Button(.localizable(.generalButtonCancel), role: .cancel) {}
+                Button(.localizable(.myFilesHideAction)) {
+                    AppPreference.setShowsMyFiles(false)
+                }
+            } message: {
+                Text(localizable: .myFilesHideMessage)
+            }
+    }
 }
 
 struct ImportLocalFolderModifier: ViewModifier {

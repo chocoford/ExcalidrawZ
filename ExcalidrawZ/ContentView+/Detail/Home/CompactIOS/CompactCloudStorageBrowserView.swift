@@ -9,57 +9,39 @@ import SwiftyAlert
 
 #if os(iOS)
 struct CompactCloudStorageBrowserView: View {
+    @AppStorage(GoogleDriveAccessBanner.dismissalKey) private var isGoogleDriveAccessHintDismissed = false
     @Environment(\.alertToast) private var alertToast
     @Environment(\.editMode) private var editMode
-    @EnvironmentObject private var fileState: FileState
-    @EnvironmentObject private var layoutState: LayoutState
+    @Environment(FileState.self) private var fileState
+    @Environment(LayoutState.self) private var layoutState
 
     let folder: CloudStorageFolderReference
 
-    @ObservedObject private var documentStore = CloudStorageDocumentStore.shared
-    @StateObject private var browser: CloudStorageSidebarBrowserModel
-    @StateObject private var connections = CloudStorageConnectionStore.shared
+    @Bindable private var documentStore = CloudStorageDocumentStore.shared
+    @State private var browser: CloudStorageSidebarBrowserModel
+    @State private var connections = CloudStorageConnectionStore.shared
     @State private var isCreateFolderPresented = false
     @State private var isCreatingFolder = false
     @State private var newFolderName = ""
 
     init(folder: CloudStorageFolderReference) {
         self.folder = folder
-        self._browser = StateObject(
-            wrappedValue: CloudStorageSidebarBrowserModel(location: folder.location)
+        self._browser = State(
+            initialValue: CloudStorageSidebarBrowserModel(location: folder.location)
         )
     }
 
     var body: some View {
-        ZStack {
-            if items != nil {
-                CompactBrowserCollectionView(
-                    folders: childFolders,
-                    files: files
-                ) { item in
-                    let reference = CloudStorageFolderReference(
-                        location: folder.location,
-                        item: item
-                    )
-                    NavigationLink(value: reference) {
-                        CompactFolderItemLabel(
-                            name: item.name,
-                            type: .default,
-                            itemsCount: browser.items(
-                                in: item.id,
-                                sortedBy: fileState.sortField
-                            )?.count ?? 0
-                        )
-                    }
-                    .modifier(CloudStorageFolderActionsModifier(folder: reference))
-                    .disabled(editMode?.wrappedValue.isEditing == true)
+        VStack(spacing: 0) {
+            if folder.location.providerID == .googleDrive, !isGoogleDriveAccessHintDismissed {
+                GoogleDriveAccessBanner(folder: folder) {
+                    isGoogleDriveAccessHintDismissed = true
                 }
-            } else if let errorMessage = browser.errorMessage {
-                errorView(errorMessage)
-            } else {
-                ProgressView()
-                    .controlSize(.small)
+                .padding([.horizontal, .top])
             }
+
+            browserContent
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .navigationTitle(folder.name)
         .navigationBarTitleDisplayMode(.inline)
@@ -91,6 +73,38 @@ struct CompactCloudStorageBrowserView: View {
         .onDisappear {
             editMode?.wrappedValue = .inactive
             fileState.resetSelections()
+        }
+    }
+
+    @ViewBuilder
+    private var browserContent: some View {
+        if items != nil {
+            CompactBrowserCollectionView(
+                folders: childFolders,
+                files: files
+            ) { item in
+                let reference = CloudStorageFolderReference(
+                    location: folder.location,
+                    item: item
+                )
+                NavigationLink(value: reference) {
+                    CompactFolderItemLabel(
+                        name: item.name,
+                        type: .default,
+                        itemsCount: browser.items(
+                            in: item.id,
+                            sortedBy: fileState.sortField
+                        )?.count ?? 0
+                    )
+                }
+                .modifier(CloudStorageFolderActionsModifier(folder: reference))
+                .disabled(editMode?.wrappedValue.isEditing == true)
+            }
+        } else if let errorMessage = browser.errorMessage {
+            errorView(errorMessage)
+        } else {
+            ProgressView()
+                .controlSize(.small)
         }
     }
 
@@ -216,7 +230,7 @@ struct CompactCloudStorageBrowserView: View {
                 }
 
                 Section {
-                    Picker("", selection: $layoutState.compactBrowserLayout) {
+                    Picker("", selection: Bindable(layoutState).compactBrowserLayout) {
                         Label(
                             .localizable(.compactBrowserLayoutGrid),
                             systemSymbol: .squareGrid2x2

@@ -20,7 +20,7 @@ struct UserActivityHandlerModifier: ViewModifier {
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.alertToast) private var alertToast
     
-    @EnvironmentObject private var fileState: FileState
+    @Environment(FileState.self) private var fileState
     
     let logger = Logger(label: "UserActivityHandlerModifier")
     
@@ -42,7 +42,8 @@ struct UserActivityHandlerModifier: ViewModifier {
     
     
     private func handleUserSearchableItemAction(userActivity: NSUserActivity) {
-        guard let userinfo = userActivity.userInfo as? [String : Any] else { return }
+        guard AppPreference.showsMyFiles,
+              let userinfo = userActivity.userInfo as? [String : Any] else { return }
         let identifier = userinfo["kCSSearchableItemActivityIdentifier"] as? String ?? ""
 
         if let fileID = UUID(uuidString: identifier),

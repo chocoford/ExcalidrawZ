@@ -336,10 +336,9 @@ final class ScreenAnnotationSavePersistence {
                     throw ScreenAnnotationSaveError.targetFileUnavailable
                 }
                 let activeFile = FileState.ActiveFile.file(file)
-                await fileState?
-                    .flushPendingCanvasSnapshotBeforeExternalMutation(
-                        fileID: activeFile.id
-                    )
+                if await fileState?.flushPendingCanvasSnapshotBeforeExternalMutation(fileID: activeFile.id) == false {
+                    throw ScreenAnnotationSaveError.targetFileUnavailable
+                }
 
                 let content = try await file.loadContent()
                 var excalidrawFile = try ExcalidrawFile(
@@ -374,10 +373,9 @@ final class ScreenAnnotationSavePersistence {
 
             case .localFile(let url):
                 let activeFile = FileState.ActiveFile.localFile(url)
-                await fileState?
-                    .flushPendingCanvasSnapshotBeforeExternalMutation(
-                        fileID: activeFile.id
-                    )
+                if await fileState?.flushPendingCanvasSnapshotBeforeExternalMutation(fileID: activeFile.id) == false {
+                    throw ScreenAnnotationSaveError.targetFileUnavailable
+                }
                 let content = try await FileSyncCoordinator.shared.openFile(url)
                 var excalidrawFile = try ExcalidrawFile(
                     data: content,
@@ -393,7 +391,8 @@ final class ScreenAnnotationSavePersistence {
                         kind: .localFile(
                             url: url,
                             newCheckpoint: true,
-                            suppressCheckpoint: false
+                            suppressCheckpoint: false,
+                            openInPlaceAccessStore: nil
                         )
                     )
                 )

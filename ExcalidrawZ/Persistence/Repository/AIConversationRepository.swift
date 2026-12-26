@@ -41,6 +41,7 @@ struct AIConversationSnapshot: Sendable {
     var fileScopeKind: String?
     var fileScopeID: String?
     var toolsData: Data?
+    var inferenceRouteData: Data?
     var messages: [AIConversationMessageSnapshot]
 }
 
@@ -52,6 +53,8 @@ struct AIConversationMessageSnapshot: Sendable {
     var timeStamp: Date?
     var usageConsumed: Double
     var usageRemains: Double
+    var inferenceUsageData: Data?
+    var citationsData: Data?
     var toolCallsData: Data?
     var toolCallId: String?
     var filesData: Data?
@@ -63,6 +66,31 @@ struct AIConversationMessageSnapshot: Sendable {
     /// "Earlier conversation summary" marker. UI renders these as a
     /// distinct summary card rather than a normal user bubble.
     var isCompactSummary: Bool
+
+    static func inConversationOrder(_ messages: [Self]) -> [Self] {
+        var ordered = messages.sorted { lhs, rhs in
+            let lhsDate = lhs.timeStamp ?? .distantFuture
+            let rhsDate = rhs.timeStamp ?? .distantFuture
+            if lhsDate != rhsDate { return lhsDate < rhsDate }
+            return (lhs.messageID ?? "") < (rhs.messageID ?? "")
+        }
+        guard let firstTurn = ordered.firstIndex(where: {
+            !$0.isCompactSummary && ($0.role == "user" || $0.role == "assistant"
+                || $0.role == "tool" || $0.messageType == "agentStep")
+        }) else { return ordered }
+
+        // Older builds updated the first prompt's timestamp when saving title usage.
+        // The SDK attaches those records to the first user message.
+        let titleAnchors = ordered.indices.filter { index in
+            let message = ordered[index]
+            return message.role == "user" && !message.isCompactSummary
+                && AIInferenceUsageStorage.decode(message.inferenceUsageData)?.contains(where: { $0.purpose == "title" }) == true
+        }
+        guard titleAnchors.count == 1, let anchor = titleAnchors.first, anchor > firstTurn else { return ordered }
+        let firstPrompt = ordered.remove(at: anchor)
+        ordered.insert(firstPrompt, at: firstTurn)
+        return ordered
+    }
 }
 
 /// Actor responsible for AIConversation and AIConversationMessage entity operations
@@ -70,6 +98,19 @@ actor AIConversationRepository {
     private let logger = Logger(label: "AIConversationRepository")
 
     // MARK: - Read Operations
+
+    func fetchInferenceRoutes() async throws -> [(id: String, data: Data?)] {
+        let context = PersistenceController.shared.newTaskContext()
+        return try await context.perform {
+            let request = NSFetchRequest<NSDictionary>(entityName: "AIConversation")
+            request.resultType = .dictionaryResultType
+            request.propertiesToFetch = ["conversationID", "inferenceRouteData"]
+            return try context.fetch(request).compactMap { row in
+                guard let id = row["conversationID"] as? String else { return nil }
+                return (id: id, data: row["inferenceRouteData"] as? Data)
+            }
+        }
+    }
 
     /// Fetch all conversations + their messages as Sendable snapshots,
     /// fully extracted from Core Data inside one `context.perform`
@@ -95,25 +136,6 @@ actor AIConversationRepository {
 
             let rows = try context.fetch(fetchRequest)
             return rows.map { row in
-                let messageSet = row.messages as? Set<AIConversationMessage> ?? []
-                let messageSnapshots = messageSet
-                    .sorted { ($0.timeStamp ?? Date()) < ($1.timeStamp ?? Date()) }
-                    .map { msg in
-                        AIConversationMessageSnapshot(
-                            messageID: msg.messageID,
-                            messageType: msg.messageType,
-                            content: msg.content,
-                            role: msg.role,
-                            timeStamp: msg.timeStamp,
-                            usageConsumed: msg.usageConsumed,
-                            usageRemains: msg.usageRemains,
-                            toolCallsData: msg.toolCallsData,
-                            toolCallId: msg.toolCallId,
-                            filesData: msg.filesData,
-                            isCompactedOut: msg.isCompactedOut,
-                            isCompactSummary: msg.isCompactSummary
-                        )
-                    }
                 return AIConversationSnapshot(
                     conversationID: row.conversationID,
                     type: row.type,
@@ -123,7 +145,8 @@ actor AIConversationRepository {
                     fileScopeKind: row.fileScopeKind,
                     fileScopeID: row.fileScopeID,
                     toolsData: row.toolsData,
-                    messages: messageSnapshots
+                    inferenceRouteData: row.inferenceRouteData,
+                    messages: Self.messageSnapshots(in: row)
                 )
             }
         }
@@ -166,25 +189,6 @@ actor AIConversationRepository {
 
             let rows = try context.fetch(fetchRequest)
             return rows.map { row in
-                let messageSet = row.messages as? Set<AIConversationMessage> ?? []
-                let messageSnapshots = messageSet
-                    .sorted { ($0.timeStamp ?? Date()) < ($1.timeStamp ?? Date()) }
-                    .map { msg in
-                        AIConversationMessageSnapshot(
-                            messageID: msg.messageID,
-                            messageType: msg.messageType,
-                            content: msg.content,
-                            role: msg.role,
-                            timeStamp: msg.timeStamp,
-                            usageConsumed: msg.usageConsumed,
-                            usageRemains: msg.usageRemains,
-                            toolCallsData: msg.toolCallsData,
-                            toolCallId: msg.toolCallId,
-                            filesData: msg.filesData,
-                            isCompactedOut: msg.isCompactedOut,
-                            isCompactSummary: msg.isCompactSummary
-                        )
-                    }
                 return AIConversationSnapshot(
                     conversationID: row.conversationID,
                     type: row.type,
@@ -194,10 +198,33 @@ actor AIConversationRepository {
                     fileScopeKind: row.fileScopeKind,
                     fileScopeID: row.fileScopeID,
                     toolsData: row.toolsData,
-                    messages: messageSnapshots
+                    inferenceRouteData: row.inferenceRouteData,
+                    messages: Self.messageSnapshots(in: row)
                 )
             }
         }
+    }
+
+    private static func messageSnapshots(in row: AIConversation) -> [AIConversationMessageSnapshot] {
+        let messages = row.messages as? Set<AIConversationMessage> ?? []
+        return AIConversationMessageSnapshot.inConversationOrder(messages.map { message in
+            AIConversationMessageSnapshot(
+                messageID: message.messageID,
+                messageType: message.messageType,
+                content: message.content,
+                role: message.role,
+                timeStamp: message.timeStamp,
+                usageConsumed: message.usageConsumed,
+                usageRemains: message.usageRemains,
+                inferenceUsageData: message.inferenceUsageData,
+                citationsData: message.citationsData,
+                toolCallsData: message.toolCallsData,
+                toolCallId: message.toolCallId,
+                filesData: message.filesData,
+                isCompactedOut: message.isCompactedOut,
+                isCompactSummary: message.isCompactSummary
+            )
+        })
     }
 
     /// Lightweight active-file lookup used during canvas transitions. It only
@@ -292,7 +319,8 @@ actor AIConversationRepository {
         conversationID: String,
         title: String,
         type: String,
-        toolsData: Data? = nil
+        toolsData: Data? = nil,
+        inferenceRouteData: Data? = nil
     ) async throws -> NSManagedObjectID {
         let context = PersistenceController.shared.newTaskContext()
 
@@ -302,6 +330,7 @@ actor AIConversationRepository {
             conversation.title = title
             conversation.type = type
             conversation.toolsData = toolsData
+            conversation.inferenceRouteData = inferenceRouteData
             conversation.createdAt = Date()
             conversation.lastChatAt = Date()
 
@@ -339,6 +368,8 @@ actor AIConversationRepository {
         toolCallsData: Data? = nil,
         toolCallId: String? = nil,
         filesData: Data? = nil,
+        inferenceUsageData: Data? = nil,
+        citationsData: Data? = nil,
         isCompactedOut: Bool = false,
         isCompactSummary: Bool = false,
         conversationObjectID: NSManagedObjectID
@@ -358,6 +389,8 @@ actor AIConversationRepository {
             message.toolCallsData = toolCallsData
             message.toolCallId = toolCallId
             message.filesData = filesData
+            message.inferenceUsageData = inferenceUsageData
+            message.citationsData = citationsData
             message.isCompactedOut = isCompactedOut
             message.isCompactSummary = isCompactSummary
             message.timeStamp = Date()
@@ -375,6 +408,46 @@ actor AIConversationRepository {
     }
 
     // MARK: - Update Operations
+
+    /// Commit transport, tool roster and generated prompt together. Visible history is untouched.
+    func migrateInferenceTransport(_ migration: AIChatTransportMigration) async throws {
+        let context = PersistenceController.shared.newTaskContext()
+        try await context.perform {
+            let request = NSFetchRequest<AIConversation>(entityName: "AIConversation")
+            request.predicate = NSPredicate(format: "conversationID == %@", migration.conversationID)
+            request.fetchLimit = 1
+            guard let conversation = try context.fetch(request).first else { throw AppError.fileError(.notFound) }
+            conversation.inferenceRouteData = migration.routeData
+            conversation.toolsData = migration.toolsData
+            let messageRequest = NSFetchRequest<AIConversationMessage>(entityName: "AIConversationMessage")
+            messageRequest.predicate = NSPredicate(format: "conversation == %@ AND messageID == %@",
+                conversation, migration.systemMessage.id)
+            let message = try context.fetch(messageRequest).first ?? AIConversationMessage(context: context)
+            message.messageID = migration.systemMessage.id
+            message.messageType = "content"
+            message.role = "system"
+            message.content = migration.systemMessage.content
+            message.isCompactedOut = false
+            message.isCompactSummary = false
+            if message.timeStamp == nil { message.timeStamp = (conversation.createdAt ?? Date()).addingTimeInterval(-0.001) }
+            message.conversation = conversation
+            try context.save()
+        }
+    }
+
+    func updateInferenceRoute(conversationID: String, data: Data) async throws {
+        let context = PersistenceController.shared.newTaskContext()
+        try await context.perform {
+            let request = NSFetchRequest<AIConversation>(entityName: "AIConversation")
+            request.predicate = NSPredicate(format: "conversationID == %@", conversationID)
+            request.fetchLimit = 1
+            guard let conversation = try context.fetch(request).first else {
+                throw AppError.fileError(.notFound)
+            }
+            conversation.inferenceRouteData = data
+            try context.save()
+        }
+    }
 
     /// Persist the conversation-level tool roster used to rebuild
     /// `Conversation.agentConfig.tools` on restore.
@@ -427,8 +500,8 @@ actor AIConversationRepository {
     /// - Parameters:
     ///   - messageObjectID: The message objectID
     ///   - content: New content (optional — pass `nil` to leave unchanged)
-    ///   - usageConsumed: Token usage consumed (optional)
-    ///   - usageRemains: Token usage remains (optional)
+    ///   - usageConsumed: Platform credits consumed (optional)
+    ///   - usageRemains: Platform credits remaining (optional)
     ///   - toolCallsData: JSON-encoded `[ToolCall]` (optional — leaves
     ///     unchanged if `nil`; pass `clearToolCalls: true` to wipe)
     ///   - clearToolCalls: If true, sets `toolCallsData` to nil regardless
@@ -440,6 +513,8 @@ actor AIConversationRepository {
         content: String? = nil,
         usageConsumed: Double? = nil,
         usageRemains: Double? = nil,
+        inferenceUsageData: Data? = nil,
+        citationsData: Data? = nil,
         toolCallsData: Data? = nil,
         clearToolCalls: Bool = false,
         toolCallId: String? = nil,
@@ -473,6 +548,11 @@ actor AIConversationRepository {
                 message.usageRemains = remains
             }
 
+            // Auxiliary/streaming updates can omit accounting; retain previously known usage.
+            if let inferenceUsageData { message.inferenceUsageData = inferenceUsageData }
+            // Omitted metadata does not erase sources from a previous streaming update.
+            if let citationsData { message.citationsData = citationsData }
+
             if clearToolCalls {
                 message.toolCallsData = nil
             } else if let toolCallsData = toolCallsData {
@@ -499,9 +579,8 @@ actor AIConversationRepository {
                 message.isCompactSummary = isCompactSummary
             }
 
-            message.timeStamp = Date()
-
-            // Update conversation's lastChatAt
+            // Message timestamps define conversation order. An update can arrive
+            // after later turns, such as when title usage is attached to the first prompt.
             if let conversation = message.conversation {
                 conversation.lastChatAt = Date()
             }
@@ -532,7 +611,6 @@ actor AIConversationRepository {
             message.stepNumber = Int64(stepNumber)
             message.stepType = stepType
             message.content = content
-            message.timeStamp = Date()
 
             // Update conversation's lastChatAt
             if let conversation = message.conversation {

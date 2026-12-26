@@ -7,12 +7,14 @@
 //  identity as a local URL.
 //
 
+import Observation
 import Combine
 import Foundation
 import Logging
 
 @MainActor
-final class CloudStorageDocumentStore: ObservableObject {
+@Observable
+final class CloudStorageDocumentStore {
     static let shared = CloudStorageDocumentStore()
 
     struct RemoteContentCandidate {
@@ -21,12 +23,12 @@ final class CloudStorageDocumentStore: ObservableObject {
         fileprivate let cacheGeneration: UInt64
     }
 
-    @Published private(set) var itemsByLocationID: [UUID: [CloudStorageItemID: CloudStorageItem]] = [:]
-    @Published private(set) var metadataRevisionsByLocationID: [UUID: Int] = [:]
-    @Published private(set) var refreshingLocationIDs: Set<UUID> = []
-    @Published private(set) var errorsByLocationID: [UUID: String] = [:]
-    @Published private(set) var syncStatesByDocumentID: [String: CloudStorageDocumentSyncState] = [:]
-    @Published private(set) var processingFolderIDsByLocationID: [
+    private(set) var itemsByLocationID: [UUID: [CloudStorageItemID: CloudStorageItem]] = [:]
+    private(set) var metadataRevisionsByLocationID: [UUID: Int] = [:]
+    private(set) var refreshingLocationIDs: Set<UUID> = []
+    private(set) var errorsByLocationID: [UUID: String] = [:]
+    private(set) var syncStatesByDocumentID: [String: CloudStorageDocumentSyncState] = [:]
+    private(set) var processingFolderIDsByLocationID: [
         UUID: Set<CloudStorageItemID>
     ] = [:]
 
@@ -101,18 +103,18 @@ final class CloudStorageDocumentStore: ObservableObject {
     private var loadedLocationIDs: Set<UUID> = []
     private var invalidatedLocationIDs: Set<UUID> = []
     private var sessionsByLocationID: [UUID: any CloudStorageSession] = [:]
-    private var refreshTasksByLocationID: [UUID: Task<Bool, Never>] = [:]
-    private var refreshTaskIDsByLocationID: [UUID: UUID] = [:]
+    @ObservationIgnored private var refreshTasksByLocationID: [UUID: Task<Bool, Never>] = [:]
+    @ObservationIgnored private var refreshTaskIDsByLocationID: [UUID: UUID] = [:]
     private var automaticRetryDatesByLocationID: [UUID: Date] = [:]
-    private var saveTasks: [String: Task<Void, Error>] = [:]
-    private var saveTaskIDs: [String: UUID] = [:]
+    @ObservationIgnored private var saveTasks: [String: Task<Void, Error>] = [:]
+    @ObservationIgnored private var saveTaskIDs: [String: UUID] = [:]
     private var localContentGenerations: [String: UInt64] = [:]
-    private var contentSynchronizationTasks: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var contentSynchronizationTasks: [String: Task<Void, Never>] = [:]
     private var activeContentSynchronizationPriorities: [String: CloudStorageContentSynchronizationPriority] = [:]
     private var contentSynchronizationQueue: [String: ContentSynchronizationRequest] = [:]
     private var nextContentSynchronizationSequence = 0
-    private var retryUploadTasks: [String: Task<Void, Never>] = [:]
-    private var retryUploadTaskIDs: [String: UUID] = [:]
+    @ObservationIgnored private var retryUploadTasks: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var retryUploadTaskIDs: [String: UUID] = [:]
     private var replayingMetadataOperationIDs: Set<UUID> = []
     private var remoteContentMutationGeneration: UInt64 = 0
     private var remoteContentMutationGenerationByItem: [MetadataMutationKey: UInt64] = [:]
@@ -120,7 +122,7 @@ final class CloudStorageDocumentStore: ObservableObject {
         UUID: [CloudStorageItemID: CloudStorageItemID]
     ] = [:]
     private var resolvingConflictDocumentIDs: Set<String> = []
-    private var activeLocalCacheMutationCounts: [String: Int] = [:]
+    @ObservationIgnored private var activeLocalCacheMutationCounts: [String: Int] = [:]
 
     private let maximumConcurrentBackgroundContentSynchronizations = 2
     private let maximumConcurrentContentSynchronizations = 6
@@ -246,6 +248,8 @@ final class CloudStorageDocumentStore: ObservableObject {
             throw CloudStorageError.itemNotFound(itemID)
         }
         ensureLocationStateLoaded(locationID)
+        let itemID = currentItemID(for: itemID, locationID: locationID)
+        guard !itemID.isPendingLocalID else { throw CloudStorageError.remoteItemPendingSync }
         if let remoteURL = itemsByLocationID[locationID]?[itemID]?.remoteURL {
             return remoteURL
         }
@@ -278,13 +282,7 @@ final class CloudStorageDocumentStore: ObservableObject {
     func resolvingCurrentIdentity(
         for reference: CloudStorageDocumentReference
     ) -> CloudStorageDocumentReference {
-        let aliases = itemIdentityAliasesByLocationID[reference.locationID] ?? [:]
-        var itemID = reference.itemID
-        var visited = Set<CloudStorageItemID>()
-        while visited.insert(itemID).inserted, let replacement = aliases[itemID] {
-            itemID = replacement
-        }
-
+        let itemID = currentItemID(for: reference.itemID, locationID: reference.locationID)
         guard itemID != reference.itemID,
               let item = itemsByLocationID[reference.locationID]?[itemID] else {
             return reference
@@ -298,6 +296,16 @@ final class CloudStorageDocumentStore: ObservableObject {
             lastKnownModifiedAt: item.modifiedAt,
             activeFileID: reference.activeFileID
         )
+    }
+
+    private func currentItemID(for originalID: CloudStorageItemID, locationID: UUID) -> CloudStorageItemID {
+        let aliases = itemIdentityAliasesByLocationID[locationID] ?? [:]
+        var itemID = originalID
+        var visited = Set<CloudStorageItemID>()
+        while visited.insert(itemID).inserted, let replacement = aliases[itemID] {
+            itemID = replacement
+        }
+        return itemID
     }
 
     func displayName(for reference: CloudStorageDocumentReference) -> String {
@@ -520,15 +528,18 @@ final class CloudStorageDocumentStore: ObservableObject {
     func refresh(
         _ location: CloudStorageLocation,
         connections: CloudStorageConnectionStore,
-        force: Bool = false
+        force: Bool = false,
+        reloadAfterCurrent: Bool = false
     ) async -> Bool {
         guard !invalidatedLocationIDs.contains(location.id) else { return false }
         ensureLocationStateLoaded(location.id)
         guard force || itemsByLocationID[location.id] == nil else { return true }
 
         if let refreshTask = refreshTasksByLocationID[location.id] {
-            return await refreshTask.value
+            let succeeded = await refreshTask.value
+            guard reloadAfterCurrent else { return succeeded }
         }
+        guard !Task.isCancelled, !invalidatedLocationIDs.contains(location.id) else { return false }
 
         let refreshTaskID = UUID()
         let refreshTask = Task { @MainActor [weak self] in
@@ -811,18 +822,19 @@ final class CloudStorageDocumentStore: ObservableObject {
     @discardableResult
     func saveToLocalCache(
         _ data: Data,
-        for reference: CloudStorageDocumentReference
+        for reference: CloudStorageDocumentReference,
+        expectedContent: Data? = nil
     ) async throws -> Bool {
         // Conflict resolution owns the cache and remote revision until the
         // selected version is committed. Ignore stale canvas snapshots that
         // were scheduled before the conflict sheet appeared.
         guard !resolvingConflictDocumentIDs.contains(reference.id) else {
-            return false
+            throw CloudStorageError.conflict
         }
         if case .conflict = syncState(for: reference) {
             throw CloudStorageError.conflict
         }
-        let stagedSave = try await stageLocalSave(data, for: reference)
+        let stagedSave = try await stageLocalSave(data, for: reference, expectedContent: expectedContent)
         guard stagedSave.needsUpload else { return false }
         setPendingSyncState(for: reference)
         return true
@@ -1482,6 +1494,8 @@ final class CloudStorageDocumentStore: ObservableObject {
 
     func createDocument(
         in folder: CloudStorageFolderReference,
+        content importedContent: Data? = nil,
+        name importedName: String? = nil,
         connections: CloudStorageConnectionStore? = nil
     ) async throws -> CloudStorageDocumentReference {
         let connections = connections ?? .shared
@@ -1491,14 +1505,18 @@ final class CloudStorageDocumentStore: ObservableObject {
             in: capabilities(for: folder),
             operation: .createFile
         )
-        guard let content = ExcalidrawFile().content else {
+        guard let content = importedContent ?? ExcalidrawFile().content else {
             throw CloudStorageError.invalidProviderResponse(
                 "Unable to create an empty Excalidraw document."
             )
         }
 
+        let itemID = CloudStorageItemID.pendingLocalID()
+        let cacheURL = cachedDocumentURL(locationID: folder.location.id, itemID: itemID)
+        try await cacheIO.write(content, to: cacheURL)
+
         let name = uniqueName(
-            baseName: String(localizable: .generalUntitled),
+            baseName: importedName ?? String(localizable: .generalUntitled),
             pathExtension: "excalidraw",
             in: folder.itemID,
             locationID: folder.location.id
@@ -1506,16 +1524,10 @@ final class CloudStorageDocumentStore: ObservableObject {
         let item = Self.pendingItem(
             name: name,
             kind: .file,
-            parentID: folder.itemID
+            parentID: folder.itemID,
+            id: itemID
         )
-        let reference = CloudStorageDocumentReference(
-            locationID: folder.location.id,
-            providerID: folder.location.providerID,
-            accountID: folder.location.accountID,
-            itemID: item.id,
-            lastKnownName: item.name,
-            lastKnownModifiedAt: item.modifiedAt
-        )
+        let reference = Self.documentReference(for: item, in: folder.location)
 
         var state = persistedStates[folder.location.id] ?? Self.emptyState
         state.items.append(item)
@@ -1527,10 +1539,13 @@ final class CloudStorageDocumentStore: ObservableObject {
                 name: name
             )
         )
-        let cacheURL = cachedDocumentURL(for: reference)
-        try await cacheIO.write(content, to: cacheURL)
+        do {
+            try persist(state, for: folder.location.id)
+        } catch {
+            try? await cacheIO.removeIfExists(at: cacheURL)
+            throw error
+        }
         apply(state, to: folder.location.id)
-        try persist(state, for: folder.location.id)
         setSyncState(.local, for: reference)
         CloudStorageSyncService.shared.enqueueMetadataSynchronization(
             for: folder.location,
@@ -1638,6 +1653,7 @@ final class CloudStorageDocumentStore: ObservableObject {
         guard canCreateFolder(in: folder, connections: connections) else {
             throw CloudStorageError.unsupportedOperation(.createFolder)
         }
+        let name = try folder.location.providerID.normalizedItemName(name)
         let item = Self.pendingItem(
             name: name,
             kind: .folder,
@@ -1694,6 +1710,7 @@ final class CloudStorageDocumentStore: ObservableObject {
             throw CloudStorageError.itemNotFound(reference.itemID)
         }
         try Self.require(.rename, for: item, operation: .moveItem)
+        let displayName = try location.providerID.normalizedItemName(displayName)
         let name = Self.fileName(displayName, preservingExtensionsFrom: item.name)
         if name == item.name {
             return reference
@@ -1742,6 +1759,7 @@ final class CloudStorageDocumentStore: ObservableObject {
             throw CloudStorageError.itemNotFound(folder.itemID)
         }
         try Self.require(.rename, for: item, operation: .moveItem)
+        let name = try folder.location.providerID.normalizedItemName(name)
         if name == item.name {
             return folder
         }
@@ -1951,7 +1969,8 @@ final class CloudStorageDocumentStore: ObservableObject {
     @discardableResult
     private func stageLocalSave(
         _ data: Data,
-        for reference: CloudStorageDocumentReference
+        for reference: CloudStorageDocumentReference,
+        expectedContent: Data? = nil
     ) async throws -> (generation: UInt64, needsUpload: Bool) {
         guard !invalidatedLocationIDs.contains(reference.locationID) else {
             throw CancellationError()
@@ -1960,7 +1979,7 @@ final class CloudStorageDocumentStore: ObservableObject {
         let cacheURL = cachedDocumentURL(for: reference)
         beginLocalCacheMutation(for: reference.id)
         defer { endLocalCacheMutation(for: reference.id) }
-        let didWrite = try await cacheIO.writeIfDifferent(data, to: cacheURL)
+        let didWrite = try await cacheIO.writeIfDifferent(data, to: cacheURL, expectedContent: expectedContent)
         guard !invalidatedLocationIDs.contains(reference.locationID) else {
             try? await cacheIO.removeIfExists(at: cacheURL)
             throw CancellationError()
@@ -1968,18 +1987,22 @@ final class CloudStorageDocumentStore: ObservableObject {
         var state = persistedStates[reference.locationID] ?? Self.emptyState
         let generation = localContentGenerations[reference.id, default: 0]
         if !didWrite {
+            let needsUpload = state.dirtyItemIDs.contains(reference.itemID)
+            if needsUpload {
+                // A prior attempt can write the cache before persisting its upload marker.
+                try persist(state, for: reference.locationID)
+            }
             return (
                 generation,
-                state.dirtyItemIDs.contains(reference.itemID)
+                needsUpload
             )
         }
 
         state.dirtyItemIDs.insert(reference.itemID)
         apply(state, to: reference.locationID)
-        try persist(state, for: reference.locationID)
-
         let nextGeneration = generation &+ 1
         localContentGenerations[reference.id] = nextGeneration
+        try persist(state, for: reference.locationID)
         notifyDocumentContentDidChange(reference)
         return (nextGeneration, true)
     }
@@ -2313,7 +2336,10 @@ final class CloudStorageDocumentStore: ObservableObject {
         }
 
         let session = try await resolvedSession(for: location, connections: connections)
-        while let operation = persistedStates[location.id]?.metadataOperations.first {
+        var deferredItemIDs: Set<CloudStorageItemID> = []
+        while let operation = persistedStates[location.id]?.metadataOperations.first(where: {
+            deferredItemIDs.isEmpty || $0.canReplay(afterDeferring: deferredItemIDs)
+        }) {
             try Task.checkCancellation()
             replayingMetadataOperationIDs.insert(operation.id)
             let localItem = persistedStates[location.id]?.items.first {
@@ -2340,12 +2366,15 @@ final class CloudStorageDocumentStore: ObservableObject {
                     .insert(processingFolderID)
             }
 
+            var normalizedName: String?
             do {
+                // Operations saved by older versions may still carry the original input.
+                normalizedName = try operation.name.map(location.providerID.normalizedItemName)
                 switch operation.kind {
                     case .createFile:
                         guard let localItem,
                               let parentID = operation.parentID,
-                              let name = operation.name else {
+                              let name = normalizedName else {
                             throw CloudStorageError.invalidProviderResponse(
                                 "A queued file creation is missing local metadata."
                             )
@@ -2388,7 +2417,7 @@ final class CloudStorageDocumentStore: ObservableObject {
                     case .createFolder:
                         guard let localItem,
                               let parentID = operation.parentID,
-                              let name = operation.name else {
+                              let name = normalizedName else {
                             throw CloudStorageError.invalidProviderResponse(
                                 "A queued folder creation is missing local metadata."
                             )
@@ -2411,7 +2440,7 @@ final class CloudStorageDocumentStore: ObservableObject {
                         let remoteItem = try await session.moveItem(
                             operation.itemID,
                             to: operation.parentID,
-                            newName: operation.name
+                            newName: normalizedName
                         )
                         try await completeMetadataOperation(
                             operation,
@@ -2450,6 +2479,22 @@ final class CloudStorageDocumentStore: ObservableObject {
                     processingFolderID,
                     locationID: location.id
                 )
+                let cloudError = error as? CloudStorageError
+                let repairedNameConflicts = normalizedName != nil && normalizedName != operation.name
+                    && (cloudError == .conflict || cloudError == .itemNameAlreadyExists(nil))
+                if cloudError == .invalidOneDriveItemName || repairedNameConflicts {
+                    // Keep the operation and its cached content available for a user rename.
+                    // Other items in the same linked location can still sync.
+                    deferredItemIDs.insert(operation.itemID)
+                    let failure = repairedNameConflicts
+                        ? CloudStorageError.itemNameAlreadyExists(normalizedName)
+                        : CloudStorageError.invalidOneDriveItemName
+                    if let documentReference {
+                        setFailure(failure, operation: operation.cloudOperation, for: documentReference)
+                    }
+                    errorsByLocationID[location.id] = failure.localizedDescription
+                    continue
+                }
                 if let documentReference {
                     setFailure(error, operation: operation.cloudOperation, for: documentReference)
                 }
@@ -2844,11 +2889,12 @@ final class CloudStorageDocumentStore: ObservableObject {
     private static func pendingItem(
         name: String,
         kind: CloudStorageItem.Kind,
-        parentID: CloudStorageItemID
+        parentID: CloudStorageItemID,
+        id: CloudStorageItemID = .pendingLocalID()
     ) -> CloudStorageItem {
         let now = Date()
         return CloudStorageItem(
-            id: .pendingLocalID(),
+            id: id,
             parentID: parentID,
             name: name,
             kind: kind,

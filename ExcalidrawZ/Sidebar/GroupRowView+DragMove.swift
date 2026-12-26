@@ -38,13 +38,14 @@ struct GroupRowDragDropModifier: ViewModifier {
 }
 
 struct GroupRowDragModifier: ViewModifier {
-    @EnvironmentObject private var sidebarDragState: ItemDragState
+    @Environment(ItemDragState.self) private var sidebarDragState
 
     var group: Group
 
     func body(content: Content) -> some View {
         if group.groupType == .normal {
             content
+                .contentShape(Rectangle())
                 .onDrag {
                     let url = group.objectID.uriRepresentation()
                     sidebarDragState.currentDragItem = .group(group.objectID)
@@ -62,8 +63,8 @@ struct GroupRowDragModifier: ViewModifier {
 struct GroupRowDropModifier: ViewModifier {
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.alertToast) private var alertToast
-    @EnvironmentObject private var fileState: FileState
-    @EnvironmentObject private var sidebarDragState: ItemDragState
+    @Environment(FileState.self) private var fileState
+    @Environment(ItemDragState.self) private var sidebarDragState
 
     var group: Group
     var allow: [UTType] = [
@@ -73,6 +74,7 @@ struct GroupRowDropModifier: ViewModifier {
         .excalidrawlibFile,
         .fileURL
     ]
+    var reorder: SidebarRowReorderAction? = nil
     var dropTarget: (ItemDragState.DragItem) -> ItemDragState.GroupDropTarget
 
     var ancestors: Set<Group> {
@@ -93,18 +95,34 @@ struct GroupRowDropModifier: ViewModifier {
     @State private var importLocalFileSuccessCallback: ((Bool) -> Void)?
     @State private var importCollaborationFileSuccessCallback: ((Bool) -> Void)?
     
+    @State private var rowHeight: CGFloat = 0
+
+    private var groupItem: ItemDragState.DragItem { .group(group.objectID) }
+
     func body(content: Content) -> some View {
+        let reorderTarget = sidebarDragState.currentRowReorderTarget
+        let highlightedEdge = reorder != nil && reorderTarget?.item == groupItem ? reorderTarget?.edge : nil
         content
-            .opacity(sidebarDragState.currentDragItem == .group(group.objectID) ? 0.3 : 1)
+            .opacity(sidebarDragState.currentDragItem == groupItem ? 0.3 : 1)
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                reorder == nil ? 0 : proxy.size.height
+            } action: { height in
+                rowHeight = height
+            }
             .modifier(
                 SidebarRowDropModifier(
                     allow: allow,
-                    onTargeted: { val in
-                        sidebarDragState.currentDropGroupTarget = val
-                        ? dropTarget(.group(group.objectID))
-                        : nil
+                    onTargeted: { isTargeted in
+                        if !isTargeted || reorder == nil {
+                            updateDropHighlight(isTargeted)
+                        }
                     },
-                    onDrop: { item in
+                    onDrop: { item, location in
+                        if let reorder, let source = reorder.source(for: item),
+                           let edge = reorderEdge(at: location.y) {
+                            reorder.move(source, edge)
+                            return
+                        }
                         Task {
                             let success: Bool = await {
                                 switch item {
@@ -120,6 +138,8 @@ struct GroupRowDropModifier: ViewModifier {
                                         return await self.handleDropCollaborationFile(id: roomID)
                                     case .temporaryFile(let url):
                                         return await self.handleDropTemporaryFile(url: url)
+                                    case .cloudStorageLocation:
+                                        return false
                                 }
                             }()
                             
@@ -134,9 +154,19 @@ struct GroupRowDropModifier: ViewModifier {
                             }
                         }
                         
+                    },
+                    onDragUpdated: reorder == nil ? nil : updateDropLocation,
+                    fileBatch: group.groupType == .trash ? nil : FileHomeBatchDrop(type: .excalidrawLibraryFileBatch) { urls in
+                        await moveLibraryFileBatch(urls)
                     }
                 )
             )
+            .overlay(alignment: highlightedEdge == .bottom ? .bottom : .top) {
+                if highlightedEdge != nil {
+                    DropTargetPlaceholder()
+                        .allowsHitTesting(false)
+                }
+            }
             .sheet(
                 isPresented: Binding {
                     folderWillBeImported != nil
@@ -184,9 +214,76 @@ struct GroupRowDropModifier: ViewModifier {
                 }
             }
     }
-    
-    
-    
+
+    private func reorderEdge(at y: CGFloat) -> VerticalEdge? {
+        guard rowHeight > 0, y >= 0, y <= rowHeight else { return nil }
+        let edgeHeight = min(3, rowHeight / 3)
+        if y < edgeHeight { return .top }
+        if y > rowHeight - edgeHeight { return .bottom }
+        return nil
+    }
+
+    private func updateDropLocation(_ info: DropInfo) {
+        guard let reorder else { return }
+        let canReorder = info.hasItemsConforming(to: reorder.dropTypes)
+            && (sidebarDragState.currentDragItem == nil || reorder.source(for: sidebarDragState.currentDragItem) != nil)
+        updateDropHighlight(true, reorderEdge: canReorder ? reorderEdge(at: info.location.y) : nil)
+    }
+
+    private func updateDropHighlight(_ isTargeted: Bool, reorderEdge: VerticalEdge? = nil) {
+        let target = dropTarget(groupItem)
+        if isTargeted, reorderEdge == nil {
+            sidebarDragState.currentDropGroupTarget = target
+        } else if sidebarDragState.currentDropGroupTarget == target {
+            sidebarDragState.currentDropGroupTarget = nil
+        }
+
+        if let reorderEdge {
+            sidebarDragState.currentRowReorderTarget = .init(item: groupItem, edge: reorderEdge)
+        } else if reorder != nil, sidebarDragState.currentRowReorderTarget?.item == groupItem {
+            sidebarDragState.currentRowReorderTarget = nil
+        }
+    }
+
+    @MainActor
+    private func moveLibraryFileBatch(_ urls: [URL]) async {
+        let container = PersistenceController.shared.container
+        let context = container.newBackgroundContext()
+        let groupID = group.objectID
+        do {
+            let moved = try await context.perform { () -> (objectIDs: Set<NSManagedObjectID>, fileIDs: [UUID]) in
+                guard let target = try context.existingObject(with: groupID) as? Group,
+                      target.groupType != .trash else { throw AppError.groupError(.notFound(nil)) }
+                var seen: Set<NSManagedObjectID> = []
+                var files: [File] = []
+                for url in urls {
+                    guard let id = container.persistentStoreCoordinator.managedObjectID(forURIRepresentation: url),
+                          let file = try context.existingObject(with: id) as? File,
+                          !file.inTrash else { throw AppError.fileError(.notFound) }
+                    if seen.insert(id).inserted, file.group != target { files.append(file) }
+                }
+                guard !files.isEmpty else { return ([], []) }
+                let existingFiles = target.files as? Set<File> ?? []
+                let firstRank = (existingFiles.map(\.rank).max() ?? -1) + 1
+                for (offset, file) in files.enumerated() {
+                    file.group = target
+                    file.rank = firstRank + Int64(offset)
+                }
+                try context.save()
+                return (Set(files.map(\.objectID)), files.compactMap(\.id))
+            }
+            guard !moved.objectIDs.isEmpty else { return }
+            fileState.selectedFiles = fileState.selectedFiles.filter { !moved.objectIDs.contains($0.objectID) }
+            if let start = fileState.selectedStartFile, moved.objectIDs.contains(start.objectID) {
+                fileState.selectedStartFile = fileState.selectedFiles.first
+            }
+            await PersistenceController.shared.spotlightIndexingService.indexFiles(ids: moved.fileIDs)
+            fileState.expandToGroup(groupID)
+        } catch {
+            alertToast(error)
+        }
+    }
+
     private func handleDropFile(id fileID: NSManagedObjectID, context: NSManagedObjectContext) async -> Bool {
         // add files to Group
         // or move files to trash
@@ -381,10 +478,10 @@ struct GroupRowDropModifier: ViewModifier {
         let groupID = group.objectID
         
         do {
-            let fileID = try await PersistenceController.shared.fileRepository.createFileFromURL(
+            guard let fileID = try await fileState.createLibraryFileFromTemporaryFile(
                 url,
                 groupObjectID: groupID
-            )
+            ) else { return false }
             
             await MainActor.run {
                 guard case let group as Group = viewContext.object(with: groupID) else { return }

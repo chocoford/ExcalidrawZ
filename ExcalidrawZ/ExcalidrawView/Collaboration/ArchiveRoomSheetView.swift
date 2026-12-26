@@ -12,9 +12,9 @@ import SwiftyAlert
 struct ArchiveRoomModifier: ViewModifier {
     @Binding var collaborationFile: CollaborationFile?
     
-    @EnvironmentObject private var parentFileState: FileState
+    @Environment(FileState.self) private var parentFileState
     
-     @StateObject private var fileState = FileState()
+     @State private var fileState = FileState()
     
     func body(content: Content) -> some View {
         content
@@ -22,7 +22,7 @@ struct ArchiveRoomModifier: ViewModifier {
                 ArchiveRoomSheetView(file: file, parentFileState: parentFileState)
                     .padding()
                     .frame(width: 350, height: 500)
-                    .environmentObject(fileState)
+                    .environment(fileState)
             }
     }
 }
@@ -30,13 +30,13 @@ struct ArchiveRoomModifier: ViewModifier {
 struct ArchiveRoomSheetView: View {
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(AppPreference.showMyFilesInSidebarKey) private var showsMyFiles = true
     @Environment(\.alertToast) private var alertToast
     
-    @EnvironmentObject private var fileState: FileState
+    @Environment(FileState.self) private var fileState
     
     var file: CollaborationFile
-    @ObservedObject
-    var parentFileState: FileState
+    @Bindable var parentFileState: FileState
     
     var body: some View {
         VStack {
@@ -71,7 +71,7 @@ struct ArchiveRoomSheetView: View {
                         .frame(width: 60)
                 }
                 .modernButtonStyle(style: .glassProminent)
-                .disabled(fileState.currentActiveGroup == nil)
+                .disabled(fileState.currentActiveGroup == nil || (!showsMyFiles && fileState.linkedDrawingDestination == nil))
             }
             .modernButtonStyle(shape: .capsule)
         }
@@ -87,6 +87,7 @@ struct ArchiveRoomSheetView: View {
 
                 switch activeGroup {
                     case .group(let group):
+                        guard AppPreference.showsMyFiles else { return }
                         let groupID = group.objectID
                         result = try await PersistenceController.shared.collaborationFileRepository.archiveToGroup(
                             collaborationFileObjectID: fileID,

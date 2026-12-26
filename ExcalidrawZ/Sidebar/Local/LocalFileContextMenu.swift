@@ -16,8 +16,8 @@ private let localFileContextMenuLogger = Logger(label: "LocalFileContextMenu")
 struct LocalFileMenuProvider: View {
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.alertToast) private var alertToast
-    @EnvironmentObject private var fileState: FileState
-    @EnvironmentObject var localFolderState: LocalFolderState
+    @Environment(FileState.self) private var fileState
+    @Environment(LocalFolderState.self) var localFolderState
 
     var file: URL?
     var content: (Triggers) -> AnyView
@@ -85,9 +85,7 @@ struct LocalFileMenuProvider: View {
                     )
                 try FileManager.default.moveItem(at: file, to: newURL)
                 
-                // Update local file ID mapping
-                ExcalidrawFile.localFileURLIDMapping[newURL] = ExcalidrawFile.localFileURLIDMapping[file]
-                ExcalidrawFile.localFileURLIDMapping[file] = nil
+                ExcalidrawFile.moveLocalFileID(from: file, to: newURL)
                 
                 // Also update checkpoints
                 updateCheckpoints(oldURL: file, newURL: newURL)
@@ -189,8 +187,8 @@ struct LocalFileRowMenuItems: View {
     @Environment(\.editMode) private var editMode
 #endif
     
-    @EnvironmentObject var fileState: FileState
-    @EnvironmentObject var localFolderState: LocalFolderState
+    @Environment(FileState.self) var fileState
+    @Environment(LocalFolderState.self) var localFolderState
 
     var file: URL?
     var onToggleRename: () -> Void
@@ -261,7 +259,7 @@ struct LocalFileRowMenuItems: View {
                         systemSymbol: .arrowUpRightSquare
                     )
                 }
-                .disabled(!isSingleFile)
+                .disabled(!isSingleFile || fileState.showsActiveFileSaveProgress)
             }
             // Download / Remove download
             if let firstFile, isSingleFile {
@@ -270,19 +268,19 @@ struct LocalFileRowMenuItems: View {
                         
                     } else if fileStatus?.iCloudStatus == .downloaded {
                         AsyncButton {
-                            try await FileCoordinator.shared.evictLocalCopy(of: firstFile)
+                            try await FileSyncCoordinator.shared.evictLocalCopy(of: firstFile)
                         } label: {
                             Label(
                                 "Remove download",
                                 systemSymbol: .xmarkCircle
                             )
                         }
-                    } else if fileStatus?.iCloudStatus == .outdated {
+                    } else if fileStatus?.iCloudStatus == .notDownloaded || fileStatus?.iCloudStatus == .outdated {
                         AsyncButton {
-                            try await FileCoordinator.shared.downloadFile(url: firstFile)
+                            try await FileSyncCoordinator.shared.downloadFile(firstFile)
                         } label: {
                             Label(
-                                "Download",
+                                .localizable(.generalButtonDownload),
                                 systemSymbol: .icloudAndArrowDown
                             )
                         }
@@ -500,9 +498,18 @@ struct LocalFileRowMenuItems: View {
         Task {
             do {
                 for file in filesToDelete {
+                    guard await fileState.flushPendingCanvasSnapshotBeforeExternalMutation(fileID: file.absoluteString) else {
+                        throw CocoaError(.fileWriteUnknown)
+                    }
+                    await fileState.waitForPendingCanvasWrites(for: file.absoluteString)
                     try await LocalFolder.withSecurityScopedAccessToContainingFolder(for: file) {
                         _ = try await FileCoordinator.shared.coordinatedTrash(url: file)
                     }
+                    if case .localFile(let activeURL) = fileState.currentActiveFile,
+                       activeURL.standardizedFileURL == file.standardizedFileURL {
+                        fileState.discardAndCloseActiveFile()
+                    }
+                    await localFolderState.publishRemovedItem(at: file)
                     let scope = AIConversationFileScope(
                         kind: .localFile,
                         id: file.absoluteString
@@ -515,20 +522,6 @@ struct LocalFileRowMenuItems: View {
                         AIChatPreferences.shared.deleteFileAccessOverride(for: scope)
                     } catch {
                         localFileContextMenuLogger.warning("Failed to delete AI conversations for local file \(file): \(error)")
-                    }
-                    await MainActor.run {
-                        localFolderState.itemRemovedPublisher.send(file.filePath)
-                    }
-                }
-
-                await MainActor.run {
-                    if let currentActiveFile = {
-                        if case .localFile(let file) = fileState.currentActiveFile {
-                            return file
-                        }
-                        return nil
-                    }(), filesToDelete.contains(currentActiveFile) {
-                        fileState.setActiveFile(nil)
                     }
                 }
             } catch {

@@ -111,10 +111,12 @@ actor ExcalidrawMCPToolRouter {
                     arguments: arguments
                 )
             case .optimized:
-                result = try await makeOptimizedToolHandler().callTool(
-                    name: name,
-                    arguments: arguments
-                )
+                result = try await AIChatToolExecutionGate.$isOptimizedMCPRequest.withValue(true) {
+                    try await makeOptimizedToolHandler().callTool(
+                        name: name,
+                        arguments: arguments
+                    )
+                }
         }
         return result.jsonValue
     }

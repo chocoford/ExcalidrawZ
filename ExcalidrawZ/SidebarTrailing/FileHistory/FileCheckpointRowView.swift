@@ -16,19 +16,24 @@ struct FileCheckpointRowView<Checkpoint: FileCheckpointRepresentable>: View {
     @ObservedObject var checkpoint: Checkpoint
     var presentsDetail = true
     
-    @State private var file: ExcalidrawFile?
-    @State private var fileSize: Int = 0
+    @State private var elementCount: Int?
+    @State private var fileSize: Int?
     
     var body: some View {
         content()
             .task(id: checkpointMetadataLoadID, priority: .background) {
+                fileSize = nil
+                elementCount = nil
                 do {
+                    try Task.checkCancellation()
                     let content = try await loadContent(for: checkpoint)
-                    let file = try? JSONDecoder().decode(ExcalidrawFile.self, from: content)
-                    await MainActor.run {
-                        self.fileSize = content.count
-                        self.file = file
-                    }
+                    guard !content.isEmpty else { throw EmptyCheckpointContentError() }
+                    let elementCount = try? await FileCheckpointContentDecoder.shared.visibleElementCount(in: content)
+                    guard !Task.isCancelled else { return }
+                    self.fileSize = content.count
+                    self.elementCount = elementCount
+                } catch is CancellationError {
+                    return
                 } catch {
                     fileCheckpointRowLogger.warning("Failed to load checkpoint metadata: \(error)")
                 }
@@ -82,8 +87,7 @@ struct FileCheckpointRowView<Checkpoint: FileCheckpointRepresentable>: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 0) {
-                        if let file {
-                            let elementCount = file.elements.filter { !$0.isDeleted }.count
+                        if let elementCount {
                             if #available(macOS 13.0, iOS 16.0, *) {
                                 Text(.localizable(.checkpointsElementsDescription(elementCount)))
                             } else {
@@ -92,7 +96,7 @@ struct FileCheckpointRowView<Checkpoint: FileCheckpointRepresentable>: View {
                             Text(" · ")
                         }
 
-                        Text("\(fileSize.formatted(.byteCount(style: .file)))")
+                        Text(fileSize?.formatted(.byteCount(style: .file)) ?? "—")
                     }
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -185,6 +189,11 @@ private struct FileCheckpointPreview<Checkpoint: FileCheckpointRepresentable>: V
             } else {
                 RoundedRectangle(cornerRadius: FileCheckpointPreviewMetrics.cornerRadius, style: .continuous)
                     .fill(Color.secondary.opacity(colorScheme == .dark ? 0.10 : 0.07))
+                if FileCoverCacheCoordinator.shared.isLoadingPreview(forID: previewID, colorScheme: colorScheme) {
+                    ProgressView()
+                        .controlSize(.small)
+                        .accessibilityLabel(Text(localizable: .generalLoading))
+                }
             }
         }
         .frame(
@@ -310,6 +319,6 @@ private extension PrimitiveButtonStyle where Self == FileCheckpointRowButtonStyl
 #if DEBUG
 #Preview {
     FileCheckpointRowView(checkpoint: FileCheckpoint.preview)
-        .environmentObject(FileState())
+        .environment(FileState())
 }
 #endif

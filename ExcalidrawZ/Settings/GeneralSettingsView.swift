@@ -30,11 +30,12 @@ struct GeneralSettingsView: View {
     @Environment(\.containerHorizontalSizeClass) private var containerHorizontalSizeClass
     @Environment(\.alertToast) private var alertToast
 #if os(macOS) && !APP_STORE
-    @EnvironmentObject var updateChecker: UpdateChecker
+    @Environment(UpdateChecker.self) var updateChecker
 #endif
-    @EnvironmentObject var appPreference: AppPreference
+    @Environment(AppPreference.self) var appPreference
     
     @AppStorage("DisableCloudSync") var isICloudDisabled: Bool = false
+    @AppStorage(AppPreference.showMyFilesInSidebarKey) private var showMyFilesInSidebar = true
     
     @AppStorage("FolderStructureStyle") var folderStructStyle: FolderStructureStyle = .disclosureGroup
     
@@ -62,8 +63,8 @@ struct GeneralSettingsView: View {
     @ViewBuilder
     private func content() -> some View {
         Section {
-            appearanceSettingCell(.localizable(.settingsAppAppearanceName), selection: $appPreference.appearance)
-            appearanceSettingCell(.localizable(.settingsExcalidrawAppearanceName), selection: $appPreference.excalidrawAppearance)
+            appearanceSettingCell(.localizable(.settingsAppAppearanceName), selection: Bindable(appPreference).appearance)
+            appearanceSettingCell(.localizable(.settingsExcalidrawAppearanceName), selection: Bindable(appPreference).excalidrawAppearance)
         } header: {
             if #available(macOS 14.0, *) {
                 Text(.localizable(.settingsAppAppearanceName))
@@ -71,6 +72,26 @@ struct GeneralSettingsView: View {
                 Text(.localizable(.settingsAppAppearanceName))
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
+        }
+
+        Section {
+            Toggle(
+                .localizable(.settingsGeneralShowMyFiles),
+                isOn: Binding {
+                    showMyFilesInSidebar
+                } set: {
+                    AppPreference.setShowsMyFiles($0)
+                }
+            )
+        } footer: {
+            Text(localizable: .settingsGeneralShowMyFilesHint)
+        }
+
+        // Folder structure UI
+        Section {
+            folderStructureStyleSettingCell()
+        } footer: {
+            folderStructurePreviewFooter()
         }
 
 #if os(macOS)
@@ -95,21 +116,14 @@ struct GeneralSettingsView: View {
             Text(localizable: .settingsKeyboardShortcutsTitle)
         }
 #endif
-        
-        // Folder structure UI
-        Section {
-            folderStructureStyleSettingCell()
-        } footer: {
-            folderStructurePreviewFooter()
-        }
-        
+
 #if DEBUG
         Section {
             let containerShape = RoundedRectangle(cornerRadius: 8)
             HStack(alignment: .top, spacing: 20) {
                 Text("Sidebar").font(.headline).foregroundStyle(.secondary)
                 Spacer()
-                RadioGroup(selected: $appPreference.sidebarLayout) { option, isOn in
+                RadioGroup(selected: Bindable(appPreference).sidebarLayout) { option, isOn in
                     Image(option.imageName("Sidebar"))
                         .resizable()
                         .scaledToFit()
@@ -130,7 +144,7 @@ struct GeneralSettingsView: View {
             HStack(alignment: .top, spacing: 20) {
                 Text("Inspector").font(.headline).foregroundStyle(.secondary)
                 Spacer()
-                RadioGroup(selected: $appPreference.inspectorLayout) { option, isOn in
+                RadioGroup(selected: Bindable(appPreference).inspectorLayout) { option, isOn in
                     Image(option.imageName("Inspector"))
                         .resizable()
                         .scaledToFit()
@@ -167,7 +181,7 @@ struct GeneralSettingsView: View {
         
 #if os(macOS) && !APP_STORE
         Section {
-            Toggle(.localizable(.settingsUpdatesAutoCheckLabel), isOn: $updateChecker.automaticallyChecksForUpdates)
+            Toggle(.localizable(.settingsUpdatesAutoCheckLabel), isOn: Bindable(updateChecker).automaticallyChecksForUpdates)
                 .disabled(!updateChecker.canCheckForUpdates)
         } header: {
             if #available(macOS 14.0, *) {
@@ -202,7 +216,7 @@ struct GeneralSettingsView: View {
         } header: {
             Text(localizable: .settingsICloudTitle)
         }
-        
+
         Section {} footer: {
             AsyncButton {
                 try await PersistenceController.shared.refreshIndices()
@@ -220,7 +234,6 @@ struct GeneralSettingsView: View {
         if usesCompactLayout {
             VStack(alignment: .leading, spacing: 10) {
                 Text(title)
-                    .fontWeight(.medium)
                 appearancePicker(selection: selection)
             }
             .padding(.vertical, 2)
@@ -254,7 +267,6 @@ struct GeneralSettingsView: View {
         if usesCompactLayout {
             VStack(alignment: .leading, spacing: 10) {
                 Text(.localizable(.settingsFolderStructureStyleTitle))
-                    .fontWeight(.medium)
                 folderStructureStylePicker()
             }
             .padding(.vertical, 2)
@@ -408,7 +420,6 @@ struct GeneralSettingsView: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(title)
-                    .fontWeight(.medium)
                 Spacer()
                 trailing()
             }
@@ -500,9 +511,9 @@ private extension GeneralSettingsView {
 #if DEBUG
 #Preview {
     GeneralSettingsView()
-        .environmentObject(AppPreference())
+        .environment(AppPreference())
 #if os(macOS) && !APP_STORE
-        .environmentObject(UpdateChecker())
+        .environment(UpdateChecker())
 #endif
 }
 
@@ -513,7 +524,7 @@ private extension GeneralSettingsView {
             
         }
         .formStyle(.grouped)
-        .environmentObject(AppPreference())
+        .environment(AppPreference())
     }
 }
 #endif

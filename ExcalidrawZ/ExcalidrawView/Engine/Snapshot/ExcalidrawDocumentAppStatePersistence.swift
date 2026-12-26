@@ -94,4 +94,28 @@ enum ExcalidrawDocumentAppStatePersistence {
         return mergedAppState
     }
 
+    static func updatingAppState(
+        in storedContent: Data,
+        from appState: [String: Any],
+        nativeFileName: String?
+    ) throws -> Data? {
+        guard var document = try JSONSerialization.jsonObject(with: storedContent) as? [String: Any] else {
+            return nil
+        }
+        let storedAppState = document["appState"] ?? [:]
+        let oldFields = appStateObjectByKeepingAppStateOnlyPersistentFields(from: storedAppState)
+        let newFields = appStateObjectByKeepingAppStateOnlyPersistentFields(from: appState)
+        guard try normalizedJSONData(oldFields) != normalizedJSONData(newFields) else { return nil }
+
+        document["appState"] = appStateObjectByMergingAppStateOnlyPersistentFields(
+            from: appState,
+            into: storedAppState,
+            nativeFileName: nativeFileName
+        )
+        return try JSONSerialization.data(withJSONObject: document)
+    }
+
+    private static func normalizedJSONData(_ object: [String: Any]) throws -> Data {
+        try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
+    }
 }

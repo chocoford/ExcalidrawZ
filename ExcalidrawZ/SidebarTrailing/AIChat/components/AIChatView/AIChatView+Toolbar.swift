@@ -77,12 +77,15 @@ extension AIChatView {
         .menuIndicator(.hidden)
     }
 
+    @ViewBuilder
     private var aiChatCreditsMenuItem: some View {
+        if conversation?.directConnection == nil && !AIChatAvailability.usesDirectInference {
         Button {} label: {
             Label(.localizable(.aiChatButtonCreditsCount(creditsDisplayText)),
                   systemSymbol: .sparkles)
         }
         .disabled(true)
+        }
     }
 
     private var aiChatWelcomeMenuItem: some View {
@@ -100,7 +103,7 @@ extension AIChatView {
         // Use ordinary control flow and erase the macOS 14-only types before returning.
         if #available(macOS 14.0, *) {
             return AnyView(TupleView((
-                OpenMCPSettingsMenuItem(deepLinkTo: .ai),
+                OpenMCPSettingsMenuItem(),
                 OpenSettingsMenuItem(deepLinkTo: .ai, aiSettingsRoute: .settings)
             )))
         } else {
@@ -117,7 +120,8 @@ extension AIChatView {
 #if os(macOS)
     private var aiChatMCPSettingsMenuItem: some View {
         Button {
-            presentMCPSettings()
+            SettingsRouter.shared.pendingAISettingsRoute = .mcp
+            SettingsRouter.shared.requestOpen(.ai)
         } label: {
             Label(.localizable(.aiChatButtonMCPSettings), systemSymbol: .serverRack)
         }
@@ -170,13 +174,4 @@ extension AIChatView {
 #endif
     }
 
-    private func presentMCPSettings() {
-        SettingsRouter.shared.pendingRoute = .ai
-        SettingsRouter.shared.pendingAISettingsRoute = .mcp
-#if os(iOS)
-        isAISettingsSheetPresented = true
-#else
-        SettingsRouter.shared.requestOpen(.ai)
-#endif
-    }
 }

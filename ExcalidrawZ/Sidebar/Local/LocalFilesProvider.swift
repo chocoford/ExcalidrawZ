@@ -19,17 +19,17 @@ struct LocalFilesProvider<Content: View>: View {
     @Environment(\.alertToast) private var alertToast
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     
-    @EnvironmentObject private var fileState: FileState
-    @EnvironmentObject private var localFolderState: LocalFolderState
+    @Environment(FileState.self) private var fileState
+    @Environment(LocalFolderState.self) private var localFolderState
     
     var folder: LocalFolder
     var sortField: ExcalidrawFileSortField
-    var content: (_ files: [URL], _ updateFlag: [URL : Date]) -> Content
+    var content: (_ files: [URL], _ values: [URL: ExcalidrawFileSortProvider.Values]) -> Content
     
     init(
         folder: LocalFolder,
         sortField: ExcalidrawFileSortField,
-        @ViewBuilder content: @escaping (_ files: [URL], _ updateFlag: [URL : Date]) -> Content
+        @ViewBuilder content: @escaping (_ files: [URL], _ values: [URL: ExcalidrawFileSortProvider.Values]) -> Content
     ) {
         self.folder = folder
         self.sortField = sortField
@@ -39,7 +39,7 @@ struct LocalFilesProvider<Content: View>: View {
     static func withSibling(
         file: URL,
         sortField: ExcalidrawFileSortField,
-        @ViewBuilder content: @escaping (_ files: [URL], _ updateFlag: [URL : Date]) -> Content
+        @ViewBuilder content: @escaping (_ files: [URL], _ values: [URL: ExcalidrawFileSortProvider.Values]) -> Content
     ) -> Self? {
         let fetchRequest = NSFetchRequest<LocalFolder>(entityName: "LocalFolder")
         fetchRequest.predicate = NSPredicate(format: "filePath == %@", file.deletingLastPathComponent().filePath)
@@ -58,9 +58,21 @@ struct LocalFilesProvider<Content: View>: View {
     
     
     @State private var files: [URL] = []
-    @State private var updateFlags: [URL : Date] = [:]
     @State private var sortValues: [URL: ExcalidrawFileSortProvider.Values] = [:]
     @State private var didLoadInitialCache = false
+    @State private var loadTask: Task<Void, Never>?
+    @State private var loadGeneration = UUID()
+#if os(iOS)
+    @State private var statusBrowserID = UUID()
+
+    private var visibleFilesForStatus: Set<URL> {
+        guard scenePhase == .active else { return [] }
+        if case .localFile(let activeURL) = fileState.currentActiveFile {
+            return Set(files.filter { !$0.hasSameFileSystemPath(as: activeURL) })
+        }
+        return Set(files)
+    }
+#endif
     
 #if canImport(AppKit)
     @State private var window: NSWindow?
@@ -69,7 +81,7 @@ struct LocalFilesProvider<Content: View>: View {
 #endif
     
     var body: some View {
-        content(files, updateFlags)
+        content(files, sortValues)
             .bindWindow($window)
             .onAppear {
                 loadCachedFilesIfNeeded()
@@ -99,6 +111,16 @@ struct LocalFilesProvider<Content: View>: View {
                 }
             }
 #elseif os(iOS)
+            .task(id: visibleFilesForStatus) {
+                await FileSyncCoordinator.shared.setVisibleFiles(visibleFilesForStatus, browserID: statusBrowserID)
+            }
+            .onDisappear {
+                let browserID = statusBrowserID
+                statusBrowserID = UUID()
+                Task {
+                    await FileSyncCoordinator.shared.setVisibleFiles([], browserID: browserID)
+                }
+            }
             .watch(value: scenePhase) { newValue in
                 if newValue == .active {
                     getFolderContents()
@@ -126,6 +148,10 @@ struct LocalFilesProvider<Content: View>: View {
             .onReceive(localFolderState.refreshFilesPublisher) { _ in
                 getFolderContents()
             }
+            .onReceive(NotificationCenter.default.publisher(for: .linkedFolderContentsDidChange)) { notification in
+                if LinkedFolderIndexState.affects(notification, folderURL: folder.url) { getFolderContents() }
+            }
+            .onDisappear { loadTask?.cancel() }
             .onReceive(
                 NotificationCenter.default.publisher(for: .localFolderAvailabilityDidChange)
             ) { notification in
@@ -148,97 +174,60 @@ struct LocalFilesProvider<Content: View>: View {
         didLoadInitialCache = true
 
         guard files.isEmpty,
-              let cachedFiles = LocalFilesProviderCache.files(for: folderCacheKey) else {
+              let cached = LocalFilesProviderCache.listing(for: folderCacheKey) else {
             return
         }
 
-        self.files = cachedFiles
+        sortValues = cached.values
+        files = cached.files
         sortFiles(field: sortField)
-        self.updateFlags = cachedFiles.map { [$0: Date()] }.merged()
     }
     
     private func getFolderContents() {
-        // wait a liitle
-        DispatchQueue.main.async {
+        loadTask?.cancel()
+        let generation = UUID()
+        loadGeneration = generation
+        let folderID = folder.objectID
+        let key = folderCacheKey
+        loadTask = Task {
             do {
-                try folder.withSecurityScopedURL { folderURL in
-                    guard let contents = try LocalFolder.materializedDirectoryContents(
-                        at: folderURL,
-                        includingPropertiesForKeys: [
-                            .nameKey,
-                            .contentModificationDateKey,
-                            .creationDateKey,
-                            .ubiquitousItemDownloadingStatusKey,
-                            .isUbiquitousItemKey
-                        ],
-                        options: [.skipsSubdirectoryDescendants]
-                    ) else { return }
-                    var files = contents
-                        .filter({
-                            $0.pathExtension == "excalidraw"
-                            || ($0.pathExtension == "svg" && $0.deletingPathExtension().pathExtension == "excalidraw")
-                            || ($0.pathExtension == "png" && $0.deletingPathExtension().pathExtension == "excalidraw")
-                        })
-                        // Include files even if they are not downloaded (iCloud Drive files)
-                        .filter({ url in
-                            // Check if file exists locally or if it's an iCloud file (even if not downloaded)
-                            if FileManager.default.fileExists(at: url) {
-                                return true
-                            }
-                            
-                            // For iCloud files that are not downloaded, we still want to include them
-                            let resourceValues = try? url.resourceValues(forKeys: [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey])
-                            if let isUbiquitous = resourceValues?.isUbiquitousItem, isUbiquitous {
-                                return true // Include iCloud files regardless of download status
-                            }
-                            
-                            return false
-                        })
-
-                    // File Provider-backed folders may return a URL instance
-                    // that differs from the one used to create and open the
-                    // file even though both identify the same path. Keep the
-                    // active URL as the list identity so sidebar selection,
-                    // cover keys, and editor saves stay attached to one file.
-                    if case .localFile(let activeURL) = fileState.currentActiveFile {
-                        files = files.map { listedURL in
-                            listedURL.hasSameFileSystemPath(as: activeURL)
-                                ? activeURL
-                                : listedURL
-                        }
-                    }
-                    self.sortValues = Dictionary(
-                        uniqueKeysWithValues: files.map { file in
-                            let values = try? file.resourceValues(
-                                forKeys: [.contentModificationDateKey, .creationDateKey]
-                            )
-                            return (
-                                file,
-                                ExcalidrawFileSortProvider.Values(
-                                    name: file.deletingPathExtension().lastPathComponent,
-                                    updatedAt: values?.contentModificationDate,
-                                    createdAt: values?.creationDate
-                                )
-                            )
-                        }
-                    )
-                    withAnimation {
-                        self.files = files
-                        self.sortFiles(field: self.sortField)
-                        LocalFilesProviderCache.setFiles(self.files, for: folderCacheKey)
-                    }
-                    self.updateFlags = files.map {
-                        [$0 : Date()]
-                    }.merged()
+                let entries = try await LinkedFolderDirectoryLoader.shared.files(in: folderID)
+                guard !Task.isCancelled, loadGeneration == generation, folderCacheKey == key,
+                      let entries else { return }
+                var listed = entries.map(\.url)
+                // Preserve the active provider URL as the sidebar/editor identity.
+                if case .localFile(let activeURL) = fileState.currentActiveFile {
+                    listed = listed.map { $0.hasSameFileSystemPath(as: activeURL) ? activeURL : $0 }
                 }
+                let values = Dictionary(zip(listed, entries).map { url, entry in
+                    return (url, ExcalidrawFileSortProvider.Values(
+                        name: url.deletingPathExtension().lastPathComponent,
+                        updatedAt: entry.updatedAt, createdAt: entry.createdAt
+                    ))
+                }, uniquingKeysWith: { first, _ in first })
+                if sortValues != values { sortValues = values }
+                let sorted = sortedFiles(listed, by: sortField)
+                if files != sorted {
+                    withAnimation { files = sorted }
+                }
+                LocalFilesProviderCache.store(files: files, values: sortValues, for: key)
+            } catch let pending as LinkedFolderScanner.PendingDownload {
+                guard !Task.isCancelled, loadGeneration == generation else { return }
+                await LocalFolderDownloadState.shared.notePending(pending.status, for: folderID)
             } catch {
+                guard !Task.isCancelled, loadGeneration == generation else { return }
                 alertToast(error)
             }
         }
     }
     
     private func sortFiles(field: ExcalidrawFileSortField) {
-        files = ExcalidrawFileSortProvider.sorted(files, by: field) { file in
+        let sorted = sortedFiles(files, by: field)
+        if files != sorted { files = sorted }
+    }
+
+    private func sortedFiles(_ files: [URL], by field: ExcalidrawFileSortField) -> [URL] {
+        ExcalidrawFileSortProvider.sorted(files, by: field) { file in
             sortValues[file] ?? ExcalidrawFileSortProvider.Values(
                 name: file.deletingPathExtension().lastPathComponent,
                 updatedAt: nil,
@@ -262,8 +251,7 @@ struct LocalFilesProvider<Content: View>: View {
             )
             files.append(fileURL)
             sortFiles(field: sortField)
-            updateFlags[fileURL] = Date()
-            LocalFilesProviderCache.setFiles(files, for: folderCacheKey)
+            LocalFilesProviderCache.store(files: files, values: sortValues, for: folderCacheKey)
         }
     }
 
@@ -286,8 +274,11 @@ struct LocalFilesProvider<Content: View>: View {
                 fileState.setActiveFile(.localFile(files[0]))
             }
         }
-        files.removeAll(where: { $0.filePath == path })
-        LocalFilesProviderCache.setFiles(files, for: folderCacheKey)
+        if let removed = files.first(where: { $0.filePath == path }) {
+            files.removeAll { $0.filePath == path }
+            sortValues.removeValue(forKey: removed)
+            LocalFilesProviderCache.store(files: files, values: sortValues, for: folderCacheKey)
+        }
         deleteAIConversations(forLocalFileAtPath: path)
     }
 
@@ -311,8 +302,7 @@ struct LocalFilesProvider<Content: View>: View {
     }
     
     private func handleItemUpdated(path: String) {
-        guard let file = self.files.first(where: {$0.filePath == path}) else { return }
-        self.updateFlags[file] = Date()
+        guard files.contains(where: { $0.filePath == path }) else { return }
         getFolderContents()
     }
     
@@ -335,13 +325,18 @@ struct LocalFilesProvider<Content: View>: View {
 
 @MainActor
 private enum LocalFilesProviderCache {
-    private static var filesByFolderPath: [String: [URL]] = [:]
-
-    static func files(for folderPath: String) -> [URL]? {
-        filesByFolderPath[folderPath]
+    struct Listing {
+        let files: [URL]
+        let values: [URL: ExcalidrawFileSortProvider.Values]
     }
 
-    static func setFiles(_ files: [URL], for folderPath: String) {
-        filesByFolderPath[folderPath] = files
+    private static var listings: [String: Listing] = [:]
+
+    static func listing(for folderPath: String) -> Listing? {
+        listings[folderPath]
+    }
+
+    static func store(files: [URL], values: [URL: ExcalidrawFileSortProvider.Values], for folderPath: String) {
+        listings[folderPath] = Listing(files: files, values: values)
     }
 }

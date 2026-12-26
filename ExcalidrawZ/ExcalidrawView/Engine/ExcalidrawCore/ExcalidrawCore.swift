@@ -5,12 +5,14 @@
 //  Created by Dove Zachary on 2023/7/10.
 //
 
+import Observation
 import SwiftUI
 import WebKit
 import Logging
 import Combine
 
-class ExcalidrawCore: NSObject, ObservableObject {
+@Observable
+class ExcalidrawCore: NSObject {
 #if canImport(AppKit)
     typealias PlatformImage = NSImage
 #elseif canImport(UIKit)
@@ -20,7 +22,7 @@ class ExcalidrawCore: NSObject, ObservableObject {
     let logger = Logger(label: "ExcalidrawCore")
     
     var parent: ExcalidrawCanvasView?
-    lazy var errorStream: AsyncStream<Error> = {
+    @ObservationIgnored lazy var errorStream: AsyncStream<Error> = {
         AsyncStream { continuation in
             publishError = {
                 continuation.yield($0)
@@ -28,34 +30,44 @@ class ExcalidrawCore: NSObject, ObservableObject {
         }
     }()
     internal var publishError: (_ error: Error) -> Void
-    var webView: ExcalidrawWebView = .init(frame: .zero, configuration: .init()) { _ in }
-    lazy var webActor = ExcalidrawWebActor(coordinator: self)
-    lazy var nativeEyeDropper = ExcalidrawNativeEyeDropperCoordinator(core: self)
-    @MainActor lazy var nativePaste = ExcalidrawNativePasteCoordinator(core: self)
+    @ObservationIgnored private var configuredWebView: ExcalidrawWebView?
+
+    var webView: ExcalidrawWebView {
+        if let configuredWebView { return configuredWebView }
+        configWebView()
+        return configuredWebView!
+    }
+    @ObservationIgnored lazy var webActor = ExcalidrawWebActor(coordinator: self)
+    @ObservationIgnored lazy var nativeEyeDropper = ExcalidrawNativeEyeDropperCoordinator(core: self)
+    @ObservationIgnored @MainActor lazy var nativePaste = ExcalidrawNativePasteCoordinator(core: self)
     
     override init() {
         self.publishError = { error in }
         super.init()
         self.documentSyncController.attach(core: self)
-        self.configWebView()
     }
     
-    @Published var isNavigating = true
-    @Published var isDocumentLoaded = false
-    @Published var isCollabEnabled = false
-    @Published private(set) var isLoading: Bool = false
-    @Published private(set) var cameraState = CameraState()
-    @Published private(set) var selectedElementIDs: [String] = []
-    @Published private(set) var contentChangeToken = 0
+    var isNavigating = true
+    var isDocumentLoaded = false
+    var isCollabEnabled = false
+    @ObservationIgnored private var isCollaborationCanvas = false
+    private var isLoadingStateConfigured = false
+    var isLoading: Bool {
+        isLoadingStateConfigured && (isNavigating || !isDocumentLoaded || (isCollaborationCanvas && !isCollabEnabled))
+    }
+    private(set) var cameraState = CameraState()
+    private(set) var selectedElementIDs: [String] = []
+    private(set) var contentChangeToken = 0
 
-    var downloadCache: [String : Data] = [:]
+    @ObservationIgnored var downloadCache: [String : Data] = [:]
     var downloads: [URLRequest : URL] = [:]
     
     
-    @Published var canUndo = false
-    @Published var canRedo = false
-    @Published private(set) var aiCameraSession = AICameraSessionInfo()
-    @Published private(set) var mathImageEditRequest: MathImageEditRequest?
+    var canUndo = false
+    var canRedo = false
+    private(set) var aiCameraSession = AICameraSessionInfo()
+    private(set) var mathImageEditRequest: MathImageEditRequest?
+    var nativeFileDrop: NativeFileDropSession?
     
     let documentSyncController = ExcalidrawDocumentSyncController()
     let currentFileSaveStreamBridge = ExcalidrawCore.CurrentFileSaveStreamBridge()
@@ -82,26 +94,107 @@ class ExcalidrawCore: NSObject, ObservableObject {
     @MainActor
     func setup(parent: ExcalidrawCanvasView) {
         self.parent = parent
-        switch parent.type {
-            case .normal:
-                Publishers.CombineLatest($isNavigating, $isDocumentLoaded)
-                    .map { isNavigating, isDocumentLoaded in
-                        isNavigating || !isDocumentLoaded
-                    }
-                    .assign(to: &$isLoading)
-            case .collaboration:
-                Publishers.CombineLatest(
-                    Publishers.CombineLatest($isNavigating, $isDocumentLoaded)
-                        .map { isNavigating, isDocumentLoaded in
-                            isNavigating || !isDocumentLoaded
-                        },
-                    $isCollabEnabled
-                )
-                .map { $0 || !$1 }
-                .assign(to: &$isLoading)
-        }
+        isCollaborationCanvas = parent.type == .collaboration
+        isLoadingStateConfigured = true
     }
     
+    private static let autosaveInputScript = """
+    (() => {
+        const canvasPointers = new Set();
+        const pointerIdleDelay = 300;
+        const editIdleDelay = 1000;
+        let lastPointerEnd = -Infinity;
+        let lastCanvasEdit = -Infinity;
+        let composingText = null;
+        let watchedAPI;
+        let stopWatchingScene;
+        let sceneRevision = 0;
+        let savedSceneRevision = 0;
+
+        const noteCanvasEdit = () => {
+            lastCanvasEdit = performance.now();
+        };
+        window.__excalidrawZWatchAutosaveScene = () => {
+            const api = window.excalidrawZHelper?._api;
+            if (api === watchedAPI) return;
+            stopWatchingScene?.();
+            watchedAPI = api;
+            // Watch live mutations before the bridge coalesces dirty metadata.
+            stopWatchingScene = api?._excalidrawZ?.onSceneUpdate?.(() => {
+                noteCanvasEdit();
+                sceneRevision += 1;
+            });
+        };
+        window.__excalidrawZUnsavedCanvasSceneRevision = () =>
+            sceneRevision > savedSceneRevision ? sceneRevision : null;
+        window.__excalidrawZMarkCanvasSceneSaved = (revision) => {
+            savedSceneRevision = Math.max(savedSceneRevision, revision ?? sceneRevision);
+        };
+
+        const endPointer = (event) => {
+            if (canvasPointers.delete(event.pointerId)) {
+                lastPointerEnd = performance.now();
+            }
+        };
+        const isCanvasTextInput = (event) => event.target instanceof Element &&
+            event.target.matches("textarea.excalidraw-wysiwyg");
+        const noteTextInput = (event) => {
+            if (isCanvasTextInput(event)) {
+                noteCanvasEdit();
+            }
+        };
+        const endTextComposition = () => {
+            if (composingText !== null) {
+                composingText = null;
+                noteCanvasEdit();
+            }
+        };
+        const finishTextComposition = (event) => {
+            if (event.target === composingText) {
+                endTextComposition();
+            }
+        };
+        const clearInput = () => {
+            if (canvasPointers.size > 0) {
+                canvasPointers.clear();
+                lastPointerEnd = performance.now();
+            }
+            endTextComposition();
+        };
+
+        window.addEventListener("pointerdown", (event) => {
+            if (event.button === 0 && event.target instanceof Element &&
+                event.target.matches("canvas.excalidraw__canvas.interactive")) {
+                canvasPointers.add(event.pointerId);
+            }
+        }, true);
+        window.addEventListener("pointerup", endPointer, true);
+        window.addEventListener("pointercancel", endPointer, true);
+        window.addEventListener("beforeinput", noteTextInput, true);
+        window.addEventListener("input", noteTextInput, true);
+        window.addEventListener("compositionstart", (event) => {
+            if (isCanvasTextInput(event)) {
+                composingText = event.target;
+            }
+        }, true);
+        window.addEventListener("compositionend", finishTextComposition, true);
+        window.addEventListener("focusout", finishTextComposition, true);
+        window.addEventListener("blur", clearInput);
+        document.addEventListener("visibilitychange", () => {
+            if (document.hidden) {
+                clearInput();
+            }
+        });
+
+        window.__excalidrawZAutosaveInputIsBusy = () => {
+            window.__excalidrawZWatchAutosaveScene();
+            const now = performance.now();
+            return canvasPointers.size > 0 || now - lastPointerEnd < pointerIdleDelay ||
+                composingText?.isConnected === true || now - lastCanvasEdit < editIdleDelay;
+        };
+    })();
+    """
+
     func configWebView() {
         logger.info("Configure Web View...")
         let config = WKWebViewConfiguration()
@@ -109,6 +202,16 @@ class ExcalidrawCore: NSObject, ObservableObject {
         
         let userContentController = WKUserContentController()
         userContentController.add(self, name: "excalidrawZ")
+        userContentController.addUserScript(WKUserScript(
+            source: "window.__excalidrawZNativeSceneStorage = true;",
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true
+        ))
+        userContentController.addUserScript(WKUserScript(
+            source: Self.autosaveInputScript,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true
+        ))
         
         do {
             let consoleHandlerScript = try WKUserScript(
@@ -128,7 +231,7 @@ class ExcalidrawCore: NSObject, ObservableObject {
         
         config.userContentController = userContentController
         
-        self.webView = ExcalidrawWebView(
+        self.configuredWebView = ExcalidrawWebView(
             frame: .zero,
             configuration: config
         ) { key in
@@ -286,10 +389,9 @@ extension ExcalidrawCore {
             // JS onload signal, not on the broader loading state used by the UI.
             let documentLoading = self.isNavigating || !self.isDocumentLoaded
             let webLoading = await self.webView.isLoading
-            let initialMediaLoading = parent != nil
-                && !hasInjectIndexedDBData
-
-            if !documentLoading && !webLoading && !initialMediaLoading {
+            // The document load pipeline awaits media hydration after this gate;
+            // it must not depend on the startup injection having run on time.
+            if !documentLoading && !webLoading {
                 return true
             }
 
@@ -298,21 +400,15 @@ extension ExcalidrawCore {
             }
 
             if Date() >= deadline {
-                if !documentLoading && !webLoading && initialMediaLoading {
-                    logger.warning(
-                        "Timed out waiting for initial media injection before loading file \(fileID); continuing with available media"
-                    )
-                    return true
-                }
                 logger.warning(
-                    "Timed out waiting to load file \(fileID). documentLoading=\(documentLoading) webLoading=\(webLoading) initialMediaLoading=\(initialMediaLoading)"
+                    "Timed out waiting to load file \(fileID). documentLoading=\(documentLoading) webLoading=\(webLoading)"
                 )
                 return false
             }
 
             if !didLogWait {
                 logger.info(
-                    "Waiting for Excalidraw readiness before loading file \(fileID), initialMediaLoading=\(initialMediaLoading)"
+                    "Waiting for Excalidraw readiness before loading file \(fileID)"
                 )
                 didLogWait = true
             }

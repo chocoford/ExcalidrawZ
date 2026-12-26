@@ -11,6 +11,10 @@ import ChocofordUI
 import SFSafeSymbols
 
 struct PresentationControls: View {
+#if os(iOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+#endif
+
     let presentationTitle: String
     let slideTitle: String
     let selectedIndex: Int
@@ -61,6 +65,9 @@ struct PresentationControls: View {
                 radius: 14,
                 y: 6
             )
+#if os(iOS)
+            .padding(.horizontal, horizontalSizeClass == .compact ? 16 : 0)
+#endif
             .padding(.bottom, 24)
         }
         .foregroundStyle(.white)

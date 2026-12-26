@@ -13,8 +13,9 @@ import ChocofordUI
 struct ExcalidrawFileBrowser: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(AppPreference.showMyFilesInSidebarKey) private var showsMyFiles = true
     
-    @StateObject private var fileState = FileState()
+    @State private var fileState = FileState()
     
     enum ActionPayload {
         case file(File)
@@ -40,7 +41,7 @@ struct ExcalidrawFileBrowser: View {
 #elseif os(iOS)
         .ignoresSafeArea()
 #endif
-        .environmentObject(fileState)
+        .environment(fileState)
         .onAppear {
             Task {
                 try? await fileState.setToDefaultGroup()
@@ -65,7 +66,7 @@ struct ExcalidrawFileBrowser: View {
         VStack(spacing: 0) {
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 100, maximum: 100))], spacing: 0) {
-                    if case .group(let group) = fileState.currentActiveGroup {
+                    if showsMyFiles, case .group(let group) = fileState.currentActiveGroup {
                         ExcalidrawFileBrowserContentView(group: group) {
                             if case .file(let file) = fileState.currentActiveFile {
                                 await self.action(.file(file))
@@ -104,7 +105,7 @@ struct ExcalidrawFileBrowser: View {
                 .modernButtonStyle(style: .glass, shape: .modern)
                 
                 AsyncButton { @MainActor in
-                    if case .file(let file) = fileState.currentActiveFile {
+                    if showsMyFiles, case .file(let file) = fileState.currentActiveFile {
                         await action(.file(file))
                     } else if case .localFile(let localFile) = fileState.currentActiveFile {
                         await action(.localFile(localFile))
@@ -115,7 +116,7 @@ struct ExcalidrawFileBrowser: View {
                         .padding(.horizontal)
                 }
                 .modernButtonStyle(style: .glassProminent, shape: .modern)
-                .disabled(fileState.currentActiveFile == nil)
+                .disabled(fileState.currentActiveFile == nil || (!showsMyFiles && fileState.currentActiveFile?.isInMyFiles == true))
             }
             .padding()
         }
@@ -123,7 +124,7 @@ struct ExcalidrawFileBrowser: View {
 }
 
 struct ExcalidrawFileBrowserContentView: View {
-    @EnvironmentObject private var fileState: FileState
+    @Environment(FileState.self) private var fileState
     
     @FetchRequest
     private var files: FetchedResults<File>
@@ -177,7 +178,7 @@ struct ExcalidrawFileBrowserContentView: View {
 
 
 struct ExcalidrawLocalFileBrowserContentView: View {
-    @EnvironmentObject private var fileState: FileState
+    @Environment(FileState.self) private var fileState
     
     var folder: LocalFolder
     var onDoubleClick: (() async -> Void)?
@@ -190,7 +191,7 @@ struct ExcalidrawLocalFileBrowserContentView: View {
     @State private var contents: [URL] = []
     @State private var isPerformingAction = false
     
-    @StateObject private var localFolderState = LocalFolderState()
+    @State private var localFolderState = LocalFolderState()
     var body: some View {
         LocalFilesProvider(folder: folder, sortField: .name) { files, updateFlags in
             ForEach(files, id: \.self) { url in
@@ -223,7 +224,7 @@ struct ExcalidrawLocalFileBrowserContentView: View {
                 .disabled(isPerformingAction)
             }
         }
-        .environmentObject(localFolderState)
+        .environment(localFolderState)
     }
     
     

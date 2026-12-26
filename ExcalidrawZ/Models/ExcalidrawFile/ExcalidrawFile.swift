@@ -9,10 +9,38 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 import CoreData
+import os
 
 
 struct ExcalidrawFile: Codable, Hashable, Identifiable, Sendable {
-    static var localFileURLIDMapping: [URL : String] = [:]
+    private static let localFileIDs = OSAllocatedUnfairLock(initialState: [URL: String]())
+
+    static func localFileID(for url: URL, refresh: Bool = false) -> String {
+        localFileIDs.withLock { ids in
+            if !refresh, let id = ids[url] { return id }
+
+            let id = UUID().uuidString
+            ids[url] = id
+            return id
+        }
+    }
+
+    static func moveLocalFileID(from source: URL, to destination: URL) {
+        localFileIDs.withLock { ids in
+            let sourceID = ids.removeValue(forKey: source)
+            ids[destination] = sourceID
+        }
+    }
+
+    static func rebaseLocalFileIDs(from oldRoot: URL, to newRoot: URL) {
+        localFileIDs.withLock { ids in
+            for (source, id) in ids {
+                guard let destination = source.rebased(from: oldRoot, to: newRoot) else { continue }
+                ids.removeValue(forKey: source)
+                ids[destination] = id
+            }
+        }
+    }
     
     var id: String = UUID().uuidString
     
@@ -194,8 +222,7 @@ struct ExcalidrawFile: Codable, Hashable, Identifiable, Sendable {
                 struct UnrecognizedURLError: Error {}
                 throw UnrecognizedURLError()
         }
-        let id = refresh ? UUID().uuidString : (Self.localFileURLIDMapping[url] ?? UUID().uuidString)
-        Self.localFileURLIDMapping[url] = id
+        let id = Self.localFileID(for: url, refresh: refresh)
         try self.init(data: data, id: id)
         switch fileType {
             case .excalidrawFile:

@@ -8,6 +8,7 @@
 import SwiftUI
 import SwiftyAlert
 import CoreData
+import UniformTypeIdentifiers
 #if os(macOS)
 import AppKit
 #endif
@@ -15,31 +16,19 @@ import AppKit
 import ChocofordUI
 
 #if os(macOS)
-private struct BackupFilePreview {
-    let url: URL
-    let file: ExcalidrawFile
-}
-
 struct BackupsSettingsView: View {
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.alertToast) var alertToast
     
-    @State private var backups: [URL] = []
-    
-    @State private var selectedBackup: URL?
-    @State private var selectedBackupSize: Int = 0
-
-    @State private var selectedBackupDirs: [String : [URL]] = [:]
+    @State private var backups: [BackupRecord] = []
+    @State private var selectedBackup: BackupRecord?
+    @State private var selectedBackupSize: Int?
     
     @State private var selectedFile: URL?
     
     @State private var backupToBeDeleted: URL?
+    @State private var deletingBackup: URL?
     @State private var isExportingBackup = false
-    @State private var unlockedBackupPreview: BackupFilePreview?
-    @State private var isUnlockingBackupPreview = false
-    @State private var backupPreviewErrorMessage: String?
-    @State private var isBackupPreviewRecoveryKeySheetPresented = false
-    @State private var systemUnlockAvailability: LockedContentSystemUnlockAvailability = .unavailable
     
     enum Route: Hashable {
         case dateList
@@ -72,10 +61,10 @@ struct BackupsSettingsView: View {
                             
                             if let selectedBackup {
                                 BackupContentView(
-                                    backup: selectedBackup,
-                                    selectedFile: $selectedFile,
-                                    selectedBackupSize: $selectedBackupSize
+                                    backup: selectedBackup.url,
+                                    selectedFile: $selectedFile
                                 )
+                                .id(selectedBackup.url)
                                 .transition(.opacity.combined(with: .offset(x: 50)).animation(.smooth(duration: 0.2)))
                             }
                         }
@@ -91,18 +80,8 @@ struct BackupsSettingsView: View {
             
             ZStack {
                 if let selectedFile {
-                    if let unlockedBackupPreview,
-                       unlockedBackupPreview.url == selectedFile {
-                        ExcalidrawRenderer(file: unlockedBackupPreview.file)
-                    } else if let excalidrawFile = try? ExcalidrawFile(contentsOf: selectedFile) {
-                        ExcalidrawRenderer(file: excalidrawFile)
-                    } else if isAppEncryptedBackupFile(selectedFile) {
-                        backupEncryptedPreviewLoadingView()
-                    } else if isRecoveryKeyEncryptedBackupFile(selectedFile) {
-                        encryptedBackupFileView(selectedFile)
-                    } else if let selectedBackup {
-                        backupHomeView(selectedBackup)
-                    }
+                    BackupDrawingPreviewView(url: selectedFile)
+                        .id(selectedFile)
                 } else if let selectedBackup {
                     backupHomeView(selectedBackup)
                 } else {
@@ -110,21 +89,6 @@ struct BackupsSettingsView: View {
                 }
             }
             .frame(maxWidth: .infinity)
-        }
-        .watch(value: selectedFile) { newValue in
-            unlockedBackupPreview = nil
-            backupPreviewErrorMessage = nil
-            isBackupPreviewRecoveryKeySheetPresented = false
-            guard let newValue else { return }
-            if isAppEncryptedBackupFile(newValue) {
-                Task {
-                    await loadBackupPreviewWithBackupKey(newValue)
-                }
-            } else if isRecoveryKeyEncryptedBackupFile(newValue) {
-                Task {
-                    await unlockBackupPreviewWithSystemAuthentication(newValue, isAutomatic: true)
-                }
-            }
         }
         .confirmationDialog(
             String(localizable: .backupsDeleteConfirmationTitle),
@@ -136,49 +100,28 @@ struct BackupsSettingsView: View {
                 Text(.localizable(.generalButtonConfirm))
             }
         }
-        .sheet(isPresented: $isBackupPreviewRecoveryKeySheetPresented) {
-            if let selectedFile {
-                RecoveryKeyInputSheet(
-                    title: String(localizable: .lockedContentUseRecoveryKeyButton),
-                    subtitle: selectedFile.deletingPathExtension().lastPathComponent,
-                    primaryButtonTitle: String(localizable: .lockedContentUnlockButton),
-                    headerLayout: .compact,
-                    width: 520
-                ) { recoveryKey in
-                    try await unlockBackupPreview(selectedFile, recoveryKey: recoveryKey)
-                }
-            } else {
-                EmptyView()
-            }
-        }
-        .onAppear {
-            systemUnlockAvailability = LockedContentSystemUnlockStore.availability()
-            loadBackups()
-        }
-        .onDisappear {
-            unlockedBackupPreview = nil
-            backupPreviewErrorMessage = nil
-            isBackupPreviewRecoveryKeySheetPresented = false
-        }
+        .task { await loadBackups() }
     }
     
     @ViewBuilder
     private func backupsDateList() -> some View {
         ScrollView {
             LazyVStack(spacing: 4) {
-                ForEach(backups, id: \.self) { item in
+                ForEach(backups) { item in
                     Button {
                         route = .folderList
                         selectedBackup = item
+                        selectedBackupSize = nil
                     } label: {
-                        Text(item.lastPathComponent)
+                        Text(item.url.lastPathComponent)
                             .lineLimit(1)
                             .truncationMode(.middle)
                     }
                     .buttonStyle(.listCell(selected: selectedBackup == item))
+                    .disabled(deletingBackup == item.url)
                     .contextMenu {
                         Button(role: .destructive) {
-                            backupToBeDeleted = item
+                            backupToBeDeleted = item.url
                         } label: {
                             Label(.localizable(.generalButtonDelete), systemSymbol: .trash)
                                 .labelStyle(.titleAndIcon)
@@ -204,125 +147,27 @@ struct BackupsSettingsView: View {
     }
 
     @ViewBuilder
-    private func encryptedBackupFileView(_ url: URL) -> some View {
-        BackupLockedPreviewView(
-            isUnlocking: isUnlockingBackupPreview,
-            errorMessage: backupPreviewErrorMessage,
-            systemUnlockAvailability: systemUnlockAvailability
-        ) {
-            Task {
-                await unlockBackupPreviewWithSystemAuthentication(url)
-            }
-        } onUseRecoveryKey: {
-            isBackupPreviewRecoveryKeySheetPresented = true
-        }
-    }
-
-    @ViewBuilder
-    private func backupEncryptedPreviewLoadingView() -> some View {
-        BackupEncryptedPreviewLoadingView(
-            isUnlocking: isUnlockingBackupPreview,
-            errorMessage: backupPreviewErrorMessage
-        )
-    }
-
-    @MainActor
-    private func loadBackupPreviewWithBackupKey(_ url: URL) async {
-        guard selectedFile == url else { return }
-        guard !isUnlockingBackupPreview else { return }
-        backupPreviewErrorMessage = nil
-
-        isUnlockingBackupPreview = true
-        defer { isUnlockingBackupPreview = false }
-
-        do {
-            let file = try await backupExcalidrawFile(
-                from: url,
-                context: viewContext,
-                recoveryKey: nil
-            )
-            guard selectedFile == url else { return }
-            unlockedBackupPreview = BackupFilePreview(url: url, file: file)
-        } catch {
-            guard selectedFile == url else { return }
-            backupPreviewErrorMessage = LockedContentErrorPresenter.message(for: error)
-        }
-    }
-
-    @MainActor
-    private func unlockBackupPreviewWithSystemAuthentication(
-        _ url: URL,
-        isAutomatic: Bool = false
-    ) async {
-        guard selectedFile == url else { return }
-        guard !isUnlockingBackupPreview else { return }
-        backupPreviewErrorMessage = nil
-        systemUnlockAvailability = LockedContentSystemUnlockStore.availability()
-
-        isUnlockingBackupPreview = true
-        defer { isUnlockingBackupPreview = false }
-
-        do {
-            let recoveryKey: RecoveryKey
-            if let currentRecoveryKey = await RecoveryKeyVault.shared.currentRecoveryKey() {
-                recoveryKey = currentRecoveryKey
-            } else {
-                recoveryKey = try await LockedContentSystemUnlockStore.loadRecoveryKey(
-                    reason: LockedContentSystemUnlockReason.previewBackupFile
-                )
-            }
-            try await unlockBackupPreview(url, recoveryKey: recoveryKey)
-        } catch let unlockError as LockedContentSystemUnlockError {
-            systemUnlockAvailability = LockedContentSystemUnlockStore.availability()
-            switch unlockError {
-                case .canceled:
-                    break
-                case .noSavedRecoveryKey:
-                    if !isAutomatic {
-                        isBackupPreviewRecoveryKeySheetPresented = true
-                    }
-                default:
-                    if !isAutomatic {
-                        backupPreviewErrorMessage = LockedContentErrorPresenter.message(for: unlockError)
-                    }
-            }
-        } catch {
-            if !isAutomatic {
-                backupPreviewErrorMessage = LockedContentErrorPresenter.message(for: error)
-            }
-        }
-    }
-
-    @MainActor
-    private func unlockBackupPreview(_ url: URL, recoveryKey: RecoveryKey) async throws {
-        guard selectedFile == url else { return }
-        let file = try await unlockedEncryptedBackupExcalidrawFile(
-            from: url,
-            context: viewContext,
-            recoveryKey: recoveryKey
-        )
-        guard selectedFile == url else { return }
-        await RecoveryKeyVault.shared.activate(recoveryKey)
-        unlockedBackupPreview = BackupFilePreview(url: url, file: file)
-        backupPreviewErrorMessage = nil
-    }
-
-    @ViewBuilder
-    private func backupHomeView(_ backup: URL) -> some View {
+    private func backupHomeView(_ backup: BackupRecord) -> some View {
         BackupHomeView(
-            backup: backup,
+            date: backup.date,
             selectedBackupSize: selectedBackupSize,
             isExporting: isExportingBackup
         ) { title in
             Task {
-                await exportBackup(backup, title: title)
+                await exportBackup(backup.url, title: title)
             }
         } onRevealInFinder: {
 #if DEBUG
-            NSWorkspace.shared.activateFileViewerSelecting([backup])
+            NSWorkspace.shared.activateFileViewerSelecting([backup.url])
 #endif
         } onDelete: {
-            backupToBeDeleted = backup
+            backupToBeDeleted = backup.url
+        }
+        .task(id: backup.id) {
+            guard selectedBackupSize == nil,
+                  let size = try? await BackupBrowserData.drawingSize(in: backup.url),
+                  !Task.isCancelled, selectedBackup == backup else { return }
+            selectedBackupSize = size
         }
     }
 
@@ -378,48 +223,222 @@ struct BackupsSettingsView: View {
         }
     }
 
-    private func loadBackups() {
+    private func loadBackups() async {
         do {
-            let backupsDir = try getBackupsDir()
-            
-            let backupDirs: [URL] = try FileManager.default.contentsOfDirectory(
-                at: backupsDir,
-                includingPropertiesForKeys: [.nameKey, .isDirectoryKey, .creationDateKey]
-            )
-                .filter({ (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true })
-                .sorted(by: {
-                    ((try? $0.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? .distantPast) > ((try? $1.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? .distantPast)
-                })
-                        
-            self.backups = backupDirs
+            let records = try await BackupBrowserData.records()
+            try Task.checkCancellation()
+            backups = records
+        } catch is CancellationError {
+            return
         } catch {
+            guard !Task.isCancelled else { return }
             alertToast(error)
         }
     }
     
     private func deleteBackup() {
-        guard let item = backupToBeDeleted, let index = backups.firstIndex(of: item) else {
-            return
-        }
-        do {
-            try FileManager.default.removeItem(at: item)
-            backups.remove(at: index)
-            selectedBackup = nil
-            selectedBackupSize = 0
-            selectedBackupDirs = [:]
-            selectedFile = nil
-            backupToBeDeleted = nil
-            route = .dateList
-        } catch {
-            alertToast(error)
+        guard let item = backupToBeDeleted, deletingBackup == nil else { return }
+        backupToBeDeleted = nil
+        deletingBackup = item
+        Task {
+            defer { deletingBackup = nil }
+            do {
+                let deletion = await BackupWriteQueue.shared.enqueue {
+                    try FileManager.default.removeItem(at: item)
+                }
+                try await deletion.value
+                backups.removeAll { $0.url == item }
+                if selectedBackup?.url == item {
+                    selectedBackup = nil
+                    selectedBackupSize = nil
+                    selectedFile = nil
+                    route = .dateList
+                }
+            } catch {
+                alertToast(error)
+            }
         }
     }
 }
 
 #elseif os(iOS)
 struct BackupsSettingsView: View {
+    @Environment(\.alertToast) private var alertToast
+    @State private var backups: [BackupRecord] = []
+    @State private var isLoading = true
+
     var body: some View {
-        Text(.localizable(.settingsBackupUnavailableDescription))
+        NavigationStack {
+            backupList
+                .navigationTitle(.localizable(.settingsBackupsName))
+                .navigationDestination(for: BackupRecord.self) { backup in
+                    IOSBackupContentsView(backupURL: backup.url, date: backup.date)
+                }
+                .task(id: IOSBackupCoordinator.shared.completedBackupCount) {
+                    await loadBackups()
+                }
+        }
+    }
+
+    private var backupList: some View {
+        List {
+            Section {
+                if let date = backups.first?.date {
+                    LabeledContent {
+                        Text(date.formatted(date: .abbreviated, time: .shortened))
+                    } label: {
+                        Text(.localizable(.settingsBackupsIOSLastSuccessful))
+                    }
+                } else if isLoading {
+                    ProgressView()
+                } else {
+                    Text(.localizable(.settingsBackupsIOSEmpty))
+                        .foregroundStyle(.secondary)
+                }
+            } footer: {
+                Text(.localizable(.settingsBackupsIOSAutomaticMessage))
+            }
+
+            if !backups.isEmpty {
+                Section {
+                    ForEach(backups) { backup in
+                        NavigationLink(value: backup) {
+                            Text(backup.date?.formatted(date: .abbreviated, time: .shortened) ?? backup.url.lastPathComponent)
+                        }
+                    }
+                } header: {
+                    Text(.localizable(.settingsBackupsName))
+                } footer: {
+                    Text(.localizable(.settingsBackupsEncryptedStorageMessage))
+                }
+            }
+        }
+    }
+
+    private func loadBackups() async {
+        defer { if !Task.isCancelled { isLoading = false } }
+        do {
+            let loaded = try await BackupBrowserData.records()
+            guard !Task.isCancelled else { return }
+            backups = loaded
+        } catch is CancellationError {
+            return
+        } catch {
+            guard !Task.isCancelled else { return }
+            alertToast(error)
+        }
+    }
+}
+
+private struct IOSBackupContentsView: View {
+    @Environment(\.alertToast) private var alertToast
+
+    let backupURL: URL
+    let date: Date?
+
+    @State private var selectedFile: URL?
+    @State private var isPreparingExport = false
+    @State private var preparedExport: PreparedExport?
+    @State private var isExporting = false
+
+    private struct PreparedExport: Sendable {
+        let directory: URL
+        let name: String
+        let document: ArchiveFolderDocument
+    }
+
+    var body: some View {
+        BackupContentView(backup: backupURL, selectedFile: $selectedFile)
+            .navigationTitle(date?.formatted(date: .abbreviated, time: .omitted) ?? backupURL.lastPathComponent)
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(item: $selectedFile) { url in
+                BackupDrawingPreviewView(url: url)
+                    .navigationTitle(BackupFolderItem.drawingName(for: url))
+                    .navigationBarTitleDisplayMode(.inline)
+            }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    if isPreparingExport {
+                        ProgressView()
+                    } else {
+                        Button {
+                            isPreparingExport = true
+                        } label: {
+                            Label(.localizable(.backupButtonExport), systemSymbol: .squareAndArrowUp)
+                        }
+                        .disabled(isExporting)
+                    }
+                }
+            }
+            .task(id: isPreparingExport) {
+                guard isPreparingExport else { return }
+                await prepareExport()
+            }
+            .fileExporter(
+                isPresented: $isExporting,
+                document: preparedExport?.document,
+                contentTypes: [.folder],
+                defaultFilename: preparedExport?.name
+            ) { result in
+                finishExport()
+                if case .failure(let error) = result { alertToast(error) }
+            } onCancellation: {
+                finishExport()
+            }
+    }
+
+    private func prepareExport() async {
+        defer { isPreparingExport = false }
+        let backup = backupURL
+        let task = Task.detached(priority: .userInitiated) {
+            let directory = FileManager.default.temporaryDirectory
+                .appendingPathComponent(UUID().uuidString, conformingTo: .directory)
+            let name = "ExcalidrawZ Backup \(backup.lastPathComponent)"
+            let destination = directory.appendingPathComponent(name, conformingTo: .directory)
+            do {
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+                try await writeExportedBackupRecord(
+                    from: backup,
+                    to: destination,
+                    context: PersistenceController.shared.newTaskContext(),
+                    recoveryKey: nil,
+                    preservesLockedFiles: true
+                )
+                try Task.checkCancellation()
+                let wrapper = try FileWrapper(url: destination)
+                return PreparedExport(directory: directory, name: name, document: ArchiveFolderDocument(rootWrapper: wrapper))
+            } catch {
+                try? FileManager.default.removeItem(at: directory)
+                throw error
+            }
+        }
+        do {
+            let prepared = try await withTaskCancellationHandler {
+                try await task.value
+            } onCancel: {
+                task.cancel()
+            }
+            guard !Task.isCancelled else {
+                Self.removeTemporaryExport(at: prepared.directory)
+                return
+            }
+            preparedExport = prepared
+            isExporting = true
+        } catch is CancellationError {
+        } catch {
+            alertToast(error)
+        }
+    }
+
+    private func finishExport() {
+        if let preparedExport { Self.removeTemporaryExport(at: preparedExport.directory) }
+        preparedExport = nil
+    }
+
+    private static func removeTemporaryExport(at directory: URL) {
+        Task.detached(priority: .utility) {
+            try? FileManager.default.removeItem(at: directory)
+        }
     }
 }
 #endif

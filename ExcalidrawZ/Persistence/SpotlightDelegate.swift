@@ -15,6 +15,7 @@ actor SpotlightIndexingService {
     static let implementationVersion = 2
     static let implementationVersionDefaultsKey = "SpotlightIndexImplementationVersion"
     static let lastRefreshDefaultsKey = "LastSpotlightIndexRefreshTime"
+    static let indexedMyFilesDefaultsKey = "SpotlightIndexedMyFiles"
     static let periodicRebuildInterval: TimeInterval = 30 * 24 * 60 * 60
 
     private static let domainIdentifier = "com.chocoford.excalidrawz.files"
@@ -23,8 +24,10 @@ actor SpotlightIndexingService {
     private let logger = Logger(label: "SpotlightIndexingService")
     private let index = CSSearchableIndex.default()
     private var scheduledRebuildTask: Task<Void, Never>?
+    private var rebuildGeneration = 0
 
     func indexFile(fileObjectID: NSManagedObjectID) async {
+        guard AppPreference.showsMyFiles else { return }
         do {
             guard let record = try await fetchRecord(fileObjectID: fileObjectID) else { return }
             try await apply(record)
@@ -34,6 +37,7 @@ actor SpotlightIndexingService {
     }
 
     func indexFile(id fileID: UUID) async {
+        guard AppPreference.showsMyFiles else { return }
         do {
             guard let record = try await fetchRecord(fileID: fileID) else { return }
             try await apply(record)
@@ -43,6 +47,7 @@ actor SpotlightIndexingService {
     }
 
     func indexFiles(ids fileIDs: [UUID]) async {
+        guard AppPreference.showsMyFiles else { return }
         let uniqueFileIDs = Array(Set(fileIDs))
         guard !uniqueFileIDs.isEmpty else { return }
 
@@ -89,21 +94,23 @@ actor SpotlightIndexingService {
         scheduledRebuildTask?.cancel()
         scheduledRebuildTask = nil
 
-        let records = try await fetchIndexableRecords()
+        rebuildGeneration += 1
+        let generation = rebuildGeneration
+        let showsMyFiles = AppPreference.showsMyFiles
+        let records = try await showsMyFiles ? fetchIndexableRecords() : []
+        guard generation == rebuildGeneration, showsMyFiles == AppPreference.showsMyFiles else { return }
         try await deleteSearchableItems(withDomainIdentifiers: [
             Self.domainIdentifier,
             Self.legacyCoreDataDomainIdentifier
         ])
 
+        guard generation == rebuildGeneration, showsMyFiles == AppPreference.showsMyFiles else { return }
         let items = records.map(searchableItem)
-        guard !items.isEmpty else {
-            recordRebuildCompleted()
-            logger.info("Rebuilt Spotlight file index with 0 item.")
-            return
+        if !items.isEmpty {
+            try await indexSearchableItems(items)
         }
-
-        try await indexSearchableItems(items)
-        recordRebuildCompleted()
+        guard generation == rebuildGeneration, showsMyFiles == AppPreference.showsMyFiles else { return }
+        recordRebuildCompleted(indexedMyFiles: showsMyFiles)
         logger.info("Rebuilt Spotlight file index with \(items.count) item(s).")
     }
 
@@ -111,7 +118,8 @@ actor SpotlightIndexingService {
         logger.warning("Failed to rebuild Spotlight file index: \(error.localizedDescription)")
     }
 
-    private func recordRebuildCompleted() {
+    private func recordRebuildCompleted(indexedMyFiles: Bool) {
+        UserDefaults.standard.set(indexedMyFiles, forKey: Self.indexedMyFilesDefaultsKey)
         UserDefaults.standard.set(
             Date.now.formatted(.iso8601),
             forKey: Self.lastRefreshDefaultsKey
@@ -227,6 +235,7 @@ actor SpotlightIndexingService {
     }
 
     private func indexSearchableItems(_ items: [CSSearchableItem]) async throws {
+        guard AppPreference.showsMyFiles else { return }
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             index.indexSearchableItems(items) { error in
                 if let error {

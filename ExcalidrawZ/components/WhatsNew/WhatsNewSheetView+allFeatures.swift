@@ -9,7 +9,7 @@
 //  2. Move the previous featuresContent() rows into allFeaturesList() as a
 //     dedicated WhatsNewVersionSection.
 //  3. Keep version sections flat; do not extract per-version helper views.
-//  4. Do not archive rows marked as a current-release recap.
+//  4. Archive a current-release recap under its original version.
 //
 
 import SwiftUI
@@ -18,37 +18,14 @@ import SFSafeSymbols
 extension WhatsNewView {
     @ViewBuilder
     func featuresContent() -> some View {
-        // 2.5.1. Archive this and the 2.5.0 recap separately in a future release.
         WhatsNewFeatureRow(
-            title: .localizable(.whatsNewHEIFImagePasteTitle),
-            description: .localizable(.whatsNewHEIFImagePasteDescription),
+            title: .localizable(.myFilesHideAction),
+            description: .localizable(.whatsNewHideMyFilesDescription),
         ) {
-            Image(systemName: "photo.badge.plus")
+            Image(systemName: "eye.slash")
                 .resizable()
                 .symbolRenderingMode(.hierarchical)
         }
-
-        // Current-release recap: keep the 2.5.0 features visible alongside 2.5.1.
-#if os(macOS)
-        WhatsNewFeatureRow(
-            title: .localizable(.whatsNewViewerTitle),
-            description: .localizable(.whatsNewViewerDescription),
-        ) {
-            Image(systemName: "macwindow.on.rectangle")
-                .resizable()
-                .symbolRenderingMode(.hierarchical)
-        }
-#endif
-
-        WhatsNewFeatureRow(
-            title: .localizable(.whatsNewSelectedImageExportTitle),
-            description: .localizable(.whatsNewSelectedImageExportDescription),
-        ) {
-            Image(systemName: "square.dashed")
-                .resizable()
-                .symbolRenderingMode(.hierarchical)
-        }
-
     }
 
     @ViewBuilder
@@ -56,10 +33,88 @@ extension WhatsNewView {
         VStack(spacing: 0) {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 20) {
-                    WhatsNewVersionSection(
-                        version: Bundle.main.infoDictionary!["CFBundleShortVersionString"] as! String
-                    ) {
+                    WhatsNewVersionSection(version: "v3.1.0") {
                         featuresContent()
+                    }
+                    WhatsNewVersionSection(version: "v3.0.1") {
+                        WhatsNewFeatureRow(
+                            title: .localizable(.whatsNewFreehandStrokeControlTitle),
+                            description: .localizable(.whatsNewFreehandStrokeControlDescription),
+                        ) {
+                            Image(systemName: "pencil.tip")
+                                .resizable()
+                                .symbolRenderingMode(.hierarchical)
+                        }
+
+#if os(macOS)
+                        WhatsNewFeatureRow(
+                            title: .localizable(.whatsNewFileMarqueeSelectionTitle),
+                            description: .localizable(.whatsNewFileMarqueeSelectionDescription),
+                        ) {
+                            Image(systemName: "rectangle.dashed")
+                                .resizable()
+                                .symbolRenderingMode(.hierarchical)
+                        }
+#elseif os(iOS)
+                        WhatsNewFeatureRow(
+                            title: .localizable(.whatsNewAutomaticBackupsTitle),
+                            description: .localizable(.whatsNewAutomaticBackupsDescription),
+                        ) {
+                            Image(systemSymbol: .clockArrowCirclepath)
+                                .resizable()
+                                .symbolRenderingMode(.hierarchical)
+                        }
+#endif
+                    }
+                    WhatsNewVersionSection(version: "v3.0.0") {
+                        WhatsNewFeatureRow(
+                            title: .localizable(.whatsNewNativeExperienceTitle),
+                            description: .localizable(.whatsNewNativeExperienceDescription),
+                        ) {
+                            Image(systemSymbol: .gaugeWithDotsNeedle67percent)
+                                .resizable()
+                                .symbolRenderingMode(.hierarchical)
+                        }
+
+                        WhatsNewFeatureRow(
+                            title: .localizable(.whatsNewCollapsibleControlsTitle),
+                            description: .localizable(.whatsNewCollapsibleControlsDescription),
+                        ) {
+                            Image(systemName: "chevron.up.chevron.down")
+                                .resizable()
+                                .symbolRenderingMode(.hierarchical)
+                        }
+                    }
+                    WhatsNewVersionSection(version: "v2.5.1") {
+                        WhatsNewFeatureRow(
+                            title: .localizable(.whatsNewHEIFImagePasteTitle),
+                            description: .localizable(.whatsNewHEIFImagePasteDescription),
+                        ) {
+                            Image(systemName: "photo.badge.plus")
+                                .resizable()
+                                .symbolRenderingMode(.hierarchical)
+                        }
+                    }
+                    WhatsNewVersionSection(version: "v2.5.0") {
+#if os(macOS)
+                        WhatsNewFeatureRow(
+                            title: .localizable(.whatsNewViewerTitle),
+                            description: .localizable(.whatsNewViewerDescription),
+                        ) {
+                            Image(systemName: "macwindow.on.rectangle")
+                                .resizable()
+                                .symbolRenderingMode(.hierarchical)
+                        }
+#endif
+
+                        WhatsNewFeatureRow(
+                            title: .localizable(.whatsNewSelectedImageExportTitle),
+                            description: .localizable(.whatsNewSelectedImageExportDescription),
+                        ) {
+                            Image(systemName: "square.dashed")
+                                .resizable()
+                                .symbolRenderingMode(.hierarchical)
+                        }
                     }
                     WhatsNewVersionSection(version: "v2.4.1") {
                         WhatsNewFeatureRow(

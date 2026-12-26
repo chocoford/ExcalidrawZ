@@ -6,7 +6,6 @@
 //
 
 import SwiftUI
-import SwiftyAlert
 import CoreData
 import UniformTypeIdentifiers
 
@@ -19,38 +18,23 @@ extension Notification.Name {
 
 struct LocalFileRowView: View {
     @Environment(\.managedObjectContext) private var viewContext
-    @Environment(\.alertToast) private var alertToast
     
     var file: URL
-    var updateFlag: Date?
+    var modifiedDate: Date
     var files: [URL]
     var fileState: FileState
     
-    init(file: URL, updateFlag: Date?, files: [URL], fileState: FileState) {
+    init(file: URL, modifiedDate: Date, files: [URL], fileState: FileState) {
         self.file = file
-        self.updateFlag = updateFlag
+        self.modifiedDate = modifiedDate
         self.files = files
         self.fileState = fileState
     }
     
-    struct ICloudState {
-        var downloadStatus: URLUbiquitousItemDownloadingStatus = .notDownloaded
-        var isDownloading = false
-        var isUploading = false
-        var isUploaded = false
-    }
-    
-    @State private var modifiedDate: Date = .distantPast
-    @State private var fileStatus: FileStatus?
-    private var iCloudState: ICloudFileStatus? {
-        fileStatus?.iCloudStatus
-    }
-    
-    
     @State private var isDeleteConfirmationDialogPresented = false
     
     @State private var isWaitingForOpeningFile = false
-    @StateObject private var selectionState = SidebarLocalFileRowSelectionState()
+    @State private var selectionState = SidebarLocalFileRowSelectionState()
 
     var body: some View {
         FileRowButton(
@@ -103,48 +87,26 @@ struct LocalFileRowView: View {
                 fileType: fileType,
                 updatedAt: modifiedDate
             ) {
-                if let iCloudState {
-                    if isWaitingForOpeningFile {
-                        ProgressView()
-                            .controlSize(.mini)
-                    } else if iCloudState != .downloaded && iCloudState != .local {
-                        Image(systemSymbol: .icloudAndArrowDown)
-                            .foregroundStyle(.secondary)
-                            .font(.footnote)
-                    } else if iCloudState == .uploading {
-                        if #available(macOS 15.0, iOS 18.0, *) {
-                            Image(systemSymbol: .icloudAndArrowUp)
-                                .foregroundStyle(.secondary)
-                                .font(.footnote)
-                                .symbolEffect(.breathe)
-                        } else if #available(macOS 14.0, iOS 17.0, *) {
-                            Image(systemSymbol: .icloudAndArrowUp)
-                                .foregroundStyle(.secondary)
-                                .font(.footnote)
-                                .symbolEffect(.pulse)
-                        } else {
-                            Image(systemSymbol: .icloudAndArrowUp)
-                                .foregroundStyle(.secondary)
-                                .font(.footnote)
-                        }
-                    }
+                if isWaitingForOpeningFile {
+                    ProgressView()
+                        .controlSize(.mini)
+                } else {
+                    FileICloudStatusIndicator(file: .localFile(file))
+                        .foregroundStyle(.secondary)
+                        .font(.footnote)
+                        .controlSize(.mini)
                 }
             }
         }
         .modifier(LocalFileRowContextMenuModifier(file: file))
         .modifier(LocalFileDragModifier(file: file))
-        .bindFileStatus(for: .localFile(file), status: $fileStatus)
-        .watch(value: file) { newValue in
-            updateModifiedDate()
+        .watch(value: file) { _ in
             isWaitingForOpeningFile = false
         }
-        .watch(value: updateFlag) { _ in
-            updateModifiedDate()
-        }
-        .onAppear {
+        .watch(value: file, initial: true) {
             selectionState.bind(file: file, fileState: fileState)
         }
-        .onReceive(fileState.$activeFiles) { activeFiles in
+        .onChange(of: fileState.activeFiles, initial: true) { _, activeFiles in
             if isWaitingForOpeningFile,
                !activeFiles.contains(where: { $0 == .localFile(file) }) {
                 isWaitingForOpeningFile = false
@@ -156,6 +118,7 @@ struct LocalFileRowView: View {
         fileState.setActiveFile(.localFile(file))
 
         withOpenFileDelay {
+            guard fileState.currentActiveFile == .localFile(file) else { return }
             // fetch file's folder
             let fetchRequest = NSFetchRequest<LocalFolder>(entityName: "LocalFolder")
             fetchRequest.predicate = NSPredicate(format: "url == %@", file.deletingLastPathComponent() as CVarArg)
@@ -166,22 +129,4 @@ struct LocalFileRowView: View {
             }
         }
     }
-    
-    private func updateModifiedDate() {
-        let file = self.file
-        Task {
-            do {
-                let modifiedDate = try await LocalFolder.modificationDate(
-                    forLocalFileAt: file
-                )
-                guard self.file == file else { return }
-                self.modifiedDate = modifiedDate ?? .distantPast
-            } catch {
-                guard self.file == file else { return }
-                self.modifiedDate = .distantPast
-                alertToast(error)
-            }
-        }
-    }
-    
 }

@@ -21,6 +21,7 @@ protocol AnyExcalidrawZMessage: Codable {
 typealias Collaborator = ExcalidrawCore.CollaboratorsChangedMessage.Collobrator
 
 extension ExcalidrawCore: WKScriptMessageHandler {
+    @MainActor
     func userContentController(
         _ userContentController: WKUserContentController,
         didReceive message: WKScriptMessage
@@ -30,7 +31,50 @@ extension ExcalidrawCore: WKScriptMessageHandler {
             return
         }
 
+        let eventName = scriptMessageEventName(message.body)
+        let eventType = ExcalidrawZEventType(rawValue: eventName)
+        if eventType == .currentFileSaveStreamChunk {
+            guard message.frameInfo.isMainFrame else { return }
+            if let payload = (message.body as? [String: Any])?["data"] as? [String: Any],
+               let chunk = CurrentFileSaveStreamChunkData(webPayload: payload) {
+                // Each chunk already has the bridge types we need. Keep the
+                // base64 string out of the main-actor JSON round trip.
+                currentFileSaveStreamBridge.receiveChunk(chunk)
+                return
+            }
+        }
+        let isDirectDropPayload = eventType == .onDropExcalidrawFile || eventType == .onDropPDF
+        let isFileDropPayload = isDirectDropPayload || eventType == .onLoadLibrary
+        let payload = isFileDropPayload ? (message.body as? [String: Any])?["data"] as? [String: Any] : nil
+        let dropID = isFileDropPayload ? payload?["dropId"] as? String : nil
+        if let dropID, !isAwaitingNativeFileDropPayload(dropID) { return }
+        if isDirectDropPayload || dropID != nil || eventType == .onFileDropStarted || eventType == .onFileDropFinished {
+            guard message.frameInfo.isMainFrame else { return }
+        }
+
         do {
+            // These payloads already contain strings and numbers only. Avoid
+            // round-tripping a whole dropped file through JSON on the main actor.
+            if eventType == .onDropExcalidrawFile,
+               let fileName = payload?["fileName"] as? String,
+               let fileSize = payload?["fileSize"] as? Int,
+               let dataString = payload?["dataString"] as? String {
+                receiveDroppedDrawing(.init(fileName: fileName, fileSize: fileSize, dataString: dataString, dropId: dropID))
+                return
+            }
+            if eventType == .onDropPDF,
+               let fileName = payload?["fileName"] as? String,
+               let fileSize = payload?["fileSize"] as? Double,
+               let base64Data = payload?["base64Data"] as? String,
+               let sceneX = payload?["sceneX"] as? Double,
+               let sceneY = payload?["sceneY"] as? Double,
+               sceneX.isFinite, sceneY.isFinite {
+                receiveDroppedPDF(.init(
+                    fileName: fileName, fileSize: fileSize, base64Data: base64Data,
+                    sceneX: sceneX, sceneY: sceneY, dropId: dropID
+                ))
+                return
+            }
             let sanitization = sanitizeScriptMessageBody(message.body)
 #if DEBUG
             if !sanitization.nonFiniteNumberPaths.isEmpty {
@@ -39,14 +83,26 @@ extension ExcalidrawCore: WKScriptMessageHandler {
 #endif
             let sanitizedBody = sanitization.value
             let data = try JSONSerialization.data(withJSONObject: sanitizedBody)
-            let message = try JSONDecoder().decode(ExcalidrawZMessage.self, from: data)
+            if eventType == .onLoadLibrary, let dropID {
+                receiveDroppedLibrary(data, dropID: dropID)
+                return
+            }
+            let event = try JSONDecoder().decode(ExcalidrawZMessage.self, from: data)
             
-            switch message {
+            switch event {
                 case .onload:
-                    DispatchQueue.main.async {
-                        self.isDocumentLoaded = true
-                    }
                     Task { @MainActor in
+                        _ = try? await self.webView.callAsyncJavaScript(
+                            "window.__excalidrawZWatchAutosaveScene?.();",
+                            arguments: [:],
+                            contentWorld: .page
+                        )
+                        self.isDocumentLoaded = true
+                        do {
+                            try await self.enableNativeFileDropNotifications()
+                        } catch {
+                            self.logger.warning("Failed to enable native file drop notifications: \(error)")
+                        }
                         do {
                             try await self.enableNativePaste()
                         } catch {
@@ -168,8 +224,16 @@ extension ExcalidrawCore: WKScriptMessageHandler {
                         }
                     }
 
+                case .onFileDropStarted(let message):
+                    startNativeFileDrop(message.data)
+                case .onFileDropFinished(let message):
+                    finishNativeFileDrop(message.data)
+
+                case .onDropExcalidrawFile(let message):
+                    receiveDroppedDrawing(message.data)
+
                 case .onDropPDF(let message):
-                    self.handleDropPDF(message.data)
+                    receiveDroppedPDF(message.data)
 
                 case .openPDFNatively(let message):
                     self.handleOpenPDFNatively(message.data)
@@ -215,8 +279,16 @@ extension ExcalidrawCore: WKScriptMessageHandler {
                     break
             }
         } catch {
-            self.logger.error("[WKScriptMessageHandler] Decode received message failed. Raw data:\n\(String(describing: message.body))")
-            self.publishError(error)
+            if let dropID {
+                logger.warning("[WKScriptMessageHandler] Invalid file drop payload for \(eventName)")
+                failNativeFileDrop(dropID, error: error)
+            } else if eventName == ExcalidrawZEventType.onDropExcalidrawFile.rawValue {
+                logger.warning("[WKScriptMessageHandler] Invalid drawing drop message")
+                publishError(DroppedDrawing.ImportError.invalidDrawing)
+            } else {
+                logger.error("[WKScriptMessageHandler] Decode received message failed. Raw data:\n\(String(describing: message.body))")
+                publishError(error)
+            }
         }
     }
 
@@ -424,39 +496,6 @@ extension ExcalidrawCore {
         }
     }
 
-    func handleDropPDF(_ data: OnDropPDFMessage.OnDropPDFMessageData) {
-        // Parse base64 data to PDF data
-        guard let pdfData = decodeBase64(data.base64Data) else {
-            logger.error("Failed to decode base64 PDF data")
-            return
-        }
-        
-#if canImport(PDFKit)
-        if PDFDocument(data: pdfData) == nil {
-            logger.error("Invalid PDF Data")
-            return
-        }
-#endif
-
-        // Create PDF drop info struct
-        let dropInfo = PDFDropInfo(
-            pdfData: pdfData,
-            fileName: data.fileName,
-            sceneX: data.sceneX,
-            sceneY: data.sceneY
-        )
-
-        // Post notification to trigger PDF insert sheet
-        DispatchQueue.main.async {
-            NotificationCenter.default.post(
-                name: .showPDFInsertSheet,
-                object: dropInfo
-            )
-        }
-
-        logger.info("PDF drop event received: \(data.fileName) at (\(data.sceneX), \(data.sceneY))")
-    }
-
     func handleOpenPDFNatively(_ data: OpenPDFNativelyMessage.OpenPDFNativelyMessageData) {
         // Open viewer immediately, then decode PDF in background.
         let placeholderInfo = PDFViewerInfo(
@@ -569,6 +608,10 @@ extension ExcalidrawCore {
         case didOpenLiveCollaboration
         case onCollaboratorsChanged
 
+        case onFileDropStarted
+        case onFileDropFinished
+        case onDropExcalidrawFile
+
         // PDF
         case onDropPDF
         case openPDFNatively
@@ -624,6 +667,10 @@ extension ExcalidrawCore {
         // Collab
         case didOpenLiveCollaboration(DidOpenLiveCollaborationMessage)
         case onCollaboratorsChanged(CollaboratorsChangedMessage)
+
+        case onFileDropStarted(OnFileDropStartedMessage)
+        case onFileDropFinished(OnFileDropFinishedMessage)
+        case onDropExcalidrawFile(OnDropExcalidrawFileMessage)
 
         // PDF
         case onDropPDF(OnDropPDFMessage)
@@ -728,6 +775,13 @@ extension ExcalidrawCore {
                     self = .didOpenLiveCollaboration(try DidOpenLiveCollaborationMessage(from: decoder))
                 case .onCollaboratorsChanged:
                     self = .onCollaboratorsChanged(try CollaboratorsChangedMessage(from: decoder))
+
+                case .onFileDropStarted:
+                    self = .onFileDropStarted(try OnFileDropStartedMessage(from: decoder))
+                case .onFileDropFinished:
+                    self = .onFileDropFinished(try OnFileDropFinishedMessage(from: decoder))
+                case .onDropExcalidrawFile:
+                    self = .onDropExcalidrawFile(try OnDropExcalidrawFileMessage(from: decoder))
 
                 // PDF
                 case .onDropPDF:
@@ -868,6 +922,19 @@ extension ExcalidrawCore {
 
         var resolvedStreamID: String? { streamID }
 
+        init?(webPayload: [String: Any]) {
+            guard let streamID = webPayload["streamId"] as? String,
+                  let number = webPayload["index"] as? NSNumber,
+                  CFGetTypeID(number) != CFBooleanGetTypeID(),
+                  let index = number as? Int,
+                  let base64 = webPayload["base64"] as? String else {
+                return nil
+            }
+            self.streamID = streamID
+            self.index = index
+            self.base64 = base64
+        }
+
         enum CodingKeys: String, CodingKey {
             case streamID
             case streamId
@@ -945,6 +1012,7 @@ extension ExcalidrawCore {
         var streamID: String?
         var message: String?
         var error: String?
+        var code: String?
 
         var resolvedStreamID: String? { streamID }
 
@@ -955,6 +1023,7 @@ extension ExcalidrawCore {
             case id
             case message
             case error
+            case code
         }
 
         init(from decoder: any Decoder) throws {
@@ -965,6 +1034,7 @@ extension ExcalidrawCore {
                 ?? container.decodeIfPresent(String.self, forKey: .id)
             message = try container.decodeIfPresent(String.self, forKey: .message)
             error = try container.decodeIfPresent(String.self, forKey: .error)
+            code = try container.decodeIfPresent(String.self, forKey: .code)
         }
 
         func encode(to encoder: any Encoder) throws {
@@ -972,6 +1042,7 @@ extension ExcalidrawCore {
             try container.encodeIfPresent(streamID, forKey: .streamID)
             try container.encodeIfPresent(message, forKey: .message)
             try container.encodeIfPresent(error, forKey: .error)
+            try container.encodeIfPresent(code, forKey: .code)
         }
     }
 
@@ -1163,13 +1234,11 @@ extension ExcalidrawCore {
                 }
                 let rawAppState = try container.decodeIfPresent(JSONValue.self, forKey: .appState) ?? .object([:])
                 let rawFiles = try container.decodeIfPresent([String : JSONValue].self, forKey: .files)
-                var payload: [String: Any] = [
+                let payload: [String: Any] = [
                     "elements": rawElements.map(\.foundationObject),
-                    "appState": rawAppState.foundationObject
+                    "appState": rawAppState.foundationObject,
+                    "files": rawFiles?.mapValues(\.foundationObject) ?? [:]
                 ]
-                if let rawFiles {
-                    payload["files"] = rawFiles.mapValues(\.foundationObject)
-                }
                 self.documentData = try JSONSerialization.data(withJSONObject: payload)
             }
             self.elements = try container.decodeIfPresent([ExcalidrawElement].self, forKey: .elements)
@@ -1275,16 +1344,39 @@ extension ExcalidrawCore {
         var count: Int
     }
 
+    struct OnFileDropStartedMessage: AnyExcalidrawZMessage {
+        var event: String
+        var data: NativeFileDropStarted
+    }
+
+    struct OnFileDropFinishedMessage: AnyExcalidrawZMessage {
+        var event: String
+        var data: NativeFileDropFinished
+    }
+
+    struct OnDropExcalidrawFileMessage: AnyExcalidrawZMessage {
+        var event: String
+        var data: Payload
+
+        struct Payload: Codable, Sendable {
+            let fileName: String
+            let fileSize: Int
+            let dataString: String
+            let dropId: String?
+        }
+    }
+
     struct OnDropPDFMessage: AnyExcalidrawZMessage {
         var event: String
         var data: OnDropPDFMessageData
 
-        struct OnDropPDFMessageData: Codable {
+        struct OnDropPDFMessageData: Codable, Sendable {
             var fileName: String
             var fileSize: Double
             var base64Data: String
             var sceneX: Double
             var sceneY: Double
+            var dropId: String?
         }
     }
 
@@ -1414,7 +1506,7 @@ extension ExcalidrawCore {
 
 // MARK: - PDF Drop Info
 
-struct PDFDropInfo: Identifiable, Hashable {
+struct PDFDropInfo: Identifiable, Hashable, Sendable {
     let id = UUID()
     let pdfData: Data
     let fileName: String
@@ -1436,10 +1528,6 @@ struct PDFViewerInfo: Identifiable {
         self.pdfData = pdfData
         self.mimeType = mimeType
     }
-}
-
-extension Notification.Name {
-    static let showPDFInsertSheet = Notification.Name("showPDFInsertSheet")
 }
 
 extension ExcalidrawFile {
@@ -1470,8 +1558,11 @@ extension ExcalidrawFile {
         existingContent: Data,
         data: ExcalidrawCanvasView.Coordinator.ExcalidrawFileData
     ) throws -> PreparedCanvasDataUpdate {
-        var contentObject = try JSONSerialization.jsonObject(with: existingContent) as! [String : Any]
-        guard let fileDataJson = try JSONSerialization.jsonObject(with: data.documentData) as? [String : Any] else {
+        guard var contentObject = try JSONSerialization.jsonObject(with: existingContent) as? [String: Any],
+              let snapshot = try JSONSerialization.jsonObject(with: data.documentData) as? [String: Any],
+              let snapshotElements = snapshot["elements"] as? [Any],
+              var snapshotFiles = snapshot["files"] as? [String: Any],
+              let appState = snapshot["appState"] as? [String: Any] else {
             struct InvalidPayloadError: LocalizedError {
                 var errorDescription: String? {
                     "Invalid update payload."
@@ -1479,23 +1570,24 @@ extension ExcalidrawFile {
             }
             throw InvalidPayloadError()
         }
-        contentObject["elements"] = fileDataJson["elements"]
-        contentObject["files"] = fileDataJson["files"]
-        contentObject["appState"] = fileDataJson["appState"]
+        if let storedFiles = contentObject["files"] as? [String: Any], !storedFiles.isEmpty {
+            for case let element as [String: Any] in snapshotElements {
+                if let fileID = element["fileId"] as? String, snapshotFiles[fileID] == nil {
+                    snapshotFiles[fileID] = storedFiles[fileID]
+                }
+            }
+        }
+        contentObject["elements"] = snapshotElements
+        contentObject["files"] = snapshotFiles
+        contentObject["appState"] = appState
         let content = try JSONSerialization.data(withJSONObject: contentObject)
         let elements: [ExcalidrawElement]
         if let dataElements = data.elements {
             elements = dataElements
         } else {
-            elements = try decodeJSONValue(
-                fileDataJson["elements"] ?? [],
-                as: [ExcalidrawElement].self
-            )
+            elements = try decodeJSONValue(snapshotElements, as: [ExcalidrawElement].self)
         }
-        let files = try decodeJSONValue(
-            fileDataJson["files"] ?? [String: Any](),
-            as: [String: ResourceFile].self
-        )
+        let files = try decodeJSONValue(snapshotFiles, as: [String: ResourceFile].self)
 
         return .init(content: content, elements: elements, files: files)
     }

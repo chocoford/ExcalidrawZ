@@ -10,24 +10,6 @@ import SwiftUI
 @MainActor
 struct FileICloudStatusIndicator: View {
     var file: FileState.ActiveFile
-    
-    var downloadedFallbackView: AnyView?
-    
-    init<Content: View>(
-        file: FileState.ActiveFile,
-        @ViewBuilder downloadedFallbackView: () -> Content
-    ) {
-        self.file = file
-        self.downloadedFallbackView = AnyView(downloadedFallbackView())
-    }
-    
-    init(
-        file: FileState.ActiveFile,
-    ) {
-        self.file = file
-    }
-    
-    @State private var fileStatus: FileStatus? = nil
 
     @ViewBuilder
     var body: some View {
@@ -36,33 +18,29 @@ struct FileICloudStatusIndicator: View {
                 CloudStorageDocumentSyncIndicator(reference: reference)
 
             default:
-                iCloudStatusContent
-                    .bindFileStatus(for: file, status: $fileStatus)
-                    .symbolRenderingMode(.multicolor)
-                    .animation(.smooth, value: fileStatus?.iCloudStatus)
+                FileStatusProvider(file: file) { fileStatus in
+                    iCloudStatusContent(fileStatus?.iCloudStatus)
+                        .symbolRenderingMode(.multicolor)
+                        .animation(.smooth, value: fileStatus?.iCloudStatus)
+                }
         }
     }
 
-    private var iCloudStatusContent: some View {
+    // Ready files have no badge, whether they are local or downloaded from iCloud.
+    private func iCloudStatusContent(_ status: ICloudFileStatus?) -> some View {
         ZStack {
             if #available(macOS 26.0, iOS 26.0, *) {
-                switch fileStatus?.iCloudStatus {
+                switch status {
                     case .notDownloaded:
                         Image(systemSymbol: .icloudAndArrowDown)
                             .drawOnAppear(options: .speed(2))
                     case .downloading(let progress):
-                        CircularProgressIndicator(
-                            progress: progress ?? 0,
-                            size: 20
-                        )
-                    case .downloaded:
-                        downloadedFallbackView
-                            .drawOnAppear(options: .speed(2))
+                        downloadProgress(progress)
                     case .outdated:
                         Image(systemName: "icloud.dashed")
                     case .loading:
                         ProgressView()
-                    case .local:
+                    case .local, .downloaded:
                         EmptyView()
                     case .uploading:
                         Image(systemSymbol: .icloudAndArrowUp)
@@ -73,7 +51,7 @@ struct FileICloudStatusIndicator: View {
                     case .error(_):
                         Image(systemSymbol: .exclamationmarkTriangle)
                             .symbolEffect(.drawOn, options: .speed(2), isActive: {
-                                if case .error = fileStatus?.iCloudStatus {
+                                if case .error = status {
                                     return true
                                 }
                                 return false
@@ -82,21 +60,16 @@ struct FileICloudStatusIndicator: View {
                         EmptyView()
                 }
             } else {
-                switch fileStatus?.iCloudStatus {
+                switch status {
                     case .notDownloaded:
                         Image(systemSymbol: .icloudAndArrowDown)
                     case .downloading(let progress):
-                        CircularProgressIndicator(
-                            progress: progress ?? 0,
-                            size: 20
-                        )
-                    case .downloaded:
-                        downloadedFallbackView
+                        downloadProgress(progress)
                     case .outdated:
                         Image(systemName: "icloud.dashed")
                     case .loading:
                         ProgressView()
-                    case .local:
+                    case .local, .downloaded:
                         EmptyView()
                     case .uploading:
                         Image(systemSymbol: .icloudAndArrowUp)
@@ -108,6 +81,17 @@ struct FileICloudStatusIndicator: View {
                         EmptyView()
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func downloadProgress(_ progress: Double?) -> some View {
+        if let progress {
+            CircularProgressIndicator(progress: progress, size: 16)
+        } else {
+            ProgressView()
+                .controlSize(.mini)
+                .accessibilityLabel(Text(.localizable(.cloudStorageStatusDownloading)))
         }
     }
 }

@@ -19,10 +19,10 @@ struct ExcalidrawToolbar: View {
     @Environment(\.containerHorizontalSizeClass) private var containerHorizontalSizeClass
     @Environment(\.alertToast) private var alertToast
     
-    @EnvironmentObject var appPreference: AppPreference
-    @EnvironmentObject var fileState: FileState
-    @EnvironmentObject var toolState: ToolState
-    @EnvironmentObject var layoutState: LayoutState
+    @Environment(AppPreference.self) var appPreference
+    @Environment(FileState.self) var fileState
+    @Environment(ToolState.self) var toolState
+    @Environment(LayoutState.self) var layoutState
 
     var body: some View {
         if fileState.currentActiveFile != nil {
@@ -141,7 +141,9 @@ struct ExcalidrawToolbar: View {
         .help("\(String(localizable: .toolbarButtonLockToolHelp)) - Q")
     }
     
+#if os(macOS)
     @State private var lastActivatedSecondaryTool: ExcalidrawTool?
+#endif
 
     private var usesSystemGlassToolbar: Bool {
         if #available(macOS 26.0, iOS 26.0, *) { return true }
@@ -158,7 +160,7 @@ struct ExcalidrawToolbar: View {
         withFooter: Bool = true
     ) -> some View {
         HStack(spacing: size / 2) {
-            SegmentedPicker(selection: $toolState.activatedTool) {
+            SegmentedPicker(selection: Bindable(toolState).activatedTool) {
                 primaryToolPikcerItems(
                     primaryPickerItems,
                     size: size,
@@ -194,13 +196,7 @@ struct ExcalidrawToolbar: View {
                 .buttonStyle(.borderless)
                 .padding(size / 3)
                 .background {
-                    let isSelected = toolState.activatedTool != nil && secondaryPickerItems.contains(toolState.activatedTool!)
-                    secondaryPickerBackground(size: size, isSelected: isSelected)
-                }
-                .watch(value: toolState.activatedTool) { newValue in
-                    if let newValue, secondaryPickerItems.contains(newValue) {
-                        lastActivatedSecondaryTool = newValue
-                    }
+                    secondaryPickerBackground(size: size, isSelected: secondaryPickerItems.contains(tool))
                 }
             }
         }
@@ -259,16 +255,23 @@ struct ExcalidrawToolbar: View {
         secondaryPickerItems: [ExcalidrawTool],
         size: CGFloat = 20,
     ) -> some View {
+        let selectedTool = secondaryPickerItems.contains(tool) ? tool : nil
 #if os(iOS)
         Menu {
-            secondaryPickerItemsPicker(secondaryPickerItems)
+            Picker(selection: Bindable(toolState).activatedTool) {
+                ForEach(secondaryPickerItems, id: \.self) { item in
+                    densePickerItems(tool: item)
+                        .tag(item)
+                }
+            } label: { }
+            .pickerStyle(.inline)
         } label: {
             secondaryPickerItemsMenuLabel(
                 secondaryPickerItems: secondaryPickerItems,
                 size: size
             )
             .foregroundStyle(
-                toolState.activatedTool != nil && secondaryPickerItems.contains(toolState.activatedTool!)
+                selectedTool != nil
                 ? AnyShapeStyle(Color.accentColor)
                 : AnyShapeStyle(HierarchicalShapeStyle.primary)
             )
@@ -276,52 +279,64 @@ struct ExcalidrawToolbar: View {
         }
         .menuIndicator(.hidden)
 #else
-        Menu {
-            secondaryPickerItemsPicker(secondaryPickerItems)
-        } label: {
-            SegmentedToolPickerItemView(
-                tool: {
-                    if let lastActivatedSecondaryTool, secondaryPickerItems.contains(lastActivatedSecondaryTool) {
-                        return lastActivatedSecondaryTool
-                    } else {
-                        return (secondaryPickerItems.contains(tool) ? tool : secondaryPickerItems.first!)
+        if let firstTool = secondaryPickerItems.first {
+            let rememberedTool = lastActivatedSecondaryTool.flatMap {
+                secondaryPickerItems.contains($0) ? $0 : nil
+            }
+            let displayedTool = selectedTool ?? rememberedTool ?? firstTool
+            let isSelected = selectedTool != nil
+
+            let menu = Menu {
+                ForEach(secondaryPickerItems, id: \.self) { item in
+                    Toggle(isOn: Binding(
+                        get: { toolState.activatedTool == item },
+                        set: { _ in toolState.setActivedTool(item) }
+                    )) {
+                        densePickerItems(tool: item)
                     }
-                }(),
-                size: size,
-                withFooter: false
-            )
-            .foregroundStyle(
-                toolState.activatedTool != nil && secondaryPickerItems.contains(toolState.activatedTool!)
-                ? AnyShapeStyle(Color.accentColor)
-                : AnyShapeStyle(HierarchicalShapeStyle.primary)
-            )
-        } primaryAction: {
-            if let lastActivatedSecondaryTool,
-               secondaryPickerItems.contains(lastActivatedSecondaryTool) {
-                toolState.setActivedTool(lastActivatedSecondaryTool)
-            } else {
-                toolState.setActivedTool(secondaryPickerItems.first)
+                }
+            } label: {
+                SegmentedToolPickerItemView(tool: displayedTool, size: size, withFooter: false)
+                    .foregroundStyle(
+                        isSelected ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(HierarchicalShapeStyle.primary)
+                    )
+            } primaryAction: {
+                toolState.setActivedTool(displayedTool)
+            }
+            .menuIndicator(.visible)
+            .accessibilityLabel(Text(displayedTool.localization))
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+            // Rebuild the native split menu when its cached items or checkmarks change.
+            .id(secondaryPickerItems)
+            .id(selectedTool)
+
+            SwiftUI.Group {
+                if #available(macOS 26.0, *) {
+                    // The system toolbar can rebuild the Menu label. Draw the
+                    // selection indicator alongside the control itself.
+                    ZStack { menu }
+                        .fixedSize()
+                        .overlay {
+                            Capsule()
+                                .strokeBorder(isSelected ? Color.accentColor : Color.clear, lineWidth: 2)
+                                .allowsHitTesting(false)
+                                .accessibilityHidden(true)
+                        }
+                } else {
+                    menu
+                }
+            }
+            .onChange(of: selectedTool, initial: true) { _, newValue in
+                if let newValue { lastActivatedSecondaryTool = newValue }
             }
         }
-        .menuIndicator(.visible)
 #endif
-    }
-    
-    @ViewBuilder
-    private func secondaryPickerItemsPicker(_ secondaryPickerItems: [ExcalidrawTool]) -> some View {
-        Picker(selection: $toolState.activatedTool) {
-            ForEach(secondaryPickerItems, id: \.self) { tool in
-                densePickerItems(tool: tool)
-                    .tag(tool)
-            }
-        } label: { }
-            .pickerStyle(.inline)
     }
     
     @ViewBuilder
     private func denseContent(_ toolbarTools: [ExcalidrawTool]) -> some View {
         HStack {
-            Picker(selection: $toolState.activatedTool) {
+            Picker(selection: Bindable(toolState).activatedTool) {
                 ForEach(toolbarTools, id: \.self) { tool in
                     densePickerItems(tool: tool)
                         .tag(tool)
@@ -844,8 +859,8 @@ private extension View {
 
 struct ExcalidrawToolbarToolContainer<Content: View>: View {
     @Environment(\.containerSize) private var containerSize
-    @EnvironmentObject private var layoutState: LayoutState
-    @EnvironmentObject private var fileState: FileState
+    @Environment(LayoutState.self) private var layoutState
+    @Environment(FileState.self) private var fileState
 
     var content: (_ size: ExcalidrawToolbarToolSizeClass) -> Content
 
@@ -957,7 +972,7 @@ struct ExcalidrawToolbarItemModifer: ViewModifier {
 struct CursorModeTrailingButton: View {
     @Environment(\.alertToast) private var alertToast
     
-    @ObservedObject var coordinator: ExcalidrawCanvasView.Coordinator
+    @Bindable var coordinator: ExcalidrawCanvasView.Coordinator
     var onDone: () -> Void
     
     private var hasSelection: Bool {

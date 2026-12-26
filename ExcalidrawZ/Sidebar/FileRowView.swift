@@ -16,7 +16,7 @@ struct FileRowView: View {
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.containerHorizontalSizeClass) private var containerHorizontalSizeClass
     @Environment(\.alertToast) private var alertToast
-    @EnvironmentObject private var lockedContentState: LockedContentStateStore
+    @Environment(LockedContentStateStore.self) private var lockedContentState
     
     @ObservedObject var file: File
     var files: FetchedResults<File>
@@ -40,7 +40,7 @@ struct FileRowView: View {
     
     @State private var showPermanentlyDeleteAlert: Bool = false
     @State private var fileStatus: FileStatus?
-    @StateObject private var selectionState = SidebarFileRowSelectionState()
+    @State private var selectionState = SidebarFileRowSelectionState()
     @FocusState private var isFocused: Bool
 
     private var currentFileStatus: FileStatus {
@@ -135,7 +135,7 @@ struct FileRowView: View {
         }
         .modifier(FileRowDragDropModifier(file: file, sameGroupFiles: files))
         .bindFileStatus(for: .file(file), status: $fileStatus)
-        .onAppear {
+        .watch(value: file.objectID, initial: true) {
             selectionState.bind(file: file, fileState: fileState)
         }
         .task(id: file.objectID.uriRepresentation()) {
@@ -148,6 +148,7 @@ struct FileRowView: View {
         fileState.setActiveFile(.file(file))
 
         withOpenFileDelay {
+            guard fileState.currentActiveFile == .file(file) else { return }
             if file.inTrash {
                 if let trashGroup = {
                     let fetchRequest = NSFetchRequest<Group>(entityName: "Group")
