@@ -107,9 +107,7 @@ actor ExcalidrawViewportStateStore {
         preservingViewportFrom appState: ExcalidrawCore.JSONValue,
         sidecarFileID: String?
     ) throws -> Data? {
-        guard let viewport = try Self.viewport(
-            fromAppStateObject: appState.foundationObject
-        ) else {
+        guard let viewport = Self.viewport(from: appState) else {
             return nil
         }
 
@@ -141,13 +139,15 @@ actor ExcalidrawViewportStateStore {
         _ appState: ExcalidrawCore.JSONValue,
         fileID: String
     ) async throws -> ExcalidrawCore.JSONValue {
-        let appStateObject = appState.foundationObject
-        if let viewport = try Self.viewport(fromAppStateObject: appStateObject) {
+        guard case .object(var values) = appState else { return appState }
+        if let viewport = Self.viewport(from: appState) {
             try save(viewport, fileID: fileID)
         }
 
-        let strippedObject = Self.appStateObjectByRemovingViewport(from: appStateObject)
-        return try Self.jsonValue(from: strippedObject)
+        for key in Self.strippedViewportKeys {
+            values.removeValue(forKey: key)
+        }
+        return .object(values)
     }
 
     private func save(_ viewport: ExcalidrawViewportState, fileID: String) throws {
@@ -226,6 +226,12 @@ actor ExcalidrawViewportStateStore {
 
         guard !values.isEmpty else { return nil }
         return ExcalidrawViewportState(values: values)
+    }
+
+    private static func viewport(from appState: ExcalidrawCore.JSONValue) -> ExcalidrawViewportState? {
+        guard case .object(let values) = appState else { return nil }
+        let viewport = values.filter { storedViewportKeys.contains($0.key) && $0.value != .null }
+        return viewport.isEmpty ? nil : ExcalidrawViewportState(values: viewport)
     }
 
     private static func contentDataByApplyingViewport(

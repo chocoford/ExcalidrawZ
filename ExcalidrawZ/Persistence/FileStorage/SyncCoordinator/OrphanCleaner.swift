@@ -28,10 +28,18 @@ struct OrphanCleaner {
         iCloudFiles: [SyncFileState]
     ) async {
         let validFileIDs = await getValidFileIDs()
+        // A sync key can refer to several physical copies. Keep them until
+        // their ownership can be resolved.
+        let localDuplicates = Dictionary(grouping: localFiles, by: \.compositeKey)
+            .filter { $0.value.count > 1 }.keys
+        let iCloudDuplicates = Dictionary(grouping: iCloudFiles, by: \.compositeKey)
+            .filter { $0.value.count > 1 }.keys
+        let ambiguousKeys = Set(localDuplicates).union(iCloudDuplicates)
         var deletedCount = 0
 
         // Clean up local orphaned files
         for file in localFiles {
+            guard !ambiguousKeys.contains(file.compositeKey) else { continue }
             let validIDs = getValidIDs(for: file.contentType, from: validFileIDs)
             if !validIDs.contains(file.fileID) {
                 try? await localManager.deleteContent(relativePath: file.relativePath)
@@ -41,6 +49,7 @@ struct OrphanCleaner {
 
         // Clean up iCloud orphaned files
         for file in iCloudFiles {
+            guard !ambiguousKeys.contains(file.compositeKey) else { continue }
             let validIDs = getValidIDs(for: file.contentType, from: validFileIDs)
             if !validIDs.contains(file.fileID) {
                 try? await iCloudManager.deleteContent(relativePath: file.relativePath)

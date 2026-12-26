@@ -1797,7 +1797,7 @@ final class FileState {
         func merge(into storedContent: Data) throws -> Data? {
             try ExcalidrawDocumentAppStatePersistence.updatingAppState(
                 in: storedContent,
-                from: values.mapValues(\.foundationObject),
+                from: ExcalidrawDocumentAppStatePersistence.persistentFields(from: values),
                 nativeFileName: target.kind.nativeFileName
             )
         }

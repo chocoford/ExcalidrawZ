@@ -428,8 +428,8 @@ actor SyncCoordinator {
         }
         
         // Step 3: Build maps for quick lookup
-        let localMap = Dictionary(uniqueKeysWithValues: localFiles.map { ($0.compositeKey, $0) })
-        let iCloudMap = Dictionary(uniqueKeysWithValues: iCloudFiles.map { ($0.compositeKey, $0) })
+        let localMap = Dictionary(grouping: localFiles, by: \.compositeKey)
+        let iCloudMap = Dictionary(grouping: iCloudFiles, by: \.compositeKey)
         
         // Step 4: Compare expected files against actual files
         var syncOperations: [SyncEvent] = []
@@ -438,8 +438,16 @@ actor SyncCoordinator {
         
         for expectedFile in expectedFiles {
             let compositeKey = expectedFile.compositeKey
-            let localFile = localMap[compositeKey]
-            let iCloudFile = iCloudMap[compositeKey]
+            let localMatches = localMap[compositeKey] ?? []
+            let cloudMatches = iCloudMap[compositeKey] ?? []
+            guard localMatches.count <= 1, cloudMatches.count <= 1 else {
+                // Multiple paths or extensions can share a sync key. Preserve both
+                // copies instead of choosing which one is allowed to overwrite the other.
+                logger.warning("Skipping sync for duplicate storage key: \(compositeKey)")
+                continue
+            }
+            let localFile = localMatches.first
+            let iCloudFile = cloudMatches.first
             
             switch (localFile, iCloudFile) {
                 case (let local?, let cloud?):

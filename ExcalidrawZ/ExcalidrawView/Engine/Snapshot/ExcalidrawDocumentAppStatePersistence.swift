@@ -71,6 +71,12 @@ enum ExcalidrawDocumentAppStatePersistence {
         return appState.filter { appStateOnlyPersistentKeys.contains($0.key) }
     }
 
+    static func persistentFields(from values: [String: ExcalidrawCore.JSONValue]) -> [String: Any] {
+        values
+            .filter { appStateOnlyPersistentKeys.contains($0.key) }
+            .mapValues(\.foundationObject)
+    }
+
     static func appStateObjectByMergingAppStateOnlyPersistentFields(
         from appStateObject: Any,
         into existingAppStateObject: Any,
