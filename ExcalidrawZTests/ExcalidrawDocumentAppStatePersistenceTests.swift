@@ -22,16 +22,17 @@ final class ExcalidrawDocumentAppStatePersistenceTests: XCTestCase {
     }
 
     func testAppStateOnlyProjectionDropsRuntimeAndViewportFields() {
-        let fields = ExcalidrawDocumentAppStatePersistence.persistentFields(from: [
+        let appState: [String: ExcalidrawCore.JSONValue] = [
             "gridModeEnabled": .bool(true),
             "stats": .object(["open": .bool(true)]),
             "editingTextElement": .object(["id": .string("text")]),
             "scrollX": .number(100)
-        ])
+        ]
 
-        XCTAssertEqual(Set(fields.keys), ["gridModeEnabled", "stats"])
-        XCTAssertEqual(fields["gridModeEnabled"] as? Bool, true)
-        XCTAssertEqual((fields["stats"] as? [String: Bool])?["open"], true)
+        XCTAssertEqual(ExcalidrawDocumentAppStatePersistence.persistentFields(from: appState), [
+            "gridModeEnabled": .bool(true),
+            "stats": .object(["open": .bool(true)])
+        ])
     }
 
     func testDocumentDataStripsRuntimeCollaboratorsAndSetsNativeName() throws {

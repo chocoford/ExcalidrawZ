@@ -63,18 +63,8 @@ enum ExcalidrawDocumentAppStatePersistence {
         return try JSONSerialization.data(withJSONObject: documentObject)
     }
 
-    static func appStateObjectByKeepingAppStateOnlyPersistentFields(from appStateObject: Any) -> [String: Any] {
-        guard let appState = appStateObject as? [String: Any] else {
-            return [String: Any]()
-        }
-
-        return appState.filter { appStateOnlyPersistentKeys.contains($0.key) }
-    }
-
-    static func persistentFields(from values: [String: ExcalidrawCore.JSONValue]) -> [String: Any] {
-        values
-            .filter { appStateOnlyPersistentKeys.contains($0.key) }
-            .mapValues(\.foundationObject)
+    static func persistentFields<Value>(from values: [String: Value]) -> [String: Value] {
+        values.filter { appStateOnlyPersistentKeys.contains($0.key) }
     }
 
     static func appStateObjectByMergingAppStateOnlyPersistentFields(
@@ -108,9 +98,9 @@ enum ExcalidrawDocumentAppStatePersistence {
         guard var document = try JSONSerialization.jsonObject(with: storedContent) as? [String: Any] else {
             return nil
         }
-        let storedAppState = document["appState"] ?? [:]
-        let oldFields = appStateObjectByKeepingAppStateOnlyPersistentFields(from: storedAppState)
-        let newFields = appStateObjectByKeepingAppStateOnlyPersistentFields(from: appState)
+        let storedAppState = document["appState"] as? [String: Any] ?? [:]
+        let oldFields = persistentFields(from: storedAppState)
+        let newFields = persistentFields(from: appState)
         guard try normalizedJSONData(oldFields) != normalizedJSONData(newFields) else { return nil }
 
         document["appState"] = appStateObjectByMergingAppStateOnlyPersistentFields(

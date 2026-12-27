@@ -1793,11 +1793,12 @@ final class FileState {
         appState: ExcalidrawCore.JSONValue
     ) async throws {
         guard case .object(let values) = appState else { return }
+        let fields = ExcalidrawDocumentAppStatePersistence.persistentFields(from: values)
         let logger = Logger(label: "FileState")
         func merge(into storedContent: Data) throws -> Data? {
             try ExcalidrawDocumentAppStatePersistence.updatingAppState(
                 in: storedContent,
-                from: ExcalidrawDocumentAppStatePersistence.persistentFields(from: values),
+                from: fields.mapValues(\.foundationObject),
                 nativeFileName: target.kind.nativeFileName
             )
         }
