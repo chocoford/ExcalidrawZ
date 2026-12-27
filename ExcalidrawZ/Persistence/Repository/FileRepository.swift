@@ -522,36 +522,66 @@ actor FileRepository {
     ///   - folderURL: The destination folder URL
     func exportToDisk(fileObjectID: NSManagedObjectID, folder folderURL: URL) async throws {
         let context = PersistenceController.shared.newTaskContext()
-
-        let fileManager = FileManager.default
-
-        // Step 1: Get file entity and generate unique filename
-        let (file, fileName) = try await context.perform {
-            let fileManager = FileManager.default
-
-            guard let file = context.object(with: fileObjectID) as? File else {
+        let (file, name) = try await context.perform {
+            guard let file = try context.existingObject(with: fileObjectID) as? File else {
                 throw AppError.fileError(.notFound)
             }
-
-            var name = file.name ?? String(localizable: .generalUntitled)
-            // Check for existing files and add number suffix if needed
-            var i = 1
-            while fileManager.fileExists(
-                atPath: folderURL.appendingPathComponent(name, conformingTo: .excalidrawFile).filePath
-            ) {
-                name = (file.name ?? String(localizable: .generalUntitled)) + " (\(i))"
-                i += 1
-            }
-
-            return (file, name)
+            return (file, file.name ?? String(localizable: .generalUntitled))
         }
 
-        // Step 2: Load content outside context.perform
-        let content = try await file.loadContent()
+        let storedContent = try await file.loadContent(allowsLegacyContentFallback: false)
+        let content = try await Self.linkedFolderExportContent(storedContent) { ids in
+            try await PersistenceController.shared.mediaItemRepository.getResourceFiles(matching: ids)
+        }
+        try Task.checkCancellation()
 
-        // Step 3: Create file on disk
-        let fileURL = folderURL.appendingPathComponent(fileName, conformingTo: .excalidrawFile)
-        fileManager.createFile(atPath: fileURL.filePath, contents: content)
+        let baseName = sanitizedFilename(name)
+        var fileURL = folderURL.appendingPathComponent(baseName, conformingTo: .excalidrawFile)
+        var suffix = 1
+        while FileManager.default.fileExists(atPath: fileURL.filePath) {
+            fileURL = folderURL.appendingPathComponent("\(baseName) (\(suffix))", conformingTo: .excalidrawFile)
+            suffix += 1
+        }
+        _ = try await FileCoordinator.shared.coordinatedCreateFile(
+            named: fileURL.lastPathComponent, in: folderURL, data: content
+        )
+    }
+
+    static func linkedFolderExportContent(
+        _ content: Data,
+        loadResources: (Set<String>) async throws -> [String: ExcalidrawFile.ResourceFile]
+    ) async throws -> Data {
+        guard var document = try JSONSerialization.jsonObject(with: content) as? [String: Any],
+              let elements = document["elements"] as? [[String: Any]] else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+
+        var files = document["files"] as? [String: Any] ?? [:]
+        let embeddedIDs = files.compactMap { id, entry in
+            let dataURL = (entry as? [String: Any])?["dataURL"] as? String
+            return dataURL?.isEmpty == false ? id : nil
+        }
+        let referencedIDs = elements.compactMap { element -> String? in
+            guard element["isDeleted"] as? Bool != true,
+                  let id = element["fileId"] as? String, !id.isEmpty else { return nil }
+            return id
+        }
+        let missingIDs = Set(referencedIDs).subtracting(embeddedIDs)
+        guard !missingIDs.isEmpty else { return content }
+
+        let resources = try await loadResources(missingIDs).filter {
+            missingIDs.contains($0.key) && $0.value.id == $0.key && !$0.value.dataURL.isEmpty
+        }
+        guard resources.count == missingIDs.count else {
+            throw ExportError.missingMedia
+        }
+        let encoded = try JSONEncoder().encode(resources)
+        guard let loadedFiles = try JSONSerialization.jsonObject(with: encoded) as? [String: Any] else {
+            throw ExportError.missingMedia
+        }
+        files.merge(loadedFiles) { _, loaded in loaded }
+        document["files"] = files
+        return try JSONSerialization.data(withJSONObject: document)
     }
 
     // MARK: - Delete File

@@ -92,12 +92,11 @@ struct SidebarRowReorderModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content.overlay {
-            if let action {
+            if let action, action.source(for: dragState.currentDragItem) != nil {
                 VStack(spacing: 0) {
                     dropZone(edge: .top, action: action)
                     dropZone(edge: .bottom, action: action)
                 }
-                .allowsHitTesting(action.source(for: dragState.currentDragItem) != nil)
             }
         }
     }

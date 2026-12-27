@@ -12,6 +12,12 @@ import Logging
 /// Actor responsible for Group entity operations
 actor GroupRepository {
     private let logger = Logger(label: "GroupRepository")
+
+    struct DiskExport: Sendable {
+        let groupID: NSManagedObjectID
+        let fileIDs: Set<NSManagedObjectID>
+        let children: [DiskExport]
+    }
     
     // MARK: - Export Group
 
@@ -19,14 +25,14 @@ actor GroupRepository {
     /// - Parameters:
     ///   - groupObjectID: The NSManagedObjectID of the group
     ///   - folderURL: The destination folder URL
-    func exportToDisk(groupObjectID: NSManagedObjectID, folder folderURL: URL) async throws {
+    func exportToDisk(groupObjectID: NSManagedObjectID, folder folderURL: URL) async throws -> DiskExport {
         let context = PersistenceController.shared.newTaskContext()
 
         let fileManager = FileManager.default
 
         // Get group info
         let (groupName, fileObjectIDs, childGroupObjectIDs) = try await context.perform {
-            guard let group = context.object(with: groupObjectID) as? Group else {
+            guard let group = try context.existingObject(with: groupObjectID) as? Group else {
                 throw AppError.fileError(.notFound)
             }
 
@@ -34,7 +40,7 @@ actor GroupRepository {
             let children = (group.children ?? []).compactMap { $0 as? Group }
 
             return (
-                group.name ?? String(localizable: .generalUntitled),
+                sanitizedFilename(group.name ?? String(localizable: .generalUntitled)),
                 files.map { $0.objectID },
                 children.map { $0.objectID }
             )
@@ -50,8 +56,9 @@ actor GroupRepository {
             i += 1
         }
 
-        let groupFolderURL = folderURL.appendingPathComponent(folderName)
-        try fileManager.createDirectory(at: groupFolderURL, withIntermediateDirectories: true)
+        let groupFolderURL = folderURL.appendingPathComponent(folderName, isDirectory: true)
+        try Task.checkCancellation()
+        try fileManager.createDirectory(at: groupFolderURL, withIntermediateDirectories: false)
 
         // Export all files in this group
         for fileObjectID in fileObjectIDs {
@@ -62,9 +69,12 @@ actor GroupRepository {
         }
 
         // Recursively export child groups
+        var children: [DiskExport] = []
         for childGroupObjectID in childGroupObjectIDs {
-            try await exportToDisk(groupObjectID: childGroupObjectID, folder: groupFolderURL)
+            let child = try await exportToDisk(groupObjectID: childGroupObjectID, folder: groupFolderURL)
+            children.append(child)
         }
+        return DiskExport(groupID: groupObjectID, fileIDs: Set(fileObjectIDs), children: children)
     }
 
     // MARK: - Delete Group
@@ -74,10 +84,12 @@ actor GroupRepository {
     ///   - groupObjectID: The NSManagedObjectID of the group
     ///   - forcePermanently: Whether to force permanent deletion
     ///   - save: Whether to save the context after deletion
+    ///   - matchingExport: When moving to a linked folder, only delete the exported contents.
     func delete(
         groupObjectID: NSManagedObjectID,
         forcePermanently: Bool = false,
-        save: Bool = true
+        save: Bool = true,
+        matchingExport: DiskExport? = nil
     ) async throws {
         let context = PersistenceController.shared.newTaskContext()
 
@@ -107,6 +119,19 @@ actor GroupRepository {
             }
 
             return (type, fileIDs, subGroupIDs)
+        }
+
+        let exportedChildren = matchingExport.map {
+            Dictionary(uniqueKeysWithValues: $0.children.map { ($0.groupID, $0) })
+        }
+        if let matchingExport, let exportedChildren {
+            try Task.checkCancellation()
+            guard groupType == .normal,
+                  matchingExport.groupID == groupObjectID,
+                  Set(fileObjectIDs).isSubset(of: matchingExport.fileIDs),
+                  Set(exportedChildren.keys) == Set(subGroupObjectIDs) else {
+                throw ExportError.sourceChanged
+            }
         }
 
         if groupType == .trash {
@@ -150,12 +175,24 @@ actor GroupRepository {
 
             // Recursively delete subgroups
             for subGroupObjectID in subGroupObjectIDs {
-                try await delete(groupObjectID: subGroupObjectID, forcePermanently: forcePermanently, save: false)
+                try await delete(
+                    groupObjectID: subGroupObjectID,
+                    forcePermanently: forcePermanently,
+                    save: false,
+                    matchingExport: exportedChildren?[subGroupObjectID]
+                )
             }
 
             // Delete the group itself
             try await context.perform {
                 guard let group = context.object(with: groupObjectID) as? Group else { return }
+                if matchingExport != nil {
+                    context.refresh(group, mergeChanges: false)
+                    let hasFiles = (group.files ?? []).contains { ($0 as? File)?.inTrash == false }
+                    guard !hasFiles, (group.children?.count ?? 0) == 0 else {
+                        throw ExportError.sourceChanged
+                    }
+                }
                 context.delete(group)
                 try context.save()
             }

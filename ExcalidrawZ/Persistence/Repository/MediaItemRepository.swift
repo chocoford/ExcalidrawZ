@@ -454,6 +454,26 @@ actor MediaItemRepository {
 
     // MARK: - Query MediaItems
 
+    /// Fetch referenced media by ID, including resources shared by other drawings.
+    func getResourceFiles(matching ids: Set<String>) async throws -> [String: ExcalidrawFile.ResourceFile] {
+        let context = PersistenceController.shared.newTaskContext()
+        let objectIDs = try await context.perform {
+            let request = NSFetchRequest<MediaItem>(entityName: "MediaItem")
+            request.predicate = NSPredicate(format: "id IN %@", Array(ids))
+            return try context.fetch(request).map(\.objectID)
+        }
+
+        var resources: [String: ExcalidrawFile.ResourceFile] = [:]
+        for objectID in objectIDs {
+            try Task.checkCancellation()
+            if let resource = try? await toResourceFile(mediaItemObjectID: objectID),
+               !resource.dataURL.isEmpty, ids.contains(resource.id) {
+                resources[resource.id] = resource
+            }
+        }
+        return resources
+    }
+
     /// Get all media items for a file
     /// - Parameter fileObjectID: The file objectID
     /// - Returns: Array of media item objectIDs

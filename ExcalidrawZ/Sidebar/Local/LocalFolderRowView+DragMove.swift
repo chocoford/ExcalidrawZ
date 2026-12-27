@@ -73,8 +73,6 @@ struct LocalFolderDropModifier: ViewModifier {
     @State private var fileIDWillBeDropped: NSManagedObjectID?
     @State private var collborationFileIDWillBeDropped: NSManagedObjectID?
     
-    @State private var dropGroupCallback: ((Bool) -> Void)?
-    @State private var dropFileCallback: ((Bool) -> Void)?
     @State private var dropCollborationFileCallback: ((Bool) -> Void)?
     
     var ancestors: Set<LocalFolder> {
@@ -98,19 +96,24 @@ struct LocalFolderDropModifier: ViewModifier {
                 SidebarRowDropModifier(
                     allow: [.excalidrawFileRow, .excalidrawGroupRow, .fileURL]
                         + (acceptsLocalFolder ? [.excalidrawLocalFolderRow] : []),
-                    onTargeted: { val in
-                        sidebarDragState.currentDropGroupTarget = val
-                        ? dropTarget(.localFolder(folder.objectID))
-                        : nil
+                    onTargeted: { isTargeted in
+                        let target = dropTarget(.localFolder(folder.objectID))
+                        if isTargeted {
+                            sidebarDragState.currentDropGroupTarget = target
+                        } else if sidebarDragState.currentDropGroupTarget == target {
+                            sidebarDragState.currentDropGroupTarget = nil
+                        }
                     },
                     onDrop: { item, _ in
                         Task {
                             let success: Bool = await {
                                 switch item {
                                     case .group(let groupID):
-                                        return await handleDropGroup(id: groupID)
+                                        groupIDWillBeDropped = groupID
+                                        return false
                                     case .file(let fileID):
-                                        return await handleDropFile(id: fileID)
+                                        fileIDWillBeDropped = fileID
+                                        return false
                                     case .localFolder(let folderID):
                                         guard allowsLocalFolder(folderID) else { return false }
                                         return await handleDropLocalFolder(id: folderID, context: viewContext)
@@ -146,18 +149,17 @@ struct LocalFolderDropModifier: ViewModifier {
                     }
                 }
             ) {
-                DropToGroupSheetView(
-                    object: groupIDWillBeDropped!,
-                    title: .localizable(.dropGroupToLocalFolderConfirmationTitle),
-                    message: .localizable(.dropGroupToLocalFolderConfirmationMessage),
-                    deleteOldSourceLabel: .localizable(.dropGroupToLocalFolderConfirmationToggleAlsoDeleteSource)
-                ) { groupID, delete in
-                    Task {
-                        let success = await performExportGroupToLocalFolder(id: groupID, delete: delete, context: viewContext)
-                        self.dropGroupCallback?(success)
+                if let groupIDWillBeDropped {
+                    DropToGroupSheetView(
+                        object: groupIDWillBeDropped,
+                        title: .localizable(.dropGroupToLocalFolderConfirmationTitle),
+                        message: .localizable(.dropGroupToLocalFolderConfirmationMessage),
+                        deleteOldSourceLabel: .localizable(.dropGroupToLocalFolderConfirmationToggleAlsoDeleteSource)
+                    ) { groupID, delete in
+                        Task {
+                            await exportGroupToLocalFolder(id: groupID, delete: delete)
+                        }
                     }
-                } onCancel: {
-                    self.dropGroupCallback?(false)
                 }
             }
             .sheet(
@@ -169,18 +171,17 @@ struct LocalFolderDropModifier: ViewModifier {
                     }
                 }
             ) {
-                DropToGroupSheetView(
-                    object: fileIDWillBeDropped!,
-                    title: .localizable(.dropFileToLocalFolderConfirmationTitle),
-                    message: .localizable(.dropFileToLocalFolderConfirmationMessage),
-                    deleteOldSourceLabel: .localizable(.dropFileToLocalFolderConfirmationToggleAlsoDeleteSource)
-                ) { fileID, delete in
-                    Task {
-                        let success = await performExportFileToLocalFolder(id: fileID, delete: delete, context: viewContext)
-                        self.dropFileCallback?(success)
+                if let fileIDWillBeDropped {
+                    DropToGroupSheetView(
+                        object: fileIDWillBeDropped,
+                        title: .localizable(.dropFileToLocalFolderConfirmationTitle),
+                        message: .localizable(.dropFileToLocalFolderConfirmationMessage),
+                        deleteOldSourceLabel: .localizable(.dropFileToLocalFolderConfirmationToggleAlsoDeleteSource)
+                    ) { fileID, delete in
+                        Task {
+                            await exportFileToLocalFolder(id: fileID, delete: delete)
+                        }
                     }
-                } onCancel: {
-                    self.dropGroupCallback?(false)
                 }
             }
             .sheet(
@@ -212,129 +213,72 @@ struct LocalFolderDropModifier: ViewModifier {
             }
     }
     
-    private func handleDropGroup(id groupID: NSManagedObjectID) async -> Bool {
-        self.groupIDWillBeDropped = groupID
-        
-        return await withCheckedContinuation { continuation in
-            self.dropGroupCallback = {
-                continuation.resume(returning: $0)
-                DispatchQueue.main.async {
-                    self.dropGroupCallback = nil
-                }
+    @MainActor
+    private func exportGroupToLocalFolder(id groupID: NSManagedObjectID, delete: Bool) async {
+        let repository = PersistenceController.shared.groupRepository
+        await exportToLocalFolder(delete: delete, containsSource: { file in
+            var group = file.group
+            while let ancestor = group {
+                if ancestor.objectID == groupID { return true }
+                group = ancestor.parent
             }
+            return false
+        }) { destination in
+            try await repository.exportToDisk(groupObjectID: groupID, folder: destination)
+        } deleteSource: { exported in
+            try await repository.delete(groupObjectID: groupID, forcePermanently: true, matchingExport: exported)
         }
     }
-    
-    private func performExportGroupToLocalFolder(
-        id groupID: NSManagedObjectID,
-        delete: Bool,
-        context: NSManagedObjectContext
-    ) async -> Bool {
-        guard let group = context.object(with: groupID) as? Group else {
-            return false
+
+    @MainActor
+    private func exportFileToLocalFolder(id fileID: NSManagedObjectID, delete: Bool) async {
+        let repository = PersistenceController.shared.fileRepository
+        await exportToLocalFolder(delete: delete, containsSource: { $0.objectID == fileID }) { destination in
+            try await repository.exportToDisk(fileObjectID: fileID, folder: destination)
+        } deleteSource: { _ in
+            try await repository.delete(fileObjectID: fileID, forcePermanently: true)
         }
-        
-        do {
-            try await folder.withSecurityScopedURL { scopedURL in
-                let fileCoordinator = NSFileCoordinator()
-                return await withCheckedContinuation { continuation in
-                    fileCoordinator.coordinate(
-                        writingItemAt: scopedURL,
-                        options: .forReplacing,
-                        error: nil
-                    ) { url in
-                        Task {
-                            do {
-                                try await PersistenceController.shared.groupRepository.exportToDisk(
-                                    groupObjectID: group.objectID,
-                                    folder: url
-                                )
-                                continuation.resume(returning: true)
-                            } catch {
-                                alertToast(error)
-                                continuation.resume(returning: false)
-                            }
-                        }
-                    }
+    }
+
+    @MainActor
+    private func exportToLocalFolder<ExportResult>(
+        delete: Bool,
+        containsSource: (File) -> Bool,
+        export: @escaping (URL) async throws -> ExportResult,
+        deleteSource: (ExportResult) async throws -> Void
+    ) async {
+        if let activeFile = fileState.currentActiveFile,
+           case .file(let file) = activeFile, containsSource(file) {
+            if delete {
+                guard await fileState.requestActiveFileChange(nil) else { return }
+            } else {
+                guard await fileState.flushPendingCanvasSnapshotBeforeExternalMutation(fileID: activeFile.id) else {
+                    return
                 }
             }
+        }
+
+        let editorGeneration = fileState.activeFileChangeGeneration
+        do {
+            let exported = try await folder.withSecurityScopedURL(actions: export)
+            fileState.expandToGroup(folder.objectID)
 
             if delete {
-                try await PersistenceController.shared.groupRepository.delete(
-                    groupObjectID: group.objectID,
-                    forcePermanently: true,
-                    save: true
-                )
+                try Task.checkCancellation()
+                // A file can be reopened and closed while an export is still writing.
+                guard editorGeneration == fileState.activeFileChangeGeneration else {
+                    throw ExportError.sourceChanged
+                }
+                if case .file(let file) = fileState.currentActiveFile, containsSource(file) {
+                    throw ExportError.sourceChanged
+                }
+                try await deleteSource(exported)
             }
-            
-            return true
+        } catch is CancellationError {
+            return
         } catch {
             alertToast(error)
         }
-        return false
-    }
-    
-    private func handleDropFile(id fileID: NSManagedObjectID) async -> Bool {
-        self.fileIDWillBeDropped = fileID
-        
-        return await withCheckedContinuation { continuation in
-            self.dropFileCallback = {
-                continuation.resume(returning: $0)
-                DispatchQueue.main.async {
-                    self.dropFileCallback = nil
-                }
-            }
-        }
-    }
-    
-    private func performExportFileToLocalFolder(
-        id fileID: NSManagedObjectID,
-        delete: Bool,
-        context: NSManagedObjectContext
-    ) async -> Bool {
-        guard let file = context.object(with: fileID) as? File else {
-            return false
-        }
-        
-        do {
-            try await folder.withSecurityScopedURL { (scopedURL: URL) async -> Void in
-                let fileCoordinator = NSFileCoordinator()
-                return await withCheckedContinuation { continuation in
-                    fileCoordinator.coordinate(
-                        writingItemAt: scopedURL,
-                        options: .forReplacing,
-                        error: nil
-                    ) { url in
-                        Task {
-                            do {
-                                try await PersistenceController.shared.fileRepository.exportToDisk(
-                                    fileObjectID: file.objectID,
-                                    folder: url
-                                )
-                                continuation.resume()
-                            } catch {
-                                alertToast(error)
-                                continuation.resume()
-                            }
-                        }
-                    }
-                }
-            }
-
-            if delete {
-                try await PersistenceController.shared.fileRepository.delete(
-                    fileObjectID: file.objectID,
-                    forcePermanently: true,
-                    save: true
-                )
-            }
-            
-            return true
-        } catch {
-            alertToast(error)
-        }
-        
-        return false
     }
     
     private func handleDropLocalFolder(

@@ -68,6 +68,39 @@ final class ExcalidrawFileExportTests: XCTestCase {
         XCTAssertEqual(try reopen(archived).files["image"]?.dataURL, imageDataURL)
     }
 
+    func testLinkedFolderExportEmbedsReferencedMediaWithoutRewritingElements() async throws {
+        let elements: [[String: Any]] = [
+            ["id": "one", "type": "image", "fileId": "shared", "isDeleted": false, "customField": [1, 2]],
+            ["id": "two", "type": "image", "fileId": "present", "isDeleted": false],
+            ["id": "three", "type": "image", "fileId": "removed", "isDeleted": true],
+        ]
+        let inline = ["id": "present", "mimeType": "image/png", "dataURL": imageDataURL]
+        let content = try JSONSerialization.data(withJSONObject: ["elements": elements, "files": ["present": inline]])
+
+        let result = try await FileRepository.linkedFolderExportContent(content) { ids in
+            XCTAssertEqual(ids, ["shared"])
+            let file = ExcalidrawFile.ResourceFile(mimeType: "image/png", id: "shared", dataURL: imageDataURL)
+            return [file.id: file]
+        }
+
+        let document = try XCTUnwrap(JSONSerialization.jsonObject(with: result) as? [String: Any])
+        let exportedElements = try XCTUnwrap(document["elements"] as? [[String: Any]])
+        XCTAssertEqual(exportedElements.map { $0["id"] as? String }, ["one", "two", "three"])
+        XCTAssertEqual(exportedElements.first?["customField"] as? [Int], [1, 2])
+        let files = try XCTUnwrap(document["files"] as? [String: [String: String]])
+        XCTAssertEqual(files["present"], inline)
+        XCTAssertEqual(files["shared"]?["dataURL"], imageDataURL)
+    }
+
+    func testLinkedFolderExportFailsWhenReferencedMediaIsUnavailable() async throws {
+        let content = Data(#"{"elements":[{"type":"image","fileId":"missing","isDeleted":false}]}"#.utf8)
+
+        do {
+            _ = try await FileRepository.linkedFolderExportContent(content) { _ in [:] }
+            XCTFail("An export with missing media must fail.")
+        } catch ExportError.missingMedia {}
+    }
+
     private func drawing(id: String, elementCount: Int, embedsImage: Bool = false) throws -> ExcalidrawFile {
         let elements: [[String: Any]] = (0..<elementCount).map { index in
             var element: [String: Any] = [

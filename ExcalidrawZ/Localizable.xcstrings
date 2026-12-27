@@ -1,6 +1,8 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Export complete. Source items that may have changed during export were kept.": {},
+    "Some attachments could not be loaded for export.": {},
     "cloudStorageGoogleDriveAuthorizeMoreAction": {
       "extractionState": "manual",
       "localizations": {

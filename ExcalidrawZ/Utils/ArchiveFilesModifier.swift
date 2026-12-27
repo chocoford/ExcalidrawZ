@@ -243,7 +243,7 @@ private func archiveFolderWrapper(
     return currentWrapper
 }
 
-private func sanitizedFilename(_ name: String, fallback: String = "Untitled") -> String {
+func sanitizedFilename(_ name: String, fallback: String = "Untitled") -> String {
     let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
     let replaced = trimmed
         .replacingOccurrences(of: "/", with: "_")

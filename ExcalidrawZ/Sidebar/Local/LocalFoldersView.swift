@@ -96,6 +96,18 @@ struct LocalFoldersView: View {
             folderChildren.contains { $0.sidebarGroupScrollTarget == target }
         }
         .animation(.smooth, value: folderStructStyle)
+        .task(id: shouldExpandForDrag) {
+            guard shouldExpandForDrag else { return }
+            do {
+                try await Task.sleep(for: .milliseconds(600))
+            } catch {
+                return
+            }
+            guard !Task.isCancelled, shouldExpandForDrag else { return }
+            withAnimation(.smooth(duration: 0.2)) {
+                expansion.setExpanded(true, for: folder.objectID)
+            }
+        }
         .alert("Unable to Open Folder", isPresented: $showFolderNotFoundAlert) {
             LocalFolderMenuProvider(folder: folder) { trigger in
                 Button(.localizable(.sidebarLocalFolderRowContextMenuRemoveObservation), role: .destructive) {
@@ -159,8 +171,11 @@ struct LocalFoldersView: View {
     var canDropBelowFoler: Bool {
         sidebarDragState.currentDropGroupTarget == .below(.localFolder(folder.objectID)) && canDrop
     }
-    
-    
+
+    private var shouldExpandForDrag: Bool {
+        folderStructStyle == .disclosureGroup && !isExpanded && !folderChildren.isEmpty && canDropToFolder
+    }
+
     @available(macOS 13.0, *)
     @ViewBuilder
     private func diclsureGroupView() -> some View {
@@ -190,43 +205,7 @@ struct LocalFoldersView: View {
             .id(folder.sidebarGroupScrollTarget)
         }
         .extraLabelStyle { content in
-            content
-                .modifier(
-                    LocalFolderContextMenuModifier(
-                        folder: folder,
-                        canExpand: true,
-                    )
-                )
-                .modifier(
-                    LocalFolderDropModifier(
-                        folder: folder,
-                        allowsLocalFolder: { reorder?.contains(.localFolder($0)) != true },
-                        dropTarget: { .exact($0) }
-                    )
-                )
-                .foregroundStyle(
-                    canDropToFolder || canDropBelowFoler
-                    ? AnyShapeStyle(Color.white)
-                    : AnyShapeStyle(HierarchicalShapeStyle.primary)
-                )
-                .background {
-                    if canDropToFolder || canDropBelowFoler && !isExpanded {
-                        RoundedRectangle(cornerRadius: 12)
-                            .fill(Color.accentColor)
-                    } else if canDropBelowFoler && isExpanded {
-                        UnevenRoundedRectangle(
-                            cornerRadii: .init(
-                                topLeading: 12,
-                                bottomLeading: 0,
-                                bottomTrailing: 0,
-                                topTrailing: 12
-                            )
-                        )
-                        .fill(Color.accentColor)
-                    }
-                }
-                .modifier(LocalFolderDragModifier(folder: folder))
-                .modifier(SidebarRowReorderModifier(action: reorder))
+            folderRowActions(content)
         }
         .disclosureGroupIndicatorVisibility(.visible)
         .background {
@@ -236,6 +215,35 @@ struct LocalFoldersView: View {
             }
         }
     }
+
+    private func folderRowActions<Content: View>(_ content: Content) -> some View {
+        content
+            .modifier(LocalFolderContextMenuModifier(folder: folder, canExpand: true))
+            .modifier(LocalFolderDragModifier(folder: folder))
+            .contentShape(Rectangle())
+            .modifier(
+                LocalFolderDropModifier(
+                    folder: folder,
+                    allowsLocalFolder: { reorder?.contains(.localFolder($0)) != true },
+                    dropTarget: { .exact($0) }
+                )
+            )
+            .foregroundStyle(
+                canDropToFolder || canDropBelowFoler
+                ? AnyShapeStyle(Color.white)
+                : AnyShapeStyle(HierarchicalShapeStyle.primary)
+            )
+            .background {
+                if canDropToFolder || canDropBelowFoler && !isExpanded {
+                    RoundedRectangle(cornerRadius: 12)
+                        .fill(Color.accentColor)
+                } else if canDropBelowFoler {
+                    UnevenRoundedRectangle(topLeadingRadius: 12, topTrailingRadius: 12)
+                        .fill(Color.accentColor)
+                }
+            }
+            .modifier(SidebarRowReorderModifier(action: reorder))
+    }
     
     @ViewBuilder
     private func treeView() -> some View {
@@ -244,19 +252,13 @@ struct LocalFoldersView: View {
             id: \.sidebarGroupScrollTarget,
             paddingLeading: 6
         ) {
-            LocalFolderRowView(
-                folder: folder,
-                onDelete: onDeleteSelected
-            )
-            .id(folder.sidebarGroupScrollTarget)
-            .modifier(LocalFolderDragModifier(folder: folder))
-            .modifier(
-                LocalFolderContextMenuModifier(
+            folderRowActions(
+                LocalFolderRowView(
                     folder: folder,
-                    canExpand: true,
+                    onDelete: onDeleteSelected
                 )
+                .id(folder.sidebarGroupScrollTarget)
             )
-            .modifier(SidebarRowReorderModifier(action: reorder))
         } childView: { child in
             LocalFoldersView(folder: child, sortField: sortField) {
                 handleSelectedDeletion()

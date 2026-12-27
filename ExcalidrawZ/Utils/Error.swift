@@ -113,11 +113,17 @@ enum FileError: LocalizedError, Equatable {
 
 enum ExportError: LocalizedError {
     case emptyFile
+    case missingMedia
+    case sourceChanged
     
     var errorDescription: String? {
         switch self {
             case .emptyFile:
                 "File is empty."
+            case .missingMedia:
+                String(localized: "Some attachments could not be loaded for export.")
+            case .sourceChanged:
+                String(localized: "Export complete. Source items that may have changed during export were kept.")
         }
     }
 }

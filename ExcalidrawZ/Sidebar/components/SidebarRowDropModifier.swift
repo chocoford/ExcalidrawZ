@@ -14,7 +14,8 @@ extension SidebarRowDropable {
     func handleDrop(info: DropInfo, onDrop: @escaping (ItemDragState.DragItem) -> Void) {
         // Start reading the payload while SwiftUI still grants access in performDrop.
         let folderType = UTType.excalidrawLocalFolderRow
-        for provider in info.itemProviders(for: [folderType]) {
+        for provider in info.itemProviders(for: [folderType])
+            where provider.registeredTypeIdentifiers.contains(folderType.identifier) {
             provider.loadDataRepresentation(forTypeIdentifier: folderType.identifier) { data, _ in
                 guard let data,
                       let url = URL(dataRepresentation: data, relativeTo: nil),
@@ -28,43 +29,35 @@ extension SidebarRowDropable {
             }
         }
 
-        let providers = info.itemProviders(for: [
-            .excalidrawFileRow,
-            .excalidrawGroupRow,
-            .excalidrawlibFile,
-            .fileURL
-        ])
-        Task {
-            for provider in providers {
-                // handle drop file
-                if let data = try? await provider.loadItem(
-                    forTypeIdentifier: UTType.excalidrawFileRow.identifier
-                ) as? Data,
-                   let url = URL(dataRepresentation: data, relativeTo: nil),
-                   url.scheme == "x-coredata",
-                   let draggedObjectID = PersistenceController.shared.container.persistentStoreCoordinator.managedObjectID(forURIRepresentation: url) {
-                    let context = PersistenceController.shared.container.viewContext
-                    if context.object(with: draggedObjectID) is File {
-                        onDrop(.file(draggedObjectID))
-                    } else if  context.object(with: draggedObjectID) is CollaborationFile {
-                        onDrop(.collaborationFile(draggedObjectID))
+        for type in [UTType.excalidrawFileRow, .excalidrawGroupRow] {
+            for provider in info.itemProviders(for: [type])
+                where provider.registeredTypeIdentifiers.contains(type.identifier) {
+                provider.loadItem(forTypeIdentifier: type.identifier, options: nil) { item, _ in
+                    guard let data = item as? Data,
+                          let url = URL(dataRepresentation: data, relativeTo: nil),
+                          url.scheme == "x-coredata" else { return }
+                    DispatchQueue.main.async {
+                        let coordinator = PersistenceController.shared.container.persistentStoreCoordinator
+                        guard let objectID = coordinator.managedObjectID(forURIRepresentation: url) else { return }
+                        switch (type, objectID.entity.name) {
+                            case (.excalidrawFileRow, "File"): onDrop(.file(objectID))
+                            case (.excalidrawFileRow, "CollaborationFile"): onDrop(.collaborationFile(objectID))
+                            case (.excalidrawGroupRow, "Group"): onDrop(.group(objectID))
+                            default: break
+                        }
                     }
                 }
-                
-                // handle drop group
-                if let data = try? await provider.loadItem(
-                    forTypeIdentifier: UTType.excalidrawGroupRow.identifier
-                ) as? Data,
-                   let url = URL(dataRepresentation: data, relativeTo: nil),
-                   url.scheme == "x-coredata",
-                   let draggedObjectID = PersistenceController.shared.container.persistentStoreCoordinator.managedObjectID(forURIRepresentation: url) {
-                    onDrop(.group(draggedObjectID))
-                }
-                
+            }
+        }
+
+        let providers = info.itemProviders(for: [.excalidrawlibFile, .fileURL])
+        Task {
+            for provider in providers {
                 handleDropExcalidrawLibrary(providers: [provider])
                 
                 // handle drop url
-                if let data = try? await provider.loadItem(
+                if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier),
+                   let data = try? await provider.loadItem(
                     forTypeIdentifier: UTType.fileURL.identifier
                 ) as? Data,
                    let url = URL(dataRepresentation: data, relativeTo: nil),
@@ -124,7 +117,10 @@ struct SidebarRowDropDelegate: SidebarRowDropable {
     
     func performDrop(info: DropInfo) -> Bool {
         let location = info.location
-        if let fileBatch, let provider = info.itemProviders(for: [fileBatch.type]).first {
+        if let fileBatch,
+           let provider = info.itemProviders(for: [fileBatch.type]).first(where: {
+               $0.registeredTypeIdentifiers.contains(fileBatch.type.identifier)
+           }) {
             onTargeted(false)
             fileBatch.load(from: provider)
             return true
